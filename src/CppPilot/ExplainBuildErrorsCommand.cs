@@ -1,0 +1,2191 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.Design;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using EnvDTE;
+using EnvDTE80;
+using Microsoft.VisualStudio.Imaging;
+using Microsoft.Win32;
+using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using DiagnosticsProcess = System.Diagnostics.Process;
+using Task = System.Threading.Tasks.Task;
+
+namespace CppPilot
+{
+    internal sealed class ExplainBuildErrorsCommand
+    {
+        public const int CommandId = 0x0100;
+        public const int CheckLastBuildCommandId = 0x0101;
+        public const int CheckSelectedProjectCommandId = 0x0102;
+        public const int CheckLastBuildWarningsCommandId = 0x0103;
+        public const int ReviewCurrentChangesCommandId = 0x0104;
+        public const int ReviewBranchChangesCommandId = 0x0105;
+        public const int ReviewEntireCurrentFileCommandId = 0x0106;
+        public const int ReviewCurrentFileChangesCommandId = 0x0107;
+        public const int CodexChatCommandId = 0x0108;
+        public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
+        private const string VisualCppProjectKind =
+            "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
+
+        private readonly AsyncPackage package;
+        private readonly DTE2 dte;
+        private readonly CodexCli codexCli;
+        private readonly GitCli gitCli = new GitCli();
+        private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
+        private readonly List<ChatConversation> chatHistory;
+        private CppPilotToolWindowControl? toolWindowControl;
+        private string? latestDiagnostics;
+        private string? latestWorkingDirectory;
+        private string? latestWarningWorkingDirectory;
+        private string? latestReviewFindings;
+        private string? latestReviewedPatch;
+        private string? latestReviewScope;
+        private string? latestCrashContext;
+        private string? latestCrashAnalysis;
+        private string? latestCrashWorkingDirectory;
+        private string? codexChatSessionId;
+        private string? codexChatWorkingDirectory;
+        private ChatConversation? activeChatConversation;
+        private Func<DTE2, CancellationToken, Task>? rebuildAfterFix;
+        private CancellationTokenSource? activeOperationCancellation;
+        private readonly DebuggerEvents debuggerEvents;
+        private CrashAnalysisInfoBar? crashInfoBar;
+        private dbgEventReason lastDebuggerBreakReason;
+        private string currentToolWindowCaption = "CppPilot";
+
+        private CancellationToken CurrentOperationToken =>
+            activeOperationCancellation?.Token ?? package.DisposalToken;
+
+        private ExplainBuildErrorsCommand(
+            AsyncPackage package,
+            OleMenuCommandService commandService,
+            DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            this.package = package ?? throw new ArgumentNullException(nameof(package));
+            this.dte = dte ?? throw new ArgumentNullException(nameof(dte));
+            codexCli = new CodexCli
+            {
+                MissingExecutableHandler = EnsureCodexCliAsync,
+                AuthenticationRequiredHandler = AuthenticateCodexCliAsync
+            };
+            chatHistory = chatHistoryStore.Load();
+            debuggerEvents = dte.Events.DebuggerEvents;
+            debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+            var command = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(CheckBuildAsync));
+                },
+                new CommandID(CommandSet, CommandId));
+            command.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(command, HasCppSolution(dte));
+            commandService.AddCommand(command);
+
+            var checkLastBuildCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(CheckLastBuildAsync));
+                },
+                new CommandID(CommandSet, CheckLastBuildCommandId));
+            checkLastBuildCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(checkLastBuildCommand, HasCppSolution(dte));
+            commandService.AddCommand(checkLastBuildCommand);
+
+            var checkSelectedProjectCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(CheckSelectedProjectAsync));
+                },
+                new CommandID(CommandSet, CheckSelectedProjectCommandId));
+            checkSelectedProjectCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(
+                    checkSelectedProjectCommand,
+                    TryGetSelectedProject(dte, out var project) && IsCppProject(project));
+            commandService.AddCommand(checkSelectedProjectCommand);
+
+            var checkLastBuildWarningsCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(CheckLastBuildWarningsAsync));
+                },
+                new CommandID(CommandSet, CheckLastBuildWarningsCommandId));
+            checkLastBuildWarningsCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(checkLastBuildWarningsCommand, HasCppSolution(dte));
+            commandService.AddCommand(checkLastBuildWarningsCommand);
+
+            var reviewCurrentChangesCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(ReviewCurrentChangesAsync));
+                },
+                new CommandID(CommandSet, ReviewCurrentChangesCommandId));
+            reviewCurrentChangesCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(reviewCurrentChangesCommand, HasGitWorkspace(dte));
+            commandService.AddCommand(reviewCurrentChangesCommand);
+
+            var reviewBranchChangesCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(ReviewBranchChangesAsync));
+                },
+                new CommandID(CommandSet, ReviewBranchChangesCommandId));
+            reviewBranchChangesCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(reviewBranchChangesCommand, HasGitWorkspace(dte));
+            commandService.AddCommand(reviewBranchChangesCommand);
+
+            var reviewEntireCurrentFileCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(ReviewEntireCurrentFileAsync));
+                },
+                new CommandID(CommandSet, ReviewEntireCurrentFileCommandId));
+            reviewEntireCurrentFileCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(
+                    reviewEntireCurrentFileCommand,
+                    HasActiveCppDocument(dte));
+            commandService.AddCommand(reviewEntireCurrentFileCommand);
+
+            var reviewCurrentFileChangesCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(ReviewCurrentFileChangesAsync));
+                },
+                new CommandID(CommandSet, ReviewCurrentFileChangesCommandId));
+            reviewCurrentFileChangesCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(
+                    reviewCurrentFileChangesCommand,
+                    HasActiveCppDocument(dte) && HasGitWorkspace(dte));
+            commandService.AddCommand(reviewCurrentFileChangesCommand);
+
+            var codexChatCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(OpenCodexChatAsync));
+                },
+                new CommandID(CommandSet, CodexChatCommandId));
+            commandService.AddCommand(codexChatCommand);
+        }
+
+        private void OnEnterBreakMode(
+            dbgEventReason reason,
+            ref dbgExecutionAction executionAction)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (reason != dbgEventReason.dbgEventReasonBreakpoint
+                && reason != dbgEventReason.dbgEventReasonExceptionThrown
+                && reason != dbgEventReason.dbgEventReasonExceptionNotHandled)
+            {
+                return;
+            }
+
+            if (!IsCppDocument(dte.ActiveDocument))
+            {
+                return;
+            }
+
+            lastDebuggerBreakReason = reason;
+            _ = package.JoinableTaskFactory.RunAsync(
+                () => ShowCrashAnalysisNotificationAsync(reason));
+        }
+
+        private async Task ShowCrashAnalysisNotificationAsync(dbgEventReason reason)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            if (reason == dbgEventReason.dbgEventReasonBreakpoint)
+            {
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte != null && IsConfiguredUserBreakpointHit(dte))
+                {
+                    return;
+                }
+            }
+
+            var infoBarFactory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
+                as IVsInfoBarUIFactory;
+            var shell = await package.GetServiceAsync(typeof(SVsShell)) as IVsShell;
+            if (infoBarFactory == null || shell == null)
+            {
+                return;
+            }
+
+            ErrorHandler.ThrowOnFailure(shell.GetProperty(
+                (int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost,
+                out var hostObject));
+            if (!(hostObject is IVsInfoBarHost host))
+            {
+                return;
+            }
+
+            crashInfoBar?.Close();
+            var reasonLabel = reason == dbgEventReason.dbgEventReasonExceptionThrown
+                || reason == dbgEventReason.dbgEventReasonExceptionNotHandled
+                ? "an exception"
+                : "a breakpoint or native debug break";
+            var model = new InfoBarModel(
+                "CppPilot detected " + reasonLabel
+                    + ". Analyze the current call stack and local variables?",
+                new[] { new InfoBarButton("Analyze Crash") },
+                KnownMonikers.StatusInformation,
+                isCloseButtonVisible: true);
+            var element = infoBarFactory.CreateInfoBar(model);
+            var notification = new CrashAnalysisInfoBar(
+                package,
+                () => RunOperationAsync(AnalyzeCurrentCrashAsync));
+            notification.Attach(element);
+            crashInfoBar = notification;
+            host.AddInfoBar(element);
+        }
+
+        private static bool IsConfiguredUserBreakpointHit(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                var breakpoint = dte.Debugger.BreakpointLastHit;
+                if (breakpoint == null || !breakpoint.Enabled)
+                {
+                    return false;
+                }
+
+                var activeDocument = dte.ActiveDocument;
+                var selection = activeDocument?.Selection as TextSelection;
+                if (activeDocument != null
+                    && selection != null
+                    && breakpoint.FileLine == selection.ActivePoint.Line
+                    && AreSameSourceFile(breakpoint.File, activeDocument.FullName))
+                {
+                    return true;
+                }
+
+                var breakpointFunction = breakpoint.FunctionName;
+                var currentFunction = dte.Debugger.CurrentStackFrame?.FunctionName;
+                return string.IsNullOrWhiteSpace(breakpoint.File)
+                    && !string.IsNullOrWhiteSpace(breakpointFunction)
+                    && !string.IsNullOrWhiteSpace(currentFunction)
+                    && (currentFunction!.IndexOf(
+                            breakpointFunction!,
+                            StringComparison.OrdinalIgnoreCase) >= 0
+                        || breakpointFunction!.IndexOf(
+                            currentFunction!,
+                            StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+            catch (COMException)
+            {
+                return false;
+            }
+        }
+
+        private static bool AreSameSourceFile(string breakpointFile, string documentFile)
+        {
+            if (string.IsNullOrWhiteSpace(breakpointFile)
+                || string.IsNullOrWhiteSpace(documentFile))
+            {
+                return false;
+            }
+
+            try
+            {
+                if (Path.IsPathRooted(breakpointFile))
+                {
+                    return string.Equals(
+                        Path.GetFullPath(breakpointFile),
+                        Path.GetFullPath(documentFile),
+                        StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is NotSupportedException
+                || exception is PathTooLongException)
+            {
+                return false;
+            }
+
+            return string.Equals(
+                Path.GetFileName(breakpointFile),
+                Path.GetFileName(documentFile),
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task AnalyzeCurrentCrashAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException(
+                        "Visual Studio did not provide the DTE service.");
+                }
+
+                if (dte.Debugger.CurrentMode != dbgDebugMode.dbgBreakMode)
+                {
+                    throw new InvalidOperationException(
+                        "The debugger is no longer paused. Reproduce the crash and try again.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Crash Analysis");
+                ClearFixState();
+                view.ShowAnalyzingCrash();
+                var workingDirectory = GetWorkingDirectory(dte);
+                latestWorkingDirectory = workingDirectory;
+                var crashContext = CaptureDebuggerContext(dte, lastDebuggerBreakReason);
+                latestCrashContext = crashContext;
+                latestCrashWorkingDirectory = workingDirectory;
+                var progress = new Progress<string>(view.AppendActivity);
+                var analysis = await codexCli.AnalyzeCrashAsync(
+                    crashContext,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+                latestCrashAnalysis = analysis;
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                view.ShowCrashAnalysis(analysis);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task FixCrashAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var crashContext = latestCrashContext;
+                var crashAnalysis = latestCrashAnalysis;
+                var workingDirectory = latestCrashWorkingDirectory;
+                if (string.IsNullOrWhiteSpace(crashContext)
+                    || string.IsNullOrWhiteSpace(crashAnalysis)
+                    || string.IsNullOrWhiteSpace(workingDirectory))
+                {
+                    return;
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Crash Analysis");
+                view.ShowFixingCrash();
+                var progress = new Progress<string>(view.AppendActivity);
+                var fixSummary = await codexCli.FixCrashAsync(
+                    crashContext!,
+                    crashAnalysis!,
+                    workingDirectory!,
+                    progress,
+                    CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                latestCrashContext = null;
+                latestCrashAnalysis = null;
+                latestCrashWorkingDirectory = null;
+                view.ShowCrashFixApplied(fixSummary);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private static string CaptureDebuggerContext(
+            DTE2 dte,
+            dbgEventReason reason)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var debugger = dte.Debugger;
+            var currentThread = debugger.CurrentThread
+                ?? throw new InvalidOperationException(
+                    "Visual Studio did not expose the current debugger thread.");
+            var currentFrame = debugger.CurrentStackFrame
+                ?? throw new InvalidOperationException(
+                    "Visual Studio did not expose the current stack frame.");
+            var context = new StringBuilder();
+            context.AppendLine("Break reason: " + reason);
+            var activeDocument = dte.ActiveDocument;
+            var selection = activeDocument?.Selection as TextSelection;
+            if (activeDocument != null)
+            {
+                context.AppendLine(
+                    "Current source: "
+                    + activeDocument.FullName
+                    + (selection == null
+                        ? string.Empty
+                        : ":" + selection.ActivePoint.Line));
+            }
+
+            context.AppendLine(
+                "Current frame: "
+                + FormatStackFrame(currentFrame));
+            context.AppendLine();
+            context.AppendLine("CALL STACK:");
+
+            var frameCount = 0;
+            try
+            {
+                foreach (EnvDTE.StackFrame frame in currentThread.StackFrames)
+                {
+                    if (frameCount >= 12)
+                    {
+                        context.AppendLine("... additional frames omitted");
+                        break;
+                    }
+
+                    context.AppendLine("#" + frameCount + " " + FormatStackFrame(frame));
+                    frameCount++;
+                }
+            }
+            catch (COMException exception)
+            {
+                context.AppendLine("Call stack unavailable: " + exception.Message);
+            }
+
+            try
+            {
+                AppendExpressions(context, "ARGUMENTS", currentFrame.Arguments, 20);
+            }
+            catch (COMException exception)
+            {
+                context.AppendLine().AppendLine(
+                    "ARGUMENTS unavailable: " + exception.Message);
+            }
+
+            try
+            {
+                AppendExpressions(context, "LOCALS", currentFrame.Locals, 40);
+            }
+            catch (COMException exception)
+            {
+                context.AppendLine().AppendLine(
+                    "LOCALS unavailable: " + exception.Message);
+            }
+
+            return context.ToString();
+        }
+
+        private static string FormatStackFrame(EnvDTE.StackFrame frame)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                var location = string.IsNullOrWhiteSpace(frame.Module)
+                    ? string.Empty
+                    : " [" + frame.Module + "]";
+                return frame.FunctionName + location;
+            }
+            catch (COMException)
+            {
+                return "[frame unavailable]";
+            }
+        }
+
+        private static void AppendExpressions(
+            StringBuilder context,
+            string title,
+            Expressions expressions,
+            int maximumCount)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            context.AppendLine().AppendLine(title + ":");
+            var count = 0;
+            foreach (Expression expression in expressions)
+            {
+                if (count >= maximumCount)
+                {
+                    context.AppendLine("... additional values omitted");
+                    break;
+                }
+
+                context.AppendLine(
+                    "- "
+                    + TruncateDebuggerValue(expression.Name, 160)
+                    + " : "
+                    + TruncateDebuggerValue(expression.Type, 160)
+                    + " = "
+                    + TruncateDebuggerValue(expression.Value, 500));
+                count++;
+            }
+        }
+
+        private static string TruncateDebuggerValue(string? value, int maximumLength)
+        {
+            var normalized = (value ?? string.Empty)
+                .Replace("\r\n", " ")
+                .Replace('\r', ' ')
+                .Replace('\n', ' ');
+            return normalized.Length <= maximumLength
+                ? normalized
+                : normalized.Substring(0, maximumLength).TrimEnd() + "...";
+        }
+
+        private async Task<bool> RunOperationAsync(
+            Func<Task> operation,
+            bool preserveChat = false)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+            if (activeOperationCancellation != null)
+            {
+                var activeView = await ShowToolWindowAsync();
+                activeView.AppendActivity(
+                    "CppPilot is already running another operation.");
+                return false;
+            }
+
+            var operationName = operation.Method.Name;
+            var operationTimer = Stopwatch.StartNew();
+            var operationOutcome = "completed";
+            CppPilotLog.Info("Operation started: " + operationName);
+            using (var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                package.DisposalToken))
+            {
+                activeOperationCancellation = cancellation;
+                toolWindowControl?.SetOperationActive(true);
+                try
+                {
+                    await operation();
+                    return true;
+                }
+                catch (OperationCanceledException)
+                {
+                    operationOutcome = "cancelled";
+                    return false;
+                }
+                catch (Exception exception)
+                {
+                    operationOutcome = "failed";
+                    CppPilotLog.Error("An unhandled CppPilot operation failed.", exception);
+                    try
+                    {
+                        await ShowExceptionAsync(exception);
+                    }
+                    catch (Exception displayException)
+                    {
+                        CppPilotLog.Error(
+                            "CppPilot could not display an operation error.",
+                            displayException);
+                    }
+
+                    return false;
+                }
+                finally
+                {
+                    if (cancellation.IsCancellationRequested)
+                    {
+                        operationOutcome = "cancelled";
+                    }
+
+                    operationTimer.Stop();
+                    CppPilotLog.Info(
+                        "Operation "
+                            + operationOutcome
+                            + ": "
+                            + operationName
+                            + " ("
+                            + operationTimer.Elapsed
+                            + ").");
+                    var wasCancelled = cancellation.IsCancellationRequested
+                        && !package.DisposalToken.IsCancellationRequested;
+                    activeOperationCancellation = null;
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                    toolWindowControl?.SetOperationActive(false);
+                    if (wasCancelled && !preserveChat)
+                    {
+                        toolWindowControl?.ShowCancelled();
+                    }
+                }
+            }
+        }
+
+        private async Task<string> RunChatOperationAsync(
+            string prompt,
+            IReadOnlyList<string> imagePaths)
+        {
+            var result = "CppPilot is already running another operation.";
+            await RunOperationAsync(
+                async () =>
+                {
+                    result = await SendCodexChatPromptAsync(prompt, imagePaths);
+                },
+                preserveChat: true);
+            return result;
+        }
+
+        private async Task CancelCurrentOperationAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var cancellation = activeOperationCancellation;
+            if (cancellation == null || cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            toolWindowControl?.AppendActivity("Cancellation requested...");
+            cancellation.Cancel();
+
+            var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+            if (dte != null
+                && dte.Solution.SolutionBuild.BuildState
+                    == vsBuildState.vsBuildStateInProgress)
+            {
+                try
+                {
+                    dte.ExecuteCommand("Build.Cancel");
+                }
+                catch (COMException)
+                {
+                    // The build may have completed between the state check and the command.
+                }
+            }
+        }
+
+        private async Task<string?> EnsureCodexCliAsync(
+            bool requiresSandboxHelper,
+            string missingReason,
+            CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                var setupDialog = new CodexSetupDialog(missingReason);
+                if (setupDialog.ShowDialog() != true)
+                {
+                    activeOperationCancellation?.Cancel();
+                    return null;
+                }
+
+                string? executable;
+                if (setupDialog.Choice == CodexSetupChoice.Install)
+                {
+                    toolWindowControl?.AppendActivity(
+                        "Opening the official Codex CLI installation guide...");
+                    try
+                    {
+                        OpenCodexInstallationGuide();
+                    }
+                    catch (Exception exception)
+                    {
+                        ShowSetupMessage(
+                            "CppPilot could not open the installation guide.\n\n"
+                                + exception.Message,
+                            OLEMSGICON.OLEMSGICON_CRITICAL);
+                    }
+
+                    continue;
+                }
+
+                executable = SelectCodexExecutable();
+
+                if (executable == null)
+                {
+                    continue;
+                }
+
+                var validationError = CodexCli.GetExecutableValidationError(
+                    executable,
+                    requiresSandboxHelper);
+                if (validationError != null)
+                {
+                    ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
+                    continue;
+                }
+
+                try
+                {
+                    var version = await ReadCodexVersionAsync(executable, cancellationToken);
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.Process);
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.User);
+
+                    toolWindowControl?.AppendActivity(
+                        "Codex CLI verified" + (version.Length > 0 ? ": " + version : "."));
+                    return executable;
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    ShowSetupMessage(
+                        "CppPilot could not run the selected Codex CLI.\n\n" + exception.Message,
+                        OLEMSGICON.OLEMSGICON_WARNING);
+                }
+            }
+        }
+
+        private async Task<bool> AuthenticateCodexCliAsync(
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var confirmation = VsShellUtilities.ShowMessageBox(
+                package,
+                "Codex CLI is installed but is not authenticated.\n\n"
+                    + "Sign in now? Codex will open the ChatGPT authentication flow "
+                    + "in your browser.",
+                "CppPilot: Codex Sign In",
+                OLEMSGICON.OLEMSGICON_INFO,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            if (confirmation != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                activeOperationCancellation?.Cancel();
+                return false;
+            }
+
+            toolWindowControl?.AppendActivity(
+                "Opening the Codex sign-in flow in your browser...");
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                Arguments = "login",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            var executableDirectory = Path.GetDirectoryName(executable);
+            if (!string.IsNullOrWhiteSpace(executableDirectory))
+            {
+                startInfo.EnvironmentVariables["PATH"] = executableDirectory
+                    + Path.PathSeparator
+                    + (startInfo.EnvironmentVariables["PATH"] ?? string.Empty);
+            }
+
+            using (var process = DiagnosticsProcess.Start(startInfo)
+                ?? throw new InvalidOperationException("codex login could not be started."))
+            using (cancellationToken.Register(() =>
+            {
+                try
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill();
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }))
+            {
+                await Task.Run(() => process.WaitForExit(), cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        "Codex sign-in exited with code " + process.ExitCode + ".");
+                }
+            }
+
+            toolWindowControl?.AppendActivity("Codex sign-in completed.");
+            return true;
+        }
+
+        private static void OpenCodexInstallationGuide()
+        {
+            _ = DiagnosticsProcess.Start(new ProcessStartInfo
+            {
+                FileName = "https://developers.openai.com/codex/cli/#getting-started",
+                UseShellExecute = true
+            }) ?? throw new InvalidOperationException(
+                "The Codex CLI installation guide could not be opened.");
+        }
+
+        private static async Task<string> ReadCodexVersionAsync(
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                Arguments = "--version",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var process = DiagnosticsProcess.Start(startInfo)
+                ?? throw new InvalidOperationException("codex.exe could not be started."))
+            {
+                var outputTask = process.StandardOutput.ReadToEndAsync();
+                var errorTask = process.StandardError.ReadToEndAsync();
+                using (cancellationToken.Register(() =>
+                {
+                    try
+                    {
+                        if (!process.HasExited)
+                        {
+                            process.Kill();
+                        }
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                }))
+                {
+                    await Task.Run(() => process.WaitForExit(), cancellationToken);
+                    await Task.WhenAll(outputTask, errorTask);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                var output = await outputTask;
+                var error = await errorTask;
+                if (process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        string.IsNullOrWhiteSpace(error)
+                            ? "codex --version failed with exit code " + process.ExitCode + "."
+                            : error.Trim());
+                }
+
+                return output.Trim();
+            }
+        }
+
+        private static string? SelectCodexExecutable()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Select Codex CLI",
+                Filter = "Codex CLI|codex.exe|Executable files|*.exe",
+                FileName = "codex.exe",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
+        }
+
+        private void ShowSetupMessage(string message, OLEMSGICON icon)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            VsShellUtilities.ShowMessageBox(
+                package,
+                message,
+                "CppPilot Setup",
+                icon,
+                OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+        }
+
+        public static async Task InitializeAsync(AsyncPackage package)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+            var commandService = await package.GetServiceAsync(typeof(IMenuCommandService))
+                as OleMenuCommandService;
+            var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+
+            if (commandService != null && dte != null)
+            {
+                _ = new ExplainBuildErrorsCommand(package, commandService, dte);
+            }
+        }
+
+        private async Task CheckBuildAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                ClearFixState();
+                view.ShowBuilding();
+
+                await BuildSolutionAsync(dte, CurrentOperationToken);
+
+                await AnalyzeBuildOutputAsync(dte, view, BuildSolutionAsync);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task CheckLastBuildAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                ClearFixState();
+                view.ShowReadingLastBuild();
+                await AnalyzeBuildOutputAsync(dte, view, rebuildAction: null);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task CheckSelectedProjectAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var project = GetSelectedProject(dte);
+                var projectUniqueName = project.UniqueName;
+                var projectName = project.Name;
+                var configurationName = dte.Solution.SolutionBuild.ActiveConfiguration.Name;
+                if (string.IsNullOrWhiteSpace(projectUniqueName)
+                    || string.IsNullOrWhiteSpace(configurationName))
+                {
+                    throw new InvalidOperationException(
+                        "CppPilot could not determine the selected project build configuration.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                ClearFixState();
+                view.ShowBuildingProject(projectName);
+
+                await BuildProjectAsync(
+                    dte,
+                    configurationName,
+                    projectUniqueName,
+                    CurrentOperationToken);
+
+                await AnalyzeBuildOutputAsync(
+                    dte,
+                    view,
+                    (currentDte, cancellationToken) => BuildProjectAsync(
+                        currentDte,
+                        configurationName,
+                        projectUniqueName,
+                        cancellationToken));
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task CheckLastBuildWarningsAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                ClearFixState();
+                view.ShowReadingLastBuild();
+
+                var buildOutput = ReadBuildOutput(dte);
+                await AnalyzeWarningsAsync(dte, view, buildOutput, showNoWarnings: true);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task AnalyzeBuildOutputAsync(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            Func<DTE2, CancellationToken, Task>? rebuildAction)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var buildOutput = ReadBuildOutput(dte);
+            var diagnostics = BuildDiagnostics.Extract(buildOutput);
+            if (diagnostics.Length == 0)
+            {
+                var analyzedWarnings = await AnalyzeWarningsAsync(
+                    dte,
+                    view,
+                    buildOutput,
+                    showNoWarnings: false);
+                if (!analyzedWarnings)
+                {
+                    view.ShowNoErrors();
+                }
+
+                return;
+            }
+
+            latestDiagnostics = diagnostics;
+            latestWorkingDirectory = GetWorkingDirectory(dte);
+            rebuildAfterFix = rebuildAction;
+            view.ShowDiagnostics(BuildDiagnostics.ParseNavigable(buildOutput));
+            view.ShowAnalyzing();
+            var progress = new Progress<string>(view.AppendActivity);
+
+            var explanation = await codexCli.ExplainAsync(
+                diagnostics,
+                latestWorkingDirectory,
+                progress,
+                CurrentOperationToken);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            view.ShowExplanation(explanation);
+        }
+
+        private async Task ReviewCurrentChangesAsync()
+        {
+            await ReviewChangesAsync(uncommitted: true, baseBranch: null);
+        }
+
+        private async Task ReviewBranchChangesAsync()
+        {
+            await ReviewChangesAsync(uncommitted: false, baseBranch: null);
+        }
+
+        private async Task ReviewEntireCurrentFileAsync()
+        {
+            await ReviewCurrentFileAsync(changesOnly: false);
+        }
+
+        private async Task ReviewCurrentFileChangesAsync()
+        {
+            await ReviewCurrentFileAsync(changesOnly: true);
+        }
+
+        private async Task OpenCodexChatAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var repositoryRoot = await gitCli.GetRepositoryRootAsync(
+                    GetWorkingDirectory(dte),
+                    CurrentOperationToken);
+                var resumesExistingSession = activeChatConversation != null
+                    && string.Equals(
+                        codexChatWorkingDirectory,
+                        repositoryRoot,
+                        StringComparison.OrdinalIgnoreCase);
+                if (!resumesExistingSession)
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                        CurrentOperationToken);
+                    activeChatConversation = chatHistory
+                        .Where(conversation => string.Equals(
+                            conversation.WorkingDirectory,
+                            repositoryRoot,
+                            StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(conversation => conversation.UpdatedUtc)
+                        .FirstOrDefault()
+                        ?? CreateChatConversation(repositoryRoot);
+                    codexChatSessionId = activeChatConversation.SessionId;
+                    codexChatWorkingDirectory = activeChatConversation.WorkingDirectory;
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Chat");
+                ClearFixState();
+                latestWorkingDirectory = repositoryRoot;
+                view.ShowChat(activeChatConversation!, GetCurrentChatHistory());
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task<string> SendCodexChatPromptAsync(
+            string prompt,
+            IReadOnlyList<string> imagePaths)
+        {
+            try
+            {
+                var workingDirectory = codexChatWorkingDirectory;
+                if (workingDirectory == null || workingDirectory.Length == 0)
+                {
+                    return "CppPilot has no active Codex Chat workspace. Reopen Codex Chat.";
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Chat");
+                var progress = new Progress<string>(view.AppendActivity);
+                var turn = await codexCli.ChatAsync(
+                    prompt,
+                    codexChatSessionId,
+                    imagePaths,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+                codexChatSessionId = turn.SessionId;
+                if (activeChatConversation != null)
+                {
+                    activeChatConversation.SessionId = turn.SessionId;
+                }
+
+                return turn.Response;
+            }
+            catch (OperationCanceledException)
+            {
+                return "The Codex turn was cancelled.";
+            }
+            catch (Exception exception)
+            {
+                return "CppPilot could not complete the Codex turn: " + exception.Message;
+            }
+        }
+
+        private async Task StartNewCodexChatAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var workingDirectory = codexChatWorkingDirectory;
+            if (string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                return;
+            }
+
+            activeChatConversation = CreateChatConversation(workingDirectory!);
+            codexChatSessionId = null;
+            SaveChatHistory();
+            toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
+        }
+
+        private async Task UpdateChatTranscriptAsync(
+            IReadOnlyList<ChatHistoryMessage> messages)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                CurrentOperationToken);
+            var conversation = activeChatConversation;
+            if (conversation == null)
+            {
+                return;
+            }
+
+            conversation.Messages = messages.Select(CloneChatMessage).ToList();
+            conversation.SessionId = codexChatSessionId;
+            conversation.UpdatedUtc = DateTime.UtcNow;
+            var firstPrompt = conversation.Messages.FirstOrDefault(
+                message => string.Equals(
+                    message.Author,
+                    "You",
+                    StringComparison.OrdinalIgnoreCase));
+            if (firstPrompt != null)
+            {
+                conversation.Title = CreateChatTitle(firstPrompt.Text);
+            }
+
+            SaveChatHistory();
+            RefreshChatHistorySelector();
+        }
+
+        private async Task SelectChatConversationAsync(string conversationId)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                CurrentOperationToken);
+            var conversation = chatHistory.FirstOrDefault(
+                candidate => candidate.Id == conversationId);
+            if (conversation == null
+                || !string.Equals(
+                    conversation.WorkingDirectory,
+                    codexChatWorkingDirectory,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            activeChatConversation = conversation;
+            codexChatSessionId = conversation.SessionId;
+            codexChatWorkingDirectory = conversation.WorkingDirectory;
+            latestWorkingDirectory = conversation.WorkingDirectory;
+            toolWindowControl?.ShowChat(conversation, GetCurrentChatHistory());
+        }
+
+        private async Task DeleteChatConversationAsync(string conversationId)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var conversation = chatHistory.FirstOrDefault(
+                candidate => candidate.Id == conversationId);
+            if (conversation == null)
+            {
+                return;
+            }
+
+            var confirmation = VsShellUtilities.ShowMessageBox(
+                package,
+                "Delete this conversation from CppPilot history?\n\n"
+                    + conversation.Title,
+                "CppPilot: Delete Conversation",
+                OLEMSGICON.OLEMSGICON_WARNING,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);
+            if (confirmation != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return;
+            }
+
+            chatHistory.Remove(conversation);
+            var replacement = GetCurrentChatHistory().FirstOrDefault();
+            if (replacement == null)
+            {
+                replacement = CreateChatConversation(
+                    codexChatWorkingDirectory ?? conversation.WorkingDirectory);
+            }
+
+            activeChatConversation = replacement;
+            codexChatSessionId = replacement.SessionId;
+            codexChatWorkingDirectory = replacement.WorkingDirectory;
+            SaveChatHistory();
+            toolWindowControl?.ShowChat(replacement, GetCurrentChatHistory());
+        }
+
+        private async Task ClearLocalDataAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var confirmation = VsShellUtilities.ShowMessageBox(
+                package,
+                "Delete all CppPilot conversations, pasted images, and diagnostic logs from this computer?",
+                "CppPilot: Clear Local Data",
+                OLEMSGICON.OLEMSGICON_WARNING,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);
+            if (confirmation != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return;
+            }
+
+            chatHistoryStore.Clear();
+            CppPilotLog.Clear();
+            chatHistory.Clear();
+            var workingDirectory = codexChatWorkingDirectory
+                ?? activeChatConversation?.WorkingDirectory
+                ?? Environment.CurrentDirectory;
+            activeChatConversation = CreateChatConversation(workingDirectory);
+            codexChatSessionId = null;
+            codexChatWorkingDirectory = workingDirectory;
+            toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
+            toolWindowControl?.AppendActivity("Local CppPilot data was cleared.");
+        }
+
+        private ChatConversation CreateChatConversation(string workingDirectory)
+        {
+            var conversation = new ChatConversation
+            {
+                WorkingDirectory = workingDirectory
+            };
+            chatHistory.Add(conversation);
+            return conversation;
+        }
+
+        private IReadOnlyList<ChatConversation> GetCurrentChatHistory()
+        {
+            var workingDirectory = codexChatWorkingDirectory
+                ?? activeChatConversation?.WorkingDirectory;
+            return chatHistory
+                .Where(conversation => string.Equals(
+                    conversation.WorkingDirectory,
+                    workingDirectory,
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(conversation => conversation.UpdatedUtc)
+                .ToArray();
+        }
+
+        private void SaveChatHistory()
+        {
+            try
+            {
+                chatHistoryStore.Save(chatHistory);
+            }
+            catch (Exception exception) when (
+                exception is IOException
+                || exception is UnauthorizedAccessException)
+            {
+                toolWindowControl?.AppendActivity(
+                    "CppPilot could not save chat history: " + exception.Message);
+            }
+        }
+
+        private void RefreshChatHistorySelector()
+        {
+            var conversation = activeChatConversation;
+            if (conversation != null)
+            {
+                toolWindowControl?.UpdateChatHistoryList(
+                    conversation.Id,
+                    GetCurrentChatHistory());
+            }
+        }
+
+        private static ChatHistoryMessage CloneChatMessage(ChatHistoryMessage message)
+        {
+            return new ChatHistoryMessage
+            {
+                Author = message.Author,
+                Text = message.Text,
+                ImagePaths = message.ImagePaths.ToList()
+            };
+        }
+
+        private static string CreateChatTitle(string prompt)
+        {
+            var title = string.Join(
+                " ",
+                (prompt ?? string.Empty)
+                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            const int maximumLength = 60;
+            return title.Length <= maximumLength
+                ? (title.Length == 0 ? "New conversation" : title)
+                : title.Substring(0, maximumLength).TrimEnd() + "...";
+        }
+
+        private async Task ReviewCurrentFileAsync(bool changesOnly)
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Review");
+                ClearFixState();
+                var activeFile = GetActiveFilePath(dte);
+                var context = await gitCli.GetFileReviewContextAsync(
+                    activeFile,
+                    GetWorkingDirectory(dte),
+                    changesOnly,
+                    CurrentOperationToken);
+                latestWorkingDirectory = context.RepositoryRoot;
+
+                var scopeLabel = changesOnly ? "Changes in current file" : "Entire file";
+                view.ShowReviewing(
+                    "Reviewing | Scope: "
+                        + scopeLabel
+                        + " | File: "
+                        + context.RelativePath
+                        + "...");
+                if (changesOnly && string.IsNullOrWhiteSpace(context.Patch))
+                {
+                    view.ShowReviewResult(
+                        "Review | Scope: Changes in current file | File: "
+                            + context.RelativePath,
+                        "No Git changes were found in the current file.",
+                        canFix: false);
+                    return;
+                }
+
+                var progress = new Progress<string>(view.AppendActivity);
+                var review = changesOnly
+                    ? await codexCli.ReviewFileChangesAsync(
+                        context.RelativePath,
+                        context.Patch,
+                        context.RepositoryRoot,
+                        progress,
+                        CurrentOperationToken)
+                    : await codexCli.ReviewEntireFileAsync(
+                        context.RelativePath,
+                        context.RepositoryRoot,
+                        progress,
+                        CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var hasFindings = ReviewFindings.HasFindings(review);
+                latestReviewFindings = hasFindings ? review : null;
+                latestReviewedPatch = hasFindings && changesOnly ? context.Patch : null;
+                latestReviewScope = hasFindings
+                    ? scopeLabel + ": " + context.RelativePath
+                    : null;
+                view.ShowReviewResult(
+                    "Review | Scope: "
+                        + scopeLabel
+                        + " | File: "
+                        + context.RelativePath,
+                    review,
+                    canFix: hasFindings);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task ReviewChangesAsync(bool uncommitted, string? baseBranch)
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Review");
+                ClearFixState();
+                var workingDirectory = GetWorkingDirectory(dte);
+                latestWorkingDirectory = workingDirectory;
+                string? currentBranch = null;
+
+                if (!uncommitted)
+                {
+                    view.ShowReviewing("Detecting the closest parent branch...");
+                    var branchContext = await gitCli.DetectBranchContextAsync(
+                        workingDirectory,
+                        CurrentOperationToken);
+                    currentBranch = branchContext.CurrentBranch;
+                    baseBranch = branchContext.BaseBranch;
+                }
+
+                var reviewTitle = uncommitted
+                    ? "Reviewing current Git changes..."
+                    : "Reviewing | Current: "
+                        + currentBranch
+                        + " | Parent: "
+                        + baseBranch
+                        + "...";
+                view.ShowReviewing(reviewTitle);
+                string? branchDiff = null;
+                if (!uncommitted)
+                {
+                    branchDiff = await gitCli.GetBranchDiffAsync(
+                        baseBranch!,
+                        workingDirectory,
+                        CurrentOperationToken);
+                    if (string.IsNullOrWhiteSpace(branchDiff))
+                    {
+                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                            CurrentOperationToken);
+                        view.ShowReviewResult(
+                            "Branch review | Current: "
+                                + currentBranch
+                                + " | Parent: "
+                                + baseBranch,
+                            "No committed branch changes were found.",
+                            canFix: false);
+                        return;
+                    }
+                }
+
+                var progress = new Progress<string>(view.AppendActivity);
+                var review = await codexCli.ReviewAsync(
+                    uncommitted,
+                    baseBranch,
+                    branchDiff,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var hasFindings = ReviewFindings.HasFindings(review);
+                latestReviewFindings = hasFindings ? review : null;
+                latestReviewedPatch = hasFindings ? branchDiff : null;
+                latestReviewScope = hasFindings
+                    ? (uncommitted
+                        ? "current staged, unstaged, and untracked changes"
+                        : "branch diff " + baseBranch + "...HEAD")
+                    : null;
+                view.ShowReviewResult(
+                    uncommitted
+                        ? "Current changes review"
+                        : "Branch review | Current: "
+                            + currentBranch
+                            + " | Parent: "
+                            + baseBranch,
+                    review,
+                    canFix: hasFindings);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task<bool> AnalyzeWarningsAsync(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            string buildOutput,
+            bool showNoWarnings)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var warnings = BuildDiagnostics.ExtractWarnings(buildOutput);
+            if (warnings.Length == 0)
+            {
+                if (showNoWarnings)
+                {
+                    view.ShowNoWarnings();
+                }
+
+                return false;
+            }
+
+            latestWarningWorkingDirectory = GetWorkingDirectory(dte);
+            view.ShowDiagnostics(BuildDiagnostics.ParseNavigableWarnings(buildOutput));
+            view.ShowAnalyzingWarnings();
+            var progress = new Progress<string>(view.AppendActivity);
+            var explanation = await codexCli.ExplainWarningsAsync(
+                warnings,
+                latestWarningWorkingDirectory,
+                progress,
+                CurrentOperationToken);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            view.ShowWarningExplanation(explanation);
+            return true;
+        }
+
+        private async Task FixBuildAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var diagnosticsToFix = latestDiagnostics;
+                var workingDirectory = latestWorkingDirectory;
+                var rebuildAction = rebuildAfterFix;
+                if (diagnosticsToFix == null
+                    || diagnosticsToFix.Length == 0
+                    || workingDirectory == null
+                    || workingDirectory.Length == 0)
+                {
+                    ClearFixState();
+                    return;
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                view.ShowFixing();
+                var progress = new Progress<string>(view.AppendActivity);
+
+                var fixSummary = await codexCli.FixAsync(
+                    diagnosticsToFix,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                if (rebuildAction == null)
+                {
+                    ClearFixState();
+                    view.ShowFixApplied(fixSummary);
+                    return;
+                }
+
+                view.ShowRebuilding(fixSummary);
+
+                await rebuildAction(dte, CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var rebuiltOutput = ReadBuildOutput(dte);
+                var remainingDiagnostics = BuildDiagnostics.Extract(rebuiltOutput);
+                if (remainingDiagnostics.Length == 0)
+                {
+                    ClearFixState();
+                    var analyzedWarnings = await AnalyzeWarningsAsync(
+                        dte,
+                        view,
+                        rebuiltOutput,
+                        showNoWarnings: false);
+                    if (!analyzedWarnings)
+                    {
+                        view.ShowSuccess(fixSummary);
+                    }
+                }
+                else
+                {
+                    latestDiagnostics = remainingDiagnostics;
+                    latestWorkingDirectory = GetWorkingDirectory(dte);
+                    view.ShowRemainingErrors(
+                        fixSummary,
+                        BuildDiagnostics.ParseNavigable(rebuiltOutput));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task FixSelectedWarningAsync(BuildDiagnostic warning)
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var workingDirectory = latestWarningWorkingDirectory;
+                if (workingDirectory == null || workingDirectory.Length == 0)
+                {
+                    return;
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                view.ShowFixingWarning(warning);
+                var progress = new Progress<string>(view.AppendActivity);
+                var fixSummary = await codexCli.FixWarningAsync(
+                    warning,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                latestWarningWorkingDirectory = null;
+                view.ShowWarningFixApplied(fixSummary);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task FixReviewFindingsAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var findings = latestReviewFindings;
+                var workingDirectory = latestWorkingDirectory;
+                var reviewScope = latestReviewScope;
+                if (findings == null
+                    || findings.Length == 0
+                    || workingDirectory == null
+                    || workingDirectory.Length == 0
+                    || reviewScope == null
+                    || reviewScope.Length == 0)
+                {
+                    return;
+                }
+
+                var view = await ShowToolWindowAsync("CppPilot Review");
+                view.ShowFixingReview();
+                var progress = new Progress<string>(view.AppendActivity);
+                var fixSummary = await codexCli.FixReviewAsync(
+                    findings,
+                    latestReviewedPatch,
+                    reviewScope,
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                ClearFixState();
+                view.ShowReviewFixApplied(fixSummary);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private void ClearFixState()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            latestDiagnostics = null;
+            latestWorkingDirectory = null;
+            latestWarningWorkingDirectory = null;
+            latestReviewFindings = null;
+            latestReviewedPatch = null;
+            latestReviewScope = null;
+            latestCrashContext = null;
+            latestCrashAnalysis = null;
+            latestCrashWorkingDirectory = null;
+            rebuildAfterFix = null;
+        }
+
+        private async Task<CppPilotToolWindowControl> ShowToolWindowAsync(
+            string? caption = null)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+            if (!string.IsNullOrWhiteSpace(caption))
+            {
+                currentToolWindowCaption = caption!;
+            }
+
+            var window = await package.ShowToolWindowAsync(
+                    typeof(CppPilotToolWindow),
+                    0,
+                    create: true,
+                    package.DisposalToken)
+                as CppPilotToolWindow;
+            if (window == null)
+            {
+                throw new InvalidOperationException("CppPilot could not create its result window.");
+            }
+
+            window.Caption = currentToolWindowCaption;
+            window.Control.FixRequested = () => RunOperationAsync(FixBuildAsync);
+            window.Control.FixReviewRequested = () => RunOperationAsync(FixReviewFindingsAsync);
+            window.Control.FixCrashRequested = () => RunOperationAsync(FixCrashAsync);
+            window.Control.ChatPromptRequested = RunChatOperationAsync;
+            window.Control.NewChatRequested = StartNewCodexChatAsync;
+            window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;
+            window.Control.ChatHistorySelectionRequested = SelectChatConversationAsync;
+            window.Control.DeleteChatHistoryRequested = DeleteChatConversationAsync;
+            window.Control.FixWarningRequested =
+                warning => RunOperationAsync(() => FixSelectedWarningAsync(warning));
+            window.Control.OpenDiagnosticRequested = OpenDiagnosticAsync;
+            window.Control.CancelRequested = CancelCurrentOperationAsync;
+            window.Control.ClearLocalDataRequested = ClearLocalDataAsync;
+            window.Control.UiExceptionRaised = ShowExceptionAsync;
+            toolWindowControl = window.Control;
+            window.Control.SetOperationActive(activeOperationCancellation != null);
+            return window.Control;
+        }
+
+        private async Task ShowExceptionAsync(Exception exception)
+        {
+            CppPilotLog.Error("A CppPilot operation failed.", exception);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (toolWindowControl != null)
+            {
+                toolWindowControl.ShowError(exception.Message, latestDiagnostics != null);
+                return;
+            }
+
+            VsShellUtilities.ShowMessageBox(
+                package,
+                exception.Message,
+                "CppPilot",
+                OLEMSGICON.OLEMSGICON_CRITICAL,
+                OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+        }
+
+        private async Task OpenDiagnosticAsync(BuildDiagnostic diagnostic)
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (dte == null)
+                {
+                    throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
+                }
+
+                var filePath = diagnostic.FilePath.Trim().Trim('"');
+                var workingDirectory = latestWorkingDirectory ?? latestWarningWorkingDirectory;
+                if (!Path.IsPathRooted(filePath) && workingDirectory != null)
+                {
+                    filePath = Path.GetFullPath(Path.Combine(workingDirectory, filePath));
+                }
+
+                if (!File.Exists(filePath))
+                {
+                    throw new FileNotFoundException(
+                        "CppPilot could not find the diagnostic source file.",
+                        filePath);
+                }
+
+                var window = dte.ItemOperations.OpenFile(filePath, EnvDTE.Constants.vsViewKindTextView);
+                window.Activate();
+                var selection = dte.ActiveDocument?.Selection as TextSelection;
+                if (selection != null)
+                {
+                    selection.MoveToLineAndOffset(
+                        Math.Max(1, diagnostic.Line),
+                        Math.Max(1, diagnostic.Column),
+                        Extend: false);
+                }
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private static async Task BuildSolutionAsync(DTE2 dte, CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+
+            var completion = new TaskCompletionSource<bool>();
+            var buildEvents = dte.Events.BuildEvents;
+            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
+            onBuildDone = (_, __) => completion.TrySetResult(true);
+            buildEvents.OnBuildDone += onBuildDone;
+
+            try
+            {
+                if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
+                {
+                    dte.ExecuteCommand("Build.BuildSolution");
+                }
+
+                using (cancellationToken.Register(() => completion.TrySetCanceled()))
+                {
+                    await completion.Task;
+                }
+            }
+            finally
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                buildEvents.OnBuildDone -= onBuildDone;
+            }
+        }
+
+        private static async Task BuildProjectAsync(
+            DTE2 dte,
+            string configurationName,
+            string projectUniqueName,
+            CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (dte.Solution.SolutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
+            {
+                throw new InvalidOperationException(
+                    "A build is already running. Wait for it to finish before building the selected project.");
+            }
+
+            var completion = new TaskCompletionSource<bool>();
+            var buildEvents = dte.Events.BuildEvents;
+            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
+            onBuildDone = (_, __) => completion.TrySetResult(true);
+            buildEvents.OnBuildDone += onBuildDone;
+
+            try
+            {
+                dte.Solution.SolutionBuild.BuildProject(
+                    configurationName,
+                    projectUniqueName,
+                    WaitForBuildToFinish: false);
+
+                using (cancellationToken.Register(() => completion.TrySetCanceled()))
+                {
+                    await completion.Task;
+                }
+            }
+            finally
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                buildEvents.OnBuildDone -= onBuildDone;
+            }
+        }
+
+        private static Project GetSelectedProject(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (TryGetSelectedProject(dte, out var project))
+            {
+                return project!;
+            }
+
+            throw new InvalidOperationException(
+                "Select a project in Solution Explorer, then run "
+                + "CppPilot: Build Selected Project and Check Errors.");
+        }
+
+        private static bool TryGetSelectedProject(DTE2 dte, out Project? project)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            project = null;
+            var selectedItems = dte.SelectedItems;
+            if (selectedItems != null)
+            {
+                for (var index = 1; index <= selectedItems.Count; index++)
+                {
+                    var selectedItem = selectedItems.Item(index);
+                    var candidate = selectedItem.Project
+                        ?? selectedItem.ProjectItem?.ContainingProject;
+                    if (candidate != null && !string.IsNullOrWhiteSpace(candidate.UniqueName))
+                    {
+                        project = candidate;
+                        return true;
+                    }
+                }
+            }
+
+            var activeProjects = dte.ActiveSolutionProjects as Array;
+            if (activeProjects != null)
+            {
+                foreach (var item in activeProjects)
+                {
+                    if (item is Project candidate
+                        && !string.IsNullOrWhiteSpace(candidate.UniqueName))
+                    {
+                        project = candidate;
+                        return true;
+                    }
+                }
+            }
+
+            project = null;
+            return false;
+        }
+
+        private static void SetCommandAvailability(OleMenuCommand command, bool available)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            command.Visible = available;
+            command.Enabled = available;
+        }
+
+        private static bool IsCppDocument(Document? document)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                return document != null && CppSourceFiles.IsSourcePath(document.FullName);
+            }
+            catch (COMException)
+            {
+                return false;
+            }
+        }
+
+        private static bool HasActiveCppDocument(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return IsCppDocument(dte.ActiveDocument);
+        }
+
+        private static bool IsCppProject(Project? project)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                return project != null
+                    && string.Equals(
+                        project.Kind,
+                        VisualCppProjectKind,
+                        StringComparison.OrdinalIgnoreCase);
+            }
+            catch (COMException)
+            {
+                return false;
+            }
+        }
+
+        private static bool HasCppSolution(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                if (dte.Solution == null || !dte.Solution.IsOpen)
+                {
+                    return false;
+                }
+
+                if (IsCppDocument(dte.ActiveDocument))
+                {
+                    return true;
+                }
+
+                foreach (Project project in dte.Solution.Projects)
+                {
+                    if (ContainsCppProject(project, 0))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch (COMException)
+            {
+            }
+
+            return false;
+        }
+
+        private static bool ContainsCppProject(Project? project, int depth)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (project == null || depth > 8)
+            {
+                return false;
+            }
+
+            if (IsCppProject(project))
+            {
+                return true;
+            }
+
+            try
+            {
+                var items = project.ProjectItems;
+                if (items == null)
+                {
+                    return false;
+                }
+
+                for (var index = 1; index <= items.Count; index++)
+                {
+                    if (ContainsCppProject(items.Item(index).SubProject, depth + 1))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch (COMException)
+            {
+            }
+
+            return false;
+        }
+
+        private static bool HasGitWorkspace(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                var directory = GetWorkingDirectory(dte);
+                var current = new DirectoryInfo(directory);
+                while (current != null)
+                {
+                    var marker = Path.Combine(current.FullName, ".git");
+                    if (Directory.Exists(marker) || File.Exists(marker))
+                    {
+                        return true;
+                    }
+
+                    current = current.Parent;
+                }
+
+                return false;
+            }
+            catch (Exception exception) when (
+                exception is COMException
+                || exception is ArgumentException
+                || exception is NotSupportedException
+                || exception is PathTooLongException)
+            {
+                return false;
+            }
+        }
+
+        private static string ReadBuildOutput(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var outputWindow = dte.ToolWindows.OutputWindow;
+            OutputWindowPane? pane = null;
+
+            try
+            {
+                pane = outputWindow.OutputWindowPanes.Item("Build");
+            }
+            catch (Exception exception)
+            {
+                throw new InvalidOperationException(
+                    "CppPilot could not find the Build output pane. "
+                    + "IntelliSense output is intentionally not analyzed.",
+                    exception);
+            }
+
+            if (pane == null)
+            {
+                return string.Empty;
+            }
+
+            var textDocument = pane.TextDocument;
+            var start = textDocument.StartPoint.CreateEditPoint();
+            return start.GetText(textDocument.EndPoint);
+        }
+
+        private static string GetWorkingDirectory(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var solutionPath = dte.Solution?.FullName;
+            if (!string.IsNullOrWhiteSpace(solutionPath))
+            {
+                var directory = Path.GetDirectoryName(solutionPath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    return directory;
+                }
+            }
+
+            return Environment.CurrentDirectory;
+        }
+
+        private static string GetActiveFilePath(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var activeDocument = dte.ActiveDocument;
+            var filePath = activeDocument?.FullName;
+            if (filePath == null || filePath.Trim().Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Open and save a source file before running a current-file review.");
+            }
+
+            if (activeDocument != null && !activeDocument.Saved)
+            {
+                throw new InvalidOperationException(
+                    "Save the active document before running a current-file review.");
+            }
+
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException(
+                    "The active document must be saved before CppPilot can review it.",
+                    filePath);
+            }
+
+            return filePath;
+        }
+    }
+}
