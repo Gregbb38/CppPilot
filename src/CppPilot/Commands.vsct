@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+
+  <Commands package="guidCppPilotPackage">
+    <Groups>
+      <Group guid="guidCppPilotCommandSet" id="CppPilotExtensionsGroup" priority="0x0700">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_EXTENSIONS" />
+      </Group>
+      <Group guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" priority="0x0100">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotMenu" />
+      </Group>
+      <Group guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" priority="0x0100">
+        <Parent guid="guidCppPilotCommandSet" id="BuildCheckMenu" />
+      </Group>
+      <Group guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" priority="0x0100">
+        <Parent guid="guidCppPilotCommandSet" id="ReviewMenu" />
+      </Group>
+    </Groups>
+
+    <Menus>
+      <Menu guid="guidCppPilotCommandSet"
+            id="CppPilotMenu"
+            priority="0x0100"
+            type="Menu">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotExtensionsGroup" />
+        <Strings>
+          <ButtonText>CppPilot</ButtonText>
+          <CommandName>CppPilot</CommandName>
+        </Strings>
+      </Menu>
+      <Menu guid="guidCppPilotCommandSet"
+            id="BuildCheckMenu"
+            priority="0x0100"
+            type="Menu">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <Strings>
+          <ButtonText>Build &amp; Check</ButtonText>
+          <CommandName>CppPilot.BuildCheck</CommandName>
+        </Strings>
+      </Menu>
+      <Menu guid="guidCppPilotCommandSet"
+            id="ReviewMenu"
+            priority="0x0200"
+            type="Menu">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <Strings>
+          <ButtonText>Review</ButtonText>
+          <CommandName>CppPilot.Review</CommandName>
+        </Strings>
+      </Menu>
+    </Menus>
+
+    <Buttons>
+      <Button guid="guidCppPilotCommandSet"
+              id="ReviewEntireCurrentFileCommand"
+              priority="0x0100"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <Strings>
+          <ButtonText>Review Entire Current File</ButtonText>
+          <ToolTipText>Audit the entire active file with Codex</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="ReviewCurrentFileChangesCommand"
+              priority="0x0110"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <Strings>
+          <ButtonText>Review Changes in Current File</ButtonText>
+          <ToolTipText>Review only Git changes in the active file with Codex</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="CodexChatCommand"
+              priority="0x0300"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <Strings>
+          <ButtonText>Codex Chat...</ButtonText>
+          <ToolTipText>Open a persistent Codex conversation for general development work</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="ExplainBuildErrorsCommand"
+              priority="0x0120"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <Strings>
+          <ButtonText>Build Solution and Check Errors</ButtonText>
+          <ToolTipText>Build the entire solution and explain its build errors with Codex</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="CheckLastBuildErrorsCommand"
+              priority="0x0100"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <Strings>
+          <ButtonText>Check Last Build Errors</ButtonText>
+          <ToolTipText>Explain errors from the last manual build without starting another build</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="CheckSelectedProjectErrorsCommand"
+              priority="0x0110"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <Strings>
+          <ButtonText>Build Selected Project and Check Errors</ButtonText>
+          <ToolTipText>Build only the selected project and explain its build errors with Codex</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="CheckLastBuildWarningsCommand"
+              priority="0x0130"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <Strings>
+          <ButtonText>Check Last Build Warnings</ButtonText>
+          <ToolTipText>Analyze warnings from the last build and safely fix a selected warning</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="ReviewCurrentChangesCommand"
+              priority="0x0200"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <Strings>
+          <ButtonText>Review Current Changes</ButtonText>
+          <ToolTipText>Review staged, unstaged, and untracked Git changes with Codex</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="ReviewBranchChangesCommand"
+              priority="0x0210"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <Strings>
+          <ButtonText>Review Branch Changes</ButtonText>
+          <ToolTipText>Review the current Git branch against its detected parent branch</ToolTipText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidCppPilotPackage" value="{C381F964-86DF-4634-8243-AD4AD9776F67}" />
+    <GuidSymbol name="guidCppPilotCommandSet" value="{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}">
+      <IDSymbol name="CppPilotExtensionsGroup" value="0x1020" />
+      <IDSymbol name="CppPilotMenu" value="0x1030" />
+      <IDSymbol name="CppPilotSubmenusGroup" value="0x1040" />
+      <IDSymbol name="BuildCheckMenu" value="0x1050" />
+      <IDSymbol name="BuildCheckCommandsGroup" value="0x1060" />
+      <IDSymbol name="ReviewMenu" value="0x1070" />
+      <IDSymbol name="ReviewCommandsGroup" value="0x1080" />
+      <IDSymbol name="ExplainBuildErrorsCommand" value="0x0100" />
+      <IDSymbol name="CheckLastBuildErrorsCommand" value="0x0101" />
+      <IDSymbol name="CheckSelectedProjectErrorsCommand" value="0x0102" />
+      <IDSymbol name="CheckLastBuildWarningsCommand" value="0x0103" />
+      <IDSymbol name="ReviewCurrentChangesCommand" value="0x0104" />
+      <IDSymbol name="ReviewBranchChangesCommand" value="0x0105" />
+      <IDSymbol name="ReviewEntireCurrentFileCommand" value="0x0106" />
+      <IDSymbol name="ReviewCurrentFileChangesCommand" value="0x0107" />
+      <IDSymbol name="CodexChatCommand" value="0x0108" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

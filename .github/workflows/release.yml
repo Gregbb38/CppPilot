@@ -1,0 +1,30 @@
+name: Build VSIX
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Restore locked dependencies
+        run: dotnet restore CppPilot.sln --locked-mode
+
+      - name: Build release VSIX
+        run: dotnet build src/CppPilot/CppPilot.csproj -c Release --no-restore
+
+      - name: Run regression tests
+        run: dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release --no-restore
+
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: CppPilot-vsix
+          path: src/CppPilot/bin/Release/net472/CppPilot.vsix
+          if-no-files-found: error

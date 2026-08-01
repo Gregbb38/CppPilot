@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+
+namespace CppPilot
+{
+    public sealed class ChatHistoryMessage
+    {
+        public string Author { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+        public List<string> ImagePaths { get; set; } = new List<string>();
+    }
+
+    public sealed class ChatConversation : INotifyPropertyChanged
+    {
+        private string title = "New conversation";
+        private DateTime updatedUtc = DateTime.UtcNow;
+
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Title
+        {
+            get => title;
+            set
+            {
+                if (title == value)
+                {
+                    return;
+                }
+
+                title = value;
+                PropertyChanged?.Invoke(
+                    this,
+                    new PropertyChangedEventArgs(nameof(Title)));
+                PropertyChanged?.Invoke(
+                    this,
+                    new PropertyChangedEventArgs(nameof(DisplayTitle)));
+            }
+        }
+
+        public string? SessionId { get; set; }
+        public string WorkingDirectory { get; set; } = string.Empty;
+        public DateTime UpdatedUtc
+        {
+            get => updatedUtc;
+            set
+            {
+                if (updatedUtc == value)
+                {
+                    return;
+                }
+
+                updatedUtc = value;
+                PropertyChanged?.Invoke(
+                    this,
+                    new PropertyChangedEventArgs(nameof(UpdatedUtc)));
+                PropertyChanged?.Invoke(
+                    this,
+                    new PropertyChangedEventArgs(nameof(DisplayTitle)));
+            }
+        }
+
+        public List<ChatHistoryMessage> Messages { get; set; } =
+            new List<ChatHistoryMessage>();
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        [JsonIgnore]
+        public string DisplayTitle =>
+            Title + "  ·  " + UpdatedUtc.ToLocalTime().ToString("g");
+    }
+
+    internal sealed class ChatHistoryStore
+    {
+        private const int MaximumConversations = 50;
+        private readonly string historyPath;
+        private readonly string imageDirectory;
+        private string BackupPath => historyPath + ".bak";
+
+        public ChatHistoryStore()
+        {
+            historyPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CppPilot",
+                "chat-history.json");
+            imageDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CppPilot",
+                "chat-images");
+        }
+
+        internal ChatHistoryStore(string historyPath)
+        {
+            this.historyPath = historyPath;
+            imageDirectory = Path.Combine(
+                Path.GetDirectoryName(historyPath) ?? string.Empty,
+                "chat-images");
+        }
+
+        public List<ChatConversation> Load()
+        {
+            if (TryLoad(historyPath, out var history))
+            {
+                return history;
+            }
+
+            if (TryLoad(BackupPath, out history))
+            {
+                CppPilotLog.Info("Chat history was recovered from its backup.");
+                return history;
+            }
+
+            return new List<ChatConversation>();
+        }
+
+        public void Save(IEnumerable<ChatConversation> conversations)
+        {
+            var history = conversations
+                .Where(IsValid)
+                .OrderByDescending(conversation => conversation.UpdatedUtc)
+                .Take(MaximumConversations)
+                .ToList();
+            string? temporaryPath = null;
+            try
+            {
+                var directory = Path.GetDirectoryName(historyPath)
+                    ?? throw new InvalidOperationException(
+                        "CppPilot could not determine its history directory.");
+                Directory.CreateDirectory(directory);
+                var json = JsonConvert.SerializeObject(history, Formatting.Indented);
+                temporaryPath = historyPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                File.WriteAllText(temporaryPath, json);
+                if (File.Exists(historyPath))
+                {
+                    File.Replace(temporaryPath, historyPath, BackupPath, true);
+                }
+                else
+                {
+                    File.Move(temporaryPath, historyPath);
+                    File.Copy(historyPath, BackupPath, true);
+                }
+
+                temporaryPath = null;
+                CleanUpOrphanedChatImages(history);
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not save chat history.", exception);
+            }
+            finally
+            {
+                if (temporaryPath != null)
+                {
+                    TryDelete(temporaryPath);
+                }
+            }
+        }
+
+        public void Clear()
+        {
+            TryDelete(historyPath);
+            TryDelete(BackupPath);
+            try
+            {
+                if (Directory.Exists(imageDirectory))
+                {
+                    Directory.Delete(imageDirectory, recursive: true);
+                }
+            }
+            catch (Exception exception) when (
+                exception is IOException
+                || exception is UnauthorizedAccessException)
+            {
+                CppPilotLog.Error("CppPilot could not clear chat images.", exception);
+            }
+        }
+
+        private static bool TryLoad(
+            string path,
+            out List<ChatConversation> conversations)
+        {
+            conversations = new List<ChatConversation>();
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                var history = JsonConvert.DeserializeObject<List<ChatConversation>>(
+                    File.ReadAllText(path));
+                conversations = (history ?? new List<ChatConversation>())
+                    .Where(IsValid)
+                    .Select(Normalize)
+                    .OrderByDescending(conversation => conversation.UpdatedUtc)
+                    .Take(MaximumConversations)
+                    .ToList();
+                return true;
+            }
+            catch (Exception exception) when (
+                exception is JsonException
+                || exception is IOException
+                || exception is UnauthorizedAccessException
+                || exception is NotSupportedException)
+            {
+                CppPilotLog.Error("CppPilot could not read chat history: " + path, exception);
+                return false;
+            }
+        }
+
+        private void CleanUpOrphanedChatImages(
+            IEnumerable<ChatConversation> conversations)
+        {
+            try
+            {
+                if (!Directory.Exists(imageDirectory))
+                {
+                    return;
+                }
+
+                var referencedImages = new HashSet<string>(
+                    conversations
+                        .SelectMany(conversation => conversation.Messages)
+                        .SelectMany(message => message.ImagePaths)
+                        .Where(path => !string.IsNullOrWhiteSpace(path))
+                        .Select(Path.GetFullPath),
+                    StringComparer.OrdinalIgnoreCase);
+                foreach (var imagePath in Directory.EnumerateFiles(imageDirectory))
+                {
+                    if (!referencedImages.Contains(Path.GetFullPath(imagePath))
+                        && File.GetLastWriteTimeUtc(imagePath) < DateTime.UtcNow.AddDays(-1))
+                    {
+                        TryDelete(imagePath);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not clean up chat images.", exception);
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not delete temporary data: " + path, exception);
+            }
+        }
+
+        private static bool IsValid(ChatConversation conversation)
+        {
+            return conversation != null
+                && !string.IsNullOrWhiteSpace(conversation.Id)
+                && !string.IsNullOrWhiteSpace(conversation.WorkingDirectory);
+        }
+
+        private static ChatConversation Normalize(ChatConversation conversation)
+        {
+            conversation.Title = string.IsNullOrWhiteSpace(conversation.Title)
+                ? "New conversation"
+                : conversation.Title;
+            conversation.Messages = conversation.Messages
+                ?? new List<ChatHistoryMessage>();
+            foreach (var message in conversation.Messages)
+            {
+                message.Author = message.Author ?? string.Empty;
+                message.Text = message.Text ?? string.Empty;
+                message.ImagePaths = message.ImagePaths ?? new List<string>();
+            }
+
+            return conversation;
+        }
+    }
+}

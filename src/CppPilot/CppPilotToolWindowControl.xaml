@@ -1,0 +1,357 @@
+<UserControl x:Class="CppPilot.CppPilotToolWindowControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vsshell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+             Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+             Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+             MinWidth="360"
+             MinHeight="220">
+    <UserControl.Resources>
+        <Style x:Key="CppPilotButtonStyle"
+               TargetType="{x:Type Button}">
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonBorder"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <Grid>
+                                <Border x:Name="InteractionOverlay"
+                                        Margin="-12,-5"
+                                        Background="Transparent"
+                                        CornerRadius="3" />
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  RecognizesAccessKey="True" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="InteractionOverlay"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarHoverKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="InteractionOverlay"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonBorder"
+                                        Property="BorderBrush"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CppPilotPrimaryButtonStyle"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource CppPilotButtonStyle}">
+            <Setter Property="Background"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightTextKey}}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Opacity" Value="0.88" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Opacity" Value="0.72" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CppPilotComposerBorderStyle"
+               TargetType="{x:Type Border}">
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush"
+                            Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CppPilotConversationItemStyle"
+               TargetType="{x:Type ComboBoxItem}">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Background"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                        <Border x:Name="ItemBorder"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}">
+                            <ContentPresenter ContentSource="Content"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarHoverKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightTextKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ProgressBar x:Name="ActivityIndicator"
+                     Grid.Row="0"
+                     Height="3"
+                     Margin="0,0,0,12"
+                     IsIndeterminate="True"
+                     Visibility="Collapsed" />
+
+        <Border x:Name="OperationStatusPanel"
+                Grid.Row="1"
+                Margin="0,0,0,10"
+                Padding="10,7"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
+                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="OperationTitleText"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="OperationMetadataText"
+                           Margin="0,3,0,0"
+                           Opacity="0.75"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="ChatHistoryPanel"
+              Grid.Row="2"
+              Margin="0,0,0,10"
+              Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="ChatHistoryCombo"
+                      MinHeight="34"
+                      Padding="10,5"
+                      MaxDropDownHeight="320"
+                      Background="{DynamicResource {x:Static vsshell:VsBrushes.ComboBoxBackgroundKey}}"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                      ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
+                      DisplayMemberPath="DisplayTitle"
+                      SelectionChanged="ChatHistoryCombo_SelectionChanged" />
+            <Button x:Name="DeleteChatButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    Grid.Column="1"
+                    MinWidth="76"
+                    Margin="8,0,0,0"
+                    Content="Delete"
+                    Click="DeleteChatButton_Click" />
+        </Grid>
+
+        <RichTextBox x:Name="ResultDocument"
+                     Grid.Row="3"
+                     Margin="0,0,0,12"
+                     Padding="10"
+                     IsReadOnly="True"
+                     IsDocumentEnabled="True"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Disabled"
+                     Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                     Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                     BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+
+        <Grid x:Name="ChatComposerPanel"
+              Grid.Row="4"
+              Margin="0,0,0,12"
+              AllowDrop="True"
+              PreviewDragOver="ChatComposerPanel_PreviewDragOver"
+              Drop="ChatComposerPanel_Drop"
+              Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0"
+                    Style="{StaticResource CppPilotComposerBorderStyle}"
+                    Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}">
+                <TextBox x:Name="ChatInput"
+                         MinHeight="82"
+                         MaxHeight="180"
+                         Padding="11,9"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         TextChanged="ChatInput_TextChanged"
+                         PreviewKeyDown="ChatInput_PreviewKeyDown"
+                         Background="Transparent"
+                         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                         CaretBrush="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                         BorderThickness="0" />
+            </Border>
+            <Grid Grid.Row="1" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Button x:Name="AttachImagesButton"
+                            Style="{StaticResource CppPilotButtonStyle}"
+                            MinWidth="102"
+                            Margin="0,0,8,0"
+                            Content="Attach image"
+                            ToolTip="Attach an image, or paste one with Ctrl+V"
+                            Click="AttachImagesButton_Click" />
+                    <Button x:Name="ClearImagesButton"
+                            Style="{StaticResource CppPilotButtonStyle}"
+                            MinWidth="62"
+                            Margin="0,0,8,0"
+                            Content="Clear"
+                            Visibility="Collapsed"
+                            Click="ClearImagesButton_Click" />
+                </StackPanel>
+                <TextBlock x:Name="PendingImagesText"
+                           Grid.Column="1"
+                           Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button x:Name="NewChatButton"
+                            Style="{StaticResource CppPilotButtonStyle}"
+                            MinWidth="86"
+                            Margin="0,0,8,0"
+                            Content="New chat"
+                            Click="NewChatButton_Click" />
+                    <Button x:Name="SendChatButton"
+                            Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                            MinWidth="86"
+                            Content="Send"
+                            IsEnabled="False"
+                            Click="SendChatButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <WrapPanel Grid.Row="5"
+                   Orientation="Horizontal"
+                   HorizontalAlignment="Right">
+            <Button x:Name="CancelOperationButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="96"
+                    Margin="0,0,8,0"
+                    Content="Cancel"
+                    Click="CancelOperationButton_Click"
+                    Visibility="Collapsed" />
+            <Button x:Name="CopyDiagnosticsButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="128"
+                    Margin="0,0,8,0"
+                    Content="Copy diagnostics"
+                    ToolTip="Copy CppPilot version, environment, and recent log entries"
+                    Click="CopyDiagnosticsButton_Click" />
+            <Button x:Name="ClearLocalDataButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="112"
+                    Margin="0,0,8,0"
+                    Content="Clear local data"
+                    ToolTip="Delete local conversations, pasted images, and CppPilot logs"
+                    Click="ClearLocalDataButton_Click" />
+            <Button x:Name="SendFeedbackButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="112"
+                    Margin="0,0,8,0"
+                    Content="Send feedback"
+                    ToolTip="Open the CppPilot feedback form in your browser"
+                    Click="SendFeedbackButton_Click" />
+            <Button x:Name="CopyButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="80"
+                    Margin="0,0,8,0"
+                    Content="Copy"
+                    Click="CopyButton_Click"
+                    Visibility="Collapsed" />
+            <Button x:Name="FixSelectedWarningButton"
+                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                    MinWidth="150"
+                    Margin="0,0,8,0"
+                    Content="Select a warning to fix"
+                    Click="FixSelectedWarningButton_Click"
+                    Visibility="Collapsed"
+                    IsEnabled="False" />
+            <Button x:Name="FixReviewFindingsButton"
+                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                    MinWidth="150"
+                    Margin="0,0,8,0"
+                    Content="Fix Review Findings"
+                    Click="FixReviewFindingsButton_Click"
+                    Visibility="Collapsed" />
+            <Button x:Name="FixCrashButton"
+                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                    MinWidth="112"
+                    Margin="0,0,8,0"
+                    Content="Fix Crash"
+                    Click="FixCrashButton_Click"
+                    Visibility="Collapsed" />
+            <Button x:Name="FixBuildErrorsButton"
+                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                    MinWidth="130"
+                    Content="Fix Build Errors"
+                    Click="FixBuildErrorsButton_Click"
+                    Visibility="Collapsed" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

@@ -1,2 +1,273 @@
 # CppPilot
-AI-assisted C++ extension for Visual Studio
+
+CppPilot is a Visual Studio extension that assists C++ development with the Codex
+CLI.
+
+If Codex CLI is missing when an operation starts, CppPilot opens a setup dialog.
+The user can open the official OpenAI installation guide, select an existing
+`codex.exe`, or cancel. CppPilot never downloads or executes the installer. After
+installation, select `codex.exe`; CppPilot verifies it with `codex --version` and
+automatically resumes the original operation. The selected executable is saved in
+the user-level `CPPPILOT_CODEX_PATH` environment variable.
+
+Before every Codex operation, CppPilot runs `codex login status`. It reports
+missing and incomplete installations separately. If credentials are missing, the
+user can confirm **Sign In** to start the official `codex login` browser flow;
+CppPilot verifies authentication again before continuing.
+
+Long-running builds, Git inspections, reviews, fixes, chat turns, setup, and
+sign-in operations display a **Cancel** button. Cancellation terminates the active
+Codex or Git process, stops waiting work, and also requests **Build.Cancel** when
+Visual Studio is building.
+
+## Chat history
+
+Codex Chat conversations are persisted per user in
+`%LocalAppData%\CppPilot\chat-history.json`. The chat history selector shows
+conversations for the current Git repository at the top of the chat, ordered by
+recent activity.
+Selecting a conversation restores its displayed messages and resumes its Codex
+thread. **New Chat** starts a separate thread, while **Delete** removes the selected
+entry after confirmation. CppPilot keeps at most 50 conversations. For attached
+image files, only their original local paths are stored. Images pasted as bitmap
+content are copied to `%LocalAppData%\CppPilot\chat-images` and removed after they
+are no longer referenced by a saved conversation.
+
+Use **Clear local data** in the CppPilot tool window to delete every saved
+conversation, pasted image, and CppPilot diagnostic log after confirmation.
+
+Conversation titles update immediately from the first user message. Chat messages
+use distinct user and Codex blocks for easier scanning. Press **Enter** to send and
+**Shift+Enter** to insert a new line. Supported image files can be selected with
+**Attach Images...**, dragged directly onto the chat composer, or pasted from
+the clipboard with **Ctrl+V**. Pasting supports copied image files and bitmap
+content such as screenshots. The transcript automatically follows the latest
+message. Closing the tool window does not end the conversation; use
+**Extensions > CppPilot > Codex Chat...** to reopen it, including while Codex is
+still working. The composer uses a full-width editor with compact attachment and
+conversation actions; primary actions use a consistent Visual Studio-friendly
+button style.
+
+CppPilot uses Codex's `workspace-write` sandbox with the `on-request` approval
+policy. Explicit CppPilot actions proceed without an additional workspace-access
+dialog, while access beyond the workspace boundary can still require approval.
+Exploratory commands that return a non-zero exit code are summarized once as an
+inconclusive check while Codex continues; only a failed Codex operation is shown
+as an error.
+Progress messages include concise filenames and activity types when Codex
+provides structured details, without displaying raw commands or the submitted
+prompt. Detailed activities are capped per turn to keep the transcript readable.
+
+## Crash analysis
+
+When Visual Studio enters break mode in an active C++ source file because of a
+thrown or unhandled exception,
+a breakpoint, or a native debug break such as `__debugbreak()`, CppPilot displays
+a non-modal InfoBar at the top of Visual Studio, with an **Analyze Crash** action
+and a close button. The action captures the active source
+location, up to 12 call-stack frames, 20 arguments, and 40 local variables from
+the current frame. Names, types, and values are truncated before being sent to
+Codex. Step operations and manual debugger pauses do not trigger the notification.
+Breakpoints explicitly configured by the developer in Visual Studio do not
+trigger crash analysis.
+
+Crash analysis is read-only: Codex explains the likely root cause and suggests a
+minimal fix without modifying files. Locations returned in the analysis remain
+clickable in the CppPilot result window. After a successful analysis, **Fix Crash**
+asks for confirmation and lets Codex apply a minimal workspace-scoped correction
+using both the debugger snapshot and the analysis. CppPilot does not resume the
+debugger or run a build afterward; the developer rebuilds and restarts the affected
+target to verify the correction.
+
+CppPilot can analyze a manual project or library build without starting another
+build:
+
+1. build the desired C++ project or library in Visual Studio;
+2. run **Extensions > CppPilot > Build & Check > Check Last Build Errors**;
+3. CppPilot reads the latest section of **Output > Build** without building;
+4. read the explanation in the non-modal **CppPilot Build Check** tool window.
+
+Use **Extensions > CppPilot > Build & Check > Build Solution and Check Errors**
+when CppPilot should
+build the entire solution first. If a build is already running, CppPilot waits for
+it instead of starting another one.
+
+Use **Extensions > CppPilot > Build & Check > Build Selected Project and Check
+Errors** after
+selecting a project in Solution Explorer to build only that project. CppPilot
+remembers its unique project name and active configuration, so a fix is verified
+by rebuilding the same target rather than the entire solution.
+
+Every error-checking build automatically falls through to warning analysis when no
+MSVC errors are found. The same transition happens after CppPilot rebuilds a target
+to verify an error fix. A clean result is shown only when the latest Build output
+contains neither errors nor supported warnings.
+
+CppPilot keeps MSVC errors (`Cxxxx`, `LNKxxxx`, and `MSBxxxx`) with a few context
+lines, then asks Codex to identify the root error and suggest a fix.
+The tool window streams structured Codex output while it works and replaces that
+live log with the final explanation or fix summary when the operation completes.
+The activity log is intentionally compact: prompts, diagnostics, complete
+commands, command output, detailed reasoning, and intermediate model messages are
+not displayed. CppPilot shows short high-level updates such as planning, reading
+relevant code, examining Git changes, running targeted validation, applying
+changes, and preparing the result, plus useful errors. It can also show up to
+three short, single-line contextual summaries emitted by the Codex CLI for the
+current operation.
+
+Navigable MSVC locations are inserted directly into the matching points of the
+Codex summary. Select a linked `file (line,column)` reference to open the source at
+that position. Diagnostics not mentioned in the summary are appended as clickable
+bullets, while linker errors without a source location remain text-only.
+
+## Build warnings
+
+Run **Extensions > CppPilot > Build & Check > Check Last Build Warnings** to
+analyze supported MSVC
+warnings from the latest Build output without starting another build. CppPilot
+groups warnings by root cause and risk, and inserts clickable source locations into
+the summary.
+
+Select a warning location to enable **Fix CODE** for that specific warning. After
+confirmation, Codex applies a minimal correction in `workspace-write` mode. The
+warning prompt explicitly forbids global `/wd` options, `#pragma warning(disable)`,
+and casts whose only purpose is to silence the diagnostic. Rebuild the same target
+manually to verify the correction.
+
+## Codex Chat
+
+Run **Extensions > CppPilot > Codex Chat...** for free-form development work.
+CppPilot opens a persistent conversation backed by `codex exec` and
+`codex exec resume`. After confirmation, Codex can inspect the repository, run
+commands, and modify files inside its `workspace-write` sandbox. Use **New Chat**
+to discard the current conversation context and start another session. Use
+**Attach Images...** to send one or more PNG, JPEG, WebP, GIF, or BMP files with
+the next message; attachments also work on resumed sessions.
+
+## Git review
+
+Run **Extensions > CppPilot > Review > Review Entire Current File** to audit the
+saved active file as a whole. Codex may inspect related repository context, but
+the complete Codex review response is displayed without post-filtering. This mode
+can report pre-existing correctness, safety, lifetime, concurrency, resource,
+portability, API-contract, and MSVC build issues.
+
+Run **Extensions > CppPilot > Review > Review Changes in Current File** to review
+only the active file's staged, unstaged, or untracked Git changes. Codex may read
+the complete file and related code for context. CppPilot displays the complete
+Codex review response without removing findings by source location.
+
+Run **Extensions > CppPilot > Review > Review Current Changes** to review staged,
+unstaged, and untracked changes in the current Git repository.
+
+Run **Extensions > CppPilot > Review > Review Branch Changes** to review the
+current branch against its detected base branch. CppPilot checks, in order:
+
+1. the repository-specific `cpppilot.baseBranch` Git setting;
+2. all local and remote branches in the Git graph, selecting the branch whose
+   merge base is closest to `HEAD`;
+3. when candidates share the same branch point, an ancestor branch is preferred,
+   then a local branch over its remote counterpart.
+
+Git does not record which branch another branch was created from, so this is a
+topological heuristic. It supports stacked branches and avoids automatically
+falling back to `master` when an intermediate parent branch is present.
+The review window displays both resolved names as
+`Current: <branch> | Parent: <branch>`.
+
+Override an incorrect detection with:
+
+```text
+git config cpppilot.baseBranch <branch>
+```
+
+Current-change reviews use the native `codex exec review --json` workflow.
+For branch reviews, CppPilot generates a zero-context `<base>...HEAD` patch and
+passes it to Codex's native custom-review mode. Codex may inspect related files,
+declarations, and call sites to understand the change, but every final finding
+must be caused by that patch. CppPilot does not post-filter branch-review
+findings by their displayed source location, so Codex may point to an affected
+unchanged line when it better explains the defect.
+Reviews run in read-only mode, and file-and-line references are clickable.
+
+CppPilot does not post-filter findings returned by any review mode. Review scope
+is controlled by the instructions sent to Codex rather than by removing parts of
+its response afterward.
+
+The tool-window tab reflects the active feature: **CppPilot Review**,
+**CppPilot Chat**, **CppPilot Crash Analysis**, or **CppPilot Build Check**.
+
+When validated review findings are present, the result window displays
+**Fix Review Findings**. After confirmation, Codex applies only the corrections
+required by the displayed findings in `workspace-write` mode. CppPilot does not
+run a build afterward; run the same review again to verify the updated diff.
+
+CppPilot intentionally reads only the **Build** output pane. It does not inspect or
+explain IntelliSense diagnostics.
+
+When build errors are found, the result window displays a **Fix Build Errors**
+button below the explanation. After explicit confirmation, Codex can modify files
+inside the solution workspace, using a `workspace-write` sandbox. After a
+CppPilot-initiated solution build, CppPilot rebuilds the solution and hides the
+button when no MSVC build errors remain. If errors remain, the button stays
+available for another attempt.
+
+For a manually initiated project or library build, CppPilot applies the requested
+fix but does not build the whole solution afterward. Rebuild the same target
+manually, then run **Check Last Build Errors** again.
+
+## Requirements
+
+- Visual Studio 2022 or later with MSVC C++ x64/x86 build tools;
+- the Codex CLI installed and authenticated (`codex login`);
+- `codex.exe` available in `PATH`.
+
+CppPilot also looks for the executable bundled with the official VS Code extension.
+To specify a path explicitly, set
+`CPPPILOT_CODEX_PATH=C:\path\to\codex.exe`, then restart Visual Studio.
+Fix and review actions require a complete Windows Codex bundle containing
+`codex-windows-sandbox-setup.exe`; CppPilot selects such a bundle and prepends its
+directory to the child process `PATH`.
+
+## Development
+
+Open `CppPilot.sln`, select `CppPilot` as the startup project, then start debugging.
+Visual Studio opens an experimental instance in which the command is available.
+
+The check actions invoke Codex with an ephemeral session and a read-only sandbox:
+
+```text
+codex exec --ephemeral --sandbox read-only --skip-git-repo-check --color never -
+```
+
+The build diagnostics are sent to Codex. This workflow does not modify any files.
+The fix button uses `--sandbox workspace-write` only after confirmation.
+
+## Privacy
+
+CppPilot does not collect telemetry and does not automatically send data to the
+CppPilot publisher. It starts the locally installed Codex CLI under the user's
+own authentication and configuration. Prompts, build diagnostics, Git changes,
+source context, debugger variables, call stacks, and explicitly attached images
+may therefore be transmitted by Codex CLI to OpenAI to perform the requested
+operation.
+
+Conversation history, pasted chat images, and diagnostic logs are stored locally
+under `%LocalAppData%\CppPilot`. **Copy diagnostics** copies environment details
+and recent CppPilot log entries to the clipboard; nothing is uploaded
+automatically. **Send feedback** only opens a Google Form in the default browser.
+Information is submitted to the form only when the user chooses to submit it.
+
+Do not include credentials, secrets, confidential source code, or other sensitive
+information in feedback. See [PRIVACY.md](PRIVACY.md) for the complete notice.
+
+## License
+
+CppPilot is available under the [MIT License](LICENSE). Third-party components
+redistributed in the VSIX are documented in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Development requirements
+
+Building CppPilot itself requires the Visual Studio extension development
+workload and the .NET Framework 4.7.2 targeting pack.
