@@ -2,6 +2,20 @@
 
 All notable changes to CppPilot are documented here.
 
+## 0.6.18 - 2026-08-02
+
+- Add a separately packaged Visual Studio 2019 VSIX built against SDK 16.x from
+  the shared feature code.
+- Register the VS2019 package independently, attach it to the visible Extensions
+  menu, and bundle Newtonsoft.Json for compatibility with the older host.
+
+## 0.6.13 - 2026-08-02
+
+- Add Codex CLI settings with path, source, version, authentication, test, rescan,
+  and change controls.
+- Ignore invalid saved CLI paths, prefer complete Windows bundles, and cache editor
+  extension discovery away from the Visual Studio UI thread.
+
 ## 0.6.12 - 2026-08-01
 
 - Limit crash suggestions and current-file reviews to active C++ source files.

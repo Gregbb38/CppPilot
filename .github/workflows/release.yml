@@ -13,18 +13,31 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Configure MSBuild
+        uses: microsoft/setup-msbuild@v2
+
       - name: Restore locked dependencies
         run: dotnet restore CppPilot.sln --locked-mode
 
-      - name: Build release VSIX
+      - name: Build Visual Studio 2022+ VSIX
         run: dotnet build src/CppPilot/CppPilot.csproj -c Release --no-restore
+
+      - name: Build Visual Studio 2019 VSIX
+        run: msbuild src/CppPilot.VS2019/CppPilot.VS2019.csproj /t:Build /p:Configuration=Release /p:RestoreLockedMode=true
 
       - name: Run regression tests
         run: dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release --no-restore
 
-      - name: Upload VSIX
+      - name: Upload Visual Studio 2022+ VSIX
         uses: actions/upload-artifact@v4
         with:
-          name: CppPilot-vsix
+          name: CppPilot-vsix-vs2022-plus
           path: src/CppPilot/bin/Release/net472/CppPilot.vsix
+          if-no-files-found: error
+
+      - name: Upload Visual Studio 2019 VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: CppPilot-vsix-vs2019
+          path: src/CppPilot.VS2019/bin/Release/net472/CppPilot.VS2019.vsix
           if-no-files-found: error

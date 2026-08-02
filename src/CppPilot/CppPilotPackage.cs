@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
@@ -14,7 +15,11 @@ namespace CppPilot
     [Guid(PackageGuidString)]
     public sealed class CppPilotPackage : AsyncPackage
     {
+#if VS2019
+        public const string PackageGuidString = "f3937ef7-89c4-431c-a907-edd54adf5119";
+#else
         public const string PackageGuidString = "c381f964-86df-4634-8243-ad4ad9776f67";
+#endif
 
         protected override async Task InitializeAsync(
             CancellationToken cancellationToken,
