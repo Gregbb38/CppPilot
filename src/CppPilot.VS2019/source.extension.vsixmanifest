@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Id="CppPilot.VS2019.e2b3ac36-7184-4e7d-be91-ba4c9984df91"
+              Version="0.6.18"
+              Language="en-US"
+              Publisher="CppPilot" />
+    <DisplayName>CppPilot for Visual Studio 2019</DisplayName>
+    <Description xml:space="preserve">Codex-powered MSVC build diagnostics, Git reviews, crash analysis, and development chat for Visual Studio 2019 C++.</Description>
+    <License>LICENSE</License>
+    <ReleaseNotes>CHANGELOG.md</ReleaseNotes>
+    <Icon>Assets\CppPilot.png</Icon>
+    <PreviewImage>Assets\CppPilot.png</PreviewImage>
+    <Tags>C++;MSVC;build;Codex;AI;Visual Studio 2019</Tags>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[16.0,17.0)" />
+    <InstallationTarget Id="Microsoft.VisualStudio.Pro" Version="[16.0,17.0)" />
+    <InstallationTarget Id="Microsoft.VisualStudio.Enterprise" Version="[16.0,17.0)" />
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName=".NET Framework" Version="[4.7.2,)" />
+  </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor"
+                  Version="[16.0,17.0)"
+                  DisplayName="Visual Studio core editor" />
+    <Prerequisite Id="Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+                  Version="[16.0,17.0)"
+                  DisplayName="MSVC C++ x64/x86 build tools" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage"
+           d:Source="Project"
+           d:ProjectName="%CurrentProject%"
+           Path="|%CurrentProject%;PkgdefProjectOutputGroup|"
+           xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011" />
+  </Assets>
+</PackageManifest>

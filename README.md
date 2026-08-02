@@ -218,13 +218,25 @@ manually, then run **Check Last Build Errors** again.
 
 ## Requirements
 
-- Visual Studio 2022 or later with MSVC C++ x64/x86 build tools;
+- Visual Studio 2019, or Visual Studio 2022 or later, with MSVC C++ x64/x86
+  build tools;
 - the Codex CLI installed and authenticated (`codex login`);
 - `codex.exe` available in `PATH`.
 
-CppPilot also looks for the executable bundled with the official VS Code extension.
-To specify a path explicitly, set
-`CPPPILOT_CODEX_PATH=C:\path\to\codex.exe`, then restart Visual Studio.
+CppPilot is distributed as two separate packages:
+
+- `CppPilot.vsix` targets 64-bit Visual Studio 2022 and later;
+- `CppPilot.VS2019.vsix` targets 32-bit Visual Studio 2019 versions 16.x.
+
+Both packages share the same feature code. Their VSIX identities are deliberately
+different so each version can be published and updated independently.
+
+CppPilot searches for Codex in `CPPPILOT_CODEX_PATH`, the process/user/machine
+`PATH`, and the official OpenAI extension bundles installed in VS Code, VS Code
+Insiders, or Cursor. Invalid saved paths are ignored, and a complete installation
+is preferred automatically. Use **Extensions > CppPilot > Codex CLI Settings...**
+to view the selected path, source, version, sandbox-helper availability, and sign-in
+status, or to test, rescan, and change the installation.
 Fix and review actions require a complete Windows Codex bundle containing
 `codex-windows-sandbox-setup.exe`; CppPilot selects such a bundle and prepends its
 directory to the child process `PATH`.
@@ -233,6 +245,20 @@ directory to the child process `PATH`.
 
 Open `CppPilot.sln`, select `CppPilot` as the startup project, then start debugging.
 Visual Studio opens an experimental instance in which the command is available.
+
+The Visual Studio 2022+ package can be built with:
+
+```text
+dotnet build src\CppPilot\CppPilot.csproj -c Release
+```
+
+The Visual Studio 2019 package uses SDK 16.x packaging tasks and must be built
+with full-framework MSBuild from a current Visual Studio installation rather
+than `dotnet build`:
+
+```text
+MSBuild.exe src\CppPilot.VS2019\CppPilot.VS2019.csproj /t:Build /p:Configuration=Release
+```
 
 The check actions invoke Codex with an ephemeral session and a read-only sandbox:
 

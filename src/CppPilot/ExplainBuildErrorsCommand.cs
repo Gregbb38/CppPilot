@@ -31,6 +31,7 @@ namespace CppPilot
         public const int ReviewEntireCurrentFileCommandId = 0x0106;
         public const int ReviewCurrentFileChangesCommandId = 0x0107;
         public const int CodexChatCommandId = 0x0108;
+        public const int CodexSettingsCommandId = 0x0109;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
@@ -182,6 +183,15 @@ namespace CppPilot
                 },
                 new CommandID(CommandSet, CodexChatCommandId));
             commandService.AddCommand(codexChatCommand);
+
+            var codexSettingsCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(ConfigureCodexCliAsync));
+                },
+                new CommandID(CommandSet, CodexSettingsCommandId));
+            commandService.AddCommand(codexSettingsCommand);
         }
 
         private void OnEnterBreakMode(
@@ -728,6 +738,7 @@ namespace CppPilot
                         "CPPPILOT_CODEX_PATH",
                         executable,
                         EnvironmentVariableTarget.User);
+                    CodexCli.ClearInstallationCache();
 
                     toolWindowControl?.AppendActivity(
                         "Codex CLI verified" + (version.Length > 0 ? ": " + version : "."));
@@ -740,6 +751,130 @@ namespace CppPilot
                         OLEMSGICON.OLEMSGICON_WARNING);
                 }
             }
+        }
+
+        private async Task ConfigureCodexCliAsync()
+        {
+            var forceRefresh = false;
+            while (true)
+            {
+                var status = await ReadCodexStatusAsync(
+                    forceRefresh,
+                    CurrentOperationToken);
+                forceRefresh = false;
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var dialog = new CodexSettingsDialog(status);
+                if (dialog.ShowDialog() != true
+                    || dialog.Choice == CodexSettingsChoice.Close)
+                {
+                    return;
+                }
+
+                if (dialog.Choice == CodexSettingsChoice.Rescan)
+                {
+                    CodexCli.ClearInstallationCache();
+                    forceRefresh = true;
+                    continue;
+                }
+
+                if (dialog.Choice == CodexSettingsChoice.Test)
+                {
+                    forceRefresh = true;
+                    continue;
+                }
+
+                var executable = SelectCodexExecutable();
+                if (executable == null)
+                {
+                    continue;
+                }
+
+                var validationError = CodexCli.GetExecutableValidationError(
+                    executable,
+                    requiresSandboxHelper: true);
+                if (validationError != null)
+                {
+                    ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
+                    continue;
+                }
+
+                try
+                {
+                    await ReadCodexVersionAsync(executable, CurrentOperationToken);
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.Process);
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.User);
+                    CodexCli.ClearInstallationCache();
+                    forceRefresh = true;
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    ShowSetupMessage(
+                        "CppPilot could not run the selected Codex CLI.\n\n"
+                            + exception.Message,
+                        OLEMSGICON.OLEMSGICON_WARNING);
+                }
+            }
+        }
+
+        private static async Task<string> ReadCodexStatusAsync(
+            bool forceRefresh,
+            CancellationToken cancellationToken)
+        {
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh,
+                cancellationToken);
+            if (installation == null)
+            {
+                return "Status: Not found\n\n"
+                    + "CppPilot could not find codex.exe in the saved setting, Windows PATH, "
+                    + "or an official OpenAI extension for VS Code, VS Code Insiders, or Cursor.";
+            }
+
+            var status = new StringBuilder();
+            status.AppendLine("Path: " + installation.Executable);
+            status.AppendLine("Source: " + installation.Source);
+            status.AppendLine(
+                "Windows sandbox helper: "
+                    + (installation.HasSandboxHelper ? "Available" : "Missing"));
+
+            var configuredPath = Environment.GetEnvironmentVariable("CPPPILOT_CODEX_PATH");
+            if (!string.IsNullOrWhiteSpace(configuredPath)
+                && !string.Equals(
+                    configuredPath,
+                    installation.Executable,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                status.AppendLine("Saved path: Ignored (invalid or incomplete)");
+            }
+
+            try
+            {
+                var version = await ReadCodexVersionAsync(
+                    installation.Executable,
+                    cancellationToken);
+                status.AppendLine("Version: " + (version.Length == 0 ? "Unknown" : version));
+                var authenticated = await CodexCli.CheckAuthenticationAsync(
+                    installation.Executable,
+                    cancellationToken);
+                status.Append("Authentication: ")
+                    .Append(authenticated ? "Signed in" : "Sign-in required");
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                status.AppendLine("Test: Failed");
+                status.Append("Reason: ").Append(exception.Message);
+            }
+
+            return status.ToString();
         }
 
         private async Task<bool> AuthenticateCodexCliAsync(

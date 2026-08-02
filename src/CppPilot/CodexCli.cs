@@ -14,6 +14,10 @@ namespace CppPilot
     internal sealed class CodexCli
     {
         private const string ExecutableEnvironmentVariable = "CPPPILOT_CODEX_PATH";
+        private static readonly object InstallationCacheLock = new object();
+        private static readonly TimeSpan InstallationCacheDuration = TimeSpan.FromMinutes(2);
+        private static CodexInstallationInfo? cachedInstallation;
+        private static DateTime cachedInstallationUtc;
         private const int MaximumDetailedActivities = 8;
         private static readonly Regex CommandFilePath = new Regex(
             @"(?:""(?<double>[^""]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))"""
@@ -42,11 +46,39 @@ namespace CppPilot
         {
             try
             {
-                return ResolveExecutable(requiresSandboxHelper);
+                return ResolveInstallation(requiresSandboxHelper, forceRefresh: false).Executable;
             }
             catch (FileNotFoundException)
             {
                 return null;
+            }
+        }
+
+        public static Task<CodexInstallationInfo?> FindInstallationAsync(
+            bool requiresSandboxHelper,
+            bool forceRefresh,
+            CancellationToken cancellationToken)
+        {
+            return Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    return ResolveInstallation(requiresSandboxHelper, forceRefresh);
+                }
+                catch (FileNotFoundException)
+                {
+                    return null;
+                }
+            }, cancellationToken);
+        }
+
+        public static void ClearInstallationCache()
+        {
+            lock (InstallationCacheLock)
+            {
+                cachedInstallation = null;
+                cachedInstallationUtc = DateTime.MinValue;
             }
         }
 
@@ -309,7 +341,15 @@ namespace CppPilot
             string executable;
             try
             {
-                executable = ResolveExecutable(requiresSandboxHelper);
+                executable = (await FindInstallationAsync(
+                    requiresSandboxHelper,
+                    forceRefresh: false,
+                    cancellationToken))?.Executable
+                    ?? throw new FileNotFoundException(
+                        requiresSandboxHelper
+                            ? "CppPilot could not find a complete Codex installation containing "
+                                + "codex-windows-sandbox-setup.exe."
+                            : "CppPilot could not find the Codex CLI.");
             }
             catch (FileNotFoundException exception)
             {
@@ -332,7 +372,12 @@ namespace CppPilot
                     ExecutableEnvironmentVariable,
                     selectedExecutable,
                     EnvironmentVariableTarget.Process);
-                executable = ResolveExecutable(requiresSandboxHelper);
+                ClearInstallationCache();
+                executable = (await FindInstallationAsync(
+                    requiresSandboxHelper,
+                    forceRefresh: true,
+                    cancellationToken))?.Executable
+                    ?? throw new FileNotFoundException("CppPilot could not use the selected Codex CLI.");
             }
 
             if (!await CheckAuthenticationAsync(executable, cancellationToken))
@@ -491,7 +536,7 @@ namespace CppPilot
             }
         }
 
-        private static async Task<bool> CheckAuthenticationAsync(
+        internal static async Task<bool> CheckAuthenticationAsync(
             string executable,
             CancellationToken cancellationToken)
         {
@@ -1009,31 +1054,39 @@ namespace CppPilot
             }
         }
 
-        private static string ResolveExecutable(bool requiresSandboxHelper)
+        private static CodexInstallationInfo ResolveInstallation(
+            bool requiresSandboxHelper,
+            bool forceRefresh)
         {
+            if (!forceRefresh)
+            {
+                lock (InstallationCacheLock)
+                {
+                    if (cachedInstallation != null
+                        && DateTime.UtcNow - cachedInstallationUtc < InstallationCacheDuration
+                        && File.Exists(cachedInstallation.Executable)
+                        && (!requiresSandboxHelper || cachedInstallation.HasSandboxHelper))
+                    {
+                        return cachedInstallation;
+                    }
+                }
+            }
+
+            var candidates = new List<CodexInstallationInfo>();
             var configuredPath = Environment.GetEnvironmentVariable(ExecutableEnvironmentVariable);
-            if (!string.IsNullOrWhiteSpace(configuredPath))
+            if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath))
             {
-                if (!File.Exists(configuredPath))
-                {
-                    throw new FileNotFoundException(
-                        $"{ExecutableEnvironmentVariable} points to a file that does not exist.",
-                        configuredPath);
-                }
-
-                if (requiresSandboxHelper && !HasWindowsSandboxHelper(configuredPath))
-                {
-                    throw CreateIncompleteBundleException(configuredPath);
-                }
-
-                return configuredPath;
+                candidates.Add(new CodexInstallationInfo(
+                    configuredPath,
+                    "CPPPILOT_CODEX_PATH",
+                    HasWindowsSandboxHelper(configuredPath)));
             }
 
-            var pathMatch = FindOnPath("codex.exe", requiresSandboxHelper);
-            if (pathMatch != null)
-            {
-                return pathMatch;
-            }
+            candidates.AddRange(FindAllOnPath("codex.exe")
+                .Select(path => new CodexInstallationInfo(
+                    path,
+                    "Windows PATH",
+                    HasWindowsSandboxHelper(path))));
 
             var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var extensionDirectories = new[]
@@ -1043,29 +1096,32 @@ namespace CppPilot
                 Path.Combine(userProfile, ".cursor", "extensions")
             };
 
-            var editorMatch = extensionDirectories
+            candidates.AddRange(extensionDirectories
                 .Where(Directory.Exists)
                 .SelectMany(directory => EnumerateCodexExecutables(directory))
-                .Where(path => !requiresSandboxHelper || HasWindowsSandboxHelper(path))
                 .OrderByDescending(File.GetLastWriteTimeUtc)
-                .FirstOrDefault();
-            if (editorMatch != null)
-            {
-                return editorMatch;
-            }
+                .Select(path => new CodexInstallationInfo(
+                    path,
+                    GetEditorSource(path),
+                    HasWindowsSandboxHelper(path))));
 
-            if (requiresSandboxHelper)
+            var distinctCandidates = candidates
+                .GroupBy(candidate => candidate.Executable, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToArray();
+            var match = SelectPreferredInstallation(
+                distinctCandidates,
+                requiresSandboxHelper);
+
+            if (match != null)
             {
-                var incompletePath = FindOnPath("codex.exe", requiresSandboxHelper: false)
-                    ?? extensionDirectories
-                        .Where(Directory.Exists)
-                        .SelectMany(directory => EnumerateCodexExecutables(directory))
-                        .OrderByDescending(File.GetLastWriteTimeUtc)
-                        .FirstOrDefault();
-                if (incompletePath != null)
+                lock (InstallationCacheLock)
                 {
-                    throw CreateIncompleteBundleException(incompletePath);
+                    cachedInstallation = match;
+                    cachedInstallationUtc = DateTime.UtcNow;
                 }
+
+                return match;
             }
 
             throw new FileNotFoundException(
@@ -1073,6 +1129,30 @@ namespace CppPilot
                     ? "CppPilot could not find a complete Codex installation containing "
                         + "codex-windows-sandbox-setup.exe."
                     : "CppPilot could not find the Codex CLI.");
+        }
+
+        internal static CodexInstallationInfo? SelectPreferredInstallation(
+            IEnumerable<CodexInstallationInfo> candidates,
+            bool requiresSandboxHelper)
+        {
+            var available = candidates.ToArray();
+            return available.FirstOrDefault(candidate => candidate.HasSandboxHelper)
+                ?? (requiresSandboxHelper ? null : available.FirstOrDefault());
+        }
+
+        private static string GetEditorSource(string path)
+        {
+            if (path.IndexOf("\\.vscode-insiders\\", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "VS Code Insiders extension";
+            }
+
+            if (path.IndexOf("\\.vscode\\", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "VS Code extension";
+            }
+
+            return "Cursor extension";
         }
 
         private static bool HasWindowsSandboxHelper(string executable)
@@ -1091,20 +1171,6 @@ namespace CppPilot
             return File.Exists(Path.Combine(
                 executableDirectory,
                 "codex-windows-sandbox-setup.exe"));
-        }
-
-        private static FileNotFoundException CreateIncompleteBundleException(string executable)
-        {
-            var executableDirectory = Path.GetDirectoryName(executable) ?? string.Empty;
-            var helperPath = Path.Combine(
-                executableDirectory,
-                "codex-windows-sandbox-setup.exe");
-            return new FileNotFoundException(
-                "CPPPILOT_CODEX_PATH selects an incomplete Codex bundle. "
-                + "Selected executable: " + executable + ". "
-                + "Expected helper: " + helperPath + ". "
-                + "Point CPPPILOT_CODEX_PATH to codex.exe from a complete installation.",
-                helperPath);
         }
 
         private static System.Collections.Generic.IEnumerable<string> EnumerateCodexExecutables(
@@ -1150,7 +1216,7 @@ namespace CppPilot
                 + inheritedPath;
         }
 
-        private static string? FindOnPath(string fileName, bool requiresSandboxHelper)
+        private static IEnumerable<string> FindAllOnPath(string fileName)
         {
             var paths = new[]
             {
@@ -1165,6 +1231,7 @@ namespace CppPilot
                     EnvironmentVariableTarget.Machine)
             };
 
+            var matches = new List<string>();
             foreach (var rawDirectory in paths
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .SelectMany(path => path!.Split(Path.PathSeparator)))
@@ -1178,10 +1245,9 @@ namespace CppPilot
                 try
                 {
                     var candidate = Path.Combine(directory, fileName);
-                    if (File.Exists(candidate)
-                        && (!requiresSandboxHelper || HasWindowsSandboxHelper(candidate)))
+                    if (File.Exists(candidate))
                     {
-                        return candidate;
+                        matches.Add(candidate);
                     }
                 }
                 catch (ArgumentException)
@@ -1190,7 +1256,7 @@ namespace CppPilot
                 }
             }
 
-            return null;
+            return matches;
         }
 
         private static string CreateExplainPrompt(string diagnostics)

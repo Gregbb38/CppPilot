@@ -20,7 +20,8 @@ namespace CppPilot.Tests
                 CommandEventWithShellCharactersDoesNotThrow,
                 ChatHistoryRecoversFromBackup,
                 CppSourcePathRecognitionIsConservative,
-                ChatHistoryCanBeCleared
+                ChatHistoryCanBeCleared,
+                CompleteCodexBundleIsPreferred
             };
 
             var failures = 0;
@@ -166,6 +167,26 @@ namespace CppPilot.Tests
                     Directory.Delete(directory, true);
                 }
             }
+        }
+
+        private static void CompleteCodexBundleIsPreferred()
+        {
+            var incomplete = new CodexInstallationInfo(
+                @"C:\old\codex.exe",
+                "CPPPILOT_CODEX_PATH",
+                hasSandboxHelper: false);
+            var complete = new CodexInstallationInfo(
+                @"C:\new\codex.exe",
+                "VS Code extension",
+                hasSandboxHelper: true);
+
+            var selected = CodexCli.SelectPreferredInstallation(
+                new[] { incomplete, complete },
+                requiresSandboxHelper: false);
+            AssertEqual(
+                complete.Executable,
+                selected?.Executable ?? string.Empty,
+                "An incomplete saved bundle was preferred over a complete bundle.");
         }
 
         private static ParserResult Process(string json)
