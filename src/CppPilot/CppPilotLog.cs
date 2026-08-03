@@ -12,6 +12,7 @@ namespace CppPilot
     {
         private const int RetainedLogDays = 14;
         private const int DiagnosticLineCount = 250;
+        private const long MaximumLogBytes = 5 * 1024 * 1024;
         private static readonly object SyncRoot = new object();
         private static readonly string LogDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -99,6 +100,7 @@ namespace CppPilot
                 lock (SyncRoot)
                 {
                     Directory.CreateDirectory(LogDirectory);
+                    LimitCurrentLogSize();
                     var entry = new StringBuilder()
                         .Append(DateTime.Now.ToString("O", CultureInfo.InvariantCulture))
                         .Append(" [")
@@ -162,6 +164,21 @@ namespace CppPilot
                     // A locked old log can be retried during a later write.
                 }
             }
+        }
+
+        private static void LimitCurrentLogSize()
+        {
+            if (!File.Exists(CurrentLogPath)
+                || new FileInfo(CurrentLogPath).Length <= MaximumLogBytes)
+            {
+                return;
+            }
+
+            File.WriteAllText(
+                CurrentLogPath,
+                "CppPilot log was truncated after reaching the 5 MB safety limit."
+                    + Environment.NewLine,
+                Encoding.UTF8);
         }
     }
 }

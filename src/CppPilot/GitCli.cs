@@ -10,6 +10,10 @@ namespace CppPilot
 {
     internal sealed class GitCli
     {
+        private const int MaximumGitOutputCharacters = 8 * 1024 * 1024;
+        private const int MaximumGitErrorCharacters = 256 * 1024;
+        private const long MaximumUntrackedSourceBytes = 4 * 1024 * 1024;
+
         public async Task<string> GetRepositoryRootAsync(
             string workingDirectory,
             CancellationToken cancellationToken)
@@ -303,8 +307,12 @@ namespace CppPilot
                         exception);
                 }
 
-                var outputTask = process.StandardOutput.ReadToEndAsync();
-                var errorTask = process.StandardError.ReadToEndAsync();
+                var outputTask = ReadLimitedAsync(
+                    process.StandardOutput,
+                    MaximumGitOutputCharacters);
+                var errorTask = ReadLimitedAsync(
+                    process.StandardError,
+                    MaximumGitErrorCharacters);
                 using (cancellationToken.Register(() => TryKill(process)))
                 {
                     await Task.Run(() => process.WaitForExit(), cancellationToken);
@@ -313,8 +321,47 @@ namespace CppPilot
                 var output = await outputTask;
                 var error = await errorTask;
                 cancellationToken.ThrowIfCancellationRequested();
-                return new GitResult(process.ExitCode, output, error.Trim());
+                if (output.WasTruncated)
+                {
+                    throw new InvalidOperationException(
+                        "CppPilot stopped the Git operation because its output exceeded 8 MB. "
+                            + "Narrow the review scope and try again.");
+                }
+
+                var errorText = error.Text.Trim();
+                if (error.WasTruncated)
+                {
+                    errorText += Environment.NewLine
+                        + "[Earlier Git error output omitted by CppPilot]";
+                }
+
+                return new GitResult(process.ExitCode, output.Text, errorText);
             }
+        }
+
+        private static async Task<LimitedText> ReadLimitedAsync(
+            StreamReader reader,
+            int maximumCharacters)
+        {
+            var builder = new StringBuilder(Math.Min(maximumCharacters, 64 * 1024));
+            var buffer = new char[8192];
+            var wasTruncated = false;
+            int read;
+            while ((read = await reader.ReadAsync(buffer, 0, buffer.Length)) > 0)
+            {
+                var remaining = maximumCharacters - builder.Length;
+                if (remaining > 0)
+                {
+                    builder.Append(buffer, 0, Math.Min(read, remaining));
+                }
+
+                if (read > remaining)
+                {
+                    wasTruncated = true;
+                }
+            }
+
+            return new LimitedText(builder.ToString(), wasTruncated);
         }
 
         private static string QuoteArgument(string value)
@@ -326,6 +373,12 @@ namespace CppPilot
             string fullPath,
             string relativePath)
         {
+            if (new FileInfo(fullPath).Length > MaximumUntrackedSourceBytes)
+            {
+                throw new InvalidOperationException(
+                    "CppPilot cannot review this untracked file because it exceeds 4 MB.");
+            }
+
             var bytes = File.ReadAllBytes(fullPath);
             if (Array.IndexOf(bytes, (byte)0) >= 0)
             {
@@ -380,6 +433,18 @@ namespace CppPilot
             public int ExitCode { get; }
             public string Output { get; }
             public string Error { get; }
+        }
+
+        private sealed class LimitedText
+        {
+            public LimitedText(string text, bool wasTruncated)
+            {
+                Text = text;
+                WasTruncated = wasTruncated;
+            }
+
+            public string Text { get; }
+            public bool WasTruncated { get; }
         }
 
         private sealed class ParentBranchCandidate

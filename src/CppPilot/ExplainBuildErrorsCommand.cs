@@ -35,6 +35,7 @@ namespace CppPilot
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
+        private const int MaximumBuildOutputCharacters = 1_000_000;
 
         private readonly AsyncPackage package;
         private readonly DTE2 dte;
@@ -89,7 +90,7 @@ namespace CppPilot
                 },
                 new CommandID(CommandSet, CommandId));
             command.BeforeQueryStatus += (_, __) =>
-                SetCommandAvailability(command, HasCppSolution(dte));
+                SetCommandAvailability(command, HasOpenSolution(dte));
             commandService.AddCommand(command);
 
             var checkLastBuildCommand = new OleMenuCommand(
@@ -100,7 +101,7 @@ namespace CppPilot
                 },
                 new CommandID(CommandSet, CheckLastBuildCommandId));
             checkLastBuildCommand.BeforeQueryStatus += (_, __) =>
-                SetCommandAvailability(checkLastBuildCommand, HasCppSolution(dte));
+                SetCommandAvailability(checkLastBuildCommand, HasOpenSolution(dte));
             commandService.AddCommand(checkLastBuildCommand);
 
             var checkSelectedProjectCommand = new OleMenuCommand(
@@ -124,7 +125,7 @@ namespace CppPilot
                 },
                 new CommandID(CommandSet, CheckLastBuildWarningsCommandId));
             checkLastBuildWarningsCommand.BeforeQueryStatus += (_, __) =>
-                SetCommandAvailability(checkLastBuildWarningsCommand, HasCppSolution(dte));
+                SetCommandAvailability(checkLastBuildWarningsCommand, HasOpenSolution(dte));
             commandService.AddCommand(checkLastBuildWarningsCommand);
 
             var reviewCurrentChangesCommand = new OleMenuCommand(
@@ -178,6 +179,7 @@ namespace CppPilot
             var codexChatCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    CppPilotLog.Info("Command invoked: Codex Chat.");
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(OpenCodexChatAsync));
                 },
@@ -217,6 +219,23 @@ namespace CppPilot
         }
 
         private async Task ShowCrashAnalysisNotificationAsync(dbgEventReason reason)
+        {
+            try
+            {
+                await ShowCrashAnalysisNotificationCoreAsync(reason);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error(
+                    "CppPilot could not show the debugger analysis notification.",
+                    exception);
+            }
+        }
+
+        private async Task ShowCrashAnalysisNotificationCoreAsync(dbgEventReason reason)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
@@ -363,7 +382,7 @@ namespace CppPilot
                 var crashContext = CaptureDebuggerContext(dte, lastDebuggerBreakReason);
                 latestCrashContext = crashContext;
                 latestCrashWorkingDirectory = workingDirectory;
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var analysis = await codexCli.AnalyzeCrashAsync(
                     crashContext,
                     workingDirectory,
@@ -402,7 +421,7 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Crash Analysis");
                 view.ShowFixingCrash();
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var fixSummary = await codexCli.FixCrashAsync(
                     crashContext!,
                     crashAnalysis!,
@@ -632,6 +651,23 @@ namespace CppPilot
                     }
                 }
             }
+        }
+
+        private IProgress<string> CreateOperationProgress(
+            CppPilotToolWindowControl view)
+        {
+            var operation = activeOperationCancellation;
+            return new Progress<string>(line =>
+            {
+                if (operation == null
+                    || !ReferenceEquals(activeOperationCancellation, operation)
+                    || operation.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                view.AppendActivity(line);
+            });
         }
 
         private async Task<string> RunChatOperationAsync(
@@ -1083,6 +1119,10 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
                 ClearFixState();
+                await WaitForActiveBuildToFinishAsync(
+                    dte,
+                    view,
+                    CurrentOperationToken);
                 view.ShowReadingLastBuild();
                 await AnalyzeBuildOutputAsync(dte, view, rebuildAction: null);
             }
@@ -1158,9 +1198,15 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
                 ClearFixState();
+                await WaitForActiveBuildToFinishAsync(
+                    dte,
+                    view,
+                    CurrentOperationToken);
                 view.ShowReadingLastBuild();
 
-                var buildOutput = ReadBuildOutput(dte);
+                var buildOutput = await ReadBuildOutputWhenReadyAsync(
+                    dte,
+                    CurrentOperationToken);
                 await AnalyzeWarningsAsync(dte, view, buildOutput, showNoWarnings: true);
             }
             catch (OperationCanceledException)
@@ -1177,8 +1223,9 @@ namespace CppPilot
             CppPilotToolWindowControl view,
             Func<DTE2, CancellationToken, Task>? rebuildAction)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            var buildOutput = ReadBuildOutput(dte);
+            var buildOutput = await ReadBuildOutputWhenReadyAsync(
+                dte,
+                CurrentOperationToken);
             var diagnostics = BuildDiagnostics.Extract(buildOutput);
             if (diagnostics.Length == 0)
             {
@@ -1200,7 +1247,7 @@ namespace CppPilot
             rebuildAfterFix = rebuildAction;
             view.ShowDiagnostics(BuildDiagnostics.ParseNavigable(buildOutput));
             view.ShowAnalyzing();
-            var progress = new Progress<string>(view.AppendActivity);
+            var progress = CreateOperationProgress(view);
 
             var explanation = await codexCli.ExplainAsync(
                 diagnostics,
@@ -1294,7 +1341,7 @@ namespace CppPilot
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var turn = await codexCli.ChatAsync(
                     prompt,
                     codexChatSessionId,
@@ -1560,7 +1607,7 @@ namespace CppPilot
                     return;
                 }
 
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var review = changesOnly
                     ? await codexCli.ReviewFileChangesAsync(
                         context.RelativePath,
@@ -1655,7 +1702,7 @@ namespace CppPilot
                     }
                 }
 
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var review = await codexCli.ReviewAsync(
                     uncommitted,
                     baseBranch,
@@ -1713,7 +1760,7 @@ namespace CppPilot
             latestWarningWorkingDirectory = GetWorkingDirectory(dte);
             view.ShowDiagnostics(BuildDiagnostics.ParseNavigableWarnings(buildOutput));
             view.ShowAnalyzingWarnings();
-            var progress = new Progress<string>(view.AppendActivity);
+            var progress = CreateOperationProgress(view);
             var explanation = await codexCli.ExplainWarningsAsync(
                 warnings,
                 latestWarningWorkingDirectory,
@@ -1750,7 +1797,7 @@ namespace CppPilot
                 }
 
                 view.ShowFixing();
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
 
                 var fixSummary = await codexCli.FixAsync(
                     diagnosticsToFix,
@@ -1771,7 +1818,9 @@ namespace CppPilot
                 await rebuildAction(dte, CurrentOperationToken);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                var rebuiltOutput = ReadBuildOutput(dte);
+                var rebuiltOutput = await ReadBuildOutputWhenReadyAsync(
+                    dte,
+                    CurrentOperationToken);
                 var remainingDiagnostics = BuildDiagnostics.Extract(rebuiltOutput);
                 if (remainingDiagnostics.Length == 0)
                 {
@@ -1817,7 +1866,7 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
                 view.ShowFixingWarning(warning);
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var fixSummary = await codexCli.FixWarningAsync(
                     warning,
                     workingDirectory,
@@ -1857,7 +1906,7 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Review");
                 view.ShowFixingReview();
-                var progress = new Progress<string>(view.AppendActivity);
+                var progress = CreateOperationProgress(view);
                 var fixSummary = await codexCli.FixReviewAsync(
                     findings,
                     latestReviewedPatch,
@@ -2024,6 +2073,49 @@ namespace CppPilot
             }
         }
 
+        private static async Task WaitForActiveBuildToFinishAsync(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
+            {
+                return;
+            }
+
+            view.ShowWaitingForBuild();
+
+            var completion = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var buildEvents = dte.Events.BuildEvents;
+            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
+            onBuildDone = (_, __) => completion.TrySetResult(true);
+            buildEvents.OnBuildDone += onBuildDone;
+
+            try
+            {
+                // The build can finish between the first state check and event subscription.
+                if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
+                {
+                    return;
+                }
+
+                using (cancellationToken.Register(() => completion.TrySetCanceled()))
+                {
+                    await completion.Task;
+                }
+
+                // Let Visual Studio finish publishing the final lines to the Output window.
+                await Task.Delay(250, cancellationToken);
+            }
+            finally
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                buildEvents.OnBuildDone -= onBuildDone;
+            }
+        }
+
         private static async Task BuildProjectAsync(
             DTE2 dte,
             string configurationName,
@@ -2076,6 +2168,20 @@ namespace CppPilot
         }
 
         private static bool TryGetSelectedProject(DTE2 dte, out Project? project)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                return TryGetSelectedProjectCore(dte, out project);
+            }
+            catch (COMException)
+            {
+                project = null;
+                return false;
+            }
+        }
+
+        private static bool TryGetSelectedProjectCore(DTE2 dte, out Project? project)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             project = null;
@@ -2144,82 +2250,44 @@ namespace CppPilot
             ThreadHelper.ThrowIfNotOnUIThread();
             try
             {
-                return project != null
-                    && string.Equals(
-                        project.Kind,
-                        VisualCppProjectKind,
-                        StringComparison.OrdinalIgnoreCase);
-            }
-            catch (COMException)
-            {
-                return false;
-            }
-        }
-
-        private static bool HasCppSolution(DTE2 dte)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            try
-            {
-                if (dte.Solution == null || !dte.Solution.IsOpen)
+                if (project == null)
                 {
                     return false;
                 }
 
-                if (IsCppDocument(dte.ActiveDocument))
+                if (string.Equals(
+                    project.Kind,
+                    VisualCppProjectKind,
+                    StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
 
-                foreach (Project project in dte.Solution.Projects)
-                {
-                    if (ContainsCppProject(project, 0))
-                    {
-                        return true;
-                    }
-                }
+                return string.Equals(
+                    Path.GetExtension(project.FullName),
+                    ".vcxproj",
+                    StringComparison.OrdinalIgnoreCase);
             }
-            catch (COMException)
-            {
-            }
-
-            return false;
-        }
-
-        private static bool ContainsCppProject(Project? project, int depth)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            if (project == null || depth > 8)
+            catch (Exception exception) when (
+                exception is COMException
+                || exception is ArgumentException
+                || exception is NotSupportedException)
             {
                 return false;
             }
+        }
 
-            if (IsCppProject(project))
-            {
-                return true;
-            }
-
+        private static bool HasOpenSolution(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
             try
             {
-                var items = project.ProjectItems;
-                if (items == null)
-                {
-                    return false;
-                }
-
-                for (var index = 1; index <= items.Count; index++)
-                {
-                    if (ContainsCppProject(items.Item(index).SubProject, depth + 1))
-                    {
-                        return true;
-                    }
-                }
+                return dte.Solution != null && dte.Solution.IsOpen;
             }
             catch (COMException)
             {
+                return false;
             }
-
-            return false;
         }
 
         private static bool HasGitWorkspace(DTE2 dte)
@@ -2276,8 +2344,43 @@ namespace CppPilot
             }
 
             var textDocument = pane.TextDocument;
-            var start = textDocument.StartPoint.CreateEditPoint();
-            return start.GetText(textDocument.EndPoint);
+            var end = textDocument.EndPoint;
+            var endOffset = end.AbsoluteCharOffset;
+            if (endOffset <= MaximumBuildOutputCharacters)
+            {
+                return textDocument.StartPoint.CreateEditPoint().GetText(end);
+            }
+
+            var start = end.CreateEditPoint();
+            start.MoveToAbsoluteOffset(endOffset - MaximumBuildOutputCharacters);
+            return "[Earlier Build output omitted by CppPilot to protect Visual Studio memory]"
+                + Environment.NewLine
+                + start.GetText(end);
+        }
+
+        private static async Task<string> ReadBuildOutputWhenReadyAsync(
+            DTE2 dte,
+            CancellationToken cancellationToken)
+        {
+            const int maximumAttempts = 4;
+            for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                try
+                {
+                    return ReadBuildOutput(dte);
+                }
+                catch (Exception exception) when (
+                    attempt < maximumAttempts
+                    && (exception is COMException || exception.InnerException is COMException))
+                {
+                    // The Build pane can remain briefly unavailable just after OnBuildDone.
+                }
+
+                await Task.Delay(150, cancellationToken);
+            }
+
+            throw new InvalidOperationException("CppPilot could not read the Build output.");
         }
 
         private static string GetWorkingDirectory(DTE2 dte)

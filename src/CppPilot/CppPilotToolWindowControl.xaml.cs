@@ -19,6 +19,13 @@ namespace CppPilot
     public partial class CppPilotToolWindowControl : UserControl
     {
         private const int MaxActivityCharacters = 50_000;
+        private const int MaximumRenderedChatMessages = 80;
+        private const int MaximumRenderedChatCharacters = 300_000;
+        private const int MaximumRenderedMessageCharacters = 60_000;
+        private const int MaximumChatMessagesInMemory = 200;
+        private const int MaximumChatCharactersInMemory = 2_000_000;
+        private const long MaximumAttachedImageBytes = 20 * 1024 * 1024;
+        private const long MaximumClipboardImagePixels = 40_000_000;
         private const string FeedbackFormUrl =
             "https://docs.google.com/forms/d/e/1FAIpQLSeJ_lBQPY8MFeDWjjE6A1LLe7bRgrH3avQFnCLajmIimGiIrQ/viewform?hl=en";
         private static readonly Regex ReviewLocationMarker = new Regex(
@@ -144,6 +151,17 @@ namespace CppPilot
                 canFix: false);
         }
 
+        public void ShowWaitingForBuild()
+        {
+            operationContext = "Active build";
+            ClearDiagnostics();
+            ShowState(
+                "Waiting for the active build to finish...",
+                "CppPilot will analyze the Build output as soon as Visual Studio reports completion.",
+                isBusy: true,
+                canFix: false);
+        }
+
         public void ShowAnalyzing()
         {
             ShowState(
@@ -212,9 +230,18 @@ namespace CppPilot
         {
             ShowState("Build warnings found", explanation, isBusy: false, canFix: false);
             warningSelectionEnabled = true;
+            var warningChoices = diagnostics
+                .GroupBy(GetDiagnosticKey, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToList();
+            WarningSelectionCombo.ItemsSource = warningChoices;
+            WarningSelectionPanel.Visibility = warningChoices.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            WarningSelectionCombo.SelectedIndex = warningChoices.Count > 0 ? 0 : -1;
+            OpenSelectedWarningButton.IsEnabled = warningChoices.Count > 0;
             FixSelectedWarningButton.Visibility = Visibility.Visible;
-            FixSelectedWarningButton.IsEnabled = false;
-            FixSelectedWarningButton.Content = "Select a warning to fix";
+            SelectWarning(warningChoices.FirstOrDefault());
         }
 
         public void ShowFixing()
@@ -350,6 +377,7 @@ namespace CppPilot
             activeChatConversationId = activeConversation.Id;
             chatMessages.Clear();
             chatMessages.AddRange(activeConversation.Messages.Select(CloneChatMessage));
+            TrimChatMessagesInMemory();
             pendingChatImages.Clear();
             ChatInput.Clear();
             UpdateChatHistoryList(activeConversation.Id, conversations);
@@ -420,28 +448,49 @@ namespace CppPilot
             diagnostics.AddRange(buildDiagnostics);
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD001:Avoid legacy thread switching APIs",
+            Justification = "Dispatcher.BeginInvoke safely queues this synchronous WPF-only rendering callback.")]
         public void AppendActivity(string line)
         {
-            if (string.IsNullOrWhiteSpace(line))
+            try
             {
-                return;
-            }
+                if (!Dispatcher.CheckAccess())
+                {
+                    _ = Dispatcher.BeginInvoke(
+                        new Action(() => AppendActivity(line)),
+                        DispatcherPriority.Background);
+                    return;
+                }
 
-            const string modelPrefix = "Codex model: ";
-            if (line.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase))
-            {
-                operationModel = line.Substring(modelPrefix.Length).Trim().TrimEnd('.');
-                UpdateOperationMetadata();
-            }
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    return;
+                }
 
-            var paragraph = new Paragraph(new Run(line))
+                const string modelPrefix = "Codex model: ";
+                if (line.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    operationModel = line.Substring(modelPrefix.Length).Trim().TrimEnd('.');
+                    UpdateOperationMetadata();
+                }
+
+                var paragraph = new Paragraph(new Run(line))
+                {
+                    Margin = new Thickness(0, 2, 0, 2)
+                };
+                ResultDocument.Document.Blocks.Add(paragraph);
+                activityCharacters += line.Length;
+                TrimActivity();
+                ResultDocument.ScrollToEnd();
+            }
+            catch (Exception exception)
             {
-                Margin = new Thickness(0, 2, 0, 2)
-            };
-            ResultDocument.Document.Blocks.Add(paragraph);
-            activityCharacters += line.Length;
-            TrimActivity();
-            ResultDocument.ScrollToEnd();
+                CppPilotLog.Error(
+                    "CppPilot could not render an activity update.",
+                    exception);
+            }
         }
 
         private void ShowState(string status, string result, bool isBusy, bool canFix)
@@ -523,7 +572,18 @@ namespace CppPilot
                 });
             }
 
-            foreach (var message in chatMessages)
+            var renderedMessages = GetRenderedChatMessages(out var omittedMessages);
+            if (omittedMessages > 0)
+            {
+                document.Blocks.Add(new Paragraph(new Italic(new Run(
+                    omittedMessages
+                        + " earlier message(s) are hidden to keep Visual Studio responsive.")))
+                {
+                    Margin = new Thickness(0, 2, 0, 8)
+                });
+            }
+
+            foreach (var message in renderedMessages)
             {
                 AppendChatMessage(document, message);
             }
@@ -535,11 +595,33 @@ namespace CppPilot
                 : Visibility.Visible;
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD001:Avoid legacy thread switching APIs",
+            Justification = "Dispatcher.BeginInvoke queues scrolling after WPF layout without blocking the Visual Studio UI thread.")]
         private void ScrollChatToEnd()
         {
             ResultDocument.ScrollToEnd();
-            ResultDocument.UpdateLayout();
-            ResultDocument.ScrollToEnd();
+            try
+            {
+                _ = Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        try
+                        {
+                            ResultDocument.ScrollToEnd();
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The tool window may close while the scroll is queued.
+                        }
+                    }),
+                    DispatcherPriority.ContextIdle);
+            }
+            catch (InvalidOperationException)
+            {
+                // Visual Studio is shutting down.
+            }
         }
 
         private void AppendChatMessage(
@@ -571,7 +653,15 @@ namespace CppPilot
             });
             paragraph.Inlines.Add(new LineBreak());
 
-            var lines = (message.Text ?? string.Empty)
+            var displayedText = message.Text ?? string.Empty;
+            var messageWasTruncated = displayedText.Length > MaximumRenderedMessageCharacters;
+            if (messageWasTruncated)
+            {
+                displayedText = displayedText.Substring(
+                    displayedText.Length - MaximumRenderedMessageCharacters);
+            }
+
+            var lines = displayedText
                 .Replace("\r\n", "\n")
                 .Replace('\r', '\n')
                 .Split('\n');
@@ -620,7 +710,53 @@ namespace CppPilot
                         message.ImagePaths.Select(Path.GetFileName)))));
             }
 
+            if (messageWasTruncated)
+            {
+                paragraph.Inlines.Add(new LineBreak());
+                paragraph.Inlines.Add(new Italic(new Run(
+                    "Earlier content in this message is hidden to keep Visual Studio responsive.")));
+            }
+
             document.Blocks.Add(paragraph);
+        }
+
+        private IReadOnlyList<ChatHistoryMessage> GetRenderedChatMessages(
+            out int omittedMessages)
+        {
+            var selected = new List<ChatHistoryMessage>();
+            var characters = 0;
+            for (var index = chatMessages.Count - 1; index >= 0; index--)
+            {
+                var message = chatMessages[index];
+                var messageCharacters = Math.Min(
+                    message.Text?.Length ?? 0,
+                    MaximumRenderedMessageCharacters);
+                if (selected.Count >= MaximumRenderedChatMessages
+                    || (selected.Count > 0
+                        && characters + messageCharacters > MaximumRenderedChatCharacters))
+                {
+                    break;
+                }
+
+                selected.Add(message);
+                characters += messageCharacters;
+            }
+
+            selected.Reverse();
+            omittedMessages = chatMessages.Count - selected.Count;
+            return selected;
+        }
+
+        private void TrimChatMessagesInMemory()
+        {
+            var characters = chatMessages.Sum(message => message.Text?.Length ?? 0);
+            while (chatMessages.Count > MaximumChatMessagesInMemory
+                || (chatMessages.Count > 1
+                    && characters > MaximumChatCharactersInMemory))
+            {
+                characters -= chatMessages[0].Text?.Length ?? 0;
+                chatMessages.RemoveAt(0);
+            }
         }
 
         private void RenderDocument(string status, string markdown, bool includeLocations)
@@ -911,9 +1047,16 @@ namespace CppPilot
 
             if (warningSelectionEnabled)
             {
-                selectedWarning = diagnostic;
-                FixSelectedWarningButton.Content = "Fix " + diagnostic.Code;
-                FixSelectedWarningButton.IsEnabled = true;
+                var matchingWarning = diagnostics.FirstOrDefault(candidate =>
+                    string.Equals(
+                        GetDiagnosticKey(candidate),
+                        GetDiagnosticKey(diagnostic),
+                        StringComparison.OrdinalIgnoreCase));
+                SelectWarning(matchingWarning ?? diagnostic);
+                if (matchingWarning != null)
+                {
+                    WarningSelectionCombo.SelectedItem = matchingWarning;
+                }
             }
 
             if (handler != null)
@@ -954,6 +1097,36 @@ namespace CppPilot
                         }
                     }
                 });
+        }
+
+        private void WarningSelectionCombo_SelectionChanged(
+            object sender,
+            SelectionChangedEventArgs e)
+        {
+            if (!warningSelectionEnabled)
+            {
+                return;
+            }
+
+            SelectWarning(WarningSelectionCombo.SelectedItem as BuildDiagnostic);
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF click event handlers must return void; the awaited operation handles its errors.")]
+        private async void OpenSelectedWarningButton_Click(object sender, RoutedEventArgs e)
+        {
+            var warning = selectedWarning;
+            var handler = OpenDiagnosticRequested;
+            if (warning == null || handler == null)
+            {
+                return;
+            }
+
+            await RunUiActionAsync(
+                "Open selected warning",
+                () => handler(warning));
         }
 
         [SuppressMessage(
@@ -1125,6 +1298,7 @@ namespace CppPilot
                 Text = prompt,
                 ImagePaths = images.ToList()
             });
+            TrimChatMessagesInMemory();
             ChatInput.Clear();
             pendingChatImages.Clear();
             UpdatePendingImages();
@@ -1145,6 +1319,7 @@ namespace CppPilot
                     Author = "Codex",
                     Text = response
                 });
+                TrimChatMessagesInMemory();
                 if (transcriptChanged != null)
                 {
                     await transcriptChanged(chatMessages.Select(CloneChatMessage).ToArray());
@@ -1315,6 +1490,15 @@ namespace CppPilot
                     return false;
                 }
 
+                var pixelCount = checked((long)image.PixelWidth * image.PixelHeight);
+                if (image.PixelWidth <= 0
+                    || image.PixelHeight <= 0
+                    || pixelCount > MaximumClipboardImagePixels)
+                {
+                    throw new InvalidOperationException(
+                        "The clipboard image is too large for CppPilot.");
+                }
+
                 var imageDirectory = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "CppPilot",
@@ -1340,7 +1524,11 @@ namespace CppPilot
             catch (Exception exception) when (
                 exception is IOException
                 || exception is UnauthorizedAccessException
-                || exception is System.Runtime.InteropServices.COMException)
+                || exception is System.Runtime.InteropServices.COMException
+                || exception is InvalidOperationException
+                || exception is OverflowException
+                || exception is NotSupportedException
+                || exception is OutOfMemoryException)
             {
                 PendingImagesText.Text = "CppPilot could not paste the clipboard image.";
                 return true;
@@ -1363,19 +1551,44 @@ namespace CppPilot
 
         private void AddPendingImages(IEnumerable<string> imagePaths)
         {
+            var rejectedLargeImage = false;
             foreach (var fileName in imagePaths)
             {
-                if (File.Exists(fileName)
-                    && SupportedImageExtensions.Contains(Path.GetExtension(fileName))
-                    && !pendingChatImages.Contains(
-                        fileName,
-                        StringComparer.OrdinalIgnoreCase))
+                try
                 {
-                    pendingChatImages.Add(fileName);
+                    if (!File.Exists(fileName)
+                        || !SupportedImageExtensions.Contains(Path.GetExtension(fileName)))
+                    {
+                        continue;
+                    }
+
+                    if (new FileInfo(fileName).Length > MaximumAttachedImageBytes)
+                    {
+                        rejectedLargeImage = true;
+                        continue;
+                    }
+
+                    if (!pendingChatImages.Contains(
+                            fileName,
+                            StringComparer.OrdinalIgnoreCase))
+                    {
+                        pendingChatImages.Add(fileName);
+                    }
+                }
+                catch (Exception exception) when (
+                    exception is IOException
+                    || exception is UnauthorizedAccessException
+                    || exception is NotSupportedException)
+                {
+                    // Ignore a file that changes while it is being attached.
                 }
             }
 
             UpdatePendingImages();
+            if (rejectedLargeImage)
+            {
+                PendingImagesText.Text = "Images must be 20 MB or smaller.";
+            }
             UpdateSendChatButton();
         }
 
@@ -1476,8 +1689,21 @@ namespace CppPilot
         {
             warningSelectionEnabled = false;
             selectedWarning = null;
+            WarningSelectionCombo.ItemsSource = null;
+            WarningSelectionPanel.Visibility = Visibility.Collapsed;
+            OpenSelectedWarningButton.IsEnabled = false;
             FixSelectedWarningButton.Visibility = Visibility.Collapsed;
             FixSelectedWarningButton.IsEnabled = false;
+        }
+
+        private void SelectWarning(BuildDiagnostic? warning)
+        {
+            selectedWarning = warning;
+            FixSelectedWarningButton.Content = warning == null
+                ? "Select a warning to fix"
+                : "Fix " + warning.Code;
+            FixSelectedWarningButton.IsEnabled = warning != null;
+            OpenSelectedWarningButton.IsEnabled = warning != null;
         }
 
         private void TrimActivity()

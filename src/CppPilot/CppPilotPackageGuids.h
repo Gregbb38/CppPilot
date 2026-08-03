@@ -1,0 +1,9 @@
+#ifdef VS2019
+#define guidCppPilotPackage { 0xf3937ef7, 0x89c4, 0x431c, { 0xa9, 0x07, 0xed, 0xd5, 0x4a, 0xdf, 0x51, 0x19 } }
+
+// SDK 16.x does not declare this identifier, although current VS2019 releases
+// expose the Extensions menu with the same command ID as newer Visual Studio.
+#define IDM_VS_MENU_EXTENSIONS 0x0091
+#else
+#define guidCppPilotPackage { 0xc381f964, 0x86df, 0x4634, { 0x82, 0x43, 0xad, 0x4a, 0xd9, 0x77, 0x6f, 0x67 } }
+#endif

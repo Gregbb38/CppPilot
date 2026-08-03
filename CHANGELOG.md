@@ -2,6 +2,76 @@
 
 All notable changes to CppPilot are documented here.
 
+## 0.6.29 / 0.6.24 - 2026-08-03
+
+- Bound Build, Codex, Git, untracked-file, and chat-history memory usage to
+  protect Visual Studio on unusually large workspaces and conversations.
+- Render only the recent bounded portion of long chats and remove synchronous
+  WPF layout forcing while preserving automatic scrolling.
+- Reject oversized attached or pasted images before encoding or sending them.
+- Contain transient DTE selection failures and debugger notification errors.
+
+## 0.6.28 / 0.6.23 - 2026-08-03
+
+- Apply Visual Studio's native themed ComboBox style to the warning and chat
+  selectors so their text remains readable in dark and light themes.
+
+## 0.6.27 / 0.6.22 - 2026-08-03
+
+- Fix the warning selector's WPF bindings so read-only diagnostic properties
+  no longer trigger a repeated layout exception.
+- Rate-limit repeated WPF exception logging and cap the local diagnostic log at
+  5 MB to prevent a rendering failure from consuming disk space.
+
+## 0.6.26 / 0.6.21 - 2026-08-03
+
+- Wait for an active Visual Studio build to finish before reading its Build
+  output in the last-build analysis commands.
+- Retry transient COM failures while Visual Studio finalizes the Build output
+  pane after build completion.
+
+## 0.6.25 / 0.6.20 - 2026-08-03
+
+- Capture unhandled WPF, task, and AppDomain exceptions with their managed stack
+  before Visual Studio terminates.
+- Contain only exceptions attributed to CppPilot at the WPF dispatcher boundary.
+
+## 0.6.24 / 0.6.19 - 2026-08-03
+
+- Prevent delayed Codex progress callbacks from updating the result view after
+  their operation has completed.
+- Marshal activity updates to the WPF dispatcher and contain rendering errors
+  so they cannot terminate Visual Studio.
+
+## 0.6.23 / 0.6.18 - 2026-08-03
+
+- Add an explicit warning selector with code, location, message, and an Open
+  Location action before fixing a warning.
+- Automatically select the first detected warning so a single warning can be
+  fixed immediately.
+
+## 0.6.22 / 0.6.17 - 2026-08-03
+
+- Keep solution-level build commands enabled in Visual Studio 2026 without
+  depending on legacy VC++ project GUID enumeration.
+- Recognize selected C++ projects by their `.vcxproj` path as well as their
+  project-kind GUID.
+
+## 0.6.21 / 0.6.16 - 2026-08-03
+
+- Show friendly Build & Check and Review submenu labels in Visual Studio 2026.
+
+## 0.6.20 / 0.6.15 - 2026-08-03
+
+- Keep the active conversation selector readable with Visual Studio 2026 dark
+  themes.
+
+## 0.6.19 / 0.6.14 - 2026-08-03
+
+- Fix command routing in Visual Studio 2022/2026 after adding the separate
+  Visual Studio 2019 package.
+- Log Codex Chat command activation before opening the tool window.
+
 ## 0.6.18 - 2026-08-02
 
 - Add a separately packaged Visual Studio 2019 VSIX built against SDK 16.x from
