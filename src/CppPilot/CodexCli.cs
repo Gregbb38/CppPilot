@@ -19,6 +19,9 @@ namespace CppPilot
         private static CodexInstallationInfo? cachedInstallation;
         private static DateTime cachedInstallationUtc;
         private const int MaximumDetailedActivities = 8;
+        private const int MaximumFinalOutputCharacters = 1_000_000;
+        private const int MaximumEventErrorCharacters = 64_000;
+        private const int MaximumStandardErrorCharacters = 128_000;
         private static readonly Regex CommandFilePath = new Regex(
             @"(?:""(?<double>[^""]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))"""
                 + @"|'(?<single>[^']+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))'"
@@ -436,6 +439,7 @@ namespace CppPilot
                 var finalOutput = new StringBuilder();
                 var eventErrors = new StringBuilder();
                 var error = new StringBuilder();
+                var finalOutputWasTruncated = false;
                 var reportedStatuses = new HashSet<string>(StringComparer.Ordinal);
                 var reportedContextMessages = new HashSet<string>(StringComparer.Ordinal);
                 var reportedActivities = new HashSet<string>(StringComparer.Ordinal);
@@ -463,6 +467,12 @@ namespace CppPilot
                             reportedStatuses,
                             reportedContextMessages,
                             reportedActivities);
+                        finalOutputWasTruncated |= LimitToLastCharacters(
+                            finalOutput,
+                            MaximumFinalOutputCharacters);
+                        LimitToLastCharacters(
+                            eventErrors,
+                            MaximumEventErrorCharacters);
                     }
                     catch (Exception exception)
                     {
@@ -487,7 +497,10 @@ namespace CppPilot
 
                     try
                     {
-                        error.AppendLine(eventArgs.Data);
+                        AppendLineLimited(
+                            error,
+                            eventArgs.Data,
+                            MaximumStandardErrorCharacters);
                     }
                     catch
                     {
@@ -530,6 +543,13 @@ namespace CppPilot
                 }
 
                 var outputText = finalOutput.ToString();
+                if (finalOutputWasTruncated)
+                {
+                    outputText = "[Earlier Codex output omitted to protect Visual Studio memory]"
+                        + Environment.NewLine
+                        + outputText;
+                }
+
                 return string.IsNullOrWhiteSpace(outputText)
                     ? emptyOutputMessage
                     : outputText.Trim();
@@ -711,6 +731,28 @@ namespace CppPilot
                         "Codex is consulting an external tool...");
                     break;
             }
+        }
+
+        private static void AppendLineLimited(
+            StringBuilder builder,
+            string value,
+            int maximumCharacters)
+        {
+            builder.AppendLine(value);
+            LimitToLastCharacters(builder, maximumCharacters);
+        }
+
+        private static bool LimitToLastCharacters(
+            StringBuilder builder,
+            int maximumCharacters)
+        {
+            if (builder.Length <= maximumCharacters)
+            {
+                return false;
+            }
+
+            builder.Remove(0, builder.Length - maximumCharacters);
+            return true;
         }
 
         private static void ReportDetailedActivity(

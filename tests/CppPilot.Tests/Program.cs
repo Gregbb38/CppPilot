@@ -19,6 +19,7 @@ namespace CppPilot.Tests
                 InvalidWindowsPathCharactersDoNotThrow,
                 CommandEventWithShellCharactersDoesNotThrow,
                 ChatHistoryRecoversFromBackup,
+                ChatHistoryIsBounded,
                 CppSourcePathRecognitionIsConservative,
                 ChatHistoryCanBeCleared,
                 CompleteCodexBundleIsPreferred
@@ -134,6 +135,45 @@ namespace CppPilot.Tests
                 "A C# source file was incorrectly recognized as C++.");
             Assert(!CppSourceFiles.IsSourcePath(string.Empty),
                 "An empty path was incorrectly recognized as C++.");
+        }
+
+        private static void ChatHistoryIsBounded()
+        {
+            var directory = Path.Combine(
+                Path.GetTempPath(),
+                "CppPilot.Tests",
+                Guid.NewGuid().ToString("N"));
+            var historyPath = Path.Combine(directory, "chat-history.json");
+            try
+            {
+                var conversation = new ChatConversation
+                {
+                    Title = "Large conversation",
+                    WorkingDirectory = directory,
+                    Messages = Enumerable.Range(0, 220)
+                        .Select(index => new ChatHistoryMessage
+                        {
+                            Author = index % 2 == 0 ? "You" : "Codex",
+                            Text = new string('x', 12_000)
+                        })
+                        .ToList()
+                };
+                var store = new ChatHistoryStore(historyPath);
+                store.Save(new[] { conversation });
+
+                var loaded = store.Load().Single();
+                Assert(loaded.Messages.Count <= 200,
+                    "Chat history retained too many messages.");
+                Assert(loaded.Messages.Sum(message => message.Text.Length) <= 2_000_000,
+                    "Chat history retained too much message text.");
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
         }
 
         private static void ChatHistoryCanBeCleared()

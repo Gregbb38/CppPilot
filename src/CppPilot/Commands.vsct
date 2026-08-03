@@ -2,7 +2,7 @@
 <CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
   <Extern href="stdidcmd.h" />
   <Extern href="vsshlids.h" />
-  <Extern Condition="Defined(VS2019)" href="VS2019Commands.h" />
+  <Extern href="CppPilotPackageGuids.h" />
 
   <Commands package="guidCppPilotPackage">
     <Groups>
@@ -38,7 +38,7 @@
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
         <Strings>
           <ButtonText>Build &amp; Check</ButtonText>
-          <CommandName>CppPilot.BuildCheck</CommandName>
+          <CommandName>Build &amp; Check</CommandName>
         </Strings>
       </Menu>
       <Menu guid="guidCppPilotCommandSet"
@@ -48,7 +48,7 @@
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
         <Strings>
           <ButtonText>Review</ButtonText>
-          <CommandName>CppPilot.Review</CommandName>
+          <CommandName>Review</CommandName>
         </Strings>
       </Menu>
     </Menus>
@@ -158,12 +158,6 @@
   </Commands>
 
   <Symbols>
-    <GuidSymbol name="guidCppPilotPackage"
-                value="{F3937EF7-89C4-431C-A907-EDD54ADF5119}"
-                Condition="Defined(VS2019)" />
-    <GuidSymbol name="guidCppPilotPackage"
-                value="{C381F964-86DF-4634-8243-AD4AD9776F67}"
-                Condition="NotDefined(VS2019)" />
     <GuidSymbol name="guidCppPilotCommandSet" value="{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}">
       <IDSymbol name="CppPilotExtensionsGroup" value="0x1020" />
       <IDSymbol name="CppPilotMenu" value="0x1030" />

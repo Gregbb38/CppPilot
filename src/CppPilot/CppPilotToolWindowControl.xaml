@@ -146,6 +146,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <ProgressBar x:Name="ActivityIndicator"
@@ -184,10 +185,11 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ComboBox x:Name="ChatHistoryCombo"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
                       MinHeight="34"
                       Padding="10,5"
                       MaxDropDownHeight="320"
-                      Background="{DynamicResource {x:Static vsshell:VsBrushes.ComboBoxBackgroundKey}}"
+                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
                       Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                       BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
                       ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
@@ -214,8 +216,63 @@
                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
 
-        <Grid x:Name="ChatComposerPanel"
+        <Border x:Name="WarningSelectionPanel"
               Grid.Row="4"
+              Margin="0,0,0,12"
+              Padding="10"
+              Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
+              BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+              BorderThickness="1"
+              CornerRadius="4"
+              Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Text="Warning to fix" />
+                <TextBlock Margin="0,2,0,8"
+                           Opacity="0.75"
+                           Text="Choose a warning below. Open its location to inspect it before applying a fix."
+                           TextWrapping="Wrap" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="WarningSelectionCombo"
+                              Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
+                              MinHeight="34"
+                              Padding="10,5"
+                              MaxDropDownHeight="280"
+                              Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                              Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                              BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                              ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
+                              SelectionChanged="WarningSelectionCombo_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding RawLine, Mode=OneWay}">
+                                    <Run FontWeight="SemiBold" Text="{Binding Code, Mode=OneWay}" />
+                                    <Run Text=" — " />
+                                    <Run Text="{Binding Location, Mode=OneWay}" />
+                                    <Run Text=" — " />
+                                    <Run Text="{Binding Message, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button x:Name="OpenSelectedWarningButton"
+                            Grid.Column="1"
+                            Style="{StaticResource CppPilotButtonStyle}"
+                            MinWidth="112"
+                            Margin="8,0,0,0"
+                            Content="Open location"
+                            Click="OpenSelectedWarningButton_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="ChatComposerPanel"
+              Grid.Row="5"
               Margin="0,0,0,12"
               AllowDrop="True"
               PreviewDragOver="ChatComposerPanel_PreviewDragOver"
@@ -286,7 +343,7 @@
             </Grid>
         </Grid>
 
-        <WrapPanel Grid.Row="5"
+        <WrapPanel Grid.Row="6"
                    Orientation="Horizontal"
                    HorizontalAlignment="Right">
             <Button x:Name="CancelOperationButton"

@@ -75,6 +75,9 @@ namespace CppPilot
     internal sealed class ChatHistoryStore
     {
         private const int MaximumConversations = 50;
+        private const long MaximumHistoryFileBytes = 10 * 1024 * 1024;
+        private const int MaximumMessagesPerConversation = 200;
+        private const int MaximumConversationCharacters = 2_000_000;
         private readonly string historyPath;
         private readonly string imageDirectory;
         private string BackupPath => historyPath + ".bak";
@@ -119,6 +122,7 @@ namespace CppPilot
         {
             var history = conversations
                 .Where(IsValid)
+                .Select(Normalize)
                 .OrderByDescending(conversation => conversation.UpdatedUtc)
                 .Take(MaximumConversations)
                 .ToList();
@@ -189,6 +193,13 @@ namespace CppPilot
 
             try
             {
+                if (new FileInfo(path).Length > MaximumHistoryFileBytes)
+                {
+                    CppPilotLog.Info(
+                        "CppPilot ignored an oversized chat history file: " + path);
+                    return false;
+                }
+
                 var history = JsonConvert.DeserializeObject<List<ChatConversation>>(
                     File.ReadAllText(path));
                 conversations = (history ?? new List<ChatConversation>())
@@ -276,6 +287,16 @@ namespace CppPilot
                 message.Author = message.Author ?? string.Empty;
                 message.Text = message.Text ?? string.Empty;
                 message.ImagePaths = message.ImagePaths ?? new List<string>();
+            }
+
+            var characters = conversation.Messages.Sum(
+                message => message.Text?.Length ?? 0);
+            while (conversation.Messages.Count > MaximumMessagesPerConversation
+                || (conversation.Messages.Count > 1
+                    && characters > MaximumConversationCharacters))
+            {
+                characters -= conversation.Messages[0].Text?.Length ?? 0;
+                conversation.Messages.RemoveAt(0);
             }
 
             return conversation;
