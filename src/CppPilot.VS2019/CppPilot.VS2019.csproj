@@ -7,7 +7,7 @@
     <RootNamespace>CppPilot</RootNamespace>
     <AssemblyName>CppPilot.VS2019</AssemblyName>
     <TargetName>CppPilot.VS2019</TargetName>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <DefineConstants>$(DefineConstants);VS2019</DefineConstants>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <OutputPath>bin\$(Configuration)\$(TargetFramework)\</OutputPath>

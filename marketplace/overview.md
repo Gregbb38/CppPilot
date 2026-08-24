@@ -3,8 +3,9 @@
 CppPilot brings Codex-powered C++ development workflows directly into Microsoft
 Visual Studio.
 
-> **Early release:** CppPilot is actively evolving. Feedback and bug reports are
-> welcome.
+> **0.9 release candidate:** the feature set is frozen while CppPilot completes
+> final compatibility and stability testing. Feedback and reproducible bug
+> reports are welcome; only corrections are planned before 1.0.
 
 ## Features
 

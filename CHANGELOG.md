@@ -2,6 +2,14 @@
 
 All notable changes to CppPilot are documented here.
 
+## 0.9.0 Release Candidate - 2026-08-24
+
+- Freeze the feature set validated in 0.8 for final release-candidate testing.
+- Align both Visual Studio packages and their update-contract tests on 0.9.0.
+- Enter stabilization mode: changes between this release candidate and 1.0 are
+  limited to verified defect fixes, regressions, packaging corrections, and
+  release documentation.
+
 ## 0.8.0 - 2026-08-24
 
 - Verify the installed Codex CLI through the exact capabilities used by build,

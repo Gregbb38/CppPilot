@@ -3,6 +3,10 @@
 CppPilot is a Visual Studio extension that assists C++ development with the Codex
 CLI.
 
+> **0.9 release candidate:** the feature set is frozen. Until 1.0, changes are
+> limited to verified fixes, regressions, packaging, tests, and release
+> documentation.
+
 If Codex CLI is missing when an operation starts, CppPilot opens a setup dialog.
 The user can open the official OpenAI installation guide, select an existing
 `codex.exe`, or cancel. CppPilot never downloads or executes the installer. After
