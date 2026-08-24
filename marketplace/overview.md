@@ -30,13 +30,17 @@ message if the installed CLI is incompatible.
 
 ## Security and privacy
 
-CppPilot does not collect publisher-operated telemetry. Requested task context is
+CppPilot offers minimal anonymous telemetry only after explicit opt-in. It reports
+coarse feature usage, sanitized technical failures, and Codex CLI status, never
+code, prompts, responses, paths, build output, Git or debugger data, images, or
+account identifiers. The choice is available under **More > Anonymous telemetry...**
+and **Clear local data** removes it. Builds without a configured endpoint send
+nothing. Requested task context is
 passed to the locally installed Codex CLI and may be transmitted to OpenAI under
 the user's account and configuration. Conversation history, pasted images, and
 diagnostic logs are stored locally under `%LocalAppData%\CppPilot`. They can be
 deleted from the tool window with **Clear local data**.
 
-After five successful operations, CppPilot may show one local feedback invitation.
 The feedback button opens a Google Form but does not submit anything automatically.
 The **Report issue** button opens the public GitHub issue form.
 See the complete privacy notice included with the project before using CppPilot

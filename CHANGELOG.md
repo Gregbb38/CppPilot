@@ -4,11 +4,22 @@ All notable changes to CppPilot are documented here.
 
 ## 0.9.0 Release Candidate - 2026-08-24
 
+- Remove empty checkmark/icon gutters from the **More** menu in Visual Studio's
+  dark theme.
+- Remove the automatic feedback-questionnaire invitation while retaining the
+  user-initiated **Send feedback** menu action.
+- Add optional, explicit-consent anonymous telemetry for coarse feature usage,
+  sanitized technical failures, and Codex CLI installation, authentication,
+  compatibility, and sandbox-helper status.
+- Keep telemetry inactive when no Application Insights endpoint is embedded,
+  expose the choice under **More**, and clear consent with all other local data.
+- Add regression tests for consent, endpoint validation, coarse classification,
+  duration buckets, and the minimal event payload.
 - Freeze the feature set validated in 0.8 for final release-candidate testing.
 - Align both Visual Studio packages and their update-contract tests on 0.9.0.
 - Enter stabilization mode: changes between this release candidate and 1.0 are
-  limited to verified defect fixes, regressions, packaging corrections, and
-  release documentation.
+  limited to verified defect fixes, regressions, packaging corrections, release
+  documentation, and this explicitly approved pre-1.0 telemetry addition.
 
 ## 0.8.0 - 2026-08-24
 

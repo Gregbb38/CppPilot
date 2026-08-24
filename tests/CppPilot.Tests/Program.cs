@@ -33,7 +33,11 @@ namespace CppPilot.Tests
                 EveryMissingCapabilityIsReportedOnce,
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
-                FeedbackInvitationIsShownOnlyOnce,
+                TelemetryConsentIsExplicitAndResettable,
+                TelemetryConnectionStringIsValidated,
+                TelemetryClassificationIsCoarse,
+                TelemetryPayloadContainsOnlyProvidedProperties,
+                TelemetryBuildContractIsConsistent,
                 LegacyChatHistorySurvivesUpgrade,
                 NullLegacyMessageFieldsAreNormalized,
                 LegacyPreferencesSurviveUpgrade,
@@ -361,38 +365,6 @@ namespace CppPilot.Tests
                 "The latest build diagnostic was not selected.");
         }
 
-        private static void FeedbackInvitationIsShownOnlyOnce()
-        {
-            var directory = Path.Combine(
-                Path.GetTempPath(),
-                "CppPilot.Tests",
-                Guid.NewGuid().ToString("N"));
-            var preferencesPath = Path.Combine(directory, "preferences.json");
-            try
-            {
-                var store = new CppPilotPreferencesStore(preferencesPath);
-                for (var index = 1;
-                    index < CppPilotPreferencesStore.FeedbackInvitationThreshold;
-                    index++)
-                {
-                    Assert(!store.RecordSuccessfulOperation(),
-                        "The feedback invitation was shown too early.");
-                }
-
-                Assert(store.RecordSuccessfulOperation(),
-                    "The feedback invitation was not shown at the threshold.");
-                Assert(!store.RecordSuccessfulOperation(),
-                    "The feedback invitation was shown more than once.");
-            }
-            finally
-            {
-                if (Directory.Exists(directory))
-                {
-                    Directory.Delete(directory, true);
-                }
-            }
-        }
-
         private static void LegacyChatHistorySurvivesUpgrade()
         {
             var directory = CreateTestDirectory();
@@ -420,6 +392,108 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void TelemetryConsentIsExplicitAndResettable()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                AssertEqual("Unknown", store.GetTelemetryConsent(),
+                    "Telemetry was not disabled by default pending explicit consent.");
+                Assert(store.ShouldInviteForTelemetry(),
+                    "The one-time telemetry choice was not offered.");
+                Assert(!store.ShouldInviteForTelemetry(),
+                    "The telemetry choice was offered repeatedly.");
+                store.SetTelemetryConsent(true);
+                AssertEqual("Enabled", store.GetTelemetryConsent(),
+                    "Telemetry consent was not persisted.");
+                store.SetTelemetryConsent(false);
+                AssertEqual("Disabled", store.GetTelemetryConsent(),
+                    "Telemetry opt-out was not persisted.");
+                store.Clear();
+                AssertEqual("Unknown", store.GetTelemetryConsent(),
+                    "Clearing local data did not clear telemetry consent.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void TelemetryConnectionStringIsValidated()
+        {
+            Assert(CppPilotTelemetryConfiguration.TryParse(null) == null,
+                "An absent telemetry connection string was accepted.");
+            Assert(CppPilotTelemetryConfiguration.TryParse("InstrumentationKey=abc;IngestionEndpoint=http://unsafe") == null,
+                "A non-HTTPS telemetry endpoint was accepted.");
+            var configuration = CppPilotTelemetryConfiguration.TryParse(
+                "InstrumentationKey=test-key;IngestionEndpoint=https://example.test/");
+            Assert(configuration != null, "A valid telemetry connection string was rejected.");
+            AssertEqual("test-key", configuration!.InstrumentationKey,
+                "The instrumentation key was parsed incorrectly.");
+            AssertEqual("https://example.test/v2/track", configuration.Endpoint.AbsoluteUri,
+                "The telemetry endpoint was parsed incorrectly.");
+        }
+
+        private static void TelemetryClassificationIsCoarse()
+        {
+            AssertEqual("build", CppPilotTelemetry.ClassifyOperation("CheckLastBuildWarningsAsync"),
+                "A build operation was classified incorrectly.");
+            AssertEqual("review", CppPilotTelemetry.ClassifyOperation("ReviewBranchChangesAsync"),
+                "A review operation was classified incorrectly.");
+            AssertEqual("chat", CppPilotTelemetry.ClassifyOperation("SendCodexChatPromptAsync"),
+                "A chat operation was classified incorrectly.");
+            AssertEqual("crash", CppPilotTelemetry.ClassifyOperation("AnalyzeCurrentCrashAsync"),
+                "A crash operation was classified incorrectly.");
+            AssertEqual("5_to_30s", CppPilotTelemetry.BucketDuration(TimeSpan.FromSeconds(12)),
+                "A telemetry duration was not bucketed.");
+        }
+
+        private static void TelemetryPayloadContainsOnlyProvidedProperties()
+        {
+            var payload = CppPilotTelemetry.CreatePayload(
+                "test-key",
+                "CppPilot.Operation",
+                new Dictionary<string, string>
+                {
+                    ["category"] = "build",
+                    ["outcome"] = "completed"
+                });
+            Assert(payload.Contains("CppPilot.Operation") && payload.Contains("completed"),
+                "The telemetry event was not serialized.");
+            Assert(!payload.Contains("source.cpp")
+                && !payload.Contains("prompt")
+                && !payload.Contains("workingDirectory"),
+                "The minimal telemetry payload contains an unexpected sensitive field.");
+        }
+
+        private static void TelemetryBuildContractIsConsistent()
+        {
+            var root = FindRepositoryRoot();
+            foreach (var relativePath in new[]
+            {
+                Path.Combine("src", "CppPilot", "CppPilot.csproj"),
+                Path.Combine("src", "CppPilot.VS2019", "CppPilot.VS2019.csproj")
+            })
+            {
+                var project = File.ReadAllText(Path.Combine(root, relativePath));
+                Assert(project.Contains("CPPPILOT_TELEMETRY_CONNECTION_STRING")
+                    && project.Contains("CppPilotTelemetryConnectionString"),
+                    "A Visual Studio package cannot receive the telemetry endpoint.");
+            }
+
+            var privacy = File.ReadAllText(Path.Combine(root, "PRIVACY.md"));
+            Assert(privacy.Contains("explicitly selects")
+                && privacy.Contains("does not attach a stable user or device identifier"),
+                "The privacy notice does not document the telemetry consent contract.");
+            var workflow = File.ReadAllText(Path.Combine(
+                root, ".github", "workflows", "release.yml"));
+            Assert(workflow.Contains(
+                    "secrets.CPPPILOT_TELEMETRY_CONNECTION_STRING"),
+                "Release builds do not receive the protected telemetry configuration.");
+        }
+
         private static void LegacyPreferencesSurviveUpgrade()
         {
             var directory = CreateTestDirectory();
@@ -430,10 +504,11 @@ namespace CppPilot.Tests
                     preferencesPath,
                     "{\"SuccessfulOperations\":4,\"RemovedLegacySetting\":true}");
                 var store = new CppPilotPreferencesStore(preferencesPath);
-                Assert(store.RecordSuccessfulOperation(),
-                    "An existing operation count was not retained during upgrade.");
-                Assert(store.Load().FeedbackInvitationShown,
-                    "The upgraded preference state was not persisted.");
+                AssertEqual("Unknown", store.GetTelemetryConsent(),
+                    "Legacy preferences unexpectedly enabled telemetry.");
+                store.SetTelemetryConsent(true);
+                AssertEqual("Enabled", store.GetTelemetryConsent(),
+                    "New preferences could not replace the legacy preference format.");
             }
             finally
             {
@@ -477,10 +552,8 @@ namespace CppPilot.Tests
             {
                 File.WriteAllText(preferencesPath, "{not valid json");
                 var preferences = new CppPilotPreferencesStore(preferencesPath).Load();
-                AssertEqual("0", preferences.SuccessfulOperations.ToString(),
-                    "Corrupt preferences did not recover to safe defaults.");
-                Assert(!preferences.FeedbackInvitationShown,
-                    "Corrupt preferences unexpectedly enabled the feedback invitation state.");
+                AssertEqual("Unknown", preferences.TelemetryConsent,
+                    "Corrupt preferences did not recover to telemetry disabled by default.");
             }
             finally
             {

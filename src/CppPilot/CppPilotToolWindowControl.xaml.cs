@@ -77,6 +77,7 @@ namespace CppPilot
         public Func<BuildDiagnostic, Task>? OpenDiagnosticRequested { get; set; }
         public Func<Task>? CancelRequested { get; set; }
         public Func<Task>? ClearLocalDataRequested { get; set; }
+        public Func<Task>? TelemetrySettingsRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
 
         public void SetOperationActive(bool active)
@@ -107,6 +108,7 @@ namespace CppPilot
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ClearLocalDataMenuItem.IsEnabled = !active;
+            TelemetrySettingsMenuItem.IsEnabled = !active;
             UpdateOperationMetadata();
         }
 
@@ -1633,15 +1635,16 @@ namespace CppPilot
 
         private void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             try
             {
                 Clipboard.SetText(CppPilotLog.CreateDiagnosticReport());
-                CopyDiagnosticsMenuItem.Header = "Diagnostics copied";
+                CopyDiagnosticsMenuItem.Content = "Diagnostics copied";
             }
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not copy diagnostic information.", exception);
-                CopyDiagnosticsMenuItem.Header = "Copy failed";
+                CopyDiagnosticsMenuItem.Content = "Copy failed";
             }
         }
 
@@ -1651,6 +1654,7 @@ namespace CppPilot
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
         private async void ClearLocalDataButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             var handler = ClearLocalDataRequested;
             if (handler != null)
             {
@@ -1658,21 +1662,28 @@ namespace CppPilot
             }
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void TelemetrySettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            MoreActionsPopup.IsOpen = false;
+            var handler = TelemetrySettingsRequested;
+            if (handler != null)
+            {
+                await RunUiActionAsync("Anonymous telemetry", handler);
+            }
+        }
+
         private void MoreActionsButton_Click(object sender, RoutedEventArgs e)
         {
-            var menu = MoreActionsButton.ContextMenu;
-            if (menu == null)
-            {
-                return;
-            }
-
-            menu.PlacementTarget = MoreActionsButton;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
-            menu.IsOpen = true;
+            MoreActionsPopup.IsOpen = !MoreActionsPopup.IsOpen;
         }
 
         private void SendFeedbackButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             try
             {
                 CppPilotLinks.Open(CppPilotLinks.FeedbackForm);
@@ -1681,13 +1692,14 @@ namespace CppPilot
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not open the feedback form.", exception);
-                SendFeedbackMenuItem.Header = "Feedback unavailable";
+                SendFeedbackMenuItem.Content = "Feedback unavailable";
                 SendFeedbackMenuItem.ToolTip = CppPilotLinks.FeedbackForm;
             }
         }
 
         private void ReportIssueButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             try
             {
                 CppPilotLinks.Open(CppPilotLinks.ReportIssue);
@@ -1696,7 +1708,7 @@ namespace CppPilot
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not open the issue form.", exception);
-                ReportIssueMenuItem.Header = "Issue form unavailable";
+                ReportIssueMenuItem.Content = "Issue form unavailable";
                 ReportIssueMenuItem.ToolTip = CppPilotLinks.ReportIssue;
             }
         }

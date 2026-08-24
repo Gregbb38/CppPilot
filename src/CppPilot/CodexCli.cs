@@ -48,6 +48,8 @@ namespace CppPilot
             set;
         }
 
+        public Action<CodexTelemetryStatus>? StatusObserved { get; set; }
+
         public static string? FindInstalledExecutable(bool requiresSandboxHelper)
         {
             try
@@ -395,13 +397,14 @@ namespace CppPilot
                     "workspace-write",
                     StringComparison.Ordinal);
             string executable;
+            CodexInstallationInfo? installation = null;
             try
             {
-                executable = (await FindInstallationAsync(
+                installation = await FindInstallationAsync(
                     requiresSandboxHelper,
                     forceRefresh: false,
-                    cancellationToken))?.Executable
-                    ?? throw new FileNotFoundException(
+                    cancellationToken);
+                executable = installation?.Executable ?? throw new FileNotFoundException(
                         requiresSandboxHelper
                             ? "CppPilot could not find a complete Codex installation containing "
                                 + "codex-windows-sandbox-setup.exe."
@@ -409,6 +412,17 @@ namespace CppPilot
             }
             catch (FileNotFoundException exception)
             {
+                var fallbackInstallation = requiresSandboxHelper
+                    ? await FindInstallationAsync(
+                        requiresSandboxHelper: false,
+                        forceRefresh: false,
+                        cancellationToken)
+                    : null;
+                StatusObserved?.Invoke(new CodexTelemetryStatus
+                {
+                    Installation = fallbackInstallation == null ? "missing" : "incomplete",
+                    SandboxHelper = fallbackInstallation == null ? "unknown" : "missing"
+                });
                 var handler = MissingExecutableHandler;
                 if (handler == null)
                 {
@@ -429,10 +443,11 @@ namespace CppPilot
                     selectedExecutable,
                     EnvironmentVariableTarget.Process);
                 ClearInstallationCache();
-                executable = (await FindInstallationAsync(
+                installation = await FindInstallationAsync(
                     requiresSandboxHelper,
                     forceRefresh: true,
-                    cancellationToken))?.Executable
+                    cancellationToken);
+                executable = installation?.Executable
                     ?? throw new FileNotFoundException("CppPilot could not use the selected Codex CLI.");
             }
 
@@ -441,11 +456,24 @@ namespace CppPilot
                 cancellationToken);
             if (!compatibility.IsSupported)
             {
+                ReportStatus(installation, "unknown", "unsupported", requiresSandboxHelper);
                 throw new InvalidOperationException(compatibility.GetErrorMessage());
             }
 
-            if (!await CheckAuthenticationAsync(executable, cancellationToken))
+            bool authenticated;
+            try
             {
+                authenticated = await CheckAuthenticationAsync(executable, cancellationToken);
+            }
+            catch
+            {
+                ReportStatus(installation, "check_failed", "supported", requiresSandboxHelper);
+                throw;
+            }
+
+            if (!authenticated)
+            {
+                ReportStatus(installation, "sign_in_required", "supported", requiresSandboxHelper);
                 var handler = AuthenticationRequiredHandler;
                 if (handler == null
                     || !await handler(executable, cancellationToken))
@@ -453,13 +481,25 @@ namespace CppPilot
                     throw new OperationCanceledException(cancellationToken);
                 }
 
-                if (!await CheckAuthenticationAsync(executable, cancellationToken))
+                try
+                {
+                    authenticated = await CheckAuthenticationAsync(executable, cancellationToken);
+                }
+                catch
+                {
+                    ReportStatus(installation, "check_failed", "supported", requiresSandboxHelper);
+                    throw;
+                }
+
+                if (!authenticated)
                 {
                     throw new InvalidOperationException(
                         "Codex CLI is installed, but authentication is still missing. "
                         + "Run codex login in a terminal and try again.");
                 }
             }
+
+            ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
             ReportProgress(
                 progress,
@@ -615,6 +655,22 @@ namespace CppPilot
                     ? emptyOutputMessage
                     : outputText.Trim();
             }
+        }
+
+        private void ReportStatus(CodexInstallationInfo? installation,
+            string authentication, string compatibility, bool requiresSandboxHelper)
+        {
+            StatusObserved?.Invoke(new CodexTelemetryStatus
+            {
+                Installation = installation == null ? "missing" : "found",
+                Authentication = authentication,
+                Compatibility = compatibility,
+                SandboxHelper = installation == null
+                    ? "unknown"
+                    : installation.HasSandboxHelper
+                        ? "available"
+                        : requiresSandboxHelper ? "missing" : "not_required"
+            });
         }
 
         internal static async Task<bool> CheckAuthenticationAsync(

@@ -3,8 +3,34 @@
 Last updated: August 24, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI.
-CppPilot does not include publisher-operated telemetry and does not automatically
-send usage or diagnostic data to the CppPilot publisher.
+CppPilot includes optional, publisher-operated anonymous telemetry. It is disabled
+by default and sends nothing unless the user explicitly selects **Enable anonymous
+telemetry**. Builds without a configured telemetry endpoint do not show the choice
+and cannot send telemetry.
+
+## Optional anonymous telemetry
+
+When enabled, CppPilot sends small custom events to Microsoft Application Insights:
+
+- operation category (`build`, `review`, `chat`, `crash`, or `settings`), completion
+  outcome, coarse duration range, and extension version;
+- technical failure category and HRESULT, without the exception message or stack;
+- Codex CLI state: found, missing, or incomplete; signed in or sign-in required;
+  supported or unsupported; and sandbox helper available or missing.
+
+CppPilot does not attach a stable user or device identifier. It does not send
+prompts, Codex responses, source code, diffs, build output, file paths, branch,
+project or solution names, images, call stacks, variables, model names, Codex
+installation paths, account details, email addresses, organizations, credentials,
+or tokens. Standard network metadata such as IP address may be processed by
+Microsoft while delivering telemetry, subject to Microsoft Azure's terms.
+
+The one-time consent choice is stored in the local preferences file. It can be
+changed at any time under **More > Anonymous telemetry...**. **Clear local data**
+also removes the choice and disables further telemetry until consent is given
+again. Telemetry delivery failures are ignored and never block a CppPilot action.
+Event retention is controlled by the publisher's Application Insights resource
+and will be kept no longer than necessary to measure adoption and diagnose defects.
 
 ## Data processed by Codex
 
@@ -25,8 +51,7 @@ CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 
 - up to 50 chat conversation records in `chat-history.json`, with an atomic backup;
 - bitmap images pasted into chat in the `chat-images` directory;
-- a small `preferences.json` file containing only local UI preferences and the
-  successful-operation count used to show the feedback invitation once;
+- a small `preferences.json` file containing local telemetry consent state;
 - diagnostic logs in the `logs` directory, retained for up to 14 days.
 
 Logs may contain exception messages, stack traces, versions, and local file paths.

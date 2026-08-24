@@ -6,13 +6,12 @@ namespace CppPilot
 {
     internal sealed class CppPilotPreferences
     {
-        public int SuccessfulOperations { get; set; }
-        public bool FeedbackInvitationShown { get; set; }
+        public string TelemetryConsent { get; set; } = "Unknown";
+        public bool TelemetryInvitationShown { get; set; }
     }
 
     internal sealed class CppPilotPreferencesStore
     {
-        internal const int FeedbackInvitationThreshold = 5;
         private readonly string path;
 
         public CppPilotPreferencesStore(string? path = null)
@@ -23,24 +22,31 @@ namespace CppPilot
                 "preferences.json");
         }
 
-        public bool RecordSuccessfulOperation()
+        public string GetTelemetryConsent()
+        {
+            return GetNormalizedTelemetryConsent(Load());
+        }
+
+        public bool ShouldInviteForTelemetry()
         {
             var preferences = Load();
-            if (preferences.FeedbackInvitationShown)
+            if (preferences.TelemetryInvitationShown
+                || GetNormalizedTelemetryConsent(preferences) != "Unknown")
             {
                 return false;
             }
 
-            preferences.SuccessfulOperations++;
-            var shouldInvite = preferences.SuccessfulOperations
-                >= FeedbackInvitationThreshold;
-            if (shouldInvite)
-            {
-                preferences.FeedbackInvitationShown = true;
-            }
-
+            preferences.TelemetryInvitationShown = true;
             Save(preferences);
-            return shouldInvite;
+            return true;
+        }
+
+        public void SetTelemetryConsent(bool enabled)
+        {
+            var preferences = Load();
+            preferences.TelemetryConsent = enabled ? "Enabled" : "Disabled";
+            preferences.TelemetryInvitationShown = true;
+            Save(preferences);
         }
 
         internal CppPilotPreferences Load()
@@ -101,6 +107,14 @@ namespace CppPilot
             {
                 CppPilotLog.Info("CppPilot could not save local preferences.");
             }
+        }
+
+        private static string GetNormalizedTelemetryConsent(CppPilotPreferences preferences)
+        {
+            return preferences.TelemetryConsent == "Enabled"
+                || preferences.TelemetryConsent == "Disabled"
+                ? preferences.TelemetryConsent
+                : "Unknown";
         }
     }
 }

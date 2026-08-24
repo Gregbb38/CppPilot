@@ -62,7 +62,7 @@ namespace CppPilot
         private CancellationTokenSource? activeOperationCancellation;
         private readonly DebuggerEvents debuggerEvents;
         private CrashAnalysisInfoBar? crashInfoBar;
-        private FeedbackInfoBar? feedbackInfoBar;
+        private TelemetryConsentInfoBar? telemetryConsentInfoBar;
         private bool activeOperationHadError;
         private dbgEventReason lastDebuggerBreakReason;
         private string currentToolWindowCaption = "CppPilot";
@@ -81,7 +81,9 @@ namespace CppPilot
             codexCli = new CodexCli
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,
-                AuthenticationRequiredHandler = AuthenticateCodexCliAsync
+                AuthenticationRequiredHandler = AuthenticateCodexCliAsync,
+                StatusObserved = status =>
+                    CppPilotTelemetry.TrackCodexStatus(preferencesStore, status)
             };
             chatHistory = chatHistoryStore.Load();
             debuggerEvents = dte.Events.DebuggerEvents;
@@ -637,6 +639,11 @@ namespace CppPilot
                     }
 
                     operationTimer.Stop();
+                    if (activeOperationHadError && operationOutcome == "completed")
+                    {
+                        operationOutcome = "failed";
+                    }
+
                     CppPilotLog.Info(
                         "Operation "
                             + operationOutcome
@@ -645,6 +652,11 @@ namespace CppPilot
                             + " ("
                             + operationTimer.Elapsed
                             + ").");
+                    CppPilotTelemetry.TrackOperation(
+                        preferencesStore,
+                        operationName,
+                        operationOutcome,
+                        operationTimer.Elapsed);
                     var wasCancelled = cancellation.IsCancellationRequested
                         && !package.DisposalToken.IsCancellationRequested;
                     activeOperationCancellation = null;
@@ -657,17 +669,52 @@ namespace CppPilot
 
                     if (operationOutcome == "completed"
                         && !cancellation.IsCancellationRequested
-                        && !activeOperationHadError
-                        && IsFeedbackEligibleOperation(operationName)
-                        && preferencesStore.RecordSuccessfulOperation())
+                        && IsTelemetryEligibleOperation(operationName)
+                        && CppPilotTelemetry.IsConfigured
+                        && preferencesStore.ShouldInviteForTelemetry())
                     {
-                        await ShowFeedbackInvitationAsync();
+                        await ShowTelemetryInvitationAsync();
                     }
                 }
             }
         }
 
-        private static bool IsFeedbackEligibleOperation(string operationName)
+        private async Task ShowTelemetryInvitationAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                var factory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
+                    as IVsInfoBarUIFactory;
+                var shell = await package.GetServiceAsync(typeof(SVsShell)) as IVsShell;
+                if (factory == null || shell == null) return;
+                ErrorHandler.ThrowOnFailure(shell.GetProperty(
+                    (int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost, out var hostObject));
+                if (!(hostObject is IVsInfoBarHost host)) return;
+
+                var model = new InfoBarModel(
+                    "Help improve CppPilot by sharing anonymous usage, technical failures, and Codex CLI status. No code, prompts, paths, or build output are collected.",
+                    new IVsInfoBarActionItem[]
+                    {
+                        new InfoBarButton("Enable anonymous telemetry"),
+                        new InfoBarButton("No thanks"),
+                        new InfoBarButton("Privacy details")
+                    },
+                    KnownMonikers.StatusInformation,
+                    isCloseButtonVisible: true);
+                var element = factory.CreateInfoBar(model);
+                telemetryConsentInfoBar = new TelemetryConsentInfoBar(
+                    enabled => preferencesStore.SetTelemetryConsent(enabled));
+                telemetryConsentInfoBar.Attach(element);
+                host.AddInfoBar(element);
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not display the telemetry choice.", exception);
+            }
+        }
+
+        private static bool IsTelemetryEligibleOperation(string operationName)
         {
             return operationName.IndexOf(
                     "ConfigureCodexCli",
@@ -675,49 +722,6 @@ namespace CppPilot
                 && operationName.IndexOf(
                     "OpenCodexChat",
                     StringComparison.Ordinal) < 0;
-        }
-
-        private async Task ShowFeedbackInvitationAsync()
-        {
-            try
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                var infoBarFactory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
-                    as IVsInfoBarUIFactory;
-                var shell = await package.GetServiceAsync(typeof(SVsShell)) as IVsShell;
-                if (infoBarFactory == null || shell == null)
-                {
-                    return;
-                }
-
-                ErrorHandler.ThrowOnFailure(shell.GetProperty(
-                    (int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost,
-                    out var hostObject));
-                if (!(hostObject is IVsInfoBarHost host))
-                {
-                    return;
-                }
-
-                var model = new InfoBarModel(
-                    "You have used CppPilot several times. A short feedback form would help improve the 1.0 release.",
-                    new IVsInfoBarActionItem[]
-                    {
-                        new InfoBarButton("Send feedback"),
-                        new InfoBarButton("Not now")
-                    },
-                    KnownMonikers.StatusInformation,
-                    isCloseButtonVisible: true);
-                var element = infoBarFactory.CreateInfoBar(model);
-                feedbackInfoBar = new FeedbackInfoBar();
-                feedbackInfoBar.Attach(element);
-                host.AddInfoBar(element);
-            }
-            catch (Exception exception)
-            {
-                CppPilotLog.Error(
-                    "CppPilot could not display the feedback invitation.",
-                    exception);
-            }
         }
 
         private IProgress<string> CreateOperationProgress(
@@ -2069,15 +2073,53 @@ namespace CppPilot
             window.Control.OpenDiagnosticRequested = OpenDiagnosticAsync;
             window.Control.CancelRequested = CancelCurrentOperationAsync;
             window.Control.ClearLocalDataRequested = ClearLocalDataAsync;
+            window.Control.TelemetrySettingsRequested = ConfigureTelemetryAsync;
             window.Control.UiExceptionRaised = ShowExceptionAsync;
             toolWindowControl = window.Control;
             window.Control.SetOperationActive(activeOperationCancellation != null);
             return window.Control;
         }
 
+        private async Task ConfigureTelemetryAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            if (!CppPilotTelemetry.IsConfigured)
+            {
+                VsShellUtilities.ShowMessageBox(
+                    package,
+                    "Anonymous telemetry is not configured in this CppPilot build, so no usage data is sent.",
+                    "CppPilot: Anonymous Telemetry",
+                    OLEMSGICON.OLEMSGICON_INFO,
+                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+                return;
+            }
+
+            var current = preferencesStore.GetTelemetryConsent();
+            var result = VsShellUtilities.ShowMessageBox(
+                package,
+                "Current setting: " + current + "\n\n"
+                    + "Share anonymous feature category, completion outcome, coarse duration, technical error category/HRESULT, and Codex CLI status?\n\n"
+                    + "No code, prompts, responses, paths, project names, build output, Git data, images, call stacks, variables, account identifiers, or tokens are collected.\n\n"
+                    + "Choose Yes to enable, No to disable, or Cancel to keep the current setting.",
+                "CppPilot: Anonymous Telemetry",
+                OLEMSGICON.OLEMSGICON_INFO,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_THIRD);
+            if (result == (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                preferencesStore.SetTelemetryConsent(true);
+            }
+            else if (result == (int)VSConstants.MessageBoxResult.IDNO)
+            {
+                preferencesStore.SetTelemetryConsent(false);
+            }
+        }
+
         private async Task ShowExceptionAsync(Exception exception)
         {
             activeOperationHadError = true;
+            CppPilotTelemetry.TrackFailure(preferencesStore, exception);
             CppPilotLog.Error("A CppPilot operation failed.", exception);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (toolWindowControl != null)

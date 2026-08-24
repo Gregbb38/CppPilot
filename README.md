@@ -260,6 +260,11 @@ The Visual Studio 2022+ package can be built with:
 dotnet build src\CppPilot\CppPilot.csproj -c Release
 ```
 
+Publisher telemetry remains inactive unless the build environment defines
+`CPPPILOT_TELEMETRY_CONNECTION_STRING`. Store this value in the GitHub Actions
+secret with the same name or in a temporary local environment variable; never
+commit the connection string to the repository.
+
 The Visual Studio 2019 package uses SDK 16.x packaging tasks and must be built
 with full-framework MSBuild from a current Visual Studio installation rather
 than `dotnet build`:
@@ -279,8 +284,14 @@ The fix button uses `--sandbox workspace-write` only after confirmation.
 
 ## Privacy
 
-CppPilot does not collect telemetry and does not automatically send data to the
-CppPilot publisher. It starts the locally installed Codex CLI under the user's
+CppPilot offers optional anonymous telemetry, disabled by default and enabled only
+after explicit consent. It reports only coarse feature usage, completion outcome,
+duration range, sanitized technical failures, extension version, and Codex CLI
+installation/authentication/compatibility status. It never includes code, prompts,
+responses, paths, build output, Git data, images, debugger data, account identifiers,
+or tokens. The choice can be changed under **More > Anonymous telemetry...** and is
+removed by **Clear local data**. Builds without a configured Application Insights
+endpoint cannot send telemetry. CppPilot starts the locally installed Codex CLI under the user's
 own authentication and configuration. Prompts, build diagnostics, Git changes,
 source context, debugger variables, call stacks, and explicitly attached images
 may therefore be transmitted by Codex CLI to OpenAI to perform the requested
