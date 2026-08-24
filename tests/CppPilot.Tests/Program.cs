@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Xml.Linq;
 
 namespace CppPilot.Tests
 {
@@ -24,10 +25,15 @@ namespace CppPilot.Tests
                 ChatHistoryCanBeCleared,
                 CompleteCodexBundleIsPreferred,
                 CompatibleCodexHelpIsAccepted,
+                ShortImageOptionIsAccepted,
                 MissingCodexCapabilityIsReported,
+                ResumedChatImagesAreRequired,
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
-                FeedbackInvitationIsShownOnlyOnce
+                FeedbackInvitationIsShownOnlyOnce,
+                LegacyChatHistorySurvivesUpgrade,
+                LegacyPreferencesSurviveUpgrade,
+                VsixUpdateContractIsStable
             };
 
             var failures = 0;
@@ -239,8 +245,18 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral --image",
                 "--uncommitted",
-                "--json");
+                "--json --image");
             Assert(result.IsSupported, "A compatible Codex CLI was rejected.");
+        }
+
+        private static void ShortImageOptionIsAccepted()
+        {
+            var result = CodexCompatibility.Evaluate(
+                "--json --sandbox --skip-git-repo-check --ephemeral -i,",
+                "--uncommitted",
+                "--json -i,");
+            Assert(result.IsSupported,
+                "A Codex CLI exposing the supported short image option was rejected.");
         }
 
         private static void MissingCodexCapabilityIsReported()
@@ -248,11 +264,24 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral",
                 "--uncommitted",
-                "--json");
+                "--json --image");
             Assert(!result.IsSupported, "A Codex CLI without images was accepted.");
             Assert(
                 result.GetErrorMessage().Contains("image attachments"),
                 "The missing Codex capability was not identified.");
+        }
+
+        private static void ResumedChatImagesAreRequired()
+        {
+            var result = CodexCompatibility.Evaluate(
+                "--json --sandbox --skip-git-repo-check --ephemeral --image",
+                "--uncommitted",
+                "--json");
+            Assert(!result.IsSupported,
+                "A Codex CLI without resumed-chat images was accepted.");
+            Assert(
+                result.GetErrorMessage().Contains("images in resumed chats"),
+                "The missing resumed-chat image capability was not identified.");
         }
 
         private static void NavigableMsvcWarningIsParsed()
@@ -308,6 +337,111 @@ namespace CppPilot.Tests
                     Directory.Delete(directory, true);
                 }
             }
+        }
+
+        private static void LegacyChatHistorySurvivesUpgrade()
+        {
+            var directory = CreateTestDirectory();
+            var historyPath = Path.Combine(directory, "chat-history.json");
+            try
+            {
+                File.WriteAllText(
+                    historyPath,
+                    "[{\"Id\":\"legacy-id\",\"Title\":\"Existing chat\","
+                        + "\"WorkingDirectory\":\"C:\\\\legacy\","
+                        + "\"UpdatedUtc\":\"2026-07-01T12:00:00Z\","
+                        + "\"Messages\":[{\"Author\":\"You\",\"Text\":\"Keep me\"}]}]");
+
+                var conversation = new ChatHistoryStore(historyPath).Load().Single();
+                AssertEqual("legacy-id", conversation.Id,
+                    "An existing conversation ID changed during upgrade.");
+                AssertEqual("Keep me", conversation.Messages.Single().Text,
+                    "An existing message was lost during upgrade.");
+                Assert(conversation.Messages.Single().ImagePaths != null,
+                    "A field added by a newer version was not initialized.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void LegacyPreferencesSurviveUpgrade()
+        {
+            var directory = CreateTestDirectory();
+            var preferencesPath = Path.Combine(directory, "preferences.json");
+            try
+            {
+                File.WriteAllText(
+                    preferencesPath,
+                    "{\"SuccessfulOperations\":4,\"RemovedLegacySetting\":true}");
+                var store = new CppPilotPreferencesStore(preferencesPath);
+                Assert(store.RecordSuccessfulOperation(),
+                    "An existing operation count was not retained during upgrade.");
+                Assert(store.Load().FeedbackInvitationShown,
+                    "The upgraded preference state was not persisted.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void VsixUpdateContractIsStable()
+        {
+            var root = FindRepositoryRoot();
+            AssertPackageContract(
+                Path.Combine(root, "src", "CppPilot", "CppPilot.csproj"),
+                Path.Combine(root, "src", "CppPilot", "source.extension.vsixmanifest"),
+                "CppPilot.e2b3ac36-7184-4e7d-be91-ba4c9984df91");
+            AssertPackageContract(
+                Path.Combine(root, "src", "CppPilot.VS2019", "CppPilot.VS2019.csproj"),
+                Path.Combine(root, "src", "CppPilot.VS2019", "source.extension.vsixmanifest"),
+                "CppPilot.VS2019.e2b3ac36-7184-4e7d-be91-ba4c9984df91");
+        }
+
+        private static void AssertPackageContract(
+            string projectPath,
+            string manifestPath,
+            string expectedIdentity)
+        {
+            var project = XDocument.Load(projectPath);
+            var projectVersion = project.Descendants("Version").Single().Value;
+            var manifest = XDocument.Load(manifestPath);
+            var identity = manifest.Descendants()
+                .Single(element => element.Name.LocalName == "Identity");
+            AssertEqual(expectedIdentity, identity.Attribute("Id")?.Value ?? string.Empty,
+                "The stable VSIX identity changed and would break Marketplace updates.");
+            AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
+                "The project and VSIX manifest versions are not synchronized.");
+            AssertEqual("0.8.0", projectVersion,
+                "The update-contract test does not match the 0.8 release version.");
+        }
+
+        private static string FindRepositoryRoot()
+        {
+            var current = new DirectoryInfo(AppContext.BaseDirectory);
+            while (current != null)
+            {
+                if (File.Exists(Path.Combine(current.FullName, "CppPilot.sln")))
+                {
+                    return current.FullName;
+                }
+
+                current = current.Parent;
+            }
+
+            throw new InvalidOperationException("The CppPilot repository root was not found.");
+        }
+
+        private static string CreateTestDirectory()
+        {
+            var directory = Path.Combine(
+                Path.GetTempPath(),
+                "CppPilot.Tests",
+                Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            return directory;
         }
 
         private static ParserResult Process(string json)

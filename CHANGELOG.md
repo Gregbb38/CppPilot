@@ -4,22 +4,27 @@ All notable changes to CppPilot are documented here.
 
 ## 0.8.0 - 2026-08-24
 
-- Promote the validated 0.7 stabilization work to the next public preview.
+- Verify the installed Codex CLI through the exact capabilities used by build,
+  review, chat-resume, sandbox, JSON-event, and image workflows instead of an
+  undocumented minimum version number.
+- Accept both long and short Codex image-option declarations while requiring
+  image support for new and resumed conversations.
+- Add update-contract tests that protect both Marketplace identities and keep
+  project and VSIX manifest versions synchronized.
+- Add migration tests proving existing conversations, messages, image lists,
+  operation counts, and local preferences survive an extension update.
 - Keep Visual Studio 2019 and Visual Studio 2022-or-later packages on the same
   release number.
 
 ## 0.7.0 - 2026-08-24
 
-- Verify the installed Codex CLI by required capabilities instead of relying on
-  an undocumented minimum version number.
 - Add a one-time, local feedback invitation after five successful operations;
   no usage information is transmitted automatically.
 - Add a direct GitHub issue link and public support and known-issues guidance.
 - Group diagnostics, local-data, feedback, and support utilities under a themed
   **More** menu so result-specific actions remain prominent.
-- Expand regression coverage for Codex compatibility, MSVC diagnostics, latest
-  build selection, and feedback preference persistence.
-- Align the Visual Studio 2019 and Visual Studio 2022+ package versions.
+- Expand regression coverage for MSVC diagnostics, latest-build selection, and
+  feedback preference persistence.
 - Publish both VSIX files automatically when a `v*` Git tag is pushed.
 
 ## 0.6.29 / 0.6.24 - 2026-08-03

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CppPilot
 {
@@ -38,11 +39,31 @@ namespace CppPilot
             Require(execHelp, "--sandbox", "sandbox selection", missing);
             Require(execHelp, "--skip-git-repo-check", "non-Git workspaces", missing);
             Require(execHelp, "--ephemeral", "ephemeral tasks", missing);
-            Require(execHelp, "--image", "image attachments", missing);
+            RequireAny(execHelp, new[] { "--image", "-i," }, "image attachments", missing);
             Require(reviewHelp, "--uncommitted", "Git review", missing);
             Require(resumeHelp, "--json", "chat resume JSON output", missing);
+            RequireAny(
+                resumeHelp,
+                new[] { "--image", "-i," },
+                "images in resumed chats",
+                missing);
 
             return new CodexCompatibilityResult(missing);
+        }
+
+        private static void RequireAny(
+            string help,
+            IEnumerable<string> markers,
+            string capability,
+            ICollection<string> missing)
+        {
+            if (string.IsNullOrWhiteSpace(help)
+                || !markers.Any(marker => help.IndexOf(
+                    marker,
+                    StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                missing.Add(capability);
+            }
         }
 
         private static void Require(
