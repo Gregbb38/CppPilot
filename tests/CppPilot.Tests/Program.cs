@@ -17,6 +17,8 @@ namespace CppPilot.Tests
                 UnknownEventIsIgnored,
                 CompletedAgentMessageProducesOutput,
                 ErrorEventProducesErrorText,
+                ThreadStartedEventCapturesSession,
+                EmptyThreadIdIsIgnored,
                 InvalidWindowsPathCharactersDoNotThrow,
                 CommandEventWithShellCharactersDoesNotThrow,
                 ChatHistoryRecoversFromBackup,
@@ -28,12 +30,16 @@ namespace CppPilot.Tests
                 ShortImageOptionIsAccepted,
                 MissingCodexCapabilityIsReported,
                 ResumedChatImagesAreRequired,
+                EveryMissingCapabilityIsReportedOnce,
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
                 FeedbackInvitationIsShownOnlyOnce,
                 LegacyChatHistorySurvivesUpgrade,
+                NullLegacyMessageFieldsAreNormalized,
                 LegacyPreferencesSurviveUpgrade,
-                VsixUpdateContractIsStable
+                CorruptPreferencesRecoverSafely,
+                VsixUpdateContractIsStable,
+                VisualStudioInstallationTargetsRemainCompatible
             };
 
             var failures = 0;
@@ -52,7 +58,7 @@ namespace CppPilot.Tests
             }
 
             Console.WriteLine(
-                (tests.Length - failures) + "/" + tests.Length + " CppPilot parser tests passed.");
+                (tests.Length - failures) + "/" + tests.Length + " CppPilot regression tests passed.");
             return failures == 0 ? 0 : 1;
         }
 
@@ -83,6 +89,28 @@ namespace CppPilot.Tests
             Assert(
                 result.Errors.Contains("CLI failed"),
                 "Error event text was not captured.");
+        }
+
+        private static void ThreadStartedEventCapturesSession()
+        {
+            string? sessionId = null;
+            var result = Process(
+                @"{""type"":""thread.started"",""thread_id"":""session-123""}",
+                id => sessionId = id);
+            AssertEqual("session-123", sessionId ?? string.Empty,
+                "The Codex session identifier was not captured.");
+            AssertEqual(string.Empty, result.Output,
+                "A thread-start event leaked into the displayed response.");
+        }
+
+        private static void EmptyThreadIdIsIgnored()
+        {
+            var callbackCount = 0;
+            Process(
+                @"{""type"":""thread.started"",""thread_id"":""   ""}",
+                _ => callbackCount++);
+            AssertEqual("0", callbackCount.ToString(),
+                "An empty Codex session identifier was accepted.");
         }
 
         private static void InvalidWindowsPathCharactersDoNotThrow()
@@ -284,6 +312,32 @@ namespace CppPilot.Tests
                 "The missing resumed-chat image capability was not identified.");
         }
 
+        private static void EveryMissingCapabilityIsReportedOnce()
+        {
+            var result = CodexCompatibility.Evaluate(string.Empty, string.Empty, string.Empty);
+            AssertEqual("8", result.MissingCapabilities.Count.ToString(),
+                "The complete Codex compatibility contract is not covered.");
+            AssertEqual(
+                result.MissingCapabilities.Count.ToString(),
+                result.MissingCapabilities.Distinct(StringComparer.Ordinal).Count().ToString(),
+                "A missing Codex capability was reported more than once.");
+            foreach (var capability in new[]
+            {
+                "JSON event output",
+                "sandbox selection",
+                "non-Git workspaces",
+                "ephemeral tasks",
+                "image attachments",
+                "Git review",
+                "chat resume JSON output",
+                "images in resumed chats"
+            })
+            {
+                Assert(result.MissingCapabilities.Contains(capability),
+                    "The missing capability was not reported: " + capability);
+            }
+        }
+
         private static void NavigableMsvcWarningIsParsed()
         {
             var warning = BuildDiagnostics.ParseNavigableWarnings(
@@ -387,6 +441,53 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void NullLegacyMessageFieldsAreNormalized()
+        {
+            var directory = CreateTestDirectory();
+            var historyPath = Path.Combine(directory, "chat-history.json");
+            try
+            {
+                File.WriteAllText(
+                    historyPath,
+                    "[{\"Id\":\"legacy-null\",\"WorkingDirectory\":\"C:\\\\legacy\","
+                        + "\"Messages\":[{\"Author\":null,\"Text\":null,\"ImagePaths\":null}]}]");
+                var message = new ChatHistoryStore(historyPath)
+                    .Load()
+                    .Single()
+                    .Messages
+                    .Single();
+                AssertEqual(string.Empty, message.Author,
+                    "A null legacy author was not normalized.");
+                AssertEqual(string.Empty, message.Text,
+                    "A null legacy message was not normalized.");
+                Assert(message.ImagePaths != null && message.ImagePaths.Count == 0,
+                    "A null legacy image list was not normalized.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void CorruptPreferencesRecoverSafely()
+        {
+            var directory = CreateTestDirectory();
+            var preferencesPath = Path.Combine(directory, "preferences.json");
+            try
+            {
+                File.WriteAllText(preferencesPath, "{not valid json");
+                var preferences = new CppPilotPreferencesStore(preferencesPath).Load();
+                AssertEqual("0", preferences.SuccessfulOperations.ToString(),
+                    "Corrupt preferences did not recover to safe defaults.");
+                Assert(!preferences.FeedbackInvitationShown,
+                    "Corrupt preferences unexpectedly enabled the feedback invitation state.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static void VsixUpdateContractIsStable()
         {
             var root = FindRepositoryRoot();
@@ -418,6 +519,50 @@ namespace CppPilot.Tests
                 "The update-contract test does not match the 0.8 release version.");
         }
 
+        private static void VisualStudioInstallationTargetsRemainCompatible()
+        {
+            var root = FindRepositoryRoot();
+            AssertInstallationTargets(
+                Path.Combine(root, "src", "CppPilot", "source.extension.vsixmanifest"),
+                "[17.0,19.0)",
+                requiresAmd64: true);
+            AssertInstallationTargets(
+                Path.Combine(
+                    root,
+                    "src",
+                    "CppPilot.VS2019",
+                    "source.extension.vsixmanifest"),
+                "[16.0,17.0)",
+                requiresAmd64: false);
+        }
+
+        private static void AssertInstallationTargets(
+            string manifestPath,
+            string expectedVersionRange,
+            bool requiresAmd64)
+        {
+            var targets = XDocument.Load(manifestPath)
+                .Descendants()
+                .Where(element => element.Name.LocalName == "InstallationTarget")
+                .ToArray();
+            AssertEqual("3", targets.Length.ToString(),
+                "The Community, Professional, and Enterprise targets are not all present.");
+            foreach (var target in targets)
+            {
+                AssertEqual(
+                    expectedVersionRange,
+                    target.Attribute("Version")?.Value ?? string.Empty,
+                    "A Visual Studio installation range changed unexpectedly.");
+                var architecture = target.Elements()
+                    .FirstOrDefault(element => element.Name.LocalName == "ProductArchitecture")
+                    ?.Value;
+                AssertEqual(
+                    requiresAmd64 ? "amd64" : string.Empty,
+                    architecture ?? string.Empty,
+                    "The VSIX architecture contract changed unexpectedly.");
+            }
+        }
+
         private static string FindRepositoryRoot()
         {
             var current = new DirectoryInfo(AppContext.BaseDirectory);
@@ -444,7 +589,9 @@ namespace CppPilot.Tests
             return directory;
         }
 
-        private static ParserResult Process(string json)
+        private static ParserResult Process(
+            string json,
+            Action<string>? threadStarted = null)
         {
             var output = new StringBuilder();
             var errors = new StringBuilder();
@@ -454,7 +601,7 @@ namespace CppPilot.Tests
                 output,
                 errors,
                 new ImmediateProgress<string>(progress.Add),
-                _ => { },
+                threadStarted ?? (_ => { }),
                 new HashSet<string>(StringComparer.Ordinal),
                 new HashSet<string>(StringComparer.Ordinal),
                 new HashSet<string>(StringComparer.Ordinal));

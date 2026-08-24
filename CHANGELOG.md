@@ -13,6 +13,8 @@ All notable changes to CppPilot are documented here.
   project and VSIX manifest versions synchronized.
 - Add migration tests proving existing conversations, messages, image lists,
   operation counts, and local preferences survive an extension update.
+- Cover Codex session identifiers, corrupt local preferences, null legacy chat
+  fields, the complete capability list, and Visual Studio installation ranges.
 - Keep Visual Studio 2019 and Visual Studio 2022-or-later packages on the same
   release number.
 
