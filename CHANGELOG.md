@@ -2,6 +2,12 @@
 
 All notable changes to CppPilot are documented here.
 
+## 0.8.0 - 2026-08-24
+
+- Promote the validated 0.7 stabilization work to the next public preview.
+- Keep Visual Studio 2019 and Visual Studio 2022-or-later packages on the same
+  release number.
+
 ## 0.7.0 - 2026-08-24
 
 - Verify the installed Codex CLI by required capabilities instead of relying on
