@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: August 1, 2026
+Last updated: August 24, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI.
 CppPilot does not include publisher-operated telemetry and does not automatically
@@ -25,6 +25,8 @@ CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 
 - up to 50 chat conversation records in `chat-history.json`, with an atomic backup;
 - bitmap images pasted into chat in the `chat-images` directory;
+- a small `preferences.json` file containing only local UI preferences and the
+  successful-operation count used to show the feedback invitation once;
 - diagnostic logs in the `logs` directory, retained for up to 14 days.
 
 Logs may contain exception messages, stack traces, versions, and local file paths.
@@ -45,6 +47,9 @@ does not prefill or automatically submit the form. Information entered and
 submitted by the user is processed through Google Forms and received by the form
 owner. Users should not submit credentials, secrets, confidential source code,
 build output, or other sensitive information.
+
+The **Report issue** button opens GitHub's public issue form. CppPilot does not
+prefill or submit an issue. Users choose what to enter and whether to publish it.
 
 ## Contact
 

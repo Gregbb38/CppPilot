@@ -2,6 +2,20 @@
 
 All notable changes to CppPilot are documented here.
 
+## 0.7.0 - 2026-08-24
+
+- Verify the installed Codex CLI by required capabilities instead of relying on
+  an undocumented minimum version number.
+- Add a one-time, local feedback invitation after five successful operations;
+  no usage information is transmitted automatically.
+- Add a direct GitHub issue link and public support and known-issues guidance.
+- Group diagnostics, local-data, feedback, and support utilities under a themed
+  **More** menu so result-specific actions remain prominent.
+- Expand regression coverage for Codex compatibility, MSVC diagnostics, latest
+  build selection, and feedback preference persistence.
+- Align the Visual Studio 2019 and Visual Studio 2022+ package versions.
+- Publish both VSIX files automatically when a `v*` Git tag is pushed.
+
 ## 0.6.29 / 0.6.24 - 2026-08-03
 
 - Bound Build, Codex, Git, untracked-file, and chat-history memory usage to

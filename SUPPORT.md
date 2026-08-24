@@ -1,0 +1,19 @@
+# CppPilot support
+
+CppPilot is currently maintained for Visual Studio 2019 and Visual Studio
+2022 or later on Windows, with the MSVC C++ workload and an authenticated Codex
+CLI installation.
+
+Before reporting a problem:
+
+1. Open **Extensions > CppPilot > Codex CLI Settings** and run the CLI test.
+2. Reproduce the problem with the smallest possible solution or project.
+3. In the CppPilot tool window, select **Copy diagnostics**.
+4. Remove source code, paths, or account information you do not want to share.
+
+Report reproducible bugs through the CppPilot **Report issue** button or at
+<https://github.com/Gregbb38/CppPilot/issues>. Product suggestions and general
+comments can be sent with **Send feedback**.
+
+CppPilot does not collect usage telemetry. Logs and conversations remain local
+unless the user explicitly includes them in a report.

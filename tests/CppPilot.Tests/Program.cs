@@ -22,7 +22,12 @@ namespace CppPilot.Tests
                 ChatHistoryIsBounded,
                 CppSourcePathRecognitionIsConservative,
                 ChatHistoryCanBeCleared,
-                CompleteCodexBundleIsPreferred
+                CompleteCodexBundleIsPreferred,
+                CompatibleCodexHelpIsAccepted,
+                MissingCodexCapabilityIsReported,
+                NavigableMsvcWarningIsParsed,
+                LatestBuildSectionIsPreferred,
+                FeedbackInvitationIsShownOnlyOnce
             };
 
             var failures = 0;
@@ -227,6 +232,82 @@ namespace CppPilot.Tests
                 complete.Executable,
                 selected?.Executable ?? string.Empty,
                 "An incomplete saved bundle was preferred over a complete bundle.");
+        }
+
+        private static void CompatibleCodexHelpIsAccepted()
+        {
+            var result = CodexCompatibility.Evaluate(
+                "--json --sandbox --skip-git-repo-check --ephemeral --image",
+                "--uncommitted",
+                "--json");
+            Assert(result.IsSupported, "A compatible Codex CLI was rejected.");
+        }
+
+        private static void MissingCodexCapabilityIsReported()
+        {
+            var result = CodexCompatibility.Evaluate(
+                "--json --sandbox --skip-git-repo-check --ephemeral",
+                "--uncommitted",
+                "--json");
+            Assert(!result.IsSupported, "A Codex CLI without images was accepted.");
+            Assert(
+                result.GetErrorMessage().Contains("image attachments"),
+                "The missing Codex capability was not identified.");
+        }
+
+        private static void NavigableMsvcWarningIsParsed()
+        {
+            var warning = BuildDiagnostics.ParseNavigableWarnings(
+                @"1>C:\src\Widget.cpp(42,7): warning C4100: 'value': unreferenced formal parameter")
+                .Single();
+            AssertEqual("C4100", warning.Code, "The warning code was not parsed.");
+            AssertEqual("42", warning.Line.ToString(), "The warning line was not parsed.");
+            AssertEqual("7", warning.Column.ToString(), "The warning column was not parsed.");
+        }
+
+        private static void LatestBuildSectionIsPreferred()
+        {
+            var output = "C:\\src\\Old.cpp(1): error C2143: old failure\n"
+                + "========== Build: 0 succeeded, 1 failed ==========\n"
+                + "C:\\src\\New.cpp(9): error C2065: new failure\n"
+                + "========== Build: 0 succeeded, 1 failed ==========";
+            var diagnostics = BuildDiagnostics.ParseNavigable(output);
+            AssertEqual("1", diagnostics.Count.ToString(),
+                "Diagnostics from an older build were retained.");
+            AssertEqual("C2065", diagnostics.Single().Code,
+                "The latest build diagnostic was not selected.");
+        }
+
+        private static void FeedbackInvitationIsShownOnlyOnce()
+        {
+            var directory = Path.Combine(
+                Path.GetTempPath(),
+                "CppPilot.Tests",
+                Guid.NewGuid().ToString("N"));
+            var preferencesPath = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(preferencesPath);
+                for (var index = 1;
+                    index < CppPilotPreferencesStore.FeedbackInvitationThreshold;
+                    index++)
+                {
+                    Assert(!store.RecordSuccessfulOperation(),
+                        "The feedback invitation was shown too early.");
+                }
+
+                Assert(store.RecordSuccessfulOperation(),
+                    "The feedback invitation was not shown at the threshold.");
+                Assert(!store.RecordSuccessfulOperation(),
+                    "The feedback invitation was shown more than once.");
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
+            }
         }
 
         private static ParserResult Process(string json)

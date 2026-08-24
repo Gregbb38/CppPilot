@@ -42,6 +42,8 @@ namespace CppPilot
         private readonly CodexCli codexCli;
         private readonly GitCli gitCli = new GitCli();
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
+        private readonly CppPilotPreferencesStore preferencesStore =
+            new CppPilotPreferencesStore();
         private readonly List<ChatConversation> chatHistory;
         private CppPilotToolWindowControl? toolWindowControl;
         private string? latestDiagnostics;
@@ -60,6 +62,8 @@ namespace CppPilot
         private CancellationTokenSource? activeOperationCancellation;
         private readonly DebuggerEvents debuggerEvents;
         private CrashAnalysisInfoBar? crashInfoBar;
+        private FeedbackInfoBar? feedbackInfoBar;
+        private bool activeOperationHadError;
         private dbgEventReason lastDebuggerBreakReason;
         private string currentToolWindowCaption = "CppPilot";
 
@@ -591,6 +595,7 @@ namespace CppPilot
             var operationName = operation.Method.Name;
             var operationTimer = Stopwatch.StartNew();
             var operationOutcome = "completed";
+            activeOperationHadError = false;
             CppPilotLog.Info("Operation started: " + operationName);
             using (var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
                 package.DisposalToken))
@@ -649,7 +654,69 @@ namespace CppPilot
                     {
                         toolWindowControl?.ShowCancelled();
                     }
+
+                    if (operationOutcome == "completed"
+                        && !cancellation.IsCancellationRequested
+                        && !activeOperationHadError
+                        && IsFeedbackEligibleOperation(operationName)
+                        && preferencesStore.RecordSuccessfulOperation())
+                    {
+                        await ShowFeedbackInvitationAsync();
+                    }
                 }
+            }
+        }
+
+        private static bool IsFeedbackEligibleOperation(string operationName)
+        {
+            return operationName.IndexOf(
+                    "ConfigureCodexCli",
+                    StringComparison.Ordinal) < 0
+                && operationName.IndexOf(
+                    "OpenCodexChat",
+                    StringComparison.Ordinal) < 0;
+        }
+
+        private async Task ShowFeedbackInvitationAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                var infoBarFactory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
+                    as IVsInfoBarUIFactory;
+                var shell = await package.GetServiceAsync(typeof(SVsShell)) as IVsShell;
+                if (infoBarFactory == null || shell == null)
+                {
+                    return;
+                }
+
+                ErrorHandler.ThrowOnFailure(shell.GetProperty(
+                    (int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost,
+                    out var hostObject));
+                if (!(hostObject is IVsInfoBarHost host))
+                {
+                    return;
+                }
+
+                var model = new InfoBarModel(
+                    "You have used CppPilot several times. A short feedback form would help improve the 1.0 release.",
+                    new IVsInfoBarActionItem[]
+                    {
+                        new InfoBarButton("Send feedback"),
+                        new InfoBarButton("Not now")
+                    },
+                    KnownMonikers.StatusInformation,
+                    isCloseButtonVisible: true);
+                var element = infoBarFactory.CreateInfoBar(model);
+                feedbackInfoBar = new FeedbackInfoBar();
+                feedbackInfoBar.Attach(element);
+                host.AddInfoBar(element);
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error(
+                    "CppPilot could not display the feedback invitation.",
+                    exception);
             }
         }
 
@@ -766,6 +833,14 @@ namespace CppPilot
                 try
                 {
                     var version = await ReadCodexVersionAsync(executable, cancellationToken);
+                    var compatibility = await CodexCli.CheckCompatibilityAsync(
+                        executable,
+                        cancellationToken);
+                    if (!compatibility.IsSupported)
+                    {
+                        throw new InvalidOperationException(
+                            compatibility.GetErrorMessage());
+                    }
                     Environment.SetEnvironmentVariable(
                         "CPPPILOT_CODEX_PATH",
                         executable,
@@ -839,6 +914,14 @@ namespace CppPilot
                 try
                 {
                     await ReadCodexVersionAsync(executable, CurrentOperationToken);
+                    var compatibility = await CodexCli.CheckCompatibilityAsync(
+                        executable,
+                        CurrentOperationToken);
+                    if (!compatibility.IsSupported)
+                    {
+                        throw new InvalidOperationException(
+                            compatibility.GetErrorMessage());
+                    }
                     Environment.SetEnvironmentVariable(
                         "CPPPILOT_CODEX_PATH",
                         executable,
@@ -898,6 +981,14 @@ namespace CppPilot
                     installation.Executable,
                     cancellationToken);
                 status.AppendLine("Version: " + (version.Length == 0 ? "Unknown" : version));
+                var compatibility = await CodexCli.CheckCompatibilityAsync(
+                    installation.Executable,
+                    cancellationToken);
+                status.AppendLine(
+                    "CppPilot compatibility: "
+                        + (compatibility.IsSupported
+                            ? "Supported"
+                            : compatibility.GetErrorMessage()));
                 var authenticated = await CodexCli.CheckAuthenticationAsync(
                     installation.Executable,
                     cancellationToken);
@@ -1475,7 +1566,7 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Delete all CppPilot conversations, pasted images, and diagnostic logs from this computer?",
+                "Delete all CppPilot conversations, pasted images, local preferences, and diagnostic logs from this computer?",
                 "CppPilot: Clear Local Data",
                 OLEMSGICON.OLEMSGICON_WARNING,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
@@ -1486,6 +1577,7 @@ namespace CppPilot
             }
 
             chatHistoryStore.Clear();
+            preferencesStore.Clear();
             CppPilotLog.Clear();
             chatHistory.Clear();
             var workingDirectory = codexChatWorkingDirectory
@@ -1985,6 +2077,7 @@ namespace CppPilot
 
         private async Task ShowExceptionAsync(Exception exception)
         {
+            activeOperationHadError = true;
             CppPilotLog.Error("A CppPilot operation failed.", exception);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (toolWindowControl != null)
@@ -2343,6 +2436,46 @@ namespace CppPilot
                 return string.Empty;
             }
 
+            try
+            {
+                return ReadBuildPaneText(pane);
+            }
+            catch (COMException)
+            {
+                // Visual Studio can expose the Build pane before its text document is
+                // initialized. The documented EnvDTE access pattern activates the Output
+                // window first. Do this only as a fallback and restore the previous window.
+                Window? previousWindow = null;
+                Window? outputParent = null;
+                try
+                {
+                    previousWindow = dte.ActiveWindow;
+                    outputParent = outputWindow.Parent;
+                    outputParent?.Activate();
+                    pane.Activate();
+                    return ReadBuildPaneText(pane);
+                }
+                finally
+                {
+                    try
+                    {
+                        if (previousWindow != null
+                            && !ReferenceEquals(previousWindow, outputParent))
+                        {
+                            previousWindow.Activate();
+                        }
+                    }
+                    catch (COMException)
+                    {
+                        // The previous window may have closed while the Output pane was read.
+                    }
+                }
+            }
+        }
+
+        private static string ReadBuildPaneText(OutputWindowPane pane)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
             var textDocument = pane.TextDocument;
             var end = textDocument.EndPoint;
             var endOffset = end.AbsoluteCharOffset;
@@ -2362,7 +2495,8 @@ namespace CppPilot
             DTE2 dte,
             CancellationToken cancellationToken)
         {
-            const int maximumAttempts = 4;
+            const int maximumAttempts = 8;
+            Exception? lastUnavailableException = null;
             for (var attempt = 1; attempt <= maximumAttempts; attempt++)
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -2371,16 +2505,24 @@ namespace CppPilot
                     return ReadBuildOutput(dte);
                 }
                 catch (Exception exception) when (
-                    attempt < maximumAttempts
-                    && (exception is COMException || exception.InnerException is COMException))
+                    exception is COMException || exception.InnerException is COMException)
                 {
+                    lastUnavailableException = exception;
                     // The Build pane can remain briefly unavailable just after OnBuildDone.
+                    if (attempt == maximumAttempts)
+                    {
+                        break;
+                    }
                 }
 
-                await Task.Delay(150, cancellationToken);
+                await Task.Delay(Math.Min(100 * attempt, 500), cancellationToken);
             }
 
-            throw new InvalidOperationException("CppPilot could not read the Build output.");
+            throw new InvalidOperationException(
+                "CppPilot could not access the Visual Studio Build output. "
+                    + "Open View > Output, select 'Build' in the output source list, "
+                    + "then try Check Last Build Errors again.",
+                lastUnavailableException);
         }
 
         private static string GetWorkingDirectory(DTE2 dte)

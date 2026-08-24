@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a reproducible CppPilot problem
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping improve CppPilot. Do not include confidential source code or credentials.
+  - type: input
+    id: cpppilot-version
+    attributes:
+      label: CppPilot version
+      placeholder: 0.7.0
+    validations:
+      required: true
+  - type: dropdown
+    id: visual-studio
+    attributes:
+      label: Visual Studio version
+      options:
+        - Visual Studio 2019
+        - Visual Studio 2022
+        - Visual Studio 2026 or later
+    validations:
+      required: true
+  - type: input
+    id: codex-version
+    attributes:
+      label: Codex CLI version
+      description: Available from Extensions > CppPilot > Codex CLI Settings.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: Describe the smallest sequence that reproduces the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: CppPilot diagnostics
+      description: Paste sanitized output from Copy diagnostics. Remove private paths, source, and account data.
+      render: text

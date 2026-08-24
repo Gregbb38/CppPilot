@@ -83,6 +83,26 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="CppPilotMenuItemStyle"
+               TargetType="{x:Type MenuItem}">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="Background"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background"
+                            Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarHoverKey}}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="CppPilotComposerBorderStyle"
                TargetType="{x:Type Border}">
             <Setter Property="BorderBrush"
@@ -353,27 +373,42 @@
                     Content="Cancel"
                     Click="CancelOperationButton_Click"
                     Visibility="Collapsed" />
-            <Button x:Name="CopyDiagnosticsButton"
+            <Button x:Name="MoreActionsButton"
                     Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="128"
+                    MinWidth="80"
                     Margin="0,0,8,0"
-                    Content="Copy diagnostics"
-                    ToolTip="Copy CppPilot version, environment, and recent log entries"
-                    Click="CopyDiagnosticsButton_Click" />
-            <Button x:Name="ClearLocalDataButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="112"
-                    Margin="0,0,8,0"
-                    Content="Clear local data"
-                    ToolTip="Delete local conversations, pasted images, and CppPilot logs"
-                    Click="ClearLocalDataButton_Click" />
-            <Button x:Name="SendFeedbackButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="112"
-                    Margin="0,0,8,0"
-                    Content="Send feedback"
-                    ToolTip="Open the CppPilot feedback form in your browser"
-                    Click="SendFeedbackButton_Click" />
+                    Content="More ▾"
+                    ToolTip="Diagnostics, local data, feedback, and support"
+                    Click="MoreActionsButton_Click">
+                <Button.ContextMenu>
+                    <ContextMenu Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                                 Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                                 BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}">
+                        <MenuItem x:Name="CopyDiagnosticsMenuItem"
+                                  Style="{StaticResource CppPilotMenuItemStyle}"
+                                  Header="Copy diagnostics"
+                                  ToolTip="Copy CppPilot version, environment, and recent log entries"
+                                  Click="CopyDiagnosticsButton_Click" />
+                        <Separator />
+                        <MenuItem x:Name="ClearLocalDataMenuItem"
+                                  Style="{StaticResource CppPilotMenuItemStyle}"
+                                  Header="Clear local data..."
+                                  ToolTip="Delete local conversations, pasted images, preferences, and CppPilot logs"
+                                  Click="ClearLocalDataButton_Click" />
+                        <Separator />
+                        <MenuItem x:Name="SendFeedbackMenuItem"
+                                  Style="{StaticResource CppPilotMenuItemStyle}"
+                                  Header="Send feedback"
+                                  ToolTip="Open the CppPilot feedback form in your browser"
+                                  Click="SendFeedbackButton_Click" />
+                        <MenuItem x:Name="ReportIssueMenuItem"
+                                  Style="{StaticResource CppPilotMenuItemStyle}"
+                                  Header="Report issue"
+                                  ToolTip="Report a reproducible bug on GitHub"
+                                  Click="ReportIssueButton_Click" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
             <Button x:Name="CopyButton"
                     Style="{StaticResource CppPilotButtonStyle}"
                     MinWidth="80"

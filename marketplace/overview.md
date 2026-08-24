@@ -3,6 +3,9 @@
 CppPilot brings Codex-powered C++ development workflows directly into Microsoft
 Visual Studio.
 
+> **Early release:** CppPilot is actively evolving. Feedback and bug reports are
+> welcome.
+
 ## Features
 
 - Build the solution or selected project and analyze MSVC errors.
@@ -21,6 +24,8 @@ Visual Studio.
 
 CppPilot can open the official OpenAI Codex CLI installation guide when Codex is
 missing. It never downloads or executes the installer itself.
+CppPilot verifies the CLI capabilities it needs and displays an actionable update
+message if the installed CLI is incompatible.
 
 ## Security and privacy
 
@@ -30,7 +35,9 @@ the user's account and configuration. Conversation history, pasted images, and
 diagnostic logs are stored locally under `%LocalAppData%\CppPilot`. They can be
 deleted from the tool window with **Clear local data**.
 
+After five successful operations, CppPilot may show one local feedback invitation.
 The feedback button opens a Google Form but does not submit anything automatically.
+The **Report issue** button opens the public GitHub issue form.
 See the complete privacy notice included with the project before using CppPilot
 with confidential repositories.
 

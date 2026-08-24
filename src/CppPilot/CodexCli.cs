@@ -18,6 +18,9 @@ namespace CppPilot
         private static readonly TimeSpan InstallationCacheDuration = TimeSpan.FromMinutes(2);
         private static CodexInstallationInfo? cachedInstallation;
         private static DateTime cachedInstallationUtc;
+        private static readonly object CompatibilityCacheLock = new object();
+        private static string? compatibleExecutable;
+        private static DateTime compatibleExecutableTimestampUtc;
         private const int MaximumDetailedActivities = 8;
         private const int MaximumFinalOutputCharacters = 1_000_000;
         private const int MaximumEventErrorCharacters = 64_000;
@@ -83,6 +86,56 @@ namespace CppPilot
                 cachedInstallation = null;
                 cachedInstallationUtc = DateTime.MinValue;
             }
+
+            lock (CompatibilityCacheLock)
+            {
+                compatibleExecutable = null;
+                compatibleExecutableTimestampUtc = DateTime.MinValue;
+            }
+        }
+
+        public static async Task<CodexCompatibilityResult> CheckCompatibilityAsync(
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            var timestamp = File.GetLastWriteTimeUtc(executable);
+            lock (CompatibilityCacheLock)
+            {
+                if (string.Equals(
+                        compatibleExecutable,
+                        executable,
+                        StringComparison.OrdinalIgnoreCase)
+                    && compatibleExecutableTimestampUtc == timestamp)
+                {
+                    return new CodexCompatibilityResult(Array.Empty<string>());
+                }
+            }
+
+            var execHelpTask = ReadHelpAsync(executable, "exec --help", cancellationToken);
+            var reviewHelpTask = ReadHelpAsync(
+                executable,
+                "exec review --help",
+                cancellationToken);
+            var resumeHelpTask = ReadHelpAsync(
+                executable,
+                "exec resume --help",
+                cancellationToken);
+            await Task.WhenAll(execHelpTask, reviewHelpTask, resumeHelpTask);
+
+            var result = CodexCompatibility.Evaluate(
+                await execHelpTask,
+                await reviewHelpTask,
+                await resumeHelpTask);
+            if (result.IsSupported)
+            {
+                lock (CompatibilityCacheLock)
+                {
+                    compatibleExecutable = executable;
+                    compatibleExecutableTimestampUtc = timestamp;
+                }
+            }
+
+            return result;
         }
 
         public static string? GetExecutableValidationError(
@@ -381,6 +434,14 @@ namespace CppPilot
                     forceRefresh: true,
                     cancellationToken))?.Executable
                     ?? throw new FileNotFoundException("CppPilot could not use the selected Codex CLI.");
+            }
+
+            var compatibility = await CheckCompatibilityAsync(
+                executable,
+                cancellationToken);
+            if (!compatibility.IsSupported)
+            {
+                throw new InvalidOperationException(compatibility.GetErrorMessage());
             }
 
             if (!await CheckAuthenticationAsync(executable, cancellationToken))
@@ -1528,6 +1589,58 @@ namespace CppPilot
             }
             catch (InvalidOperationException)
             {
+            }
+        }
+
+        private static async Task<string> ReadHelpAsync(
+            string executable,
+            string arguments,
+            CancellationToken cancellationToken)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                Arguments = arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            AddCodexDirectoryToPath(startInfo, executable);
+
+            using (var process = new Process
+            {
+                StartInfo = startInfo,
+                EnableRaisingEvents = true
+            })
+            using (cancellationToken.Register(() => TryKill(process)))
+            {
+                try
+                {
+                    process.Start();
+                }
+                catch (Exception exception)
+                {
+                    throw new InvalidOperationException(
+                        "CppPilot could not inspect the selected Codex CLI.",
+                        exception);
+                }
+
+                var outputTask = process.StandardOutput.ReadToEndAsync();
+                var errorTask = process.StandardError.ReadToEndAsync();
+                var exitTask = new TaskCompletionSource<bool>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                process.Exited += (_, __) => exitTask.TrySetResult(true);
+                if (process.HasExited)
+                {
+                    exitTask.TrySetResult(true);
+                }
+
+                await Task.WhenAll(outputTask, errorTask, exitTask.Task);
+                cancellationToken.ThrowIfCancellationRequested();
+                return await outputTask + Environment.NewLine + await errorTask;
             }
         }
     }

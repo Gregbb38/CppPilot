@@ -223,6 +223,10 @@ manually, then run **Check Last Build Errors** again.
 - the Codex CLI installed and authenticated (`codex login`);
 - `codex.exe` available in `PATH`.
 
+CppPilot checks the CLI features it uses at runtime rather than requiring an
+undocumented minimum version. If JSON events, sandbox selection, image input,
+Git review, or chat resume are unavailable, update Codex CLI and retry.
+
 CppPilot is distributed as two separate packages:
 
 - `CppPilot.vsix` targets 64-bit Visual Studio 2022 and later;
@@ -278,11 +282,15 @@ source context, debugger variables, call stacks, and explicitly attached images
 may therefore be transmitted by Codex CLI to OpenAI to perform the requested
 operation.
 
-Conversation history, pasted chat images, and diagnostic logs are stored locally
+Conversation history, pasted chat images, local preferences, and diagnostic logs are stored locally
 under `%LocalAppData%\CppPilot`. **Copy diagnostics** copies environment details
 and recent CppPilot log entries to the clipboard; nothing is uploaded
 automatically. **Send feedback** only opens a Google Form in the default browser.
 Information is submitted to the form only when the user chooses to submit it.
+
+For reproducible bugs, use **Report issue** or see [SUPPORT.md](SUPPORT.md).
+Current limitations are listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and the
+manual release matrix is in [docs/SMOKE_TESTS.md](docs/SMOKE_TESTS.md).
 
 Do not include credentials, secrets, confidential source code, or other sensitive
 information in feedback. See [PRIVACY.md](PRIVACY.md) for the complete notice.

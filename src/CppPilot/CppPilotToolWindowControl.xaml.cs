@@ -26,8 +26,6 @@ namespace CppPilot
         private const int MaximumChatCharactersInMemory = 2_000_000;
         private const long MaximumAttachedImageBytes = 20 * 1024 * 1024;
         private const long MaximumClipboardImagePixels = 40_000_000;
-        private const string FeedbackFormUrl =
-            "https://docs.google.com/forms/d/e/1FAIpQLSeJ_lBQPY8MFeDWjjE6A1LLe7bRgrH3avQFnCLajmIimGiIrQ/viewform?hl=en";
         private static readonly Regex ReviewLocationMarker = new Regex(
             @"\[\[(?<file>[^|\]]+)\|(?<line>\d+)\|(?<column>\d+)\]\]",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -108,7 +106,7 @@ namespace CppPilot
             CancelOperationButton.Visibility = active
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            ClearLocalDataButton.IsEnabled = !active;
+            ClearLocalDataMenuItem.IsEnabled = !active;
             UpdateOperationMetadata();
         }
 
@@ -1638,12 +1636,12 @@ namespace CppPilot
             try
             {
                 Clipboard.SetText(CppPilotLog.CreateDiagnosticReport());
-                CopyDiagnosticsButton.Content = "Diagnostics copied";
+                CopyDiagnosticsMenuItem.Header = "Diagnostics copied";
             }
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not copy diagnostic information.", exception);
-                CopyDiagnosticsButton.Content = "Copy failed";
+                CopyDiagnosticsMenuItem.Header = "Copy failed";
             }
         }
 
@@ -1660,22 +1658,46 @@ namespace CppPilot
             }
         }
 
+        private void MoreActionsButton_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = MoreActionsButton.ContextMenu;
+            if (menu == null)
+            {
+                return;
+            }
+
+            menu.PlacementTarget = MoreActionsButton;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+            menu.IsOpen = true;
+        }
+
         private void SendFeedbackButton_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = FeedbackFormUrl,
-                    UseShellExecute = true
-                });
+                CppPilotLinks.Open(CppPilotLinks.FeedbackForm);
                 CppPilotLog.Info("The CppPilot feedback form was opened.");
             }
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not open the feedback form.", exception);
-                SendFeedbackButton.Content = "Feedback unavailable";
-                SendFeedbackButton.ToolTip = FeedbackFormUrl;
+                SendFeedbackMenuItem.Header = "Feedback unavailable";
+                SendFeedbackMenuItem.ToolTip = CppPilotLinks.FeedbackForm;
+            }
+        }
+
+        private void ReportIssueButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                CppPilotLinks.Open(CppPilotLinks.ReportIssue);
+                CppPilotLog.Info("The CppPilot issue form was opened.");
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not open the issue form.", exception);
+                ReportIssueMenuItem.Header = "Issue form unavailable";
+                ReportIssueMenuItem.ToolTip = CppPilotLinks.ReportIssue;
             }
         }
 
