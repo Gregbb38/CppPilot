@@ -36,6 +36,7 @@ namespace CppPilot.Tests
                 TelemetryConsentIsExplicitAndResettable,
                 TelemetryConnectionStringIsValidated,
                 TelemetryClassificationIsCoarse,
+                VisualStudioTelemetryIsCoarse,
                 TelemetryPayloadContainsOnlyProvidedProperties,
                 TelemetryBuildContractIsConsistent,
                 LegacyChatHistorySurvivesUpgrade,
@@ -466,6 +467,18 @@ namespace CppPilot.Tests
                 && !payload.Contains("prompt")
                 && !payload.Contains("workingDirectory"),
                 "The minimal telemetry payload contains an unexpected sensitive field.");
+        }
+
+        private static void VisualStudioTelemetryIsCoarse()
+        {
+            AssertEqual("vs2019", CppPilotTelemetry.ClassifyVisualStudioVersion("16.11"),
+                "Visual Studio 2019 was classified incorrectly.");
+            AssertEqual("vs2022", CppPilotTelemetry.ClassifyVisualStudioVersion("17.14.3"),
+                "Visual Studio 2022 was classified incorrectly.");
+            AssertEqual("vs2026", CppPilotTelemetry.ClassifyVisualStudioVersion("18.0"),
+                "Visual Studio 2026 was classified incorrectly.");
+            AssertEqual("unknown", CppPilotTelemetry.ClassifyVisualStudioVersion("preview"),
+                "An unknown Visual Studio version was not kept anonymous.");
         }
 
         private static void TelemetryBuildContractIsConsistent()

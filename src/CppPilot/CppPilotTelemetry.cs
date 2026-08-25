@@ -60,6 +60,7 @@ namespace CppPilot
         };
         private static readonly object StatusLock = new object();
         private static string? lastCodexStatus;
+        private static string visualStudioFamily = "unknown";
         private static readonly CppPilotTelemetryConfiguration? Configuration =
             CppPilotTelemetryConfiguration.TryParse(ReadConnectionString());
 
@@ -97,6 +98,22 @@ namespace CppPilot
             if (exception is UnauthorizedAccessException) return "access";
             if (exception is HttpRequestException) return "network";
             if (exception is InvalidOperationException) return "invalid_operation";
+            return "unknown";
+        }
+
+        public static void SetVisualStudioVersion(string? version)
+        {
+            visualStudioFamily = ClassifyVisualStudioVersion(version);
+        }
+
+        public static string ClassifyVisualStudioVersion(string? version)
+        {
+            if (string.IsNullOrWhiteSpace(version)) return "unknown";
+            var majorText = version!.Split('.')[0];
+            if (!int.TryParse(majorText, out var major)) return "unknown";
+            if (major == 16) return "vs2019";
+            if (major == 17) return "vs2022";
+            if (major == 18) return "vs2026";
             return "unknown";
         }
 
@@ -169,6 +186,7 @@ namespace CppPilot
                 StringComparer.Ordinal);
             safeProperties["extension_version"] = Assembly.GetExecutingAssembly()
                 .GetName().Version?.ToString(3) ?? "unknown";
+            safeProperties["visual_studio"] = visualStudioFamily;
             var payload = CreatePayload(configuration.InstrumentationKey, eventName, safeProperties);
             _ = Task.Run(() => SendAsync(configuration.Endpoint, payload));
         }

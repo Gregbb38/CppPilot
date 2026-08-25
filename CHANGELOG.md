@@ -11,6 +11,8 @@ All notable changes to CppPilot are documented here.
 - Add optional, explicit-consent anonymous telemetry for coarse feature usage,
   sanitized technical failures, and Codex CLI installation, authentication,
   compatibility, and sandbox-helper status.
+- Distinguish Visual Studio 2019, 2022, and 2026 usage with a coarse telemetry
+  dimension without collecting the exact IDE build number.
 - Keep telemetry inactive when no Application Insights endpoint is embedded,
   expose the choice under **More**, and clear consent with all other local data.
 - Add regression tests for consent, endpoint validation, coarse classification,

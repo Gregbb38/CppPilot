@@ -31,7 +31,8 @@ message if the installed CLI is incompatible.
 ## Security and privacy
 
 CppPilot offers minimal anonymous telemetry only after explicit opt-in. It reports
-coarse feature usage, sanitized technical failures, and Codex CLI status, never
+coarse feature usage, sanitized technical failures, Visual Studio family
+(`vs2019`, `vs2022`, `vs2026`, or `unknown`), and Codex CLI status, never
 code, prompts, responses, paths, build output, Git or debugger data, images, or
 account identifiers. The choice is available under **More > Anonymous telemetry...**
 and **Clear local data** removes it. Builds without a configured endpoint send

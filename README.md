@@ -286,7 +286,8 @@ The fix button uses `--sandbox workspace-write` only after confirmation.
 
 CppPilot offers optional anonymous telemetry, disabled by default and enabled only
 after explicit consent. It reports only coarse feature usage, completion outcome,
-duration range, sanitized technical failures, extension version, and Codex CLI
+duration range, sanitized technical failures, extension version, Visual Studio
+family (`vs2019`, `vs2022`, `vs2026`, or `unknown`), and Codex CLI
 installation/authentication/compatibility status. It never includes code, prompts,
 responses, paths, build output, Git data, images, debugger data, account identifiers,
 or tokens. The choice can be changed under **More > Anonymous telemetry...** and is

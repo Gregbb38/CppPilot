@@ -78,6 +78,15 @@ namespace CppPilot
             ThreadHelper.ThrowIfNotOnUIThread();
             this.package = package ?? throw new ArgumentNullException(nameof(package));
             this.dte = dte ?? throw new ArgumentNullException(nameof(dte));
+            try
+            {
+                CppPilotTelemetry.SetVisualStudioVersion(dte.Version);
+            }
+            catch (Exception exception)
+            {
+                CppPilotTelemetry.SetVisualStudioVersion(null);
+                CppPilotLog.Error("CppPilot could not identify the Visual Studio family.", exception);
+            }
             codexCli = new CodexCli
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,

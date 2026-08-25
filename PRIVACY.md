@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: August 24, 2026
+Last updated: August 25, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI.
 CppPilot includes optional, publisher-operated anonymous telemetry. It is disabled
@@ -13,7 +13,8 @@ and cannot send telemetry.
 When enabled, CppPilot sends small custom events to Microsoft Application Insights:
 
 - operation category (`build`, `review`, `chat`, `crash`, or `settings`), completion
-  outcome, coarse duration range, and extension version;
+  outcome, coarse duration range, extension version, and coarse Visual Studio family
+  (`vs2019`, `vs2022`, `vs2026`, or `unknown`);
 - technical failure category and HRESULT, without the exception message or stack;
 - Codex CLI state: found, missing, or incomplete; signed in or sign-in required;
   supported or unsupported; and sandbox helper available or missing.
