@@ -784,15 +784,15 @@ namespace CppPilot.Tests
             try
             {
                 var store = new CppPilotPreferencesStore(path);
-                Assert(store.ShouldShowHome("1.0.0"),
+                Assert(store.ShouldShowHome("1.0.1"),
                     "The Home page was not offered for a new version.");
-                store.MarkHomeSeen("1.0.0");
-                Assert(!store.ShouldShowHome("1.0.0"),
+                store.MarkHomeSeen("1.0.1");
+                Assert(!store.ShouldShowHome("1.0.1"),
                     "The Home page was offered repeatedly for the same version.");
                 Assert(store.ShouldShowHome("1.1.0"),
                     "The Home page was not offered after an extension update.");
                 store.Clear();
-                Assert(store.ShouldShowHome("1.0.0"),
+                Assert(store.ShouldShowHome("1.0.1"),
                     "Clearing local data did not reset the Home page state.");
             }
             finally
@@ -967,7 +967,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.0.0", projectVersion,
+            AssertEqual("1.0.1", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

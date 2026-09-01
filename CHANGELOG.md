@@ -2,6 +2,12 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.0.1 - 2026-09-01
+
+- Prevent reopening a long conversation from reusing a detached WPF document
+  section, which could stop Codex Chat before it was displayed.
+- Add a regression test that opens two bounded long-chat transcripts in sequence.
+
 ## 1.0.0 - 2026-09-01
 
 CppPilot 1.0 is the first stable release. It promotes the tested 0.10 feature set
@@ -35,9 +41,6 @@ without changing the established Marketplace identities or local-data formats.
   active-document, or selected-project directory when no repository root exists.
 - Extend the regression suite to cover Codex usage parsing, unsupported usage
   responses, and non-Git Home chat availability.
-- Prevent reopening a long conversation from reusing a detached WPF document
-  section, which could stop Codex Chat before it was displayed.
-
 ## 0.9.0 Release Candidate - 2026-08-24
 
 - Remove empty checkmark/icon gutters from the **More** menu in Visual Studio's
