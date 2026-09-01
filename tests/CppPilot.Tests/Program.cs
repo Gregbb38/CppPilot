@@ -37,6 +37,7 @@ namespace CppPilot.Tests
                 TranscriptWindowKeepsNewestMessagesInOrder,
                 TranscriptWindowHonorsCharacterBudget,
                 TranscriptWindowAlwaysKeepsTheNewestMessage,
+                ReopeningLongChatDoesNotReuseDetachedSections,
                 ChatActivityPrecedesTheFinalResponse,
                 ActivityTrimmingPreservesChatMessages,
                 PersistenceWorkRunsOffTheCallingThread,
@@ -476,6 +477,49 @@ namespace CppPilot.Tests
                 Assert(question >= 0 && question < trace && trace < conclusion,
                     "Chat output was not rendered as question, activity, then conclusion.");
             });
+        }
+
+        private static void ReopeningLongChatDoesNotReuseDetachedSections()
+        {
+            RunOnStaThread(() =>
+            {
+                var messages = Enumerable.Range(1, 45)
+                    .Select(index => new ChatHistoryMessage
+                    {
+                        Author = index % 2 == 0 ? "You" : "Codex",
+                        Text = "message-" + index
+                    })
+                    .ToList();
+                var first = new ChatConversation
+                {
+                    WorkingDirectory = Environment.CurrentDirectory,
+                    Messages = messages
+                };
+                var second = new ChatConversation
+                {
+                    WorkingDirectory = Environment.CurrentDirectory,
+                    Messages = messages.Select(CloneTestMessage).ToList()
+                };
+                var control = new CppPilotToolWindowControl();
+
+                control.ShowChat(first, new[] { first, second });
+                control.ShowChat(second, new[] { first, second });
+
+                var text = ReadDocumentText(control);
+                Assert(text.Contains("earlier message(s) are hidden"),
+                    "The reopened bounded transcript lost its omission notice.");
+                Assert(text.Contains("message-45"),
+                    "The reopened transcript lost its newest message.");
+            });
+        }
+
+        private static ChatHistoryMessage CloneTestMessage(ChatHistoryMessage message)
+        {
+            return new ChatHistoryMessage
+            {
+                Author = message.Author,
+                Text = message.Text
+            };
         }
 
         private static void ActivityTrimmingPreservesChatMessages()

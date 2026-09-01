@@ -686,10 +686,9 @@ namespace CppPilot
             var renderedMessages = GetRenderedChatMessages(out var omittedMessages);
             omittedChatMessages = omittedMessages;
             omittedChatMessagesParagraph = null;
-            UpdateOmittedChatMessageNotice(document);
-
             chatMessagesSection = new Section { Margin = new Thickness(0) };
             document.Blocks.Add(chatMessagesSection);
+            UpdateOmittedChatMessageNotice(document);
             renderedChatMessages.Clear();
             renderedActivities.Clear();
             activityCharacters = 0;

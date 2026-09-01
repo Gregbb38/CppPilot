@@ -35,6 +35,8 @@ without changing the established Marketplace identities or local-data formats.
   active-document, or selected-project directory when no repository root exists.
 - Extend the regression suite to cover Codex usage parsing, unsupported usage
   responses, and non-Git Home chat availability.
+- Prevent reopening a long conversation from reusing a detached WPF document
+  section, which could stop Codex Chat before it was displayed.
 
 ## 0.9.0 Release Candidate - 2026-08-24
 
