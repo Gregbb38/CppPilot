@@ -1,8 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Documents;
 using System.Xml.Linq;
 
 namespace CppPilot.Tests
@@ -25,6 +30,17 @@ namespace CppPilot.Tests
                 ChatHistoryIsBounded,
                 CppSourcePathRecognitionIsConservative,
                 ChatHistoryCanBeCleared,
+                AttachedTextFileIsAddedToThePrompt,
+                BinaryChatFileIsRejected,
+                ChatFileTotalSizeIsBounded,
+                AttachedFilePathsSurviveHistoryRoundTrip,
+                TranscriptWindowKeepsNewestMessagesInOrder,
+                TranscriptWindowHonorsCharacterBudget,
+                TranscriptWindowAlwaysKeepsTheNewestMessage,
+                ChatActivityPrecedesTheFinalResponse,
+                ActivityTrimmingPreservesChatMessages,
+                PersistenceWorkRunsOffTheCallingThread,
+                PersistenceWorkIsSerialized,
                 CompleteCodexBundleIsPreferred,
                 CompatibleCodexHelpIsAccepted,
                 ShortImageOptionIsAccepted,
@@ -34,6 +50,11 @@ namespace CppPilot.Tests
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
                 TelemetryConsentIsExplicitAndResettable,
+                HomeIsShownOncePerVersion,
+                HomeCodexSettingsActionRemainsVisible,
+                HomeChatDoesNotRequireGit,
+                CodexUsageWindowsAreParsedAndFormatted,
+                CodexUsageGracefullyRejectsUnsupportedResponses,
                 TelemetryConnectionStringIsValidated,
                 TelemetryClassificationIsCoarse,
                 VisualStudioTelemetryIsCoarse,
@@ -58,7 +79,7 @@ namespace CppPilot.Tests
                 catch (Exception exception)
                 {
                     failures++;
-                    Console.Error.WriteLine("FAIL " + test.Method.Name + ": " + exception.Message);
+                    Console.Error.WriteLine("FAIL " + test.Method.Name + ": " + exception);
                 }
             }
 
@@ -253,6 +274,281 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void AttachedTextFileIsAddedToThePrompt()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var sourceDirectory = Path.Combine(directory, "src");
+                Directory.CreateDirectory(sourceDirectory);
+                var filePath = Path.Combine(sourceDirectory, "build.log");
+                File.WriteAllText(filePath, "compiler detail C2143");
+
+                var prompt = ChatFileAttachments.AddToPrompt(
+                    "Explain this failure.",
+                    new[] { filePath },
+                    directory);
+
+                Assert(prompt.Contains("compiler detail C2143"),
+                    "The attached file content was not added to the Codex prompt.");
+                Assert(prompt.Contains(Path.Combine("src", "build.log")),
+                    "A workspace-relative attachment name was not preserved.");
+                Assert(!prompt.Contains(directory),
+                    "The absolute workspace path leaked into the attachment prompt.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void BinaryChatFileIsRejected()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var filePath = Path.Combine(directory, "sample.bin");
+                File.WriteAllBytes(filePath, new byte[] { 1, 0, 2, 0, 3 });
+
+                Assert(!ChatFileAttachments.CanAttach(filePath, out var reason),
+                    "A binary file was accepted as chat text.");
+                Assert(reason.Contains("binary"),
+                    "The binary-file rejection was not actionable.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ChatFileTotalSizeIsBounded()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var paths = Enumerable.Range(0, 3)
+                    .Select(index => Path.Combine(directory, "part-" + index + ".txt"))
+                    .ToArray();
+                foreach (var path in paths)
+                {
+                    File.WriteAllText(path, new string('x', 400_000));
+                }
+
+                try
+                {
+                    ChatFileAttachments.AddToPrompt("Inspect", paths, directory);
+                    throw new InvalidOperationException(
+                        "Attachments exceeding the total size limit were accepted.");
+                }
+                catch (InvalidOperationException exception)
+                {
+                    Assert(exception.Message.Contains("1 MB"),
+                        "The total-size rejection was not actionable.");
+                }
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void AttachedFilePathsSurviveHistoryRoundTrip()
+        {
+            var directory = CreateTestDirectory();
+            var historyPath = Path.Combine(directory, "chat-history.json");
+            try
+            {
+                var attachmentPath = Path.Combine(directory, "diagnostic.log");
+                new ChatHistoryStore(historyPath).Save(new[]
+                {
+                    new ChatConversation
+                    {
+                        WorkingDirectory = directory,
+                        Messages = new List<ChatHistoryMessage>
+                        {
+                            new ChatHistoryMessage
+                            {
+                                Author = "You",
+                                Text = "Inspect this file",
+                                FilePaths = new List<string> { attachmentPath }
+                            }
+                        }
+                    }
+                });
+
+                var loadedPath = new ChatHistoryStore(historyPath)
+                    .Load()
+                    .Single()
+                    .Messages
+                    .Single()
+                    .FilePaths
+                    .Single();
+                AssertEqual(attachmentPath, loadedPath,
+                    "An attached file path was lost from chat history.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void TranscriptWindowKeepsNewestMessagesInOrder()
+        {
+            var messages = Enumerable.Range(1, 5)
+                .Select(index => new ChatHistoryMessage
+                {
+                    Author = "Codex",
+                    Text = "message-" + index
+                })
+                .ToArray();
+
+            var selected = ChatTranscriptWindow.SelectRecent(
+                messages,
+                maximumMessages: 3,
+                maximumCharacters: 1000,
+                maximumCharactersPerMessage: 1000,
+                out var omitted);
+
+            AssertEqual("2", omitted.ToString(),
+                "The transcript did not report its omitted messages.");
+            AssertEqual(
+                "message-3,message-4,message-5",
+                string.Join(",", selected.Select(message => message.Text)),
+                "The transcript did not retain the newest messages in display order.");
+        }
+
+        private static void TranscriptWindowHonorsCharacterBudget()
+        {
+            var messages = new[]
+            {
+                new ChatHistoryMessage { Text = new string('a', 6) },
+                new ChatHistoryMessage { Text = new string('b', 6) },
+                new ChatHistoryMessage { Text = new string('c', 6) }
+            };
+
+            var selected = ChatTranscriptWindow.SelectRecent(
+                messages,
+                maximumMessages: 10,
+                maximumCharacters: 12,
+                maximumCharactersPerMessage: 100,
+                out var omitted);
+
+            AssertEqual("1", omitted.ToString(),
+                "The character budget did not omit the oldest message.");
+            AssertEqual("2", selected.Count.ToString(),
+                "The character budget retained too many messages.");
+        }
+
+        private static void TranscriptWindowAlwaysKeepsTheNewestMessage()
+        {
+            var newest = new ChatHistoryMessage { Text = new string('x', 100) };
+            var selected = ChatTranscriptWindow.SelectRecent(
+                new[] { newest },
+                maximumMessages: 10,
+                maximumCharacters: 10,
+                maximumCharactersPerMessage: 100,
+                out var omitted);
+
+            AssertEqual("0", omitted.ToString(),
+                "A single oversized response was hidden completely.");
+            Assert(ReferenceEquals(newest, selected.Single()),
+                "The newest response was not retained.");
+        }
+
+        private static void ChatActivityPrecedesTheFinalResponse()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = CreateChatControl("Initial question");
+                control.AppendActivity("TRACE: inspecting workspace");
+                AppendChatMessage(control, new ChatHistoryMessage
+                {
+                    Author = "Codex",
+                    Text = "FINAL CONCLUSION"
+                });
+
+                var text = ReadDocumentText(control);
+                var question = text.IndexOf("Initial question", StringComparison.Ordinal);
+                var trace = text.IndexOf(
+                    "TRACE: inspecting workspace",
+                    StringComparison.Ordinal);
+                var conclusion = text.IndexOf("FINAL CONCLUSION", StringComparison.Ordinal);
+                Assert(question >= 0 && question < trace && trace < conclusion,
+                    "Chat output was not rendered as question, activity, then conclusion.");
+            });
+        }
+
+        private static void ActivityTrimmingPreservesChatMessages()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = CreateChatControl("KEEP USER MESSAGE");
+                control.AppendActivity("REMOVE TRACE " + new string('x', 50_100));
+                AppendChatMessage(control, new ChatHistoryMessage
+                {
+                    Author = "Codex",
+                    Text = "KEEP FINAL RESPONSE"
+                });
+
+                var text = ReadDocumentText(control);
+                Assert(text.Contains("Codex Chat"),
+                    "Activity trimming removed the chat header.");
+                Assert(text.Contains("KEEP USER MESSAGE"),
+                    "Activity trimming removed a user message.");
+                Assert(text.Contains("KEEP FINAL RESPONSE"),
+                    "Activity trimming removed the final response.");
+                Assert(!text.Contains("REMOVE TRACE"),
+                    "An activity line above the rendering limit was not trimmed.");
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner has no UI synchronization context.")]
+        private static void PersistenceWorkRunsOffTheCallingThread()
+        {
+            var callingThread = Thread.CurrentThread.ManagedThreadId;
+            var persistenceThread = callingThread;
+            new BackgroundPersistenceQueue()
+                .RunAsync(() => persistenceThread = Thread.CurrentThread.ManagedThreadId)
+                .GetAwaiter()
+                .GetResult();
+
+            Assert(callingThread != persistenceThread,
+                "Persistence work ran on the calling thread.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner has no UI synchronization context.")]
+        private static void PersistenceWorkIsSerialized()
+        {
+            var queue = new BackgroundPersistenceQueue();
+            using (var firstStarted = new ManualResetEventSlim())
+            using (var releaseFirst = new ManualResetEventSlim())
+            using (var secondStarted = new ManualResetEventSlim())
+            {
+                var first = queue.RunAsync(() =>
+                {
+                    firstStarted.Set();
+                    releaseFirst.Wait();
+                });
+                Assert(firstStarted.Wait(TimeSpan.FromSeconds(2)),
+                    "The first persistence operation did not start.");
+
+                var second = queue.RunAsync(() => secondStarted.Set());
+                Assert(!secondStarted.Wait(TimeSpan.FromMilliseconds(200)),
+                    "Two persistence operations ran concurrently.");
+
+                releaseFirst.Set();
+                Task.WhenAll(first, second).GetAwaiter().GetResult();
+                Assert(secondStarted.IsSet,
+                    "The queued persistence operation did not run.");
+            }
+        }
+
         private static void CompleteCodexBundleIsPreferred()
         {
             var incomplete = new CodexInstallationInfo(
@@ -437,6 +733,30 @@ namespace CppPilot.Tests
                 "The telemetry endpoint was parsed incorrectly.");
         }
 
+        private static void HomeIsShownOncePerVersion()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                Assert(store.ShouldShowHome("1.0.0"),
+                    "The Home page was not offered for a new version.");
+                store.MarkHomeSeen("1.0.0");
+                Assert(!store.ShouldShowHome("1.0.0"),
+                    "The Home page was offered repeatedly for the same version.");
+                Assert(store.ShouldShowHome("1.1.0"),
+                    "The Home page was not offered after an extension update.");
+                store.Clear();
+                Assert(store.ShouldShowHome("1.0.0"),
+                    "Clearing local data did not reset the Home page state.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static void TelemetryClassificationIsCoarse()
         {
             AssertEqual("build", CppPilotTelemetry.ClassifyOperation("CheckLastBuildWarningsAsync"),
@@ -538,7 +858,7 @@ namespace CppPilot.Tests
                 File.WriteAllText(
                     historyPath,
                     "[{\"Id\":\"legacy-null\",\"WorkingDirectory\":\"C:\\\\legacy\","
-                        + "\"Messages\":[{\"Author\":null,\"Text\":null,\"ImagePaths\":null}]}]");
+                        + "\"Messages\":[{\"Author\":null,\"Text\":null,\"ImagePaths\":null,\"FilePaths\":null}]}]");
                 var message = new ChatHistoryStore(historyPath)
                     .Load()
                     .Single()
@@ -550,6 +870,8 @@ namespace CppPilot.Tests
                     "A null legacy message was not normalized.");
                 Assert(message.ImagePaths != null && message.ImagePaths.Count == 0,
                     "A null legacy image list was not normalized.");
+                Assert(message.FilePaths != null && message.FilePaths.Count == 0,
+                    "A null legacy file list was not normalized.");
             }
             finally
             {
@@ -601,8 +923,8 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("0.9.0", projectVersion,
-                "The update-contract test does not match the 0.9 release candidate.");
+            AssertEqual("1.0.0", projectVersion,
+                "The update-contract test does not match the stable release.");
         }
 
         private static void VisualStudioInstallationTargetsRemainCompatible()
@@ -620,6 +942,79 @@ namespace CppPilot.Tests
                     "source.extension.vsixmanifest"),
                 "[16.0,17.0)",
                 requiresAmd64: false);
+        }
+
+        private static void HomeCodexSettingsActionRemainsVisible()
+        {
+            var root = FindRepositoryRoot();
+            var document = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var button = document.Descendants()
+                .Single(element => element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "HomeCodexSettingsButton"));
+
+            Assert(
+                (button.Attribute("Style")?.Value ?? string.Empty)
+                    .Contains("CppPilotPrimaryButtonStyle"),
+                "The Home Codex settings action no longer uses a visible primary style.");
+            AssertEqual(
+                "Codex Settings",
+                button.Attribute("Content")?.Value ?? string.Empty,
+                "The Home Codex settings action is not clearly labelled.");
+            Assert(document.Descendants().Any(element =>
+                    element.Attributes().Any(attribute =>
+                        attribute.Name.LocalName == "Name"
+                        && attribute.Value == "HomeCodexUsageRefreshButton")),
+                "The Home page no longer exposes a Codex usage refresh action.");
+        }
+
+        private static void CodexUsageWindowsAreParsedAndFormatted()
+        {
+            const string response = @"{""id"":2,""result"":{""rateLimits"":{""limitId"":""codex"",""primary"":{""usedPercent"":25,""windowDurationMins"":300,""resetsAt"":1788202800},""secondary"":{""usedPercent"":60,""windowDurationMins"":10080,""resetsAt"":1788807600}},""rateLimitsByLimitId"":{""codex"":{""limitId"":""codex"",""primary"":{""usedPercent"":25,""windowDurationMins"":300,""resetsAt"":1788202800},""secondary"":{""usedPercent"":60,""windowDurationMins"":10080,""resetsAt"":1788807600}}}}}";
+            var snapshot = CodexUsageSnapshot.ParseResponse(response);
+            Assert(snapshot != null, "A valid Codex usage response was rejected.");
+            AssertEqual("2", snapshot!.Windows.Count.ToString(),
+                "Codex quota windows were not parsed.");
+            var formatted = snapshot.Format(DateTimeOffset.FromUnixTimeSeconds(1788199200));
+            Assert(formatted.Contains("75% available (5-hour limit)"),
+                "The primary Codex quota was not formatted as available usage.");
+            Assert(formatted.Contains("40% available (weekly limit)"),
+                "The secondary Codex quota was not formatted as available usage.");
+        }
+
+        private static void HomeChatDoesNotRequireGit()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                control.ShowHome(
+                    "NonGitSolution",
+                    "Not a Git workspace",
+                    hasSolution: true,
+                    hasGitWorkspace: false,
+                    hasSelectedProject: false);
+
+                Assert(control.HomeChatButton.IsEnabled,
+                    "Codex Chat was disabled for a solution outside Git.");
+                Assert(!control.HomeReviewButton.IsEnabled,
+                    "Git review was enabled outside a Git workspace.");
+            });
+        }
+
+        private static void CodexUsageGracefullyRejectsUnsupportedResponses()
+        {
+            Assert(CodexUsageSnapshot.ParseResponse("not-json") == null,
+                "Malformed app-server output produced a usage snapshot.");
+            Assert(CodexUsageSnapshot.ParseResponse(
+                @"{""id"":2,""error"":{""message"":""unsupported""}}") == null,
+                "An app-server error produced a usage snapshot.");
+            Assert(CodexUsageSnapshot.ParseResponse(
+                @"{""id"":2,""result"":{""rateLimits"":null}}") == null,
+                "An empty rate-limit response produced a usage snapshot.");
         }
 
         private static void AssertInstallationTargets(
@@ -646,6 +1041,77 @@ namespace CppPilot.Tests
                     requiresAmd64 ? "amd64" : string.Empty,
                     architecture ?? string.Empty,
                     "The VSIX architecture contract changed unexpectedly.");
+            }
+        }
+
+        private static CppPilotToolWindowControl CreateChatControl(string userMessage)
+        {
+            var conversation = new ChatConversation
+            {
+                WorkingDirectory = Environment.CurrentDirectory,
+                Messages = new List<ChatHistoryMessage>
+                {
+                    new ChatHistoryMessage
+                    {
+                        Author = "You",
+                        Text = userMessage
+                    }
+                }
+            };
+            var control = new CppPilotToolWindowControl();
+            control.ShowChat(conversation, new[] { conversation });
+            return control;
+        }
+
+        private static void AppendChatMessage(
+            CppPilotToolWindowControl control,
+            ChatHistoryMessage message)
+        {
+            var method = typeof(CppPilotToolWindowControl).GetMethod(
+                "AppendChatMessageIncrementally",
+                BindingFlags.Instance | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException(
+                    "The incremental chat renderer was not found.");
+            method.Invoke(control, new object[] { message });
+        }
+
+        private static string ReadDocumentText(CppPilotToolWindowControl control)
+        {
+            return new TextRange(
+                control.ResultDocument.Document.ContentStart,
+                control.ResultDocument.Document.ContentEnd).Text;
+        }
+
+        private static void RunOnStaThread(Action action)
+        {
+            Exception? failure = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception exception)
+                {
+                    failure = exception is TargetInvocationException target
+                        && target.InnerException != null
+                            ? target.InnerException
+                            : exception;
+                }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            if (!thread.Join(TimeSpan.FromSeconds(10)))
+            {
+                throw new InvalidOperationException(
+                    "The WPF chat rendering test did not complete.");
+            }
+
+            if (failure != null)
+            {
+                throw new InvalidOperationException(
+                    "The WPF chat rendering test failed.",
+                    failure);
             }
         }
 

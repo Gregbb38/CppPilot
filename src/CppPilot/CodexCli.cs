@@ -1354,7 +1354,7 @@ namespace CppPilot
             }
         }
 
-        private static void AddCodexDirectoryToPath(
+        internal static void AddCodexDirectoryToPath(
             ProcessStartInfo startInfo,
             string executable)
         {

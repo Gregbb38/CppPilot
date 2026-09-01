@@ -3,18 +3,18 @@
 CppPilot brings Codex-powered C++ development workflows directly into Microsoft
 Visual Studio.
 
-> **0.9 release candidate:** the feature set is frozen while CppPilot completes
-> final compatibility and stability testing. Feedback and reproducible bug
-> reports are welcome; only corrections are planned before 1.0.
+> **1.0 stable:** CppPilot provides stabilized build diagnostics, Git reviews,
+> crash analysis, and Codex Chat workflows for Visual Studio C++ development.
 
 ## Features
 
+- Start from a Home page with workspace, Git branch, Codex readiness, and available usage.
 - Build the solution or selected project and analyze MSVC errors.
 - Analyze the latest Build output without starting another build.
 - Explain and fix individual MSVC warnings.
 - Review current Git changes, branch changes, or the active file.
 - Analyze debugger exceptions using a bounded call stack and local-variable snapshot.
-- Use persistent Codex Chat with image attachments.
+- Use persistent Codex Chat inside or outside Git, with image and bounded text/code file attachments.
 - Navigate from findings to source locations and apply fixes after confirmation.
 
 ## Requirements
@@ -33,7 +33,7 @@ message if the installed CLI is incompatible.
 CppPilot offers minimal anonymous telemetry only after explicit opt-in. It reports
 coarse feature usage, sanitized technical failures, Visual Studio family
 (`vs2019`, `vs2022`, `vs2026`, or `unknown`), and Codex CLI status, never
-code, prompts, responses, paths, build output, Git or debugger data, images, or
+code, prompts, responses, paths, build output, Git or debugger data, images, files, or
 account identifiers. The choice is available under **More > Anonymous telemetry...**
 and **Clear local data** removes it. Builds without a configured endpoint send
 nothing. Requested task context is

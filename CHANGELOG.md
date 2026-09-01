@@ -2,6 +2,40 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.0.0 - 2026-09-01
+
+CppPilot 1.0 is the first stable release. It promotes the tested 0.10 feature set
+without changing the established Marketplace identities or local-data formats.
+
+- Add **CppPilot Home**, a themed starting page with workspace, Git branch, and
+  Codex CLI readiness status.
+- Add direct Home shortcuts for checking the latest build, reviewing current or
+  branch changes, opening Codex Chat, and building the selected C++ project.
+- Show Home once for each installed CppPilot version and keep it available from
+  **Extensions > CppPilot > Home**.
+- Preserve Home display state in the existing local preferences and reset it with
+  **Clear local data**.
+- Keep Visual Studio responsive during long chats by rendering new messages
+  incrementally, coalescing automatic scrolling, limiting the visible transcript,
+  and serializing chat-history writes on a background thread.
+- Add regression coverage for transcript limits and background, serialized
+  history persistence.
+- Make the **Codex Settings** action clearly visible on Home in Visual Studio's
+  light theme.
+- Allow Codex Chat to attach images and bounded text, code, configuration, or log
+  files through the picker, drag and drop, or clipboard file paste.
+- Keep Codex activity traces in chronological chat order so the final conclusion
+  appears after the work that produced it.
+- Add WPF regression tests for trace ordering and safe trace trimming, plus an
+  attachment-history round-trip test.
+- Display available Codex quota windows and reset times on Home through the
+  official Codex App Server interface, with a short cache, manual refresh, and
+  graceful fallback for unsupported CLI versions or authentication modes.
+- Allow Codex Chat to open for solutions outside Git and select the solution,
+  active-document, or selected-project directory when no repository root exists.
+- Extend the regression suite to cover Codex usage parsing, unsupported usage
+  responses, and non-Git Home chat availability.
+
 ## 0.9.0 Release Candidate - 2026-08-24
 
 - Remove empty checkmark/icon gutters from the **More** menu in Visual Studio's

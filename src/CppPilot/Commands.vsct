@@ -55,6 +55,16 @@
 
     <Buttons>
       <Button guid="guidCppPilotCommandSet"
+              id="HomeCommand"
+              priority="0x0000"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <Strings>
+          <ButtonText>Home</ButtonText>
+          <ToolTipText>Open CppPilot status, setup guidance, and common actions</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
               id="ReviewEntireCurrentFileCommand"
               priority="0x0100"
               type="Button">
@@ -176,6 +186,7 @@
       <IDSymbol name="ReviewCurrentFileChangesCommand" value="0x0107" />
       <IDSymbol name="CodexChatCommand" value="0x0108" />
       <IDSymbol name="CodexSettingsCommand" value="0x0109" />
+      <IDSymbol name="HomeCommand" value="0x010A" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

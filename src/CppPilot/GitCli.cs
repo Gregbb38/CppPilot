@@ -24,6 +24,17 @@ namespace CppPilot
                 cancellationToken);
         }
 
+        public async Task<string> GetCurrentBranchAsync(
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            var branch = await RunRequiredAsync(
+                "branch --show-current",
+                workingDirectory,
+                cancellationToken);
+            return string.IsNullOrWhiteSpace(branch) ? "Detached HEAD" : branch;
+        }
+
         public async Task<GitBranchContext> DetectBranchContextAsync(
             string workingDirectory,
             CancellationToken cancellationToken)

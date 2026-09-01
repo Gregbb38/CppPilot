@@ -8,6 +8,7 @@ namespace CppPilot
     {
         public string TelemetryConsent { get; set; } = "Unknown";
         public bool TelemetryInvitationShown { get; set; }
+        public string HomeVersionSeen { get; set; } = string.Empty;
     }
 
     internal sealed class CppPilotPreferencesStore
@@ -46,6 +47,31 @@ namespace CppPilot
             var preferences = Load();
             preferences.TelemetryConsent = enabled ? "Enabled" : "Disabled";
             preferences.TelemetryInvitationShown = true;
+            Save(preferences);
+        }
+
+        public bool ShouldShowHome(string version)
+        {
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                return false;
+            }
+
+            return !string.Equals(
+                Load().HomeVersionSeen,
+                version,
+                StringComparison.Ordinal);
+        }
+
+        public void MarkHomeSeen(string version)
+        {
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                return;
+            }
+
+            var preferences = Load();
+            preferences.HomeVersionSeen = version;
             Save(preferences);
         }
 

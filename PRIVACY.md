@@ -38,8 +38,8 @@ and will be kept no longer than necessary to measure adoption and diagnose defec
 When a user starts a Codex operation, CppPilot passes the information required for
 that operation to the locally installed Codex CLI. Depending on the selected
 feature, this may include prompts, MSVC build diagnostics, Git diffs, source-code
-context, file paths, debugger call stacks, local variable names and values, and
-images explicitly attached by the user.
+context, file paths, debugger call stacks, local variable names and values, images,
+and the contents of text or code files explicitly attached by the user.
 
 The Codex CLI communicates with OpenAI under the user's own Codex authentication,
 account, organization policies, and local configuration. OpenAI's applicable
@@ -50,9 +50,10 @@ separate copy of the data sent by Codex CLI.
 
 CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 
-- up to 50 chat conversation records in `chat-history.json`, with an atomic backup;
+- up to 50 chat conversation records in `chat-history.json`, including local paths
+  of explicitly attached files, with an atomic backup;
 - bitmap images pasted into chat in the `chat-images` directory;
-- a small `preferences.json` file containing local telemetry consent state;
+- a small `preferences.json` file containing local telemetry consent and Home display state;
 - diagnostic logs in the `logs` directory, retained for up to 14 days.
 
 Logs may contain exception messages, stack traces, versions, and local file paths.

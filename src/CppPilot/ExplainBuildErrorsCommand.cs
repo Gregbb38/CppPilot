@@ -32,6 +32,7 @@ namespace CppPilot
         public const int ReviewCurrentFileChangesCommandId = 0x0107;
         public const int CodexChatCommandId = 0x0108;
         public const int CodexSettingsCommandId = 0x0109;
+        public const int HomeCommandId = 0x010A;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
@@ -42,6 +43,8 @@ namespace CppPilot
         private readonly CodexCli codexCli;
         private readonly GitCli gitCli = new GitCli();
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
+        private readonly BackgroundPersistenceQueue chatHistoryPersistence =
+            new BackgroundPersistenceQueue();
         private readonly CppPilotPreferencesStore preferencesStore =
             new CppPilotPreferencesStore();
         private readonly List<ChatConversation> chatHistory;
@@ -64,6 +67,7 @@ namespace CppPilot
         private CrashAnalysisInfoBar? crashInfoBar;
         private TelemetryConsentInfoBar? telemetryConsentInfoBar;
         private bool activeOperationHadError;
+        private bool userCommandInvoked;
         private dbgEventReason lastDebuggerBreakReason;
         private string currentToolWindowCaption = "CppPilot";
 
@@ -97,9 +101,21 @@ namespace CppPilot
             chatHistory = chatHistoryStore.Load();
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+            var homeCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    userCommandInvoked = true;
+                    _ = package.JoinableTaskFactory.RunAsync(OpenHomeSafelyAsync);
+                },
+                new CommandID(CommandSet, HomeCommandId));
+            homeCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(homeCommand, activeOperationCancellation == null);
+            commandService.AddCommand(homeCommand);
+
             var command = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(CheckBuildAsync));
                 },
@@ -111,6 +127,7 @@ namespace CppPilot
             var checkLastBuildCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(CheckLastBuildAsync));
                 },
@@ -122,6 +139,7 @@ namespace CppPilot
             var checkSelectedProjectCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(CheckSelectedProjectAsync));
                 },
@@ -135,6 +153,7 @@ namespace CppPilot
             var checkLastBuildWarningsCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(CheckLastBuildWarningsAsync));
                 },
@@ -146,6 +165,7 @@ namespace CppPilot
             var reviewCurrentChangesCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(ReviewCurrentChangesAsync));
                 },
@@ -157,6 +177,7 @@ namespace CppPilot
             var reviewBranchChangesCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(ReviewBranchChangesAsync));
                 },
@@ -168,6 +189,7 @@ namespace CppPilot
             var reviewEntireCurrentFileCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(ReviewEntireCurrentFileAsync));
                 },
@@ -181,6 +203,7 @@ namespace CppPilot
             var reviewCurrentFileChangesCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(ReviewCurrentFileChangesAsync));
                 },
@@ -194,6 +217,7 @@ namespace CppPilot
             var codexChatCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     CppPilotLog.Info("Command invoked: Codex Chat.");
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(OpenCodexChatAsync));
@@ -204,11 +228,186 @@ namespace CppPilot
             var codexSettingsCommand = new OleMenuCommand(
                 (_, __) =>
                 {
+                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
                         () => RunOperationAsync(ConfigureCodexCliAsync));
                 },
                 new CommandID(CommandSet, CodexSettingsCommandId));
             commandService.AddCommand(codexSettingsCommand);
+
+            _ = package.JoinableTaskFactory.RunAsync(ShowHomeOnFirstLaunchAsync);
+        }
+
+        private async Task ShowHomeOnFirstLaunchAsync()
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), package.DisposalToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                var version = GetExtensionVersion();
+                if (userCommandInvoked
+                    || activeOperationCancellation != null
+                    || !preferencesStore.ShouldShowHome(version)
+                    || !HasOpenSolution(dte)
+                    || dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
+                {
+                    return;
+                }
+
+                await OpenHomeAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not show its welcome page.", exception);
+            }
+        }
+
+        private async Task OpenHomeSafelyAsync()
+        {
+            try
+            {
+                await OpenHomeAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task OpenHomeAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            var hasSolution = HasOpenSolution(dte);
+            var hasGitWorkspace = HasGitWorkspace(dte);
+            var hasSelectedProject = TryGetSelectedProject(dte, out var project)
+                && IsCppProject(project);
+            var solution = hasSolution
+                ? Path.GetFileNameWithoutExtension(dte.Solution.FullName)
+                : "No solution open";
+            if (string.IsNullOrWhiteSpace(solution))
+            {
+                solution = "Unsaved solution";
+            }
+
+            var branch = hasGitWorkspace ? "Detecting..." : "Not a Git workspace";
+            var view = await ShowToolWindowAsync("CppPilot Home");
+            view.ShowHome(
+                solution,
+                branch,
+                hasSolution,
+                hasGitWorkspace,
+                hasSelectedProject);
+            preferencesStore.MarkHomeSeen(GetExtensionVersion());
+
+            var workingDirectory = GetWorkingDirectory(dte);
+            if (hasGitWorkspace)
+            {
+                try
+                {
+                    branch = await gitCli.GetCurrentBranchAsync(
+                        workingDirectory,
+                        package.DisposalToken);
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    branch = "Unavailable";
+                    CppPilotLog.Info("CppPilot Home could not read the current Git branch.");
+                }
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                view.ShowHome(
+                    solution,
+                    branch,
+                    hasSolution,
+                    hasGitWorkspace,
+                    hasSelectedProject);
+            }
+
+            var codexStatus = await ReadHomeCodexStatusAsync(package.DisposalToken);
+            var codexUsage = await ReadHomeCodexUsageAsync(
+                forceRefresh: false,
+                package.DisposalToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            view.UpdateHomeCodexStatus(codexStatus);
+            view.UpdateHomeCodexUsage(codexUsage);
+        }
+
+        private static async Task<string> ReadHomeCodexUsageAsync(
+            bool forceRefresh,
+            CancellationToken cancellationToken)
+        {
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh: false,
+                cancellationToken);
+            if (installation == null)
+            {
+                return "Unavailable because Codex CLI was not found.";
+            }
+
+            try
+            {
+                var snapshot = await CodexUsageReader.ReadAsync(
+                    installation.Executable,
+                    forceRefresh,
+                    cancellationToken);
+                return snapshot?.Format(DateTimeOffset.Now)
+                    ?? "Unavailable for this Codex CLI version or authentication mode.";
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info("CppPilot Home could not read Codex usage.");
+                return "Usage information is temporarily unavailable.";
+            }
+        }
+
+        private static async Task<string> ReadHomeCodexStatusAsync(
+            CancellationToken cancellationToken)
+        {
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh: false,
+                cancellationToken);
+            if (installation == null)
+            {
+                return "Not found. Open Settings to select or install Codex CLI.";
+            }
+
+            try
+            {
+                var compatibility = await CodexCli.CheckCompatibilityAsync(
+                    installation.Executable,
+                    cancellationToken);
+                var authenticated = await CodexCli.CheckAuthenticationAsync(
+                    installation.Executable,
+                    cancellationToken);
+                return (authenticated ? "Signed in" : "Sign-in required")
+                    + "  ·  "
+                    + (compatibility.IsSupported ? "Compatible" : "Update required")
+                    + "  ·  Sandbox helper "
+                    + (installation.HasSandboxHelper ? "available" : "missing");
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info("CppPilot Home could not verify Codex CLI.");
+                return "Installed, but the readiness check failed. Open Settings for details.";
+            }
+        }
+
+        private static string GetExtensionVersion()
+        {
+            return typeof(ExplainBuildErrorsCommand).Assembly.GetName().Version?.ToString(3)
+                ?? "unknown";
         }
 
         private void OnEnterBreakMode(
@@ -612,6 +811,7 @@ namespace CppPilot
                 package.DisposalToken))
             {
                 activeOperationCancellation = cancellation;
+                toolWindowControl?.HideHome();
                 toolWindowControl?.SetOperationActive(true);
                 try
                 {
@@ -752,13 +952,17 @@ namespace CppPilot
 
         private async Task<string> RunChatOperationAsync(
             string prompt,
-            IReadOnlyList<string> imagePaths)
+            IReadOnlyList<string> imagePaths,
+            IReadOnlyList<string> filePaths)
         {
             var result = "CppPilot is already running another operation.";
             await RunOperationAsync(
                 async () =>
                 {
-                    result = await SendCodexChatPromptAsync(prompt, imagePaths);
+                    result = await SendCodexChatPromptAsync(
+                        prompt,
+                        imagePaths,
+                        filePaths);
                 },
                 preserveChat: true);
             return result;
@@ -1394,13 +1598,27 @@ namespace CppPilot
                     throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
                 }
 
-                var repositoryRoot = await gitCli.GetRepositoryRootAsync(
-                    GetWorkingDirectory(dte),
-                    CurrentOperationToken);
+                var workingDirectory = GetWorkingDirectory(dte);
+                var chatWorkspace = workingDirectory;
+                try
+                {
+                    chatWorkspace = await gitCli.GetRepositoryRootAsync(
+                        workingDirectory,
+                        CurrentOperationToken);
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    // Git context improves Codex navigation, but it is not required for
+                    // free-form chat. Keep the solution, project, or document directory.
+                    CppPilotLog.Info(
+                        "CppPilot Chat is using the workspace directory without Git context: "
+                            + exception.Message);
+                }
+
                 var resumesExistingSession = activeChatConversation != null
                     && string.Equals(
                         codexChatWorkingDirectory,
-                        repositoryRoot,
+                        chatWorkspace,
                         StringComparison.OrdinalIgnoreCase);
                 if (!resumesExistingSession)
                 {
@@ -1409,18 +1627,18 @@ namespace CppPilot
                     activeChatConversation = chatHistory
                         .Where(conversation => string.Equals(
                             conversation.WorkingDirectory,
-                            repositoryRoot,
+                            chatWorkspace,
                             StringComparison.OrdinalIgnoreCase))
                         .OrderByDescending(conversation => conversation.UpdatedUtc)
                         .FirstOrDefault()
-                        ?? CreateChatConversation(repositoryRoot);
+                        ?? CreateChatConversation(chatWorkspace);
                     codexChatSessionId = activeChatConversation.SessionId;
                     codexChatWorkingDirectory = activeChatConversation.WorkingDirectory;
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
                 ClearFixState();
-                latestWorkingDirectory = repositoryRoot;
+                latestWorkingDirectory = chatWorkspace;
                 view.ShowChat(activeChatConversation!, GetCurrentChatHistory());
             }
             catch (OperationCanceledException)
@@ -1434,7 +1652,8 @@ namespace CppPilot
 
         private async Task<string> SendCodexChatPromptAsync(
             string prompt,
-            IReadOnlyList<string> imagePaths)
+            IReadOnlyList<string> imagePaths,
+            IReadOnlyList<string> filePaths)
         {
             try
             {
@@ -1446,8 +1665,14 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
                 var progress = CreateOperationProgress(view);
+                var codexPrompt = await Task.Run(
+                    () => ChatFileAttachments.AddToPrompt(
+                        prompt,
+                        filePaths,
+                        workingDirectory),
+                    CurrentOperationToken);
                 var turn = await codexCli.ChatAsync(
-                    prompt,
+                    codexPrompt,
                     codexChatSessionId,
                     imagePaths,
                     workingDirectory,
@@ -1482,8 +1707,8 @@ namespace CppPilot
 
             activeChatConversation = CreateChatConversation(workingDirectory!);
             codexChatSessionId = null;
-            SaveChatHistory();
             toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
+            await SaveChatHistoryAsync();
         }
 
         private async Task UpdateChatTranscriptAsync(
@@ -1510,7 +1735,9 @@ namespace CppPilot
                 conversation.Title = CreateChatTitle(firstPrompt.Text);
             }
 
-            SaveChatHistory();
+            await SaveChatHistoryAsync();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
             RefreshChatHistorySelector();
         }
 
@@ -1570,8 +1797,8 @@ namespace CppPilot
             activeChatConversation = replacement;
             codexChatSessionId = replacement.SessionId;
             codexChatWorkingDirectory = replacement.WorkingDirectory;
-            SaveChatHistory();
             toolWindowControl?.ShowChat(replacement, GetCurrentChatHistory());
+            await SaveChatHistoryAsync();
         }
 
         private async Task ClearLocalDataAsync()
@@ -1589,9 +1816,15 @@ namespace CppPilot
                 return;
             }
 
-            chatHistoryStore.Clear();
-            preferencesStore.Clear();
-            CppPilotLog.Clear();
+            await chatHistoryPersistence.RunAsync(() =>
+            {
+                chatHistoryStore.Clear();
+                preferencesStore.Clear();
+                CppPilotLog.Clear();
+            }).ConfigureAwait(false);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
             chatHistory.Clear();
             var workingDirectory = codexChatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory
@@ -1626,19 +1859,46 @@ namespace CppPilot
                 .ToArray();
         }
 
-        private void SaveChatHistory()
+        private async Task SaveChatHistoryAsync()
         {
-            try
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            var snapshotStopwatch = Stopwatch.StartNew();
+            var snapshot = chatHistory.Select(CloneChatConversation).ToArray();
+            snapshotStopwatch.Stop();
+            if (snapshotStopwatch.ElapsedMilliseconds >= 250)
             {
-                chatHistoryStore.Save(chatHistory);
+                CppPilotLog.Info(
+                    "Snapshot chat history took "
+                    + snapshotStopwatch.ElapsedMilliseconds
+                    + " ms on the UI thread.");
             }
-            catch (Exception exception) when (
-                exception is IOException
-                || exception is UnauthorizedAccessException)
+
+            var saveStopwatch = Stopwatch.StartNew();
+            await chatHistoryPersistence.RunAsync(
+                () => chatHistoryStore.Save(snapshot)).ConfigureAwait(false);
+
+            saveStopwatch.Stop();
+            if (saveStopwatch.ElapsedMilliseconds >= 250)
             {
-                toolWindowControl?.AppendActivity(
-                    "CppPilot could not save chat history: " + exception.Message);
+                CppPilotLog.Info(
+                    "Save chat history took "
+                    + saveStopwatch.ElapsedMilliseconds
+                    + " ms off the UI thread.");
             }
+        }
+
+        private static ChatConversation CloneChatConversation(ChatConversation conversation)
+        {
+            return new ChatConversation
+            {
+                Id = conversation.Id,
+                Title = conversation.Title,
+                SessionId = conversation.SessionId,
+                WorkingDirectory = conversation.WorkingDirectory,
+                UpdatedUtc = conversation.UpdatedUtc,
+                Messages = conversation.Messages.Select(CloneChatMessage).ToList()
+            };
         }
 
         private void RefreshChatHistorySelector()
@@ -1658,7 +1918,8 @@ namespace CppPilot
             {
                 Author = message.Author,
                 Text = message.Text,
-                ImagePaths = message.ImagePaths.ToList()
+                ImagePaths = message.ImagePaths.ToList(),
+                FilePaths = message.FilePaths.ToList()
             };
         }
 
@@ -2083,6 +2344,30 @@ namespace CppPilot
             window.Control.CancelRequested = CancelCurrentOperationAsync;
             window.Control.ClearLocalDataRequested = ClearLocalDataAsync;
             window.Control.TelemetrySettingsRequested = ConfigureTelemetryAsync;
+            window.Control.HomeCheckBuildRequested =
+                () => RunOperationAsync(CheckLastBuildAsync);
+            window.Control.HomeReviewRequested =
+                () => RunOperationAsync(ReviewCurrentChangesAsync);
+            window.Control.HomeChatRequested =
+                () => RunOperationAsync(OpenCodexChatAsync);
+            window.Control.HomeBuildProjectRequested =
+                () => RunOperationAsync(CheckSelectedProjectAsync);
+            window.Control.HomeReviewBranchRequested =
+                () => RunOperationAsync(ReviewBranchChangesAsync);
+            window.Control.HomeCodexSettingsRequested = async () =>
+            {
+                await RunOperationAsync(ConfigureCodexCliAsync);
+                await OpenHomeAsync();
+            };
+            window.Control.HomeCodexUsageRefreshRequested = async () =>
+            {
+                var usage = await ReadHomeCodexUsageAsync(
+                    forceRefresh: true,
+                    package.DisposalToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                window.Control.UpdateHomeCodexUsage(usage);
+            };
             window.Control.UiExceptionRaised = ShowExceptionAsync;
             toolWindowControl = window.Control;
             window.Control.SetOperationActive(activeOperationCancellation != null);
@@ -2587,6 +2872,40 @@ namespace CppPilot
                 {
                     return directory;
                 }
+            }
+
+            try
+            {
+                var documentPath = dte.ActiveDocument?.FullName;
+                if (!string.IsNullOrWhiteSpace(documentPath))
+                {
+                    var documentDirectory = Path.GetDirectoryName(documentPath);
+                    if (!string.IsNullOrWhiteSpace(documentDirectory))
+                    {
+                        return documentDirectory;
+                    }
+                }
+
+                if (TryGetSelectedProject(dte, out var selectedProject))
+                {
+                    var projectPath = selectedProject?.FullName;
+                    if (!string.IsNullOrWhiteSpace(projectPath))
+                    {
+                        var projectDirectory = Path.GetDirectoryName(projectPath);
+                        if (!string.IsNullOrWhiteSpace(projectDirectory))
+                        {
+                            return projectDirectory;
+                        }
+                    }
+                }
+            }
+            catch (Exception exception) when (
+                exception is COMException
+                || exception is ArgumentException
+                || exception is NotSupportedException
+                || exception is PathTooLongException)
+            {
+                // Fall back to the Visual Studio process directory below.
             }
 
             return Environment.CurrentDirectory;

@@ -3,9 +3,8 @@
 CppPilot is a Visual Studio extension that assists C++ development with the Codex
 CLI.
 
-> **0.9 release candidate:** the feature set is frozen. Until 1.0, changes are
-> limited to verified fixes, regressions, packaging, tests, and release
-> documentation.
+> **1.0 stable:** CppPilot provides stabilized build diagnostics, Git reviews,
+> crash analysis, and Codex Chat workflows for Visual Studio C++ development.
 
 If Codex CLI is missing when an operation starts, CppPilot opens a setup dialog.
 The user can open the official OpenAI installation guide, select an existing
@@ -24,28 +23,42 @@ sign-in operations display a **Cancel** button. Cancellation terminates the acti
 Codex or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
 
+## CppPilot Home
+
+Run **Extensions > CppPilot > Home** to open a themed starting page. Home shows
+the active solution, current Git branch, Codex CLI readiness, and available Codex
+usage without displaying account details or the configured executable path. It provides direct shortcuts
+to check the latest build, review current or branch changes, open Codex Chat, and
+build the selected C++ project.
+
+Home is offered once for each installed CppPilot version when the package first
+loads with a solution open and Visual Studio is not debugging. It remains
+available from the Extensions menu afterward. **Clear local data** resets the
+local Home display state.
+
 ## Chat history
 
 Codex Chat conversations are persisted per user in
 `%LocalAppData%\CppPilot\chat-history.json`. The chat history selector shows
-conversations for the current Git repository at the top of the chat, ordered by
-recent activity.
+conversations for the current workspace at the top of the chat, ordered by recent
+activity. Chat works for solutions outside Git; Git context is used when available.
 Selecting a conversation restores its displayed messages and resumes its Codex
 thread. **New Chat** starts a separate thread, while **Delete** removes the selected
 entry after confirmation. CppPilot keeps at most 50 conversations. For attached
-image files, only their original local paths are stored. Images pasted as bitmap
+image, text, and code files, only their original local paths are stored. Images pasted as bitmap
 content are copied to `%LocalAppData%\CppPilot\chat-images` and removed after they
 are no longer referenced by a saved conversation.
 
 Use **Clear local data** in the CppPilot tool window to delete every saved
-conversation, pasted image, and CppPilot diagnostic log after confirmation.
+conversation, pasted image, preference, and CppPilot diagnostic log after confirmation.
 
 Conversation titles update immediately from the first user message. Chat messages
 use distinct user and Codex blocks for easier scanning. Press **Enter** to send and
-**Shift+Enter** to insert a new line. Supported image files can be selected with
-**Attach Images...**, dragged directly onto the chat composer, or pasted from
-the clipboard with **Ctrl+V**. Pasting supports copied image files and bitmap
-content such as screenshots. The transcript automatically follows the latest
+**Shift+Enter** to insert a new line. Images and text, code, configuration, or log
+files can be selected with **Attach files**, dragged directly onto the chat composer,
+or pasted from the clipboard with **Ctrl+V**. Pasting also supports bitmap content
+such as screenshots. Text attachments are limited to 512 KB each, 1 MB in total,
+and 10 files per message; binary files are rejected. The transcript automatically follows the latest
 message. Closing the tool window does not end the conversation; use
 **Extensions > CppPilot > Codex Chat...** to reopen it, including while Codex is
 still working. The composer uses a full-width editor with compact attachment and
@@ -145,8 +158,10 @@ CppPilot opens a persistent conversation backed by `codex exec` and
 `codex exec resume`. After confirmation, Codex can inspect the repository, run
 commands, and modify files inside its `workspace-write` sandbox. Use **New Chat**
 to discard the current conversation context and start another session. Use
-**Attach Images...** to send one or more PNG, JPEG, WebP, GIF, or BMP files with
-the next message; attachments also work on resumed sessions.
+**Attach files** to send PNG, JPEG, WebP, GIF, or BMP images, or to include the
+contents of text, code, configuration, and log files with the next message.
+Attachments also work on resumed sessions. Codex CLI provides native image input;
+CppPilot adds text-file contents to the prompt sent through standard input.
 
 ## Git review
 
@@ -294,7 +309,7 @@ or tokens. The choice can be changed under **More > Anonymous telemetry...** and
 removed by **Clear local data**. Builds without a configured Application Insights
 endpoint cannot send telemetry. CppPilot starts the locally installed Codex CLI under the user's
 own authentication and configuration. Prompts, build diagnostics, Git changes,
-source context, debugger variables, call stacks, and explicitly attached images
+source context, debugger variables, call stacks, and explicitly attached images or files
 may therefore be transmitted by Codex CLI to OpenAI to perform the requested
 operation.
 

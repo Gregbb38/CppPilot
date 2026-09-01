@@ -12,6 +12,7 @@ namespace CppPilot
         public string Author { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;
         public List<string> ImagePaths { get; set; } = new List<string>();
+        public List<string> FilePaths { get; set; } = new List<string>();
     }
 
     public sealed class ChatConversation : INotifyPropertyChanged
@@ -287,6 +288,7 @@ namespace CppPilot
                 message.Author = message.Author ?? string.Empty;
                 message.Text = message.Text ?? string.Empty;
                 message.ImagePaths = message.ImagePaths ?? new List<string>();
+                message.FilePaths = message.FilePaths ?? new List<string>();
             }
 
             var characters = conversation.Messages.Sum(

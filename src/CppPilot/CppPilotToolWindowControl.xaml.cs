@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -19,8 +20,8 @@ namespace CppPilot
     public partial class CppPilotToolWindowControl : UserControl
     {
         private const int MaxActivityCharacters = 50_000;
-        private const int MaximumRenderedChatMessages = 80;
-        private const int MaximumRenderedChatCharacters = 300_000;
+        private const int MaximumRenderedChatMessages = 40;
+        private const int MaximumRenderedChatCharacters = 120_000;
         private const int MaximumRenderedMessageCharacters = 60_000;
         private const int MaximumChatMessagesInMemory = 200;
         private const int MaximumChatCharactersInMemory = 2_000_000;
@@ -36,6 +37,11 @@ namespace CppPilot
         private readonly List<ChatHistoryMessage> chatMessages =
             new List<ChatHistoryMessage>();
         private readonly List<string> pendingChatImages = new List<string>();
+        private readonly List<string> pendingChatFiles = new List<string>();
+        private readonly Queue<RenderedChatMessage> renderedChatMessages =
+            new Queue<RenderedChatMessage>();
+        private readonly Queue<RenderedActivity> renderedActivities =
+            new Queue<RenderedActivity>();
         private static readonly HashSet<string> SupportedImageExtensions =
             new HashSet<string>(
                 new[] { ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp" },
@@ -53,6 +59,16 @@ namespace CppPilot
         private string operationState = "Ready";
         private string operationContext = string.Empty;
         private string operationModel = "Codex default";
+        private bool homeHasSolution;
+        private bool homeHasGitWorkspace;
+        private bool homeHasSelectedProject;
+        private bool operationActive;
+        private FlowDocument? chatDocument;
+        private Section? chatMessagesSection;
+        private Paragraph? omittedChatMessagesParagraph;
+        private int renderedChatCharacters;
+        private int omittedChatMessages;
+        private DispatcherOperation? pendingChatScroll;
 
         public CppPilotToolWindowControl()
         {
@@ -68,7 +84,11 @@ namespace CppPilot
         public Func<Task>? FixRequested { get; set; }
         public Func<Task>? FixReviewRequested { get; set; }
         public Func<Task>? FixCrashRequested { get; set; }
-        public Func<string, IReadOnlyList<string>, Task<string>>? ChatPromptRequested { get; set; }
+        public Func<
+            string,
+            IReadOnlyList<string>,
+            IReadOnlyList<string>,
+            Task<string>>? ChatPromptRequested { get; set; }
         public Func<Task>? NewChatRequested { get; set; }
         public Func<IReadOnlyList<ChatHistoryMessage>, Task>? ChatTranscriptChanged { get; set; }
         public Func<string, Task>? ChatHistorySelectionRequested { get; set; }
@@ -78,10 +98,74 @@ namespace CppPilot
         public Func<Task>? CancelRequested { get; set; }
         public Func<Task>? ClearLocalDataRequested { get; set; }
         public Func<Task>? TelemetrySettingsRequested { get; set; }
+        public Func<Task>? HomeCheckBuildRequested { get; set; }
+        public Func<Task>? HomeReviewRequested { get; set; }
+        public Func<Task>? HomeChatRequested { get; set; }
+        public Func<Task>? HomeBuildProjectRequested { get; set; }
+        public Func<Task>? HomeReviewBranchRequested { get; set; }
+        public Func<Task>? HomeCodexSettingsRequested { get; set; }
+        public Func<Task>? HomeCodexUsageRefreshRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
+
+        public void ShowHome(
+            string solution,
+            string branch,
+            bool hasSolution,
+            bool hasGitWorkspace,
+            bool hasSelectedProject)
+        {
+            homeHasSolution = hasSolution;
+            homeHasGitWorkspace = hasGitWorkspace;
+            homeHasSelectedProject = hasSelectedProject;
+            OperationStatusPanel.Visibility = Visibility.Collapsed;
+            ChatHistoryPanel.Visibility = Visibility.Collapsed;
+            ResultDocument.Visibility = Visibility.Collapsed;
+            WarningSelectionPanel.Visibility = Visibility.Collapsed;
+            ChatComposerPanel.Visibility = Visibility.Collapsed;
+            CancelOperationButton.Visibility = Visibility.Collapsed;
+            CopyButton.Visibility = Visibility.Collapsed;
+            FixSelectedWarningButton.Visibility = Visibility.Collapsed;
+            FixReviewFindingsButton.Visibility = Visibility.Collapsed;
+            FixCrashButton.Visibility = Visibility.Collapsed;
+            FixBuildErrorsButton.Visibility = Visibility.Collapsed;
+            ActionBar.Visibility = Visibility.Visible;
+            HomePanel.Visibility = Visibility.Visible;
+            HomeSolutionText.Text = solution;
+            HomeBranchText.Text = branch;
+            HomeCodexStatusText.Text = "Checking installation and authentication...";
+            HomeCodexUsageText.Text = "Checking available usage...";
+            HomeCodexUsageRefreshButton.IsEnabled = false;
+            ActivityIndicator.Visibility = Visibility.Visible;
+            UpdateHomeActionAvailability(operationActive);
+        }
+
+        public void UpdateHomeCodexStatus(string status)
+        {
+            HomeCodexStatusText.Text = status;
+        }
+
+        public void UpdateHomeCodexUsage(string usage)
+        {
+            HomeCodexUsageText.Text = usage;
+            HomeCodexUsageRefreshButton.IsEnabled = !operationActive;
+            ActivityIndicator.Visibility = Visibility.Collapsed;
+        }
+
+        public void HideHome()
+        {
+            if (HomePanel.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            HomePanel.Visibility = Visibility.Collapsed;
+            ResultDocument.Visibility = Visibility.Visible;
+            ActionBar.Visibility = Visibility.Visible;
+        }
 
         public void SetOperationActive(bool active)
         {
+            operationActive = active;
             if (active && operationStartedUtc == null)
             {
                 operationStartedUtc = DateTime.UtcNow;
@@ -109,7 +193,20 @@ namespace CppPilot
                 : Visibility.Collapsed;
             ClearLocalDataMenuItem.IsEnabled = !active;
             TelemetrySettingsMenuItem.IsEnabled = !active;
+            UpdateHomeActionAvailability(active);
             UpdateOperationMetadata();
+        }
+
+        private void UpdateHomeActionAvailability(bool active)
+        {
+            HomeCheckBuildButton.IsEnabled = !active && homeHasSolution;
+            HomeReviewButton.IsEnabled = !active && homeHasGitWorkspace;
+            HomeChatButton.IsEnabled = !active && homeHasSolution;
+            HomeBuildProjectButton.IsEnabled = !active && homeHasSelectedProject;
+            HomeReviewBranchButton.IsEnabled = !active && homeHasGitWorkspace;
+            HomeCodexSettingsButton.IsEnabled = !active;
+            HomeCodexUsageRefreshButton.IsEnabled = !active
+                && HomeCodexUsageText.Text != "Checking available usage...";
         }
 
         public void ShowCancelled()
@@ -367,6 +464,7 @@ namespace CppPilot
             ChatConversation activeConversation,
             IReadOnlyList<ChatConversation> conversations)
         {
+            HideHome();
             operationContext = "Workspace: " + activeConversation.WorkingDirectory;
             OperationTitleText.Text = "Codex chat";
             OperationStatusPanel.Visibility = Visibility.Visible;
@@ -379,6 +477,7 @@ namespace CppPilot
             chatMessages.AddRange(activeConversation.Messages.Select(CloneChatMessage));
             TrimChatMessagesInMemory();
             pendingChatImages.Clear();
+            pendingChatFiles.Clear();
             ChatInput.Clear();
             UpdateChatHistoryList(activeConversation.Id, conversations);
 
@@ -392,8 +491,8 @@ namespace CppPilot
             ChatInput.IsEnabled = true;
             NewChatButton.IsEnabled = true;
             ChatHistoryCombo.IsEnabled = true;
-            AttachImagesButton.IsEnabled = true;
-            UpdatePendingImages();
+            AttachFilesButton.IsEnabled = true;
+            UpdatePendingAttachments();
             UpdateSendChatButton();
             RenderChatTranscript();
             ChatInput.Focus();
@@ -480,10 +579,19 @@ namespace CppPilot
                 {
                     Margin = new Thickness(0, 2, 0, 2)
                 };
-                ResultDocument.Document.Blocks.Add(paragraph);
+                var blocks = chatMode
+                    && chatMessagesSection != null
+                    && ReferenceEquals(ResultDocument.Document, chatDocument)
+                        ? chatMessagesSection.Blocks
+                        : ResultDocument.Document.Blocks;
+                blocks.Add(paragraph);
+                renderedActivities.Enqueue(new RenderedActivity(
+                    blocks,
+                    paragraph,
+                    line.Length));
                 activityCharacters += line.Length;
                 TrimActivity();
-                ResultDocument.ScrollToEnd();
+                QueueChatScroll();
             }
             catch (Exception exception)
             {
@@ -495,6 +603,7 @@ namespace CppPilot
 
         private void ShowState(string status, string result, bool isBusy, bool canFix)
         {
+            HideHome();
             OperationStatusPanel.Visibility = Visibility.Visible;
             OperationTitleText.Text = status.TrimEnd('.', ' ');
             if (isBusy)
@@ -549,12 +658,14 @@ namespace CppPilot
 
         private void RenderChatTranscript()
         {
+            var stopwatch = Stopwatch.StartNew();
             var document = new FlowDocument
             {
                 PagePadding = new Thickness(0),
                 FontFamily = this.FontFamily,
                 FontSize = this.FontSize
             };
+            chatDocument = document;
             document.Blocks.Add(new Paragraph(new Bold(new Run("Codex Chat")))
             {
                 FontSize = 15,
@@ -566,45 +677,55 @@ namespace CppPilot
                 document.Blocks.Add(new Paragraph(new Run(
                     "Ask Codex to explore the repository, explain code, or implement a feature. "
                     + "Press Enter to send, or Shift+Enter for a new line. "
-                    + "You can also drop images onto the composer."))
+                    + "You can also drop images or text files onto the composer."))
                 {
                     Margin = new Thickness(0, 2, 0, 4)
                 });
             }
 
             var renderedMessages = GetRenderedChatMessages(out var omittedMessages);
-            if (omittedMessages > 0)
-            {
-                document.Blocks.Add(new Paragraph(new Italic(new Run(
-                    omittedMessages
-                        + " earlier message(s) are hidden to keep Visual Studio responsive.")))
-                {
-                    Margin = new Thickness(0, 2, 0, 8)
-                });
-            }
+            omittedChatMessages = omittedMessages;
+            omittedChatMessagesParagraph = null;
+            UpdateOmittedChatMessageNotice(document);
+
+            chatMessagesSection = new Section { Margin = new Thickness(0) };
+            document.Blocks.Add(chatMessagesSection);
+            renderedChatMessages.Clear();
+            renderedActivities.Clear();
+            activityCharacters = 0;
+            renderedChatCharacters = 0;
 
             foreach (var message in renderedMessages)
             {
-                AppendChatMessage(document, message);
+                var block = AppendChatMessage(chatMessagesSection.Blocks, message);
+                var characters = GetRenderedMessageCharacters(message);
+                renderedChatMessages.Enqueue(new RenderedChatMessage(block, characters));
+                renderedChatCharacters += characters;
             }
 
             ResultDocument.Document = document;
-            ScrollChatToEnd();
+            QueueChatScroll();
             CopyButton.Visibility = chatMessages.Count == 0
                 ? Visibility.Collapsed
                 : Visibility.Visible;
+            LogSlowUiPhase("Render chat transcript", stopwatch);
         }
 
         [SuppressMessage(
             "Usage",
             "VSTHRD001:Avoid legacy thread switching APIs",
-            Justification = "Dispatcher.BeginInvoke queues scrolling after WPF layout without blocking the Visual Studio UI thread.")]
-        private void ScrollChatToEnd()
+            Justification = "Dispatcher.BeginInvoke coalesces scrolling after WPF layout without blocking the Visual Studio UI thread.")]
+        private void QueueChatScroll()
         {
-            ResultDocument.ScrollToEnd();
+            if (pendingChatScroll != null
+                && pendingChatScroll.Status == DispatcherOperationStatus.Pending)
+            {
+                return;
+            }
+
             try
             {
-                _ = Dispatcher.BeginInvoke(
+                pendingChatScroll = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         try
@@ -624,8 +745,96 @@ namespace CppPilot
             }
         }
 
-        private void AppendChatMessage(
-            FlowDocument document,
+        private void AppendChatMessageIncrementally(ChatHistoryMessage message)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var section = chatMessagesSection;
+            if (section == null || !ReferenceEquals(ResultDocument.Document, chatDocument))
+            {
+                RenderChatTranscript();
+                return;
+            }
+
+            var messageCharacters = GetRenderedMessageCharacters(message);
+            while (renderedChatMessages.Count > 0
+                && (renderedChatMessages.Count >= MaximumRenderedChatMessages
+                    || (renderedChatMessages.Count > 0
+                        && renderedChatCharacters + messageCharacters
+                            > MaximumRenderedChatCharacters)))
+            {
+                var removed = renderedChatMessages.Dequeue();
+                section.Blocks.Remove(removed.Block);
+                renderedChatCharacters -= removed.Characters;
+                omittedChatMessages++;
+            }
+
+            var block = AppendChatMessage(section.Blocks, message);
+            renderedChatMessages.Enqueue(new RenderedChatMessage(
+                block,
+                messageCharacters));
+            renderedChatCharacters += messageCharacters;
+            UpdateOmittedChatMessageNotice(ResultDocument.Document);
+            CopyButton.Visibility = Visibility.Visible;
+            QueueChatScroll();
+            LogSlowUiPhase("Append chat message", stopwatch);
+        }
+
+        private void UpdateOmittedChatMessageNotice(FlowDocument document)
+        {
+            if (omittedChatMessages <= 0)
+            {
+                if (omittedChatMessagesParagraph != null)
+                {
+                    document.Blocks.Remove(omittedChatMessagesParagraph);
+                    omittedChatMessagesParagraph = null;
+                }
+
+                return;
+            }
+
+            if (omittedChatMessagesParagraph == null)
+            {
+                omittedChatMessagesParagraph = new Paragraph
+                {
+                    Margin = new Thickness(0, 2, 0, 8)
+                };
+                if (chatMessagesSection == null)
+                {
+                    document.Blocks.Add(omittedChatMessagesParagraph);
+                }
+                else
+                {
+                    document.Blocks.InsertBefore(
+                        chatMessagesSection,
+                        omittedChatMessagesParagraph);
+                }
+            }
+
+            omittedChatMessagesParagraph.Inlines.Clear();
+            omittedChatMessagesParagraph.Inlines.Add(new Italic(new Run(
+                omittedChatMessages
+                    + " earlier message(s) are hidden to keep Visual Studio responsive.")));
+        }
+
+        private static int GetRenderedMessageCharacters(ChatHistoryMessage message)
+        {
+            return Math.Min(
+                message.Text?.Length ?? 0,
+                MaximumRenderedMessageCharacters);
+        }
+
+        private static void LogSlowUiPhase(string phase, Stopwatch stopwatch)
+        {
+            stopwatch.Stop();
+            if (stopwatch.ElapsedMilliseconds >= 250)
+            {
+                CppPilotLog.Info(
+                    phase + " took " + stopwatch.ElapsedMilliseconds + " ms on the UI thread.");
+            }
+        }
+
+        private Paragraph AppendChatMessage(
+            BlockCollection blocks,
             ChatHistoryMessage message)
         {
             var isUser = string.Equals(
@@ -704,10 +913,20 @@ namespace CppPilot
             {
                 paragraph.Inlines.Add(new LineBreak());
                 paragraph.Inlines.Add(new Italic(new Run(
-                    "Attached: "
+                    "Attached images: "
                     + string.Join(
                         ", ",
                         message.ImagePaths.Select(Path.GetFileName)))));
+            }
+
+            if (message.FilePaths.Count > 0)
+            {
+                paragraph.Inlines.Add(new LineBreak());
+                paragraph.Inlines.Add(new Italic(new Run(
+                    "Attached files: "
+                    + string.Join(
+                        ", ",
+                        message.FilePaths.Select(Path.GetFileName)))));
             }
 
             if (messageWasTruncated)
@@ -717,34 +936,19 @@ namespace CppPilot
                     "Earlier content in this message is hidden to keep Visual Studio responsive.")));
             }
 
-            document.Blocks.Add(paragraph);
+            blocks.Add(paragraph);
+            return paragraph;
         }
 
         private IReadOnlyList<ChatHistoryMessage> GetRenderedChatMessages(
             out int omittedMessages)
         {
-            var selected = new List<ChatHistoryMessage>();
-            var characters = 0;
-            for (var index = chatMessages.Count - 1; index >= 0; index--)
-            {
-                var message = chatMessages[index];
-                var messageCharacters = Math.Min(
-                    message.Text?.Length ?? 0,
-                    MaximumRenderedMessageCharacters);
-                if (selected.Count >= MaximumRenderedChatMessages
-                    || (selected.Count > 0
-                        && characters + messageCharacters > MaximumRenderedChatCharacters))
-                {
-                    break;
-                }
-
-                selected.Add(message);
-                characters += messageCharacters;
-            }
-
-            selected.Reverse();
-            omittedMessages = chatMessages.Count - selected.Count;
-            return selected;
+            return ChatTranscriptWindow.SelectRecent(
+                chatMessages,
+                MaximumRenderedChatMessages,
+                MaximumRenderedChatCharacters,
+                MaximumRenderedMessageCharacters,
+                out omittedMessages);
         }
 
         private void TrimChatMessagesInMemory()
@@ -761,7 +965,8 @@ namespace CppPilot
 
         private void RenderDocument(string status, string markdown, bool includeLocations)
         {
-            activityCharacters = status.Length + markdown.Length;
+            activityCharacters = 0;
+            renderedActivities.Clear();
             var document = new FlowDocument
             {
                 PagePadding = new Thickness(0),
@@ -1252,7 +1457,7 @@ namespace CppPilot
         {
             if (e.Key == Key.V
                 && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
-                && TryPasteChatImages())
+                && TryPasteChatAttachments())
             {
                 e.Handled = true;
                 return;
@@ -1280,30 +1485,36 @@ namespace CppPilot
             var handler = ChatPromptRequested;
             var prompt = ChatInput.Text.Trim();
             if (handler == null
-                || (prompt.Length == 0 && pendingChatImages.Count == 0)
+                || (prompt.Length == 0
+                    && pendingChatImages.Count == 0
+                    && pendingChatFiles.Count == 0)
                 || chatBusy)
             {
                 return;
             }
 
             var images = pendingChatImages.ToArray();
+            var files = pendingChatFiles.ToArray();
             if (prompt.Length == 0)
             {
-                prompt = "Please inspect the attached image or images.";
+                prompt = "Please inspect the attached file or files.";
             }
 
-            chatMessages.Add(new ChatHistoryMessage
+            var userMessage = new ChatHistoryMessage
             {
                 Author = "You",
                 Text = prompt,
-                ImagePaths = images.ToList()
-            });
+                ImagePaths = images.ToList(),
+                FilePaths = files.ToList()
+            };
+            chatMessages.Add(userMessage);
             TrimChatMessagesInMemory();
             ChatInput.Clear();
             pendingChatImages.Clear();
-            UpdatePendingImages();
+            pendingChatFiles.Clear();
+            UpdatePendingAttachments();
             SetChatBusy(true);
-            RenderChatTranscript();
+            AppendChatMessageIncrementally(userMessage);
             var transcriptChanged = ChatTranscriptChanged;
             if (transcriptChanged != null)
             {
@@ -1313,13 +1524,15 @@ namespace CppPilot
             ActivityIndicator.Visibility = Visibility.Visible;
             try
             {
-                var response = await handler(prompt, images);
-                chatMessages.Add(new ChatHistoryMessage
+                var response = await handler(prompt, images, files);
+                var responseMessage = new ChatHistoryMessage
                 {
                     Author = "Codex",
                     Text = response
-                });
+                };
+                chatMessages.Add(responseMessage);
                 TrimChatMessagesInMemory();
+                AppendChatMessageIncrementally(responseMessage);
                 if (transcriptChanged != null)
                 {
                     await transcriptChanged(chatMessages.Select(CloneChatMessage).ToArray());
@@ -1329,7 +1542,7 @@ namespace CppPilot
             {
                 ActivityIndicator.Visibility = Visibility.Collapsed;
                 SetChatBusy(false);
-                RenderChatTranscript();
+                QueueChatScroll();
                 ChatInput.Focus();
             }
         }
@@ -1428,6 +1641,61 @@ namespace CppPilot
             }
         }
 
+        private void HomeCheckBuildButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Check last build", HomeCheckBuildRequested);
+        }
+
+        private void HomeReviewButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Review current changes", HomeReviewRequested);
+        }
+
+        private void HomeChatButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Open Codex Chat", HomeChatRequested);
+        }
+
+        private void HomeBuildProjectButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Build selected project", HomeBuildProjectRequested);
+        }
+
+        private void HomeReviewBranchButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Review branch", HomeReviewBranchRequested);
+        }
+
+        private void HomeCodexSettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Open Codex CLI settings", HomeCodexSettingsRequested);
+        }
+
+        private void HomeCodexUsageRefreshButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (HomeCodexUsageRefreshRequested == null || operationActive)
+            {
+                return;
+            }
+
+            HomeCodexUsageText.Text = "Checking available usage...";
+            HomeCodexUsageRefreshButton.IsEnabled = false;
+            ActivityIndicator.Visibility = Visibility.Visible;
+            _ = RunUiActionAsync(
+                "Refresh Codex usage",
+                HomeCodexUsageRefreshRequested);
+        }
+
+        private void RunHomeAction(string action, Func<Task>? callback)
+        {
+            if (callback == null || operationActive)
+            {
+                return;
+            }
+
+            _ = RunUiActionAsync(action, callback);
+        }
+
         private void SetChatBusy(bool busy)
         {
             chatBusy = busy;
@@ -1435,8 +1703,8 @@ namespace CppPilot
             NewChatButton.IsEnabled = !busy;
             ChatHistoryCombo.IsEnabled = !busy;
             DeleteChatButton.IsEnabled = !busy && ChatHistoryCombo.Items.Count > 0;
-            AttachImagesButton.IsEnabled = !busy;
-            ClearImagesButton.IsEnabled = !busy;
+            AttachFilesButton.IsEnabled = !busy;
+            ClearAttachmentsButton.IsEnabled = !busy;
             UpdateSendChatButton();
         }
 
@@ -1444,15 +1712,17 @@ namespace CppPilot
         {
             SendChatButton.IsEnabled = chatMode
                 && !chatBusy
-                && (ChatInput.Text.Trim().Length > 0 || pendingChatImages.Count > 0);
+                && (ChatInput.Text.Trim().Length > 0
+                    || pendingChatImages.Count > 0
+                    || pendingChatFiles.Count > 0);
         }
 
-        private void AttachImagesButton_Click(object sender, RoutedEventArgs e)
+        private void AttachFilesButton_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Attach images to Codex Chat",
-                Filter = "Image files|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|All files|*.*",
+                Title = "Attach files to Codex Chat",
+                Filter = "Images, text, code, and logs|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.txt;*.log;*.md;*.c;*.cc;*.cpp;*.cxx;*.h;*.hpp;*.hxx;*.inl;*.ixx;*.cppm;*.json;*.xml;*.yaml;*.yml;*.toml;*.ini;*.cfg;*.config;*.props;*.targets;*.vcxproj;*.sln;*.cs;*.xaml;*.py;*.js;*.ts;*.html;*.css;*.sql;*.csv;*.cmake;*.bat;*.cmd;*.ps1;*.sh|Image files|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|All files|*.*",
                 Multiselect = true,
                 CheckFileExists = true
             };
@@ -1461,20 +1731,20 @@ namespace CppPilot
                 return;
             }
 
-            AddPendingImages(dialog.FileNames);
+            AddPendingAttachments(dialog.FileNames);
         }
 
-        private bool TryPasteChatImages()
+        private bool TryPasteChatAttachments()
         {
             try
             {
                 var clipboardData = Clipboard.GetDataObject();
                 if (clipboardData != null)
                 {
-                    var copiedFiles = GetDroppedImagePaths(clipboardData).ToArray();
+                    var copiedFiles = GetDroppedAttachmentPaths(clipboardData).ToArray();
                     if (copiedFiles.Length > 0)
                     {
-                        AddPendingImages(copiedFiles);
+                        AddPendingAttachments(copiedFiles);
                         return true;
                     }
                 }
@@ -1518,7 +1788,7 @@ namespace CppPilot
                     encoder.Save(stream);
                 }
 
-                AddPendingImages(new[] { imagePath });
+                AddPendingAttachments(new[] { imagePath });
                 return true;
             }
             catch (Exception exception) when (
@@ -1530,14 +1800,14 @@ namespace CppPilot
                 || exception is NotSupportedException
                 || exception is OutOfMemoryException)
             {
-                PendingImagesText.Text = "CppPilot could not paste the clipboard image.";
+                PendingAttachmentsText.Text = "CppPilot could not paste the clipboard image.";
                 return true;
             }
         }
 
         private void ChatComposerPanel_PreviewDragOver(object sender, DragEventArgs e)
         {
-            e.Effects = GetDroppedImagePaths(e.Data).Any()
+            e.Effects = GetDroppedAttachmentPaths(e.Data).Any()
                 ? DragDropEffects.Copy
                 : DragDropEffects.None;
             e.Handled = true;
@@ -1545,35 +1815,70 @@ namespace CppPilot
 
         private void ChatComposerPanel_Drop(object sender, DragEventArgs e)
         {
-            AddPendingImages(GetDroppedImagePaths(e.Data));
+            AddPendingAttachments(GetDroppedAttachmentPaths(e.Data));
             e.Handled = true;
         }
 
-        private void AddPendingImages(IEnumerable<string> imagePaths)
+        private void AddPendingAttachments(IEnumerable<string> paths)
         {
-            var rejectedLargeImage = false;
-            foreach (var fileName in imagePaths)
+            string? rejection = null;
+            foreach (var fileName in paths)
             {
                 try
                 {
-                    if (!File.Exists(fileName)
-                        || !SupportedImageExtensions.Contains(Path.GetExtension(fileName)))
+                    if (!File.Exists(fileName))
                     {
                         continue;
                     }
 
-                    if (new FileInfo(fileName).Length > MaximumAttachedImageBytes)
+                    var fullPath = Path.GetFullPath(fileName);
+                    if (SupportedImageExtensions.Contains(Path.GetExtension(fullPath)))
                     {
-                        rejectedLargeImage = true;
+                        if (new FileInfo(fullPath).Length > MaximumAttachedImageBytes)
+                        {
+                            rejection = "Images must be 20 MB or smaller.";
+                            continue;
+                        }
+
+                        if (!pendingChatImages.Contains(
+                                fullPath,
+                                StringComparer.OrdinalIgnoreCase))
+                        {
+                            pendingChatImages.Add(fullPath);
+                        }
+
                         continue;
                     }
 
-                    if (!pendingChatImages.Contains(
-                            fileName,
+                    if (pendingChatFiles.Contains(
+                            fullPath,
                             StringComparer.OrdinalIgnoreCase))
                     {
-                        pendingChatImages.Add(fileName);
+                        continue;
                     }
+
+                    if (pendingChatFiles.Count >= ChatFileAttachments.MaximumFiles)
+                    {
+                        rejection = "You can attach at most 10 text or code files.";
+                        continue;
+                    }
+
+                    if (!ChatFileAttachments.CanAttach(fullPath, out var reason))
+                    {
+                        rejection = reason;
+                        continue;
+                    }
+
+                    var totalBytes = pendingChatFiles.Sum(
+                        path => new FileInfo(path).Length);
+                    if (totalBytes + new FileInfo(fullPath).Length
+                        > ChatFileAttachments.MaximumTotalBytes)
+                    {
+                        rejection = "Text and code files must be 1 MB or smaller in total.";
+                        continue;
+                    }
+
+                    pendingChatFiles.Add(fullPath);
                 }
                 catch (Exception exception) when (
                     exception is IOException
@@ -1584,40 +1889,41 @@ namespace CppPilot
                 }
             }
 
-            UpdatePendingImages();
-            if (rejectedLargeImage)
+            UpdatePendingAttachments();
+            if (rejection != null)
             {
-                PendingImagesText.Text = "Images must be 20 MB or smaller.";
+                PendingAttachmentsText.Text = rejection;
             }
             UpdateSendChatButton();
         }
 
-        private static IEnumerable<string> GetDroppedImagePaths(IDataObject data)
+        private static IEnumerable<string> GetDroppedAttachmentPaths(IDataObject data)
         {
             return data.GetDataPresent(DataFormats.FileDrop)
                 && data.GetData(DataFormats.FileDrop) is string[] paths
-                ? paths.Where(path =>
-                    SupportedImageExtensions.Contains(Path.GetExtension(path)))
+                ? paths.Where(File.Exists)
                 : Enumerable.Empty<string>();
         }
 
-        private void ClearImagesButton_Click(object sender, RoutedEventArgs e)
+        private void ClearAttachmentsButton_Click(object sender, RoutedEventArgs e)
         {
             pendingChatImages.Clear();
-            UpdatePendingImages();
+            pendingChatFiles.Clear();
+            UpdatePendingAttachments();
             UpdateSendChatButton();
         }
 
-        private void UpdatePendingImages()
+        private void UpdatePendingAttachments()
         {
-            PendingImagesText.Text = pendingChatImages.Count == 0
+            var paths = pendingChatImages.Concat(pendingChatFiles).ToArray();
+            PendingAttachmentsText.Text = paths.Length == 0
                 ? string.Empty
-                : pendingChatImages.Count
-                    + (pendingChatImages.Count == 1 ? " image: " : " images: ")
+                : paths.Length
+                    + (paths.Length == 1 ? " attachment: " : " attachments: ")
                     + string.Join(
                         ", ",
-                        pendingChatImages.Select(Path.GetFileName));
-            ClearImagesButton.Visibility = pendingChatImages.Count == 0
+                        paths.Select(Path.GetFileName));
+            ClearAttachmentsButton.Visibility = paths.Length == 0
                 ? Visibility.Collapsed
                 : Visibility.Visible;
         }
@@ -1743,12 +2049,11 @@ namespace CppPilot
         private void TrimActivity()
         {
             while (activityCharacters > MaxActivityCharacters
-                && ResultDocument.Document.Blocks.FirstBlock != null)
+                && renderedActivities.Count > 0)
             {
-                var firstBlock = ResultDocument.Document.Blocks.FirstBlock;
-                var text = new TextRange(firstBlock.ContentStart, firstBlock.ContentEnd).Text;
-                activityCharacters -= text.Length;
-                ResultDocument.Document.Blocks.Remove(firstBlock);
+                var activity = renderedActivities.Dequeue();
+                activityCharacters -= activity.Characters;
+                activity.Blocks.Remove(activity.Paragraph);
             }
         }
 
@@ -1779,8 +2084,38 @@ namespace CppPilot
             {
                 Author = message.Author,
                 Text = message.Text,
-                ImagePaths = message.ImagePaths.ToList()
+                ImagePaths = message.ImagePaths.ToList(),
+                FilePaths = message.FilePaths.ToList()
             };
+        }
+
+        private sealed class RenderedChatMessage
+        {
+            public RenderedChatMessage(Block block, int characters)
+            {
+                Block = block;
+                Characters = characters;
+            }
+
+            public Block Block { get; }
+            public int Characters { get; }
+        }
+
+        private sealed class RenderedActivity
+        {
+            public RenderedActivity(
+                BlockCollection blocks,
+                Paragraph paragraph,
+                int characters)
+            {
+                Blocks = blocks;
+                Paragraph = paragraph;
+                Characters = characters;
+            }
+
+            public BlockCollection Blocks { get; }
+            public Paragraph Paragraph { get; }
+            public int Characters { get; }
         }
     }
 }
