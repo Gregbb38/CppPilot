@@ -66,7 +66,9 @@ namespace CppPilot.Tests
                 LegacyPreferencesSurviveUpgrade,
                 CorruptPreferencesRecoverSafely,
                 VsixUpdateContractIsStable,
-                VisualStudioInstallationTargetsRemainCompatible
+                VisualStudioInstallationTargetsRemainCompatible,
+                CodexActionChangesPreservePreExistingOwnership,
+                GitSnapshotsRecognizeUnstagedAndNewFiles
             };
 
             var failures = 0;
@@ -94,6 +96,158 @@ namespace CppPilot.Tests
             var result = Process("not-json");
             AssertEqual(string.Empty, result.Output, "Malformed JSON produced output.");
             AssertEqual(string.Empty, result.Errors, "Malformed JSON produced an error.");
+        }
+
+        private static void CodexActionChangesPreservePreExistingOwnership()
+        {
+            var snapshot = new GitWorkspaceSnapshot(
+                "C:\\repo",
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dirty.cpp"] = " M:before",
+                    ["untouched.cpp"] = " M:same"
+                });
+            var changes = GitCli.CompareWorkspaceStates(
+                snapshot,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dirty.cpp"] = " M:after",
+                    ["untouched.cpp"] = " M:same",
+                    ["new.cpp"] = "??:created"
+                });
+
+            Assert(changes.ExclusiveFiles.SequenceEqual(new[] { "new.cpp" }),
+                "A newly changed file was not attributed to the Codex action.");
+            Assert(changes.MixedFiles.SequenceEqual(new[] { "dirty.cpp" }),
+                "A file with pre-existing changes was not kept in the mixed set.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void GitSnapshotsRecognizeUnstagedAndNewFiles()
+        {
+            var directory = CreateTestDirectory();
+            var undoDirectory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 1;\n");
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 1;\n");
+                RunGit(directory, "add dirty.cpp clean.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 2;\n");
+                var git = new GitCli(undoDirectory);
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 3;\n");
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 2;\n");
+                File.WriteAllText(Path.Combine(directory, "new.cpp"), "int added = 1;\n");
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                Assert(changes.ExclusiveFiles.SequenceEqual(new[] { "clean.cpp", "new.cpp" }),
+                    "The Git snapshot did not recognize isolated changed files.");
+                Assert(changes.MixedFiles.SequenceEqual(new[] { "dirty.cpp" }),
+                    "The Git snapshot lost ownership of an unstaged pre-existing change.");
+
+                var restored = git.RestoreActionChangesAsync(changes, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                AssertEqual(
+                    "int clean = 1;\n",
+                    File.ReadAllText(Path.Combine(directory, "clean.cpp"))
+                        .Replace("\r\n", "\n"),
+                    "Undo did not restore a tracked file to its clean baseline.");
+                AssertEqual(
+                    "int value = 3;\n",
+                    File.ReadAllText(Path.Combine(directory, "dirty.cpp"))
+                        .Replace("\r\n", "\n"),
+                    "Undo overwrote a file that had pre-existing changes.");
+                Assert(!File.Exists(Path.Combine(directory, "new.cpp")),
+                    "Undo left a Codex-created file in the repository.");
+                Assert(restored.BackupDirectory != null
+                        && File.Exists(Path.Combine(restored.BackupDirectory, "new.cpp")),
+                    "Undo did not preserve a recoverable copy of a new file.");
+
+                var guardedSnapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 4;\n");
+                var guardedChanges = git.FindChangesSinceAsync(
+                        guardedSnapshot,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 5;\n");
+                var refused = false;
+                try
+                {
+                    git.RestoreActionChangesAsync(guardedChanges, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    refused = true;
+                }
+
+                Assert(refused,
+                    "Undo did not stop after an attributed file was modified again.");
+                Assert(
+                    File.ReadAllText(Path.Combine(directory, "clean.cpp")).Contains("5"),
+                    "A refused undo still overwrote the newer user edit.");
+            }
+            finally
+            {
+                foreach (var file in Directory.EnumerateFiles(
+                    directory,
+                    "*",
+                    SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                Directory.Delete(directory, true);
+                Directory.Delete(undoDirectory, true);
+            }
+        }
+
+        private static void RunGit(string workingDirectory, string arguments)
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "git.exe",
+                Arguments = arguments,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var process = System.Diagnostics.Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Git could not be started for the test."))
+            {
+                var output = process.StandardOutput.ReadToEnd();
+                var error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        "git " + arguments + " failed: " + error + output);
+                }
+            }
         }
 
         private static void UnknownEventIsIgnored()
@@ -967,7 +1121,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.0.1", projectVersion,
+            AssertEqual("1.1.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

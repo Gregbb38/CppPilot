@@ -2,6 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.1.0 - 2026-09-08
+
+- Detect files changed during Codex Chat and fix actions and offer an isolated
+  review of files that were clean before the action.
+- Keep files with pre-existing local changes out of the isolated Codex review and
+  identify them explicitly as mixed changes.
+- Add a guarded **Undo Codex Changes** action. It refuses to overwrite files that
+  changed again and moves newly created files to a recoverable local backup.
+
 ## 1.0.1 - 2026-09-01
 
 - Prevent reopening a long conversation from reusing a detached WPF document

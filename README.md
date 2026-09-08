@@ -163,6 +163,16 @@ contents of text, code, configuration, and log files with the next message.
 Attachments also work on resumed sessions. Codex CLI provides native image input;
 CppPilot adds text-file contents to the prompt sent through standard input.
 
+After a chat turn or fix action changes repository files, CppPilot offers
+**Review Codex Changes**. Files that were clean before the action are reviewed as
+an isolated patch. If Codex also touched files that already had local changes,
+CppPilot identifies those files as mixed and excludes them from the isolated
+review so user work is not attributed to Codex.
+Use **Undo Codex Changes** to restore the isolated files. CppPilot first verifies
+that none of them changed again, never touches mixed files, and moves new files
+to a recoverable backup under the local CppPilot data directory instead of
+deleting them permanently.
+
 ## Git review
 
 Run **Extensions > CppPilot > Review > Review Entire Current File** to audit the

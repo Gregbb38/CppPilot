@@ -83,6 +83,8 @@ namespace CppPilot
 
         public Func<Task>? FixRequested { get; set; }
         public Func<Task>? FixReviewRequested { get; set; }
+        public Func<Task>? ReviewCodexChangesRequested { get; set; }
+        public Func<Task>? UndoCodexChangesRequested { get; set; }
         public Func<Task>? FixCrashRequested { get; set; }
         public Func<
             string,
@@ -126,6 +128,8 @@ namespace CppPilot
             CopyButton.Visibility = Visibility.Collapsed;
             FixSelectedWarningButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
+            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
+            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
             ActionBar.Visibility = Visibility.Visible;
@@ -486,6 +490,7 @@ namespace CppPilot
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixSelectedWarningButton.Visibility = Visibility.Collapsed;
+            HideCodexChangesReview();
             ChatHistoryPanel.Visibility = Visibility.Visible;
             ChatComposerPanel.Visibility = Visibility.Visible;
             ChatInput.IsEnabled = true;
@@ -519,6 +524,49 @@ namespace CppPilot
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             FixReviewFindingsButton.IsEnabled = canFix;
+        }
+
+        public void ShowUndoingCodexChanges()
+        {
+            ShowState(
+                "Undoing Codex changes...",
+                "CppPilot is verifying that the affected files have not changed again.",
+                isBusy: true,
+                canFix: false);
+        }
+
+        public void ShowCodexChangesUndone(string details)
+        {
+            ShowState("Codex changes undone", details, isBusy: false, canFix: false);
+        }
+
+        public void OfferCodexChangesReview(int isolatedFileCount, int mixedFileCount)
+        {
+            ReviewCodexChangesButton.Visibility = Visibility.Visible;
+            ReviewCodexChangesButton.IsEnabled = isolatedFileCount > 0 || mixedFileCount > 0;
+            ReviewCodexChangesButton.Content = isolatedFileCount == 0
+                ? "Inspect Mixed Changes"
+                : isolatedFileCount == 1
+                    ? "Review 1 Codex File"
+                    : "Review " + isolatedFileCount + " Codex Files";
+            ReviewCodexChangesButton.ToolTip = mixedFileCount == 0
+                ? "Review files changed by the latest Codex action"
+                : mixedFileCount + " additional file(s) had pre-existing changes and are excluded";
+            UndoCodexChangesButton.Visibility = isolatedFileCount > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            UndoCodexChangesButton.IsEnabled = isolatedFileCount > 0;
+            UndoCodexChangesButton.ToolTip = mixedFileCount == 0
+                ? "Restore files that were clean before the latest Codex action"
+                : "Restore only isolated files; mixed files are never overwritten";
+        }
+
+        public void HideCodexChangesReview()
+        {
+            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
+            ReviewCodexChangesButton.IsEnabled = false;
+            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
+            UndoCodexChangesButton.IsEnabled = false;
         }
 
         public void ShowFixingReview()
@@ -625,6 +673,8 @@ namespace CppPilot
             RenderDocument(status, result, includeLocations: !isBusy);
             ActivityIndicator.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
+            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
+            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.IsEnabled = false;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixCrashButton.IsEnabled = false;
@@ -1371,6 +1421,36 @@ namespace CppPilot
                         }
                     }
                 });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void ReviewCodexChangesButton_Click(object sender, RoutedEventArgs e)
+        {
+            var handler = ReviewCodexChangesRequested;
+            if (handler == null || !ReviewCodexChangesButton.IsEnabled)
+            {
+                return;
+            }
+
+            await RunUiActionAsync("Review Codex changes", handler);
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void UndoCodexChangesButton_Click(object sender, RoutedEventArgs e)
+        {
+            var handler = UndoCodexChangesRequested;
+            if (handler == null || !UndoCodexChangesButton.IsEnabled)
+            {
+                return;
+            }
+
+            await RunUiActionAsync("Undo Codex changes", handler);
         }
 
         [SuppressMessage(

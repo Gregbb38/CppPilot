@@ -58,6 +58,7 @@ namespace CppPilot
         private string? latestCrashContext;
         private string? latestCrashAnalysis;
         private string? latestCrashWorkingDirectory;
+        private GitActionChanges? latestCodexChanges;
         private string? codexChatSessionId;
         private string? codexChatWorkingDirectory;
         private ChatConversation? activeChatConversation;
@@ -636,12 +637,14 @@ namespace CppPilot
                 var view = await ShowToolWindowAsync("CppPilot Crash Analysis");
                 view.ShowFixingCrash();
                 var progress = CreateOperationProgress(view);
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory!);
                 var fixSummary = await codexCli.FixCrashAsync(
                     crashContext!,
                     crashAnalysis!,
                     workingDirectory!,
                     progress,
                     CurrentOperationToken);
+                var changes = await FindCodexChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     CurrentOperationToken);
@@ -649,6 +652,7 @@ namespace CppPilot
                 latestCrashAnalysis = null;
                 latestCrashWorkingDirectory = null;
                 view.ShowCrashFixApplied(fixSummary);
+                OfferCodexChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {
@@ -1665,6 +1669,9 @@ namespace CppPilot
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
                 var progress = CreateOperationProgress(view);
+                latestCodexChanges = null;
+                view.HideCodexChangesReview();
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
                 var codexPrompt = await Task.Run(
                     () => ChatFileAttachments.AddToPrompt(
                         prompt,
@@ -1683,6 +1690,8 @@ namespace CppPilot
                 {
                     activeChatConversation.SessionId = turn.SessionId;
                 }
+
+                await RememberCodexChangesAsync(snapshot, view);
 
                 return turn.Response;
             }
@@ -1806,7 +1815,7 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Delete all CppPilot conversations, pasted images, local preferences, and diagnostic logs from this computer?",
+                "Delete all CppPilot conversations, pasted images, undo backups, local preferences, and diagnostic logs from this computer?",
                 "CppPilot: Clear Local Data",
                 OLEMSGICON.OLEMSGICON_WARNING,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
@@ -1819,6 +1828,7 @@ namespace CppPilot
             await chatHistoryPersistence.RunAsync(() =>
             {
                 chatHistoryStore.Clear();
+                gitCli.ClearUndoBackups();
                 preferencesStore.Clear();
                 CppPilotLog.Clear();
             }).ConfigureAwait(false);
@@ -2164,18 +2174,21 @@ namespace CppPilot
 
                 view.ShowFixing();
                 var progress = CreateOperationProgress(view);
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
 
                 var fixSummary = await codexCli.FixAsync(
                     diagnosticsToFix,
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
+                var changes = await FindCodexChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 if (rebuildAction == null)
                 {
                     ClearFixState();
                     view.ShowFixApplied(fixSummary);
+                    OfferCodexChangesReview(view, changes);
                     return;
                 }
 
@@ -2209,6 +2222,8 @@ namespace CppPilot
                         fixSummary,
                         BuildDiagnostics.ParseNavigable(rebuiltOutput));
                 }
+
+                OfferCodexChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {
@@ -2233,15 +2248,18 @@ namespace CppPilot
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
                 view.ShowFixingWarning(warning);
                 var progress = CreateOperationProgress(view);
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
                 var fixSummary = await codexCli.FixWarningAsync(
                     warning,
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
+                var changes = await FindCodexChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 latestWarningWorkingDirectory = null;
                 view.ShowWarningFixApplied(fixSummary);
+                OfferCodexChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {
@@ -2273,6 +2291,7 @@ namespace CppPilot
                 var view = await ShowToolWindowAsync("CppPilot Review");
                 view.ShowFixingReview();
                 var progress = CreateOperationProgress(view);
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
                 var fixSummary = await codexCli.FixReviewAsync(
                     findings,
                     latestReviewedPatch,
@@ -2280,10 +2299,12 @@ namespace CppPilot
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
+                var changes = await FindCodexChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 ClearFixState();
                 view.ShowReviewFixApplied(fixSummary);
+                OfferCodexChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {
@@ -2292,6 +2313,170 @@ namespace CppPilot
             {
                 await ShowExceptionAsync(exception);
             }
+        }
+
+        private async Task<GitWorkspaceSnapshot?> TryCaptureWorkspaceSnapshotAsync(
+            string workingDirectory)
+        {
+            try
+            {
+                return await gitCli.CaptureWorkspaceSnapshotAsync(
+                    workingDirectory,
+                    CurrentOperationToken);
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info(
+                    "CppPilot could not capture the Git state before a Codex action: "
+                        + exception.Message);
+                return null;
+            }
+        }
+
+        private async Task<GitActionChanges?> FindCodexChangesAsync(
+            GitWorkspaceSnapshot? snapshot)
+        {
+            if (snapshot == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                return await gitCli.FindChangesSinceAsync(snapshot, CurrentOperationToken);
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info(
+                    "CppPilot could not compare the Git state after a Codex action: "
+                        + exception.Message);
+                return null;
+            }
+        }
+
+        private async Task RememberCodexChangesAsync(
+            GitWorkspaceSnapshot? snapshot,
+            CppPilotToolWindowControl view)
+        {
+            var changes = await FindCodexChangesAsync(snapshot);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            OfferCodexChangesReview(view, changes);
+        }
+
+        private void OfferCodexChangesReview(
+            CppPilotToolWindowControl view,
+            GitActionChanges? changes)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (changes == null || !changes.HasChanges)
+            {
+                return;
+            }
+
+            latestCodexChanges = changes;
+            view.OfferCodexChangesReview(
+                changes.ExclusiveFiles.Count,
+                changes.MixedFiles.Count);
+            view.AppendActivity(
+                "Detected "
+                    + (changes.ExclusiveFiles.Count + changes.MixedFiles.Count)
+                    + " file(s) changed during this Codex action."
+                    + (changes.MixedFiles.Count == 0
+                        ? string.Empty
+                        : " Files with pre-existing changes will be excluded from the isolated review."));
+        }
+
+        private async Task ReviewLatestCodexChangesAsync()
+        {
+            var changes = latestCodexChanges;
+            if (changes == null || !changes.HasChanges)
+            {
+                return;
+            }
+
+            var view = await ShowToolWindowAsync("CppPilot Review");
+            if (changes.ExclusiveFiles.Count == 0)
+            {
+                view.ShowReviewResult(
+                    "Codex changes cannot be isolated",
+                    "Codex changed only files that already had local modifications. CppPilot "
+                        + "will not attribute their complete Git diff to Codex. Run Review Changes "
+                        + "to review the combined worktree instead.\n\nFiles: "
+                        + string.Join(", ", changes.MixedFiles),
+                    canFix: false);
+                return;
+            }
+
+            view.ShowReviewing(
+                "Reviewing " + changes.ExclusiveFiles.Count + " Codex-changed file(s)...");
+            var patch = await gitCli.GetChangesPatchAsync(changes, CurrentOperationToken);
+            if (string.IsNullOrWhiteSpace(patch))
+            {
+                view.ShowReviewResult(
+                    "Codex changes review",
+                    "No remaining isolated patch was found. The files may have been restored or committed.",
+                    canFix: false);
+                return;
+            }
+
+            var review = await codexCli.ReviewCodexChangesAsync(
+                patch,
+                changes.RepositoryRoot,
+                CreateOperationProgress(view),
+                CurrentOperationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var hasFindings = ReviewFindings.HasFindings(review);
+            latestReviewFindings = hasFindings ? review : null;
+            latestReviewedPatch = hasFindings ? patch : null;
+            latestReviewScope = hasFindings ? "latest isolated Codex action" : null;
+            latestWorkingDirectory = changes.RepositoryRoot;
+            view.ShowReviewResult("Codex changes review", review, canFix: hasFindings);
+        }
+
+        private async Task UndoLatestCodexChangesAsync()
+        {
+            var changes = latestCodexChanges;
+            if (changes == null || changes.ExclusiveFiles.Count == 0)
+            {
+                return;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var confirmation = VsShellUtilities.ShowMessageBox(
+                package,
+                "Undo changes in "
+                    + changes.ExclusiveFiles.Count
+                    + " file(s) from the latest Codex action?\n\n"
+                    + "Files modified again since that action will make the operation stop. "
+                    + "Files with pre-existing changes are excluded. Newly created files are "
+                    + "moved to a recoverable local backup.",
+                "CppPilot: Undo Codex Changes",
+                OLEMSGICON.OLEMSGICON_WARNING,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);
+            if (confirmation != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return;
+            }
+
+            var view = await ShowToolWindowAsync("CppPilot");
+            view.ShowUndoingCodexChanges();
+            var result = await gitCli.RestoreActionChangesAsync(
+                changes,
+                CurrentOperationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            latestCodexChanges = null;
+            var details = result.RestoredFiles.Count
+                + " file(s) restored."
+                + (result.BackupDirectory == null
+                    ? string.Empty
+                    : "\n\nNew files were moved to this backup:\n" + result.BackupDirectory)
+                + (changes.MixedFiles.Count == 0
+                    ? string.Empty
+                    : "\n\n"
+                        + changes.MixedFiles.Count
+                        + " mixed file(s) were left untouched.");
+            view.ShowCodexChangesUndone(details);
         }
 
         private void ClearFixState()
@@ -2332,6 +2517,10 @@ namespace CppPilot
             window.Caption = currentToolWindowCaption;
             window.Control.FixRequested = () => RunOperationAsync(FixBuildAsync);
             window.Control.FixReviewRequested = () => RunOperationAsync(FixReviewFindingsAsync);
+            window.Control.ReviewCodexChangesRequested =
+                () => RunOperationAsync(ReviewLatestCodexChangesAsync);
+            window.Control.UndoCodexChangesRequested =
+                () => RunOperationAsync(UndoLatestCodexChangesAsync);
             window.Control.FixCrashRequested = () => RunOperationAsync(FixCrashAsync);
             window.Control.ChatPromptRequested = RunChatOperationAsync;
             window.Control.NewChatRequested = StartNewCodexChatAsync;
