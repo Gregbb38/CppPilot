@@ -51,6 +51,10 @@ namespace CppPilot.Tests
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
                 TelemetryConsentIsExplicitAndResettable,
+                CodexModelPreferenceIsValidatedAndPersisted,
+                CodexModelOverrideIsAppliedToEveryExecShape,
+                CodexModelCatalogIsParsedSafely,
+                CodexSettingsExposeModelSelection,
                 HomeIsShownOncePerVersion,
                 HomeCodexSettingsActionRemainsVisible,
                 SharedVisualStylesRemainPackaged,
@@ -934,6 +938,100 @@ namespace CppPilot.Tests
                 "The telemetry endpoint was parsed incorrectly.");
         }
 
+        private static void CodexModelPreferenceIsValidatedAndPersisted()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                AssertEqual(string.Empty, store.GetCodexModel(),
+                    "Codex did not use its default model initially.");
+                store.SetCodexModel("openai/gpt-5.3-codex");
+                AssertEqual("openai/gpt-5.3-codex", store.GetCodexModel(),
+                    "The selected Codex model was not persisted.");
+                store.SetCodexModel(string.Empty);
+                AssertEqual(string.Empty, store.GetCodexModel(),
+                    "The Codex default could not be restored.");
+
+                var rejected = false;
+                try
+                {
+                    store.SetCodexModel("model\" --dangerous");
+                }
+                catch (ArgumentException)
+                {
+                    rejected = true;
+                }
+
+                Assert(rejected, "An unsafe Codex model ID was accepted.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void CodexModelOverrideIsAppliedToEveryExecShape()
+        {
+            AssertEqual(
+                "exec --model \"gpt-5.3-codex\" --ephemeral --json -",
+                CodexCli.ApplyModelOverride(
+                    "exec --ephemeral --json -",
+                    "gpt-5.3-codex"),
+                "The model was not added to a new Codex operation.");
+            AssertEqual(
+                "exec --model \"gpt-5.3-codex\" resume --json session-id -",
+                CodexCli.ApplyModelOverride(
+                    "exec resume --json session-id -",
+                    "gpt-5.3-codex"),
+                "The model was not added to a resumed Codex chat.");
+            AssertEqual(
+                "exec --model \"gpt-5.3-codex\" review --uncommitted",
+                CodexCli.ApplyModelOverride(
+                    "exec review --uncommitted",
+                    "gpt-5.3-codex"),
+                "The model was not added to a Codex review.");
+            AssertEqual(
+                "exec review --uncommitted",
+                CodexCli.ApplyModelOverride("exec review --uncommitted", string.Empty),
+                "The default Codex model unexpectedly changed command arguments.");
+        }
+
+        private static void CodexModelCatalogIsParsedSafely()
+        {
+            var models = CodexModelReader.ParseResponse(
+                "{\"result\":{\"data\":["
+                    + "{\"model\":\"gpt-5.3-codex\",\"hidden\":false},"
+                    + "{\"model\":\"hidden-model\",\"hidden\":true},"
+                    + "{\"model\":\"bad model\",\"hidden\":false}]}}" );
+            Assert(models.SequenceEqual(new[] { "gpt-5.3-codex" }),
+                "The visible Codex model catalog was not parsed safely.");
+            Assert(CodexModelReader.ParseResponse("not-json").Count == 0,
+                "An invalid Codex model catalog was accepted.");
+        }
+
+        private static void CodexSettingsExposeModelSelection()
+        {
+            var root = FindRepositoryRoot();
+            var document = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CodexSettingsDialog.xaml"));
+            var selector = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "ModelComboBox"));
+            Assert(
+                (selector.Attribute("Style")?.Value ?? string.Empty)
+                    .Contains("ComboBoxStyleKey"),
+                "The Codex model selector no longer follows the Visual Studio theme.");
+            Assert(document.Descendants().Any(element =>
+                    (element.Attribute("Content")?.Value ?? string.Empty) == "Save model"),
+                "Codex Settings no longer exposes the model save action.");
+        }
+
         private static void HomeIsShownOncePerVersion()
         {
             var directory = CreateTestDirectory();
@@ -1040,6 +1138,8 @@ namespace CppPilot.Tests
                 var store = new CppPilotPreferencesStore(preferencesPath);
                 AssertEqual("Unknown", store.GetTelemetryConsent(),
                     "Legacy preferences unexpectedly enabled telemetry.");
+                AssertEqual(string.Empty, store.GetCodexModel(),
+                    "Legacy preferences unexpectedly selected a Codex model.");
                 store.SetTelemetryConsent(true);
                 AssertEqual("Enabled", store.GetTelemetryConsent(),
                     "New preferences could not replace the legacy preference format.");
@@ -1124,7 +1224,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.2.0", projectVersion,
+            AssertEqual("1.3.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
@@ -1190,6 +1290,26 @@ namespace CppPilot.Tests
                     && keys.Contains("CppPilotSharedPrimaryButtonStyle")
                     && keys.Contains("CppPilotCardStyle"),
                 "The shared visual style contract is incomplete.");
+            var secondaryStyle = styles.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Key"
+                    && attribute.Value == "CppPilotSharedButtonStyle"));
+            var secondaryBackground = secondaryStyle.Elements().Single(element =>
+                element.Name.LocalName == "Setter"
+                && (element.Attribute("Property")?.Value ?? string.Empty) == "Background");
+            Assert(
+                (secondaryBackground.Attribute("Value")?.Value ?? string.Empty)
+                    .Contains("CommandBarGradientKey"),
+                "Enabled secondary buttons no longer have a distinct themed surface.");
+
+            var toolWindow = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            Assert(toolWindow.Contains(
+                    "BasedOn=\"{StaticResource CppPilotSharedButtonStyle}\""),
+                "The tool-window buttons no longer inherit the shared secondary style.");
 
             foreach (var dialog in new[] { "CodexSettingsDialog.xaml", "CodexSetupDialog.xaml" })
             {

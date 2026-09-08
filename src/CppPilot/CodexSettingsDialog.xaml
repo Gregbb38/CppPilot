@@ -22,6 +22,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
@@ -41,15 +42,39 @@
                        TextWrapping="Wrap" />
         </Border>
 
-        <StackPanel Grid.Row="2"
+        <StackPanel Grid.Row="2" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold" Text="Model" />
+            <ComboBox x:Name="ModelComboBox"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
+                      Margin="0,7,0,0"
+                      MinHeight="28"
+                      Padding="8,4"
+                      IsEditable="True"
+                      IsTextSearchEnabled="True"
+                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                      ToolTip="Choose a model advertised by Codex, or enter a model ID." />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="Codex default follows your local configuration. Available models come from your signed-in Codex account; you can also type an exact model ID."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
             <Button MinWidth="92"
                     Margin="0,0,8,0"
                     Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
-                    Content="Test Codex"
+                    Content="Save model"
                     IsDefault="True"
+                    Click="SaveModelButton_Click" />
+            <Button MinWidth="92"
+                    Margin="0,0,8,0"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
+                    Content="Test Codex"
                     Click="TestButton_Click" />
             <Button MinWidth="82"
                     Margin="0,0,8,0"

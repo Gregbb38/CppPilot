@@ -96,6 +96,7 @@ namespace CppPilot
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,
                 AuthenticationRequiredHandler = AuthenticateCodexCliAsync,
+                ModelOverrideProvider = preferencesStore.GetCodexModel,
                 StatusObserved = status =>
                     CppPilotTelemetry.TrackCodexStatus(preferencesStore, status)
             };
@@ -1093,11 +1094,17 @@ namespace CppPilot
                 var status = await ReadCodexStatusAsync(
                     forceRefresh,
                     CurrentOperationToken);
+                var models = await ReadCodexModelsAsync(
+                    forceRefresh,
+                    CurrentOperationToken);
                 forceRefresh = false;
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     CurrentOperationToken);
-                var dialog = new CodexSettingsDialog(status);
+                var dialog = new CodexSettingsDialog(
+                    status,
+                    preferencesStore.GetCodexModel(),
+                    models);
                 if (dialog.ShowDialog() != true
                     || dialog.Choice == CodexSettingsChoice.Close)
                 {
@@ -1115,6 +1122,24 @@ namespace CppPilot
                 {
                     forceRefresh = true;
                     continue;
+                }
+
+                if (dialog.Choice == CodexSettingsChoice.SaveModel)
+                {
+                    try
+                    {
+                        preferencesStore.SetCodexModel(dialog.SelectedModel);
+                        toolWindowControl?.AppendActivity(
+                            string.IsNullOrWhiteSpace(dialog.SelectedModel)
+                                ? "Codex model reset to the Codex default."
+                                : "Codex model set to " + dialog.SelectedModel + ".");
+                        return;
+                    }
+                    catch (ArgumentException exception)
+                    {
+                        ShowSetupMessage(exception.Message, OLEMSGICON.OLEMSGICON_WARNING);
+                        continue;
+                    }
                 }
 
                 var executable = SelectCodexExecutable();
@@ -1162,6 +1187,22 @@ namespace CppPilot
                         OLEMSGICON.OLEMSGICON_WARNING);
                 }
             }
+        }
+
+        private static async Task<IReadOnlyList<string>> ReadCodexModelsAsync(
+            bool forceRefresh,
+            CancellationToken cancellationToken)
+        {
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh,
+                cancellationToken);
+            return installation == null
+                ? Array.Empty<string>()
+                : await CodexModelReader.ReadAsync(
+                    installation.Executable,
+                    forceRefresh,
+                    cancellationToken);
         }
 
         private static async Task<string> ReadCodexStatusAsync(

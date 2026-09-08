@@ -50,6 +50,8 @@ namespace CppPilot
 
         public Action<CodexTelemetryStatus>? StatusObserved { get; set; }
 
+        public Func<string?>? ModelOverrideProvider { get; set; }
+
         public static string? FindInstalledExecutable(bool requiresSandboxHelper)
         {
             try
@@ -519,17 +521,22 @@ namespace CppPilot
 
             ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
+            var modelOverride = ModelOverrideProvider?.Invoke()?.Trim();
+            var arguments = argumentsOverride
+                ?? "exec --ephemeral -c approval_policy=\"on-request\" --sandbox " + sandbox
+                    + " --skip-git-repo-check --color never --json -";
+            arguments = ApplyModelOverride(arguments, modelOverride);
             ReportProgress(
                 progress,
-                "Codex model: " + GetConfiguredModel(workingDirectory) + ".");
+                "Codex model: " + (string.IsNullOrWhiteSpace(modelOverride)
+                    ? GetConfiguredModel(workingDirectory)
+                    : modelOverride!) + ".");
             ReportProgress(progress, "Starting Codex...");
 
             var startInfo = new ProcessStartInfo
             {
                 FileName = executable,
-                Arguments = argumentsOverride
-                    ?? "exec --ephemeral -c approval_policy=\"on-request\" --sandbox " + sandbox
-                        + " --skip-git-repo-check --color never --json -",
+                Arguments = arguments,
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -1159,6 +1166,34 @@ namespace CppPilot
             }
 
             return string.IsNullOrWhiteSpace(model) ? "account default" : model!;
+        }
+
+        internal static string ApplyModelOverride(string arguments, string? model)
+        {
+            var normalized = model?.Trim() ?? string.Empty;
+            if (normalized.Length == 0)
+            {
+                return arguments;
+            }
+
+            if (!CppPilotPreferencesStore.IsValidCodexModel(normalized))
+            {
+                throw new ArgumentException("Invalid Codex model ID.", nameof(model));
+            }
+
+            if (string.Equals(arguments, "exec", StringComparison.Ordinal))
+            {
+                return "exec --model \"" + normalized + "\"";
+            }
+
+            if (!arguments.StartsWith("exec ", StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "CppPilot can only apply a model to a Codex exec command.",
+                    nameof(arguments));
+            }
+
+            return "exec --model \"" + normalized + "\" " + arguments.Substring(5);
         }
 
         private static string? ReadConfiguredModel(string configPath)

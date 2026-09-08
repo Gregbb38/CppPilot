@@ -2,6 +2,17 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.3.0 - 2026-09-08
+
+- Add a persistent model selector to Codex Settings, populated from the models
+  available to the signed-in Codex account and editable for custom model IDs.
+- Apply the selected model consistently to build diagnostics, fixes, reviews,
+  crash analysis, new chats, and resumed conversations.
+- Keep **Codex default** as the safe initial and reset option so existing local
+  Codex configuration continues to work unchanged.
+- Give secondary actions a distinct Visual Studio-themed surface and reserve the
+  faded treatment for controls that are actually disabled.
+
 ## 1.2.0 - 2026-09-08
 
 - Unify Home and Codex dialog styling, reduce competing primary actions, and use

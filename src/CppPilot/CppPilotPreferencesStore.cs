@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 
 namespace CppPilot
@@ -9,10 +10,14 @@ namespace CppPilot
         public string TelemetryConsent { get; set; } = "Unknown";
         public bool TelemetryInvitationShown { get; set; }
         public string HomeVersionSeen { get; set; } = string.Empty;
+        public string CodexModel { get; set; } = string.Empty;
     }
 
     internal sealed class CppPilotPreferencesStore
     {
+        private static readonly Regex CodexModelId = new Regex(
+            @"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private readonly string path;
 
         public CppPilotPreferencesStore(string? path = null)
@@ -40,6 +45,32 @@ namespace CppPilot
             preferences.TelemetryInvitationShown = true;
             Save(preferences);
             return true;
+        }
+
+        public string GetCodexModel()
+        {
+            var model = Load().CodexModel?.Trim() ?? string.Empty;
+            return IsValidCodexModel(model) ? model : string.Empty;
+        }
+
+        public void SetCodexModel(string? model)
+        {
+            var normalized = model?.Trim() ?? string.Empty;
+            if (!IsValidCodexModel(normalized))
+            {
+                throw new ArgumentException(
+                    "Enter a valid Codex model ID using letters, numbers, '.', '-', '_', '/', or ':'.",
+                    nameof(model));
+            }
+
+            var preferences = Load();
+            preferences.CodexModel = normalized;
+            Save(preferences);
+        }
+
+        internal static bool IsValidCodexModel(string? model)
+        {
+            return string.IsNullOrEmpty(model) || CodexModelId.IsMatch(model);
         }
 
         public void SetTelemetryConsent(bool enabled)

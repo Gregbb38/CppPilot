@@ -269,7 +269,11 @@ CppPilot searches for Codex in `CPPPILOT_CODEX_PATH`, the process/user/machine
 Insiders, or Cursor. Invalid saved paths are ignored, and a complete installation
 is preferred automatically. Use **Extensions > CppPilot > Codex CLI Settings...**
 to view the selected path, source, version, sandbox-helper availability, and sign-in
-status, or to test, rescan, and change the installation.
+status, or to test, rescan, and change the installation. The same dialog lets you
+choose a model advertised by the signed-in Codex account or enter an exact model
+ID. The choice is stored locally and applies to every CppPilot operation, including
+resumed chats. Select **Codex default** to follow the normal local Codex
+configuration again.
 Fix and review actions require a complete Windows Codex bundle containing
 `codex-windows-sandbox-setup.exe`; CppPilot selects such a bundle and prepends its
 directory to the child process `PATH`.

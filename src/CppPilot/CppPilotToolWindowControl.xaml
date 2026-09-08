@@ -12,60 +12,8 @@
                 <ResourceDictionary Source="CppPilotStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         <Style x:Key="CppPilotButtonStyle"
-               TargetType="{x:Type Button}">
-            <Setter Property="MinHeight" Value="30" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground"
-                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
-            <Setter Property="BorderBrush"
-                    Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="ButtonBorder"
-                                Padding="{TemplateBinding Padding}"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4">
-                            <Grid>
-                                <Border x:Name="InteractionOverlay"
-                                        Margin="-12,-5"
-                                        Background="Transparent"
-                                        CornerRadius="3" />
-                                <ContentPresenter HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True" />
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="InteractionOverlay"
-                                        Property="Background"
-                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarHoverKey}}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="InteractionOverlay"
-                                        Property="Background"
-                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonBorder"
-                                        Property="BorderBrush"
-                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
-                                <Setter Property="Cursor" Value="Arrow" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource CppPilotSharedButtonStyle}" />
 
         <Style x:Key="CppPilotPrimaryButtonStyle"
                TargetType="{x:Type Button}"

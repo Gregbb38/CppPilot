@@ -4,11 +4,12 @@
     <Style x:Key="CppPilotSharedButtonStyle" TargetType="{x:Type Button}">
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="Padding" Value="12,5" />
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Background"
+                Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarGradientKey}}" />
         <Setter Property="Foreground"
-                Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+                Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarTextActiveKey}}" />
         <Setter Property="BorderBrush"
-                Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+                Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarBorderKey}}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -31,24 +32,28 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="InteractionOverlay"
-                                    Property="Background"
-                                    Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarHoverKey}}" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="InteractionOverlay"
-                                    Property="Background"
-                                    Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="InteractionOverlay"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarMouseOverBackgroundGradientKey}}" />
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarTextHoverKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="InteractionOverlay"
+                                        Property="Background"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarMouseDownBackgroundGradientKey}}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="ButtonBorder"
                                     Property="BorderBrush"
                                     Value="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}" />
                         </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.45" />
-                            <Setter Property="Cursor" Value="Arrow" />
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.28" />
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource {x:Static vsshell:VsBrushes.GrayTextKey}}" />
+                                <Setter Property="Cursor" Value="Arrow" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
