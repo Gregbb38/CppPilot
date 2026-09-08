@@ -2383,7 +2383,8 @@ namespace CppPilot
                     + " file(s) changed during this Codex action."
                     + (changes.MixedFiles.Count == 0
                         ? string.Empty
-                        : " Files with pre-existing changes will be excluded from the isolated review."));
+                        : " Files with pre-existing changes will be excluded from the isolated review.")
+                    + " Review and undo actions are available under More actions.");
         }
 
         private async Task ReviewLatestCodexChangesAsync()
@@ -2557,6 +2558,7 @@ namespace CppPilot
                     package.DisposalToken);
                 window.Control.UpdateHomeCodexUsage(usage);
             };
+            window.Control.HomeRequested = OpenHomeAsync;
             window.Control.UiExceptionRaised = ShowExceptionAsync;
             toolWindowControl = window.Control;
             window.Control.SetOperationActive(activeOperationCancellation != null);

@@ -73,6 +73,10 @@ namespace CppPilot
         public CppPilotToolWindowControl()
         {
             InitializeComponent();
+            var version = typeof(CppPilotToolWindowControl).Assembly.GetName().Version;
+            HomeVersionText.Text = version == null
+                ? "Version unknown"
+                : "Version " + version.Major + "." + version.Minor + "." + version.Build;
             operationTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromSeconds(1)
@@ -107,6 +111,7 @@ namespace CppPilot
         public Func<Task>? HomeReviewBranchRequested { get; set; }
         public Func<Task>? HomeCodexSettingsRequested { get; set; }
         public Func<Task>? HomeCodexUsageRefreshRequested { get; set; }
+        public Func<Task>? HomeRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
 
         public void ShowHome(
@@ -197,6 +202,16 @@ namespace CppPilot
                 : Visibility.Collapsed;
             ClearLocalDataMenuItem.IsEnabled = !active;
             TelemetrySettingsMenuItem.IsEnabled = !active;
+            OperationHomeButton.IsEnabled = !active;
+            if (ReviewCodexChangesButton.Visibility == Visibility.Visible)
+            {
+                ReviewCodexChangesButton.IsEnabled = !active;
+            }
+
+            if (UndoCodexChangesButton.Visibility == Visibility.Visible)
+            {
+                UndoCodexChangesButton.IsEnabled = !active;
+            }
             UpdateHomeActionAvailability(active);
             UpdateOperationMetadata();
         }
@@ -543,19 +558,20 @@ namespace CppPilot
         public void OfferCodexChangesReview(int isolatedFileCount, int mixedFileCount)
         {
             ReviewCodexChangesButton.Visibility = Visibility.Visible;
-            ReviewCodexChangesButton.IsEnabled = isolatedFileCount > 0 || mixedFileCount > 0;
+            ReviewCodexChangesButton.IsEnabled = !operationActive
+                && (isolatedFileCount > 0 || mixedFileCount > 0);
             ReviewCodexChangesButton.Content = isolatedFileCount == 0
-                ? "Inspect Mixed Changes"
+                ? "Inspect mixed changes"
                 : isolatedFileCount == 1
-                    ? "Review 1 Codex File"
-                    : "Review " + isolatedFileCount + " Codex Files";
+                    ? "Review 1 Codex file"
+                    : "Review " + isolatedFileCount + " Codex files";
             ReviewCodexChangesButton.ToolTip = mixedFileCount == 0
                 ? "Review files changed by the latest Codex action"
                 : mixedFileCount + " additional file(s) had pre-existing changes and are excluded";
             UndoCodexChangesButton.Visibility = isolatedFileCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            UndoCodexChangesButton.IsEnabled = isolatedFileCount > 0;
+            UndoCodexChangesButton.IsEnabled = !operationActive && isolatedFileCount > 0;
             UndoCodexChangesButton.ToolTip = mixedFileCount == 0
                 ? "Restore files that were clean before the latest Codex action"
                 : "Restore only isolated files; mixed files are never overwritten";
@@ -1429,6 +1445,7 @@ namespace CppPilot
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
         private async void ReviewCodexChangesButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             var handler = ReviewCodexChangesRequested;
             if (handler == null || !ReviewCodexChangesButton.IsEnabled)
             {
@@ -1444,6 +1461,7 @@ namespace CppPilot
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
         private async void UndoCodexChangesButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             var handler = UndoCodexChangesRequested;
             if (handler == null || !UndoCodexChangesButton.IsEnabled)
             {
@@ -1723,6 +1741,11 @@ namespace CppPilot
         private void HomeCheckBuildButton_Click(object sender, RoutedEventArgs e)
         {
             RunHomeAction("Check last build", HomeCheckBuildRequested);
+        }
+
+        private void OperationHomeButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Open CppPilot Home", HomeRequested);
         }
 
         private void HomeReviewButton_Click(object sender, RoutedEventArgs e)
@@ -2009,6 +2032,7 @@ namespace CppPilot
 
         private void CopyButton_Click(object sender, RoutedEventArgs e)
         {
+            MoreActionsPopup.IsOpen = false;
             var text = new TextRange(
                 ResultDocument.Document.ContentStart,
                 ResultDocument.Document.ContentEnd).Text;

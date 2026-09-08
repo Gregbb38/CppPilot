@@ -11,14 +11,11 @@
         Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}">
     <Window.Resources>
-        <Style TargetType="{x:Type Button}">
-            <Setter Property="Foreground"
-                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
-            <Setter Property="Background"
-                    Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarGradientBeginKey}}" />
-            <Setter Property="BorderBrush"
-                    Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="CppPilotStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
     <Grid Margin="20">
         <Grid.RowDefinitions>
@@ -28,20 +25,16 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock FontSize="17"
-                       FontWeight="SemiBold"
+            <TextBlock Style="{StaticResource CppPilotDialogTitleStyle}"
                        Text="Codex CLI" />
             <TextBlock Margin="0,8,0,0"
-                       TextWrapping="Wrap"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
                        Text="CppPilot uses this local Codex installation for build checks, reviews, crash analysis, and chat." />
         </StackPanel>
 
         <Border Grid.Row="1"
                 Margin="0,16,0,0"
-                Padding="12"
-                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                BorderThickness="1"
-                CornerRadius="3">
+                Style="{StaticResource CppPilotCardStyle}">
             <TextBlock x:Name="StatusText"
                        FontFamily="Consolas"
                        FontSize="12"
@@ -54,21 +47,22 @@
                     Orientation="Horizontal">
             <Button MinWidth="92"
                     Margin="0,0,8,0"
-                    Padding="12,5"
+                    Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
                     Content="Test Codex"
+                    IsDefault="True"
                     Click="TestButton_Click" />
             <Button MinWidth="82"
                     Margin="0,0,8,0"
-                    Padding="12,5"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
                     Content="Rescan"
                     Click="RescanButton_Click" />
             <Button MinWidth="92"
                     Margin="0,0,8,0"
-                    Padding="12,5"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
                     Content="Change..."
                     Click="ChangeButton_Click" />
             <Button MinWidth="76"
-                    Padding="12,5"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
                     Content="Close"
                     IsCancel="True"
                     Click="CloseButton_Click" />

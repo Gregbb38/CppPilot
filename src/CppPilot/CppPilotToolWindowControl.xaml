@@ -7,6 +7,10 @@
              MinWidth="360"
              MinHeight="220">
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="CppPilotStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <Style x:Key="CppPilotButtonStyle"
                TargetType="{x:Type Button}">
             <Setter Property="MinHeight" Value="30" />
@@ -171,7 +175,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid Margin="16">
@@ -201,15 +205,30 @@
                 BorderThickness="1"
                 CornerRadius="4"
                 Visibility="Collapsed">
-            <StackPanel>
-                <TextBlock x:Name="OperationTitleText"
-                           FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="OperationMetadataText"
-                           Margin="0,3,0,0"
-                           Opacity="0.75"
-                           TextWrapping="Wrap" />
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="OperationTitleText"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="OperationMetadataText"
+                               Margin="0,3,0,0"
+                               Opacity="0.75"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <Button x:Name="OperationHomeButton"
+                        Grid.Column="1"
+                        Style="{StaticResource CppPilotButtonStyle}"
+                        MinWidth="72"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Content="Home"
+                        ToolTip="Return to CppPilot Home"
+                        Click="OperationHomeButton_Click" />
+            </Grid>
         </Border>
 
         <ScrollViewer x:Name="HomePanel"
@@ -223,23 +242,35 @@
             <StackPanel MaxWidth="820"
                         HorizontalAlignment="Stretch"
                         Margin="4,4,4,16">
-                <TextBlock FontSize="24"
-                           FontWeight="SemiBold"
-                           Text="Welcome to CppPilot" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock FontSize="24"
+                               FontWeight="SemiBold"
+                               Text="CppPilot" />
+                    <Border Grid.Column="1"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
+                            BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                        <TextBlock x:Name="HomeVersionText"
+                                   FontSize="11"
+                                   Opacity="0.78" />
+                    </Border>
+                </Grid>
                 <TextBlock Margin="0,7,0,18"
                            Opacity="0.78"
                            TextWrapping="Wrap"
                            Text="Build diagnostics, focused Git reviews, and Codex development assistance from one place." />
 
-                <Border Padding="14"
-                        Margin="0,0,0,16"
-                        Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
-                        BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                        BorderThickness="1"
-                        CornerRadius="5">
+                <Border Style="{StaticResource CppPilotCardStyle}"
+                        Margin="0,0,0,16">
                     <StackPanel>
-                        <TextBlock FontSize="15"
-                                   FontWeight="SemiBold"
+                        <TextBlock Style="{StaticResource CppPilotSectionTitleStyle}"
                                    Text="Workspace status" />
                         <Grid Margin="0,11,0,0">
                             <Grid.ColumnDefinitions>
@@ -317,99 +348,78 @@
                     </StackPanel>
                 </Border>
 
-                <TextBlock FontSize="15"
-                           FontWeight="SemiBold"
+                <TextBlock Style="{StaticResource CppPilotSectionTitleStyle}"
                            Margin="0,0,0,9"
-                           Text="Start with a common task" />
+                           Text="Quick actions" />
 
-                <Border Padding="13"
-                        Margin="0,0,0,8"
-                        BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                        BorderThickness="1"
-                        CornerRadius="5">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,14,0">
+                <Border Style="{StaticResource CppPilotTaskCardStyle}">
+                    <StackPanel>
+                        <StackPanel>
                             <TextBlock FontWeight="SemiBold" Text="Check the latest build" />
                             <TextBlock Margin="0,3,0,0" Opacity="0.75" TextWrapping="Wrap"
                                        Text="Analyze the existing Visual Studio Build output without starting another build." />
                         </StackPanel>
                         <Button x:Name="HomeCheckBuildButton"
-                                Grid.Column="1"
-                                Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                Style="{StaticResource CppPilotButtonStyle}"
                                 MinWidth="142"
-                                Content="Check Last Build"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Right"
+                                Content="Check last build"
                                 Click="HomeCheckBuildButton_Click" />
-                    </Grid>
+                    </StackPanel>
                 </Border>
 
-                <Border Padding="13"
-                        Margin="0,0,0,8"
-                        BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                        BorderThickness="1"
-                        CornerRadius="5">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,14,0">
+                <Border Style="{StaticResource CppPilotTaskCardStyle}">
+                    <StackPanel>
+                        <StackPanel>
                             <TextBlock FontWeight="SemiBold" Text="Review current changes" />
                             <TextBlock Margin="0,3,0,0" Opacity="0.75" TextWrapping="Wrap"
                                        Text="Review staged, unstaged, and untracked Git changes with repository context." />
                         </StackPanel>
                         <Button x:Name="HomeReviewButton"
-                                Grid.Column="1"
-                                Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                Style="{StaticResource CppPilotButtonStyle}"
                                 MinWidth="142"
-                                Content="Review Changes"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Right"
+                                Content="Review changes"
                                 Click="HomeReviewButton_Click" />
-                    </Grid>
+                    </StackPanel>
                 </Border>
 
-                <Border Padding="13"
-                        Margin="0,0,0,14"
-                        BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                        BorderThickness="1"
-                        CornerRadius="5">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,14,0">
+                <Border Style="{StaticResource CppPilotTaskCardStyle}"
+                        Margin="0,0,0,14">
+                    <StackPanel>
+                        <StackPanel>
                             <TextBlock FontWeight="SemiBold" Text="Open Codex Chat" />
                             <TextBlock Margin="0,3,0,0" Opacity="0.75" TextWrapping="Wrap"
                                        Text="Explore code, ask questions, attach images or text files, or implement a feature in the current repository." />
                         </StackPanel>
                         <Button x:Name="HomeChatButton"
-                                Grid.Column="1"
                                 Style="{StaticResource CppPilotPrimaryButtonStyle}"
                                 MinWidth="142"
-                                Content="Open Chat"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Right"
+                                Content="Open chat"
                                 Click="HomeChatButton_Click" />
-                    </Grid>
+                    </StackPanel>
                 </Border>
 
                 <WrapPanel Margin="0,0,0,16">
                     <Button x:Name="HomeBuildProjectButton"
                             Style="{StaticResource CppPilotButtonStyle}"
                             Margin="0,0,8,8"
-                            Content="Build Selected Project"
+                            Content="Build selected project"
                             Click="HomeBuildProjectButton_Click" />
                     <Button x:Name="HomeReviewBranchButton"
                             Style="{StaticResource CppPilotButtonStyle}"
                             Margin="0,0,8,8"
-                            Content="Review Branch"
+                            Content="Review branch"
                             Click="HomeReviewBranchButton_Click" />
                 </WrapPanel>
 
                 <TextBlock Opacity="0.68"
                            TextWrapping="Wrap"
-                           Text="Analysis runs in the Codex read-only sandbox. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More." />
+                           Text="Analysis runs in the Codex read-only sandbox. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
             </StackPanel>
         </ScrollViewer>
 
@@ -419,6 +429,7 @@
               Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <ComboBox x:Name="ChatHistoryCombo"
@@ -432,9 +443,16 @@
                       ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
                       DisplayMemberPath="DisplayTitle"
                       SelectionChanged="ChatHistoryCombo_SelectionChanged" />
-            <Button x:Name="DeleteChatButton"
+            <Button x:Name="NewChatButton"
                     Style="{StaticResource CppPilotButtonStyle}"
                     Grid.Column="1"
+                    MinWidth="86"
+                    Margin="8,0,0,0"
+                    Content="New chat"
+                    Click="NewChatButton_Click" />
+            <Button x:Name="DeleteChatButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    Grid.Column="2"
                     MinWidth="76"
                     Margin="8,0,0,0"
                     Content="Delete"
@@ -563,20 +581,13 @@
                            Margin="0,0,8,0"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button x:Name="NewChatButton"
-                            Style="{StaticResource CppPilotButtonStyle}"
-                            MinWidth="86"
-                            Margin="0,0,8,0"
-                            Content="New chat"
-                            Click="NewChatButton_Click" />
-                    <Button x:Name="SendChatButton"
-                            Style="{StaticResource CppPilotPrimaryButtonStyle}"
-                            MinWidth="86"
-                            Content="Send"
-                            IsEnabled="False"
-                            Click="SendChatButton_Click" />
-                </StackPanel>
+                <Button x:Name="SendChatButton"
+                        Grid.Column="2"
+                        Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                        MinWidth="86"
+                        Content="Send"
+                        IsEnabled="False"
+                        Click="SendChatButton_Click" />
             </Grid>
         </Grid>
 
@@ -595,7 +606,7 @@
                     Style="{StaticResource CppPilotButtonStyle}"
                     MinWidth="80"
                     Margin="0,0,8,0"
-                    Content="More ▾"
+                    Content="More actions ▾"
                     ToolTip="Diagnostics, local data, feedback, and support"
                     Click="MoreActionsButton_Click" />
             <Popup x:Name="MoreActionsPopup"
@@ -614,12 +625,27 @@
                                 Content="Copy diagnostics"
                                 ToolTip="Copy CppPilot version, environment, and recent log entries"
                                 Click="CopyDiagnosticsButton_Click" />
+                        <Button x:Name="CopyButton"
+                                Style="{StaticResource CppPilotMenuItemStyle}"
+                                Content="Copy result"
+                                Click="CopyButton_Click"
+                                Visibility="Collapsed" />
+                        <Button x:Name="ReviewCodexChangesButton"
+                                Style="{StaticResource CppPilotMenuItemStyle}"
+                                Content="Review Codex changes"
+                                Click="ReviewCodexChangesButton_Click"
+                                Visibility="Collapsed" />
+                        <Button x:Name="UndoCodexChangesButton"
+                                Style="{StaticResource CppPilotMenuItemStyle}"
+                                Content="Undo Codex changes"
+                                Click="UndoCodexChangesButton_Click"
+                                Visibility="Collapsed" />
                         <Border Height="1" Margin="0,3"
                                 Background="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
                         <Button x:Name="ClearLocalDataMenuItem"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
                                 Content="Clear local data..."
-                                ToolTip="Delete local conversations, pasted images, preferences, and CppPilot logs"
+                                ToolTip="Delete local conversations, pasted images, undo backups, preferences, and CppPilot logs"
                                 Click="ClearLocalDataButton_Click" />
                         <Button x:Name="TelemetrySettingsMenuItem"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
@@ -641,13 +667,6 @@
                     </StackPanel>
                 </Border>
             </Popup>
-            <Button x:Name="CopyButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="80"
-                    Margin="0,0,8,0"
-                    Content="Copy"
-                    Click="CopyButton_Click"
-                    Visibility="Collapsed" />
             <Button x:Name="FixSelectedWarningButton"
                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                     MinWidth="150"
@@ -656,38 +675,24 @@
                     Click="FixSelectedWarningButton_Click"
                     Visibility="Collapsed"
                     IsEnabled="False" />
-            <Button x:Name="ReviewCodexChangesButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="160"
-                    Margin="0,0,8,0"
-                    Content="Review Codex Changes"
-                    Click="ReviewCodexChangesButton_Click"
-                    Visibility="Collapsed" />
-            <Button x:Name="UndoCodexChangesButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    MinWidth="150"
-                    Margin="0,0,8,0"
-                    Content="Undo Codex Changes"
-                    Click="UndoCodexChangesButton_Click"
-                    Visibility="Collapsed" />
             <Button x:Name="FixReviewFindingsButton"
                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                     MinWidth="150"
                     Margin="0,0,8,0"
-                    Content="Fix Review Findings"
+                    Content="Fix review findings"
                     Click="FixReviewFindingsButton_Click"
                     Visibility="Collapsed" />
             <Button x:Name="FixCrashButton"
                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                     MinWidth="112"
                     Margin="0,0,8,0"
-                    Content="Fix Crash"
+                    Content="Fix crash"
                     Click="FixCrashButton_Click"
                     Visibility="Collapsed" />
             <Button x:Name="FixBuildErrorsButton"
                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                     MinWidth="130"
-                    Content="Fix Build Errors"
+                    Content="Fix build errors"
                     Click="FixBuildErrorsButton_Click"
                     Visibility="Collapsed" />
         </WrapPanel>

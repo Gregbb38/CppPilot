@@ -2,6 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.2.0 - 2026-09-08
+
+- Unify Home and Codex dialog styling, reduce competing primary actions, and use
+  consistent sentence-case labels across the tool window.
+- Add persistent navigation back to CppPilot Home from every operation view and
+  display the installed extension version on Home.
+- Keep narrow tool windows usable by stacking Home card actions, moving secondary
+  result actions into **More actions**, and simplifying the Chat composer.
+
 ## 1.1.0 - 2026-09-08
 
 - Detect files changed during Codex Chat and fix actions and offer an isolated

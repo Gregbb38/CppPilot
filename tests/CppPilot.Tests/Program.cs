@@ -53,6 +53,9 @@ namespace CppPilot.Tests
                 TelemetryConsentIsExplicitAndResettable,
                 HomeIsShownOncePerVersion,
                 HomeCodexSettingsActionRemainsVisible,
+                SharedVisualStylesRemainPackaged,
+                PersistentHomeNavigationRemainsAvailable,
+                ResponsiveActionLayoutRemainsCompact,
                 HomeChatDoesNotRequireGit,
                 CodexUsageWindowsAreParsedAndFormatted,
                 CodexUsageGracefullyRejectsUnsupportedResponses,
@@ -1121,7 +1124,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.1.0", projectVersion,
+            AssertEqual("1.2.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
@@ -1168,6 +1171,112 @@ namespace CppPilot.Tests
                         attribute.Name.LocalName == "Name"
                         && attribute.Value == "HomeCodexUsageRefreshButton")),
                 "The Home page no longer exposes a Codex usage refresh action.");
+        }
+
+        private static void SharedVisualStylesRemainPackaged()
+        {
+            var root = FindRepositoryRoot();
+            var styles = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotStyles.xaml"));
+            var keys = styles.Descendants()
+                .Attributes()
+                .Where(attribute => attribute.Name.LocalName == "Key")
+                .Select(attribute => attribute.Value)
+                .ToArray();
+            Assert(keys.Contains("CppPilotSharedButtonStyle")
+                    && keys.Contains("CppPilotSharedPrimaryButtonStyle")
+                    && keys.Contains("CppPilotCardStyle"),
+                "The shared visual style contract is incomplete.");
+
+            foreach (var dialog in new[] { "CodexSettingsDialog.xaml", "CodexSetupDialog.xaml" })
+            {
+                var xaml = File.ReadAllText(Path.Combine(root, "src", "CppPilot", dialog));
+                Assert(xaml.Contains("CppPilotStyles.xaml"),
+                    dialog + " no longer imports the shared visual styles.");
+            }
+
+            var vs2019Project = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot.VS2019",
+                "CppPilot.VS2019.csproj"));
+            Assert(vs2019Project.Contains("CppPilotStyles.xaml"),
+                "The VS2019 package does not compile the shared visual styles.");
+        }
+
+        private static void PersistentHomeNavigationRemainsAvailable()
+        {
+            var root = FindRepositoryRoot();
+            var xaml = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var namedElements = xaml.Descendants()
+                .SelectMany(element => element.Attributes())
+                .Where(attribute => attribute.Name.LocalName == "Name")
+                .Select(attribute => attribute.Value)
+                .ToArray();
+            Assert(namedElements.Contains("OperationHomeButton"),
+                "Operation views no longer expose persistent Home navigation.");
+            Assert(namedElements.Contains("HomeVersionText"),
+                "CppPilot Home no longer displays the installed version.");
+
+            var orchestration = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "ExplainBuildErrorsCommand.cs"));
+            Assert(orchestration.Contains("HomeRequested = OpenHomeAsync"),
+                "The persistent Home action is not connected to the package orchestration.");
+        }
+
+        private static void ResponsiveActionLayoutRemainsCompact()
+        {
+            var root = FindRepositoryRoot();
+            var xaml = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            XElement Find(string name) => xaml.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name" && attribute.Value == name));
+
+            foreach (var action in new[]
+            {
+                "CopyButton",
+                "ReviewCodexChangesButton",
+                "UndoCodexChangesButton"
+            })
+            {
+                Assert(Find(action).Ancestors().Any(element => element.Name.LocalName == "Popup"),
+                    action + " should remain in the secondary action menu.");
+            }
+
+            Assert(!Find("FixBuildErrorsButton").Ancestors()
+                    .Any(element => element.Name.LocalName == "Popup"),
+                "The primary build-fix action was moved out of the main action bar.");
+            Assert(Find("NewChatButton").Ancestors().Any(element =>
+                    element.Attributes().Any(attribute =>
+                        attribute.Name.LocalName == "Name"
+                        && attribute.Value == "ChatHistoryPanel")),
+                "New Chat should remain outside the narrow composer action row.");
+            foreach (var action in new[]
+            {
+                "HomeCheckBuildButton",
+                "HomeReviewButton",
+                "HomeChatButton"
+            })
+            {
+                AssertEqual(
+                    "Right",
+                    Find(action).Attribute("HorizontalAlignment")?.Value ?? string.Empty,
+                    action + " is no longer stacked for narrow Home layouts.");
+            }
         }
 
         private static void CodexUsageWindowsAreParsedAndFormatted()
