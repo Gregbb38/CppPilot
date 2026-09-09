@@ -145,6 +145,17 @@
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
+              id="FixSelectedDiagnosticCommand"
+              priority="0x0140"
+              type="Button">
+        <Parent guid="guidSHLMainMenu" id="IDG_VS_ERRORLIST_BUILDGROUP" />
+        <CommandFlag>IconAndText</CommandFlag>
+        <Strings>
+          <ButtonText>Fix with CppPilot</ButtonText>
+          <ToolTipText>Fix the selected C++ or build diagnostic with CppPilot</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
               id="ReviewCurrentChangesCommand"
               priority="0x0200"
               type="Button">
@@ -167,6 +178,14 @@
     </Buttons>
   </Commands>
 
+  <CommandPlacements>
+    <CommandPlacement guid="guidCppPilotCommandSet"
+                      id="FixSelectedDiagnosticCommand"
+                      priority="0x0300">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_ERRORLIST" />
+    </CommandPlacement>
+  </CommandPlacements>
+
   <Symbols>
     <GuidSymbol name="guidCppPilotCommandSet" value="{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}">
       <IDSymbol name="CppPilotExtensionsGroup" value="0x1020" />
@@ -187,6 +206,7 @@
       <IDSymbol name="CodexChatCommand" value="0x0108" />
       <IDSymbol name="CodexSettingsCommand" value="0x0109" />
       <IDSymbol name="HomeCommand" value="0x010A" />
+      <IDSymbol name="FixSelectedDiagnosticCommand" value="0x010B" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

@@ -100,7 +100,9 @@ namespace CppPilot
         public Func<string, Task>? ChatHistorySelectionRequested { get; set; }
         public Func<string, Task>? DeleteChatHistoryRequested { get; set; }
         public Func<BuildDiagnostic, Task>? FixWarningRequested { get; set; }
+        internal Func<VisualStudioDiagnosticChoice, Task>? FixDiagnosticRequested { get; set; }
         public Func<BuildDiagnostic, Task>? OpenDiagnosticRequested { get; set; }
+        internal Func<Task>? RebuildRequested { get; set; }
         public Func<Task>? CancelRequested { get; set; }
         public Func<Task>? ClearLocalDataRequested { get; set; }
         public Func<Task>? TelemetrySettingsRequested { get; set; }
@@ -128,6 +130,7 @@ namespace CppPilot
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ResultDocument.Visibility = Visibility.Collapsed;
             WarningSelectionPanel.Visibility = Visibility.Collapsed;
+            ErrorSelectionPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             CancelOperationButton.Visibility = Visibility.Collapsed;
             CopyButton.Visibility = Visibility.Collapsed;
@@ -137,6 +140,8 @@ namespace CppPilot
             UndoCodexChangesButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
+            FixAllErrorsButton.Visibility = Visibility.Collapsed;
+            RebuildAgainButton.Visibility = Visibility.Collapsed;
             ActionBar.Visibility = Visibility.Visible;
             HomePanel.Visibility = Visibility.Visible;
             HomeSolutionText.Text = solution;
@@ -203,6 +208,10 @@ namespace CppPilot
             ClearLocalDataMenuItem.IsEnabled = !active;
             TelemetrySettingsMenuItem.IsEnabled = !active;
             OperationHomeButton.IsEnabled = !active;
+            ErrorSelectionPanel.IsEnabled = !active;
+            FixAllErrorsButton.IsEnabled = !active
+                && FixAllErrorsButton.Visibility == Visibility.Visible;
+            RebuildAgainButton.IsEnabled = !active;
             if (ReviewCodexChangesButton.Visibility == Visibility.Visible)
             {
                 ReviewCodexChangesButton.IsEnabled = !active;
@@ -280,6 +289,7 @@ namespace CppPilot
 
         public void ShowAnalyzing()
         {
+            FixBuildErrorsButton.Content = "Fix build errors";
             ShowState(
                 "Analyzing build errors with Codex...",
                 "The build failed. CppPilot is identifying the root errors.",
@@ -289,7 +299,39 @@ namespace CppPilot
 
         public void ShowExplanation(string explanation)
         {
+            FixBuildErrorsButton.Content = "Fix build errors";
             ShowState("Build errors found", explanation, isBusy: false, canFix: true);
+        }
+
+        public void ShowAnalyzingSelectedDiagnostic(
+            BuildDiagnostic diagnostic,
+            string projectName)
+        {
+            operationContext = string.IsNullOrWhiteSpace(projectName)
+                ? "Visual Studio Error List"
+                : "Project: " + projectName;
+            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            var diagnosticLabel = string.Equals(
+                diagnostic.Code,
+                "VS",
+                StringComparison.OrdinalIgnoreCase)
+                ? "the selected diagnostic"
+                : diagnostic.Code;
+            ShowState(
+                "Analyzing " + diagnosticLabel + " with Codex...",
+                "CppPilot is inspecting the diagnostic selected in Visual Studio's Error List.",
+                isBusy: true,
+                canFix: false);
+        }
+
+        public void ShowSelectedDiagnosticExplanation(string explanation)
+        {
+            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            ShowState(
+                "Selected diagnostic explained",
+                explanation,
+                isBusy: false,
+                canFix: true);
         }
 
         public void ShowAnalyzingWarnings()
@@ -369,6 +411,22 @@ namespace CppPilot
                 canFix: false);
         }
 
+        public void ShowFixingSelectedDiagnostic(BuildDiagnostic diagnostic)
+        {
+            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            var diagnosticLabel = string.Equals(
+                diagnostic.Code,
+                "VS",
+                StringComparison.OrdinalIgnoreCase)
+                ? "the selected diagnostic"
+                : diagnostic.Code;
+            ShowState(
+                "Fixing " + diagnosticLabel + " with Codex...",
+                diagnostic.Location + Environment.NewLine + diagnostic.Message,
+                isBusy: true,
+                canFix: false);
+        }
+
         public void ShowFixingWarning(BuildDiagnostic warning)
         {
             ShowState(
@@ -396,6 +454,49 @@ namespace CppPilot
                     + "No MSVC build errors remain.",
                 isBusy: false,
                 canFix: false);
+        }
+
+        public void ShowSelectedDiagnosticResolved(string details, int otherDiagnosticCount)
+        {
+            ClearDiagnostics();
+            var remaining = otherDiagnosticCount > 0
+                ? Environment.NewLine + Environment.NewLine
+                    + "The selected diagnostic is no longer reported. The project still reports "
+                    + otherDiagnosticCount + " other diagnostic"
+                    + (otherDiagnosticCount == 1 ? "." : "s.")
+                : Environment.NewLine + Environment.NewLine
+                    + "The selected diagnostic is no longer reported by the targeted rebuild.";
+            ShowState(
+                "Selected diagnostic resolved",
+                details + remaining,
+                isBusy: false,
+                canFix: false);
+        }
+
+        public void ShowSelectedDiagnosticFixApplied(string details)
+        {
+            ClearDiagnostics();
+            ShowState(
+                "Selected diagnostic fix applied",
+                details + Environment.NewLine + Environment.NewLine
+                    + "Visual Studio could not identify an owning C++ project to rebuild. "
+                    + "Build the relevant target to verify the selected diagnostic.",
+                isBusy: false,
+                canFix: false);
+        }
+
+        public void ShowSelectedDiagnosticStillPresent(
+            string details,
+            BuildDiagnostic diagnostic)
+        {
+            ShowDiagnostics(new[] { diagnostic });
+            FixBuildErrorsButton.Content = "Try another fix";
+            ShowState(
+                "The selected diagnostic remains",
+                details + Environment.NewLine + Environment.NewLine
+                    + diagnostic.RawLine,
+                isBusy: false,
+                canFix: true);
         }
 
         public void ShowFixApplied(string details)
@@ -611,6 +712,84 @@ namespace CppPilot
             diagnostics.AddRange(buildDiagnostics);
         }
 
+        internal void ShowErrorFixChoices(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string? analysis = null,
+            string? context = "Visual Studio Error List",
+            string? rebuildScope = null,
+            bool canRebuildAgain = false)
+        {
+            var available = choices ?? Array.Empty<VisualStudioDiagnosticChoice>();
+            var actionableCount = available.Count(choice => choice.CanFix);
+            var onlyResolved = available.Count > 0
+                && available.All(choice => choice.FixState == DiagnosticFixState.Resolved);
+            if (!string.IsNullOrWhiteSpace(context))
+            {
+                operationContext = context!;
+            }
+            diagnostics.Clear();
+            FixBuildErrorsButton.Content = "Fix all errors";
+            ShowState(
+                onlyResolved
+                    ? "Build succeeded"
+                    : actionableCount == 0
+                        ? "No build errors found"
+                        : "Build errors found",
+                available.Count == 0
+                    ? "CppPilot did not find an error in Visual Studio's Error List."
+                    : string.IsNullOrWhiteSpace(analysis)
+                        ? actionableCount + " error" + (actionableCount == 1 ? " is" : "s are")
+                            + " available. Choose Fix for one error or Fix all errors."
+                        : analysis!,
+                isBusy: false,
+                canFix: actionableCount > 0);
+            Grid.SetRow(ErrorSelectionPanel, 3);
+            Grid.SetRow(ResultDocumentPanel, 4);
+            FixBuildErrorsButton.Visibility = Visibility.Collapsed;
+            FixAllErrorsButton.Visibility = actionableCount > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            FixAllErrorsButton.IsEnabled = actionableCount > 0 && !operationActive;
+            ShowDiagnostics(available.Select(choice => choice.Diagnostic).ToArray());
+            BuildFixScopeText.Text = "Verification: "
+                + (string.IsNullOrWhiteSpace(rebuildScope)
+                    ? "manual rebuild required"
+                    : rebuildScope);
+            ErrorSelectionList.ItemsSource = available;
+            ErrorSelectionPanel.Visibility = available.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            ErrorSelectionPanel.IsEnabled = !operationActive;
+            RebuildAgainButton.Visibility = canRebuildAgain
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            RebuildAgainButton.IsEnabled = canRebuildAgain && !operationActive;
+        }
+
+        internal void ShowErrorFixProgress(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string title,
+            string details,
+            string? rebuildScope)
+        {
+            ShowErrorFixChoices(
+                choices,
+                details,
+                context: null,
+                rebuildScope: rebuildScope);
+            OperationTitleText.Text = title;
+            operationState = "Running";
+            UpdateOperationMetadata();
+            ActivityIndicator.Visibility = Visibility.Visible;
+            ErrorSelectionPanel.IsEnabled = false;
+            FixBuildErrorsButton.Visibility = Visibility.Collapsed;
+            FixBuildErrorsButton.IsEnabled = false;
+            FixAllErrorsButton.Visibility = Visibility.Collapsed;
+            FixAllErrorsButton.IsEnabled = false;
+            RebuildAgainButton.Visibility = Visibility.Collapsed;
+            RebuildAgainButton.IsEnabled = false;
+        }
+
         [SuppressMessage(
             "Usage",
             "VSTHRD001:Avoid legacy thread switching APIs",
@@ -668,6 +847,8 @@ namespace CppPilot
         private void ShowState(string status, string result, bool isBusy, bool canFix)
         {
             HideHome();
+            Grid.SetRow(ResultDocumentPanel, 3);
+            Grid.SetRow(ErrorSelectionPanel, 4);
             OperationStatusPanel.Visibility = Visibility.Visible;
             OperationTitleText.Text = status.TrimEnd('.', ' ');
             if (isBusy)
@@ -686,6 +867,7 @@ namespace CppPilot
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             DisableWarningSelection();
+            DisableErrorSelection();
             RenderDocument(status, result, includeLocations: !isBusy);
             ActivityIndicator.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
@@ -696,6 +878,10 @@ namespace CppPilot
             FixCrashButton.IsEnabled = false;
             FixBuildErrorsButton.Visibility = canFix ? Visibility.Visible : Visibility.Collapsed;
             FixBuildErrorsButton.IsEnabled = canFix;
+            FixAllErrorsButton.Visibility = Visibility.Collapsed;
+            FixAllErrorsButton.IsEnabled = false;
+            RebuildAgainButton.Visibility = Visibility.Collapsed;
+            RebuildAgainButton.IsEnabled = false;
             CopyButton.Visibility = string.IsNullOrWhiteSpace(result)
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -1369,6 +1555,55 @@ namespace CppPilot
                 });
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void FixDiagnosticButton_Click(object sender, RoutedEventArgs e)
+        {
+            var choice = (sender as Button)?.Tag as VisualStudioDiagnosticChoice;
+            var handler = FixDiagnosticRequested;
+            if (choice == null || handler == null || operationActive)
+            {
+                return;
+            }
+
+            await RunUiActionAsync(
+                "Fix selected diagnostic",
+                () => handler(choice));
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void OpenDiagnosticChoiceButton_Click(object sender, RoutedEventArgs e)
+        {
+            var choice = (sender as Button)?.Tag as VisualStudioDiagnosticChoice;
+            var handler = OpenDiagnosticRequested;
+            if (choice == null || handler == null)
+            {
+                return;
+            }
+
+            await RunUiActionAsync(
+                "Open diagnostic",
+                () => handler(choice.Diagnostic));
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void RebuildAgainButton_Click(object sender, RoutedEventArgs e)
+        {
+            var handler = RebuildRequested;
+            if (handler != null && !operationActive)
+            {
+                await RunUiActionAsync("Rebuild again", handler);
+            }
+        }
+
         private void WarningSelectionCombo_SelectionChanged(
             object sender,
             SelectionChangedEventArgs e)
@@ -1406,6 +1641,15 @@ namespace CppPilot
         private async void FixBuildErrorsButton_Click(object sender, RoutedEventArgs e)
         {
             await RunUiActionAsync("Fix build errors", InvokeFixAsync);
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void FixAllErrorsButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RunUiActionAsync("Fix all errors", InvokeFixAsync);
         }
 
         [SuppressMessage(
@@ -1511,6 +1755,7 @@ namespace CppPilot
             }
 
             FixBuildErrorsButton.IsEnabled = false;
+            FixAllErrorsButton.IsEnabled = false;
             try
             {
                 await handler();
@@ -1520,6 +1765,11 @@ namespace CppPilot
                 if (FixBuildErrorsButton.Visibility == Visibility.Visible)
                 {
                     FixBuildErrorsButton.IsEnabled = true;
+                }
+
+                if (FixAllErrorsButton.Visibility == Visibility.Visible)
+                {
+                    FixAllErrorsButton.IsEnabled = true;
                 }
             }
         }
@@ -2126,6 +2376,16 @@ namespace CppPilot
         {
             diagnostics.Clear();
             DisableWarningSelection();
+            DisableErrorSelection();
+        }
+
+        private void DisableErrorSelection()
+        {
+            ErrorSelectionList.ItemsSource = null;
+            ErrorSelectionPanel.Visibility = Visibility.Collapsed;
+            ErrorSelectionPanel.IsEnabled = false;
+            FixAllErrorsButton.Visibility = Visibility.Collapsed;
+            FixAllErrorsButton.IsEnabled = false;
         }
 
         private void DisableWarningSelection()

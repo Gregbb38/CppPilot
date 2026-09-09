@@ -128,14 +128,25 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <ScrollViewer x:Name="PageScrollViewer"
+                      Grid.Row="0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      CanContentScroll="False"
+                      Focusable="False">
+            <Grid Margin="0,0,14,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
         <ProgressBar x:Name="ActivityIndicator"
                      Grid.Row="0"
@@ -407,17 +418,24 @@
                     Click="DeleteChatButton_Click" />
         </Grid>
 
-        <RichTextBox x:Name="ResultDocument"
-                     Grid.Row="3"
-                     Margin="0,0,0,12"
-                     Padding="10"
-                     IsReadOnly="True"
-                     IsDocumentEnabled="True"
-                     VerticalScrollBarVisibility="Auto"
-                     HorizontalScrollBarVisibility="Disabled"
-                     Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
-                     Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
-                     BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+        <Border x:Name="ResultDocumentPanel"
+                Grid.Row="3"
+                Margin="0,0,0,12"
+                Visibility="{Binding Visibility, ElementName=ResultDocument}"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                BorderThickness="1">
+            <RichTextBox x:Name="ResultDocument"
+                         Padding="10"
+                         IsReadOnly="True"
+                         IsDocumentEnabled="True"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Disabled"
+                         Background="Transparent"
+                         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                         BorderThickness="0"
+                         FocusVisualStyle="{x:Null}" />
+        </Border>
 
         <Border x:Name="WarningSelectionPanel"
               Grid.Row="4"
@@ -471,6 +489,157 @@
                             Content="Open location"
                             Click="OpenSelectedWarningButton_Click" />
                 </Grid>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="ErrorSelectionPanel"
+                Grid.Row="4"
+                Margin="0,0,0,12"
+                Padding="10"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
+                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Visibility="Collapsed">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               FontWeight="SemiBold"
+                               Text="Build errors to fix" />
+                    <Button x:Name="FixAllErrorsButton"
+                            Grid.Column="1"
+                            Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                            MinWidth="112"
+                            Margin="12,0,0,0"
+                            Content="Fix all errors"
+                            Click="FixAllErrorsButton_Click"
+                            Visibility="Collapsed" />
+                </Grid>
+                <TextBlock Margin="0,2,0,8"
+                           Opacity="0.75"
+                           Text="Choose one error. CppPilot uses the protected Build Fix workflow and rebuilds only its project when possible."
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="BuildFixScopeText"
+                           Margin="0,0,0,8"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                    <ItemsControl x:Name="ErrorSelectionList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource CppPilotTaskCardStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Width="4"
+                                                HorizontalAlignment="Left"
+                                                CornerRadius="2">
+                                            <Border.Style>
+                                                <Style TargetType="{x:Type Border}">
+                                                    <Setter Property="Background" Value="Transparent" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
+                                                                     Value="&#x2713; Resolved">
+                                                            <Setter Property="Background" Value="#2EA043" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="0,0,12,0">
+                                            <TextBlock TextWrapping="Wrap">
+                                                <Run FontWeight="SemiBold"
+                                                     Text="{Binding Diagnostic.Code, Mode=OneWay}" />
+                                                <Run Text=" - " />
+                                                <Run Text="{Binding Diagnostic.Location, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Margin="0,3,0,0"
+                                                       Opacity="0.75"
+                                                       Text="{Binding ProjectLabel, Mode=OneWay}" />
+                                            <StackPanel Margin="0,3,0,0"
+                                                        Orientation="Horizontal">
+                                                <Border Padding="7,2"
+                                                        BorderThickness="1"
+                                                        CornerRadius="8">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Background"
+                                                                    Value="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}" />
+                                                            <Setter Property="BorderBrush"
+                                                                    Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
+                                                                             Value="&#x2713; Resolved">
+                                                                    <Setter Property="Background" Value="#2EA043" />
+                                                                    <Setter Property="BorderBrush" Value="#2EA043" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock FontSize="11"
+                                                               Text="{Binding StatusLabel, Mode=OneWay}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="{x:Type TextBlock}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
+                                                                                 Value="&#x2713; Resolved">
+                                                                        <Setter Property="Foreground" Value="White" />
+                                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Margin="0,3,0,0"
+                                                       Text="{Binding Diagnostic.Message, Mode=OneWay}"
+                                                       TextWrapping="Wrap"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Diagnostic.RawLine, Mode=OneWay}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2"
+                                                Style="{StaticResource CppPilotButtonStyle}"
+                                                MinWidth="104"
+                                                Margin="0,0,8,0"
+                                                VerticalAlignment="Center"
+                                                Content="Open location"
+                                                Tag="{Binding}"
+                                                IsEnabled="{Binding CanOpenLocation, Mode=OneWay}"
+                                                Click="OpenDiagnosticChoiceButton_Click" />
+                                        <Button Grid.Column="3"
+                                                MinWidth="104"
+                                                VerticalAlignment="Center"
+                                                Content="{Binding FixButtonLabel, Mode=OneWay}"
+                                                IsEnabled="{Binding CanFix, Mode=OneWay}"
+                                                Tag="{Binding}"
+                                                Click="FixDiagnosticButton_Click">
+                                            <Button.Style>
+                                                <Style TargetType="{x:Type Button}"
+                                                       BasedOn="{StaticResource CppPilotPrimaryButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
+                                                                     Value="&#x2713; Resolved">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
             </StackPanel>
         </Border>
 
@@ -539,9 +708,14 @@
             </Grid>
         </Grid>
 
+            </Grid>
+        </ScrollViewer>
+
         <WrapPanel x:Name="ActionBar"
-                   Grid.Row="6"
+                   Grid.Row="1"
+                   Margin="0,8,8,8"
                    Orientation="Horizontal"
+                   VerticalAlignment="Center"
                    HorizontalAlignment="Right">
             <Button x:Name="CancelOperationButton"
                     Style="{StaticResource CppPilotButtonStyle}"
@@ -642,6 +816,13 @@
                     MinWidth="130"
                     Content="Fix build errors"
                     Click="FixBuildErrorsButton_Click"
+                    Visibility="Collapsed" />
+            <Button x:Name="RebuildAgainButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="112"
+                    Margin="8,0,0,0"
+                    Content="Rebuild again"
+                    Click="RebuildAgainButton_Click"
                     Visibility="Collapsed" />
         </WrapPanel>
     </Grid>

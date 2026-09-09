@@ -73,6 +73,14 @@ namespace CppPilot
             + @"(?<code>(?:C|LNK|MSB)\d{4,5})\s*:\s*(?<message>.+)$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+        private static readonly Regex DiagnosticCodePattern = new Regex(
+            @"\b(?<code>(?:C|LNK|MSB)\d{4,5})\b",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        private static readonly Regex ProjectSuffixPattern = new Regex(
+            @"\[(?<project>[^\]]+\.(?:vcxproj|sln))\]\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
         public static string Extract(string buildOutput)
         {
             return ExtractMatching(buildOutput, DiagnosticPattern);
@@ -134,6 +142,47 @@ namespace CppPilot
         public static IReadOnlyList<BuildDiagnostic> ParseNavigableWarnings(string buildOutput)
         {
             return ParseNavigable(buildOutput, NavigableWarningPattern);
+        }
+
+        internal static IReadOnlyList<BuildDiagnostic> ParseErrors(string buildOutput)
+        {
+            var diagnostics = ParseNavigable(buildOutput).ToList();
+            if (string.IsNullOrWhiteSpace(buildOutput))
+            {
+                return diagnostics;
+            }
+
+            var lines = buildOutput
+                .Replace("\r\n", "\n")
+                .Replace('\r', '\n')
+                .Split('\n');
+            var sectionStart = FindLatestBuildSectionStart(lines);
+            var rawLines = new HashSet<string>(
+                diagnostics.Select(diagnostic => diagnostic.RawLine.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            for (var index = sectionStart; index < lines.Length; index++)
+            {
+                var rawLine = lines[index].Trim();
+                if (!DiagnosticPattern.IsMatch(rawLine) || rawLines.Contains(rawLine))
+                {
+                    continue;
+                }
+
+                var codeMatch = DiagnosticCodePattern.Match(rawLine);
+                var projectMatch = ProjectSuffixPattern.Match(rawLine);
+                diagnostics.Add(new BuildDiagnostic(
+                    projectMatch.Success
+                        ? projectMatch.Groups["project"].Value.Trim()
+                        : "Build output",
+                    1,
+                    1,
+                    codeMatch.Success ? codeMatch.Groups["code"].Value : "BUILD",
+                    rawLine,
+                    rawLine));
+                rawLines.Add(rawLine);
+            }
+
+            return diagnostics;
         }
 
         private static IReadOnlyList<BuildDiagnostic> ParseNavigable(

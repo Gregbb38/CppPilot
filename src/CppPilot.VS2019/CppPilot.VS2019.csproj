@@ -7,7 +7,7 @@
     <RootNamespace>CppPilot</RootNamespace>
     <AssemblyName>CppPilot.VS2019</AssemblyName>
     <TargetName>CppPilot.VS2019</TargetName>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <DefineConstants>$(DefineConstants);VS2019</DefineConstants>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <CppPilotTelemetryConnectionString Condition="'$(CppPilotTelemetryConnectionString)' == ''">$(CPPPILOT_TELEMETRY_CONNECTION_STRING)</CppPilotTelemetryConnectionString>
@@ -61,6 +61,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="..\CppPilot\CodexSettingsDialog.xaml" Link="CodexSettingsDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="..\CppPilot\FixAllErrorsConfirmationDialog.xaml" Link="FixAllErrorsConfirmationDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

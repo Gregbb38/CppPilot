@@ -2,6 +2,45 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.4.0 - 2026-09-08
+
+- Add **Fix with CppPilot** only to the Visual Studio Error List toolbar and its
+  context menu, keeping the Extensions menu focused on build workflows.
+- Open a CppPilot error picker containing Visual Studio's current errors, with a
+  dedicated **Fix** action beside every diagnostic.
+- Use the same picker after solution builds, selected-project builds, last-build
+  checks, and the Error List command, with **Fix all errors** available everywhere.
+- Capture the chosen diagnostic, source location, owning project, and active
+  configuration, then start the scoped correction immediately.
+- Rebuild only the owning project when available,
+  and verify whether the selected diagnostic remains without treating unrelated
+  diagnostics as part of the requested fix.
+- Reload the shared error page after automatic verification so every remaining
+  error can be fixed individually or through **Fix all errors**.
+- Add **Open location**, collapse duplicate Build/IntelliSense diagnostics, and
+  use likely root errors internally without adding classification noise to cards.
+- Display the verification scope, confirm **Fix all errors**, and rebuild every
+  affected C++ project when a global fix spans multiple projects.
+- Wait for Visual Studio's Error List to stabilize after verification and expose
+  **Rebuild again** whenever errors remain.
+- Make **Fix all errors** progressive: correct batches of up to eight independent
+  file-level errors, rebuild and recalculate, with an eight-pass safety limit and
+  no-progress stop.
+- Replace the ambiguous Yes/No prompt with a themed confirmation where **Fix all
+  errors** is primary and **Cancel** remains the safe keyboard default.
+- Track row-level states for correcting, verifying, resolved, persistent, new, and
+  unverified diagnostics while keeping the cards visually passive.
+- Keep the operation header on **Running** during fixes and verification, and show
+  the owning project name instead of a `.vcxproj` path on each card.
+- Move error-list scrolling to the whole operation page so headings remain
+  reachable in small windows and scrolling still works while a fix is running.
+- Place actionable error cards before the detailed analysis and inset the lower
+  action bar so **More actions** no longer touches the tool-window edge.
+- Reserve a right-side gutter so Visual Studio's overlay scrollbar does not cover
+  panel and card borders.
+- Refresh instead of fixing when diagnostics, source timestamps, or the active
+  build configuration changed after the page was loaded.
+
 ## 1.3.0 - 2026-09-08
 
 - Add a persistent model selector to Codex Settings, populated from the models

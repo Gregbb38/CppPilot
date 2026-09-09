@@ -137,6 +137,56 @@ Codex summary. Select a linked `file (line,column)` reference to open the source
 that position. Diagnostics not mentioned in the summary are appended as clickable
 bullets, while linker errors without a source location remain text-only.
 
+## Visual Studio Error List
+
+Click **Fix with CppPilot** directly in the Visual Studio **Error List** toolbar.
+CppPilot opens a page containing the current errors with a dedicated **Fix**
+button beside each one, so no prior Error List selection is required. The command
+is also available from the Error List context menu, but is intentionally omitted
+from the Extensions menu. After you choose an error, CppPilot captures its
+description and source location together with the owning project and active build
+configuration, then immediately asks Codex to apply a minimal scoped correction.
+
+The same error page is used after **Build Solution and Check Errors**, **Build
+Selected Project and Check Errors**, and **Check Last Build Errors**. Every route
+offers both a scoped **Fix** button on each error and **Fix all errors** for the
+complete set. **Open location** jumps to diagnostics backed by a source or build
+file. Duplicate Build/IntelliSense entries are collapsed, and the first diagnostic
+in each file is used internally to form independent fix batches without adding
+root or secondary labels to the interface. Error cards display the owning project name
+rather than its `.vcxproj` path. The page also states whether verification will
+rebuild the solution, one project, or several projects.
+
+After a fix, CppPilot automatically rebuilds when the owning project or original
+build scope is known. **Fix all errors** requires confirmation and rebuilds every
+affected C++ project when the errors span multiple projects. The global action is
+progressive: each pass fixes up to eight independent errors, taking the first error
+from each source or build file, then rebuilds and recalculates the next batch. It
+runs for at most eight passes and stops early when the diagnostics no longer change.
+The confirmation presents **Fix all errors** as the primary action while keeping
+**Cancel** as the safe Enter/Escape keyboard default.
+CppPilot waits for Visual Studio's Error List to stabilize, then marks each row as
+ready, correcting, verifying, resolved, still present, new, or not verified.
+Resolved rows remain visible in the result without changing the whole card color.
+Use **Rebuild again** when errors remain or an attempted fix made no useful change.
+The entire operation page owns the vertical scrollbar, which remains usable while
+a fix is running; the error list does not introduce a disabled nested scrollbar.
+A dedicated right gutter keeps card and panel borders clear of Visual Studio's
+overlay scrollbar.
+On build-error pages, the actionable error cards are placed before the detailed
+Codex analysis so row fixes remain available without scrolling through the report.
+
+Before starting a row fix or **Fix all errors**, CppPilot verifies that the Error
+List, active build configuration, and source-file timestamps still match the page.
+If that context changed, the page is refreshed and the user must review the current
+diagnostics before starting a correction.
+
+When Visual Studio can identify the owning C++ project for a row-level fix,
+CppPilot rebuilds only that project and reports whether the selected diagnostic
+remains. Other diagnostics do not expand the requested fix scope. Project-system
+errors such as `MSB3073` are supported through their `.targets`, `.props`, solution,
+or project location.
+
 ## Build warnings
 
 Run **Extensions > CppPilot > Build & Check > Check Last Build Warnings** to

@@ -50,17 +50,31 @@ namespace CppPilot.Tests
                 EveryMissingCapabilityIsReportedOnce,
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
+                NonNavigableBuildErrorsRemainFixable,
+                VisualStudioErrorListDiagnosticIsNormalized,
+                VisualStudioErrorListMatchingIsScoped,
+                ErrorListNormalizationClampsAndBoundsInput,
+                ErrorListContextPreservesVisualStudioScope,
+                MsBuildDiagnosticCanBeOfferedForDirectFix,
+                ErrorListCommandRemainsIntegrated,
+                ErrorChoicesAreDeduplicatedAndPrioritized,
+                ErrorVerificationStatesAreTracked,
+                ErrorFixPickerShowsEveryDiagnostic,
                 TelemetryConsentIsExplicitAndResettable,
                 CodexModelPreferenceIsValidatedAndPersisted,
                 CodexModelOverrideIsAppliedToEveryExecShape,
                 CodexModelCatalogIsParsedSafely,
+                CodexModelCatalogDeduplicatesVisibleModels,
                 CodexSettingsExposeModelSelection,
+                CodexSettingsKeepsCustomModelAvailable,
                 HomeIsShownOncePerVersion,
                 HomeCodexSettingsActionRemainsVisible,
                 SharedVisualStylesRemainPackaged,
+                SecondaryButtonStatesRemainVisuallyDistinct,
                 PersistentHomeNavigationRemainsAvailable,
                 ResponsiveActionLayoutRemainsCompact,
                 HomeChatDoesNotRequireGit,
+                HomeActionsFollowContextAndOperationState,
                 CodexUsageWindowsAreParsedAndFormatted,
                 CodexUsageGracefullyRejectsUnsupportedResponses,
                 TelemetryConnectionStringIsValidated,
@@ -75,7 +89,10 @@ namespace CppPilot.Tests
                 VsixUpdateContractIsStable,
                 VisualStudioInstallationTargetsRemainCompatible,
                 CodexActionChangesPreservePreExistingOwnership,
-                GitSnapshotsRecognizeUnstagedAndNewFiles
+                CodexChangeActionsAreDescribedAccurately,
+                GitSnapshotsRecognizeUnstagedAndNewFiles,
+                CodexReviewPatchExcludesPreExistingChanges,
+                CodexCreatedFileUndoIsGuarded
             };
 
             var failures = 0;
@@ -127,6 +144,23 @@ namespace CppPilot.Tests
                 "A newly changed file was not attributed to the Codex action.");
             Assert(changes.MixedFiles.SequenceEqual(new[] { "dirty.cpp" }),
                 "A file with pre-existing changes was not kept in the mixed set.");
+        }
+
+        private static void CodexChangeActionsAreDescribedAccurately()
+        {
+            var mixedOnly = ExplainBuildErrorsCommand.CreateCodexChangesActivity(
+                isolatedFileCount: 0,
+                mixedFileCount: 1);
+            Assert(mixedOnly.IndexOf("undo", StringComparison.OrdinalIgnoreCase) < 0,
+                "CppPilot announced Undo when no isolated file can be restored.");
+            Assert(mixedOnly.Contains("Inspect mixed changes"),
+                "CppPilot did not announce the only action available for mixed changes.");
+
+            var isolated = ExplainBuildErrorsCommand.CreateCodexChangesActivity(
+                isolatedFileCount: 1,
+                mixedFileCount: 0);
+            Assert(isolated.Contains("Review and undo actions"),
+                "CppPilot did not announce Review and Undo for an isolated Codex change.");
         }
 
         [SuppressMessage(
@@ -228,6 +262,106 @@ namespace CppPilot.Tests
 
                 Directory.Delete(directory, true);
                 Directory.Delete(undoDirectory, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CodexReviewPatchExcludesPreExistingChanges()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "owned.cpp"), "int owned = 1;\n");
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 1;\n");
+                RunGit(directory, "add owned.cpp mixed.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 2;\n");
+                var git = new GitCli();
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "owned.cpp"), "int owned = 2;\n");
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 3;\n");
+
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var patch = git.GetChangesPatchAsync(changes, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                Assert(patch.Contains("owned.cpp"),
+                    "The isolated Codex review omitted an attributed file.");
+                Assert(!patch.Contains("mixed.cpp") && !patch.Contains("mixed = 3"),
+                    "The isolated Codex review leaked a pre-existing user change.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CodexCreatedFileUndoIsGuarded()
+        {
+            var directory = CreateTestDirectory();
+            var undoDirectory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "baseline.cpp"), "int baseline = 1;\n");
+                RunGit(directory, "add baseline.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                var git = new GitCli(undoDirectory);
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var createdPath = Path.Combine(directory, "created.cpp");
+                File.WriteAllText(createdPath, "int generated = 1;\n");
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(createdPath, "int userEdit = 2;\n");
+
+                var refused = false;
+                try
+                {
+                    git.RestoreActionChangesAsync(changes, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    refused = true;
+                }
+
+                Assert(refused,
+                    "Undo removed a Codex-created file after the user edited it.");
+                Assert(File.Exists(createdPath)
+                        && File.ReadAllText(createdPath).Contains("userEdit"),
+                    "A refused undo did not preserve the user's newer file contents.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+                DeleteTestDirectory(undoDirectory);
             }
         }
 
@@ -867,6 +1001,591 @@ namespace CppPilot.Tests
                 "The latest build diagnostic was not selected.");
         }
 
+        private static void NonNavigableBuildErrorsRemainFixable()
+        {
+            var diagnostics = BuildDiagnostics.ParseErrors(
+                "C:\\src\\Widget.cpp(42,7): error C2065: undeclared identifier\n"
+                    + "LINK : fatal error LNK1104: cannot open file 'missing.lib' "
+                    + "[C:\\src\\Renderer.vcxproj]");
+
+            AssertEqual("2", diagnostics.Count.ToString(),
+                "The shared error page dropped a non-navigable build error.");
+            var linker = diagnostics.Single(diagnostic => diagnostic.Code == "LNK1104");
+            AssertEqual("C:\\src\\Renderer.vcxproj", linker.FilePath,
+                "A non-navigable linker error lost its owning project path.");
+        }
+
+        private static void VisualStudioErrorListDiagnosticIsNormalized()
+        {
+            var workspace = Path.Combine(Path.GetTempPath(), "cpppilot-selection-test");
+            Assert(VisualStudioErrorListSelection.TryCreateDiagnostic(
+                    Path.Combine("src", "Widget.cpp"),
+                    zeroBasedLine: 41,
+                    zeroBasedColumn: 6,
+                    "'value': undeclared identifier",
+                    workspace,
+                    out var diagnostic),
+                "A selected C++ Error List diagnostic was rejected.");
+            Assert(diagnostic != null, "The selected diagnostic was not created.");
+            AssertEqual("VS", diagnostic!.Code,
+                "A code-less Error List diagnostic received a fabricated compiler code.");
+            AssertEqual("42", diagnostic.Line.ToString(),
+                "The zero-based Error List line was not normalized.");
+            AssertEqual("7", diagnostic.Column.ToString(),
+                "The zero-based Error List column was not normalized.");
+            Assert(Path.IsPathRooted(diagnostic.FilePath),
+                "The selected diagnostic path was not resolved against the workspace.");
+            var enriched = VisualStudioErrorListSelection.EnrichFromBuildOutput(
+                diagnostic,
+                diagnostic.FilePath + "(42,7): error C2065: 'value': undeclared identifier");
+            AssertEqual("C2065", enriched.Code,
+                "The Error List selection was not enriched from Visual Studio's Build output.");
+            Assert(!VisualStudioErrorListSelection.TryCreateDiagnostic(
+                    "notes.txt",
+                    0,
+                    0,
+                    "message",
+                    workspace,
+                    out _),
+                "A non-C++ Error List item was accepted.");
+        }
+
+        private static void VisualStudioErrorListMatchingIsScoped()
+        {
+            var expected = new BuildDiagnostic(
+                "C:\\src\\Widget.cpp",
+                42,
+                7,
+                "C2065",
+                "undeclared identifier",
+                "selected");
+            Assert(VisualStudioErrorListSelection.IsSameDiagnostic(
+                    expected,
+                    new BuildDiagnostic(
+                        "Widget.cpp",
+                        44,
+                        2,
+                        "C2065",
+                        "undeclared identifier",
+                        "rebuilt")),
+                "A selected diagnostic was not recognized after its line moved.");
+            Assert(!VisualStudioErrorListSelection.IsSameDiagnostic(
+                    expected,
+                    new BuildDiagnostic(
+                        "Other.cpp",
+                        42,
+                        7,
+                        "C2065",
+                        "undeclared identifier",
+                        "other")),
+                "An unrelated diagnostic was treated as the selected diagnostic.");
+            var codeLess = new BuildDiagnostic(
+                "Widget.cpp",
+                10,
+                1,
+                "VS",
+                "IntelliSense detail",
+                "selected");
+            Assert(!VisualStudioErrorListSelection.IsSameDiagnostic(
+                    codeLess,
+                    new BuildDiagnostic(
+                        "Widget.cpp",
+                        11,
+                        1,
+                        "VS",
+                        "Another detail",
+                        "other")),
+                "Two code-less Visual Studio diagnostics were conflated.");
+        }
+
+        private static void ErrorListNormalizationClampsAndBoundsInput()
+        {
+            var longMessage = "error C2143: " + new string('x', 5_000);
+            Assert(VisualStudioErrorListSelection.TryCreateDiagnostic(
+                    "quoted.cpp",
+                    zeroBasedLine: -12,
+                    zeroBasedColumn: -4,
+                    longMessage,
+                    string.Empty,
+                    out var diagnostic),
+                "A valid selected compiler diagnostic was rejected.");
+            Assert(diagnostic != null, "The bounded Error List diagnostic was not created.");
+            AssertEqual("C2143", diagnostic!.Code,
+                "The compiler code embedded in the Error List message was not retained.");
+            AssertEqual("1", diagnostic.Line.ToString(),
+                "A negative Error List line was not clamped to the first line.");
+            AssertEqual("1", diagnostic.Column.ToString(),
+                "A negative Error List column was not clamped to the first column.");
+            AssertEqual("4000", diagnostic.Message.Length.ToString(),
+                "An oversized Error List message was not bounded before prompting Codex.");
+        }
+
+        private static void ErrorListContextPreservesVisualStudioScope()
+        {
+            var diagnostic = new BuildDiagnostic(
+                "C:\\src\\Widget.cpp",
+                42,
+                7,
+                "C2065",
+                "undeclared identifier",
+                "C:\\src\\Widget.cpp(42,7): error C2065: undeclared identifier");
+            var context = VisualStudioErrorListSelection.CreateContext(
+                diagnostic,
+                "Rendering",
+                "Debug|x64");
+
+            Assert(context.Contains("Source: Visual Studio Error List"),
+                "The selected diagnostic lost its Visual Studio source.");
+            Assert(context.Contains("Project: Rendering"),
+                "The selected diagnostic lost its owning project.");
+            Assert(context.Contains("Configuration: Debug|x64"),
+                "The selected diagnostic lost its active build configuration.");
+            Assert(context.Contains(diagnostic.RawLine),
+                "The selected diagnostic itself was omitted from the Codex context.");
+
+            var unknown = VisualStudioErrorListSelection.CreateContext(
+                diagnostic,
+                string.Empty,
+                string.Empty);
+            Assert(unknown.Contains("Project: Unknown")
+                    && unknown.Contains("Configuration: Unknown"),
+                "Missing Visual Studio scope was not represented safely.");
+        }
+
+        private static void MsBuildDiagnosticCanBeOfferedForDirectFix()
+        {
+            var targetsPath = Path.Combine(
+                "C:\\Program Files\\Microsoft Visual Studio",
+                "MSBuild",
+                "Microsoft.CppCommon.targets");
+            Assert(VisualStudioErrorListSelection.TryCreateDiagnostic(
+                    targetsPath,
+                    zeroBasedLine: 154,
+                    zeroBasedColumn: 4,
+                    "The command '%windir%\\Sysnative\\xcopy ...' exited with code 1.",
+                    "D:\\Sources\\SampleSoftwareSuite",
+                    out var selected),
+                "An MSBuild project diagnostic could not be offered for correction.");
+            Assert(selected != null, "The selected MSBuild diagnostic was not created.");
+
+            var enriched = VisualStudioErrorListSelection.EnrichFromBuildOutput(
+                selected!,
+                targetsPath
+                    + "(155,5): error MSB3073: The command '%windir%\\Sysnative\\xcopy ...' "
+                    + "exited with code 1. [D:\\Sources\\SampleConverter.vcxproj]");
+            AssertEqual("MSB3073", enriched.Code,
+                "The selected project error was not enriched with its MSBuild code.");
+            Assert(!VisualStudioErrorListSelection.IsSupportedDiagnosticPath(
+                    "C:\\temp\\unrelated.txt"),
+                "An unrelated non-build document became eligible for direct correction.");
+        }
+
+        private static void ErrorListCommandRemainsIntegrated()
+        {
+            Assert(VisualStudioErrorListSelection.ShouldEnableCommand(
+                    hasOpenSolution: true,
+                    operationActive: false),
+                "The Error List command is disabled despite an open solution.");
+            Assert(!VisualStudioErrorListSelection.ShouldEnableCommand(
+                    hasOpenSolution: true,
+                    operationActive: true),
+                "The Error List command stayed enabled during another operation.");
+            var root = FindRepositoryRoot();
+            var commands = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "Commands.vsct"));
+            Assert(commands.Descendants().Any(element =>
+                    element.Name.LocalName == "Button"
+                    && (element.Attribute("id")?.Value ?? string.Empty)
+                        == "FixSelectedDiagnosticCommand"),
+                "The selected-diagnostic command is missing from CppPilot.");
+            var button = commands.Descendants().Single(element =>
+                element.Name.LocalName == "Button"
+                && (element.Attribute("id")?.Value ?? string.Empty)
+                    == "FixSelectedDiagnosticCommand");
+            AssertEqual("Fix with CppPilot", button.Descendants().Single(element =>
+                    element.Name.LocalName == "ButtonText").Value,
+                "The Error List toolbar still presents an explanation action.");
+            var buttonParent = button.Elements().Single(element =>
+                element.Name.LocalName == "Parent");
+            AssertEqual(
+                "IDG_VS_ERRORLIST_BUILDGROUP",
+                buttonParent.Attribute("id")?.Value ?? string.Empty,
+                "Fix with CppPilot is not hosted directly by the Error List toolbar.");
+            Assert((buttonParent.Attribute("guid")?.Value ?? string.Empty)
+                    == "guidSHLMainMenu",
+                "Fix with CppPilot is still owned by CppPilot's Extensions menu.");
+            var placements = commands.Descendants().Where(element =>
+                element.Name.LocalName == "CommandPlacement"
+                && (element.Attribute("id")?.Value ?? string.Empty)
+                    == "FixSelectedDiagnosticCommand")
+                .ToArray();
+            Assert(placements.Any(placement => placement.Elements().Any(element =>
+                    element.Name.LocalName == "Parent"
+                    && (element.Attribute("id")?.Value ?? string.Empty)
+                        == "IDG_VS_ERRORLIST")),
+                "The CppPilot command is no longer integrated into the Error List context menu.");
+            Assert(!placements.Any(placement => placement.Elements().Any(element =>
+                    element.Name.LocalName == "Parent"
+                    && (element.Attribute("id")?.Value ?? string.Empty)
+                        == "BuildCheckCommandsGroup")),
+                "Fix with CppPilot leaked back into the Extensions menu.");
+            var orchestration = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "ExplainBuildErrorsCommand.cs"));
+            Assert(orchestration.Contains(
+                    "RunOperationAsync(OpenErrorFixPickerAsync)"),
+                "The Error List action no longer opens the error picker.");
+            Assert(orchestration.Contains(
+                    "ShowToolWindowAsync(\"CppPilot Build Check\")"),
+                "The Error List action no longer shares the existing Build Check surface.");
+            Assert(orchestration.Contains("FixDiagnosticRequested =")
+                    && orchestration.Contains("FixSelectedDiagnosticAsync(choice)"),
+                "An error-row Fix button is not connected to the scoped fix workflow.");
+            Assert(orchestration.Contains("await FixBuildAsync();"),
+                "The chosen diagnostic is not passed to the direct fix pipeline.");
+            Assert(orchestration.Contains("ReadVerifiedErrorChoicesAsync(")
+                    && orchestration.Contains("ApplyVerificationStates("),
+                "A verification rebuild no longer reloads the shared error page.");
+            Assert(orchestration.Contains("view.ShowErrorFixChoices(")
+                    && orchestration.Contains("rebuildScope: latestRebuildScope"),
+                "The existing Build Check routes do not use the shared error-fix page.");
+            Assert(orchestration.Contains("ConfirmFixAllErrors()"),
+                "Fix all no longer asks for confirmation before changing several errors.");
+            Assert(orchestration.Contains("new FixAllErrorsConfirmationDialog()"),
+                "Fix all fell back to the ambiguous Visual Studio Yes/No dialog.");
+            Assert(orchestration.Contains("FixAllProgressivelyAsync(")
+                    && orchestration.Contains("maximumPasses = 8")
+                    && orchestration.Contains("maximumBatchSize = 8")
+                    && orchestration.Contains("SelectFixAllBatch("),
+                "Fix all no longer corrects independent errors in bounded batches.");
+            Assert(orchestration.Contains("CreateFixContextFingerprint(")
+                    && orchestration.Contains("RefreshChangedFixContext("),
+                "CppPilot no longer protects fixes from stale diagnostics or source files.");
+            Assert(orchestration.Contains("WaitForErrorListToStabilizeAsync("),
+                "CppPilot no longer waits for the Error List to settle after rebuilding.");
+            Assert(orchestration.Contains("foreach (var project in projectBuilds)"),
+                "Fix all no longer rebuilds every affected C++ project.");
+            var buildCheckRoutes = orchestration.Split(
+                    new[] { "await AnalyzeBuildOutputAsync(" },
+                    StringSplitOptions.None)
+                .Length - 1;
+            AssertEqual("3", buildCheckRoutes.ToString(),
+                "The three error-oriented Build Check commands no longer share one pipeline.");
+            var toolWindow = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var errorList = toolWindow.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "ErrorSelectionList"));
+            Assert(errorList.Descendants().Any(element =>
+                    element.Name.LocalName == "Button"
+                    && (element.Attribute("Content")?.Value ?? string.Empty)
+                        .Contains("FixButtonLabel")
+                    && (element.Attribute("IsEnabled")?.Value ?? string.Empty)
+                        .Contains("CanFix")),
+                "The CppPilot error picker does not expose a Fix button per error.");
+            Assert(errorList.Descendants().Any(element =>
+                    element.Name.LocalName == "TextBlock"
+                    && (element.Attribute("Text")?.Value ?? string.Empty)
+                        .Contains("StatusLabel")),
+                "The error picker does not show the lifecycle state of each diagnostic.");
+            Assert(errorList.Descendants().Count(element =>
+                    element.Name.LocalName == "Setter"
+                    && (element.Attribute("Value")?.Value ?? string.Empty)
+                        == "#2EA043") >= 2,
+                "Resolved diagnostics do not have both a prominent badge and side accent.");
+            Assert(errorList.Descendants().Any(element =>
+                    element.Name.LocalName == "DataTrigger"
+                    && (element.Attribute("Value")?.Value ?? string.Empty)
+                        == "\u2713 Resolved"
+                    && element.Descendants().Any(setter =>
+                        setter.Name.LocalName == "Setter"
+                        && (setter.Attribute("Property")?.Value ?? string.Empty)
+                            == "Visibility"
+                        && (setter.Attribute("Value")?.Value ?? string.Empty)
+                            == "Collapsed")),
+                "The redundant row Fix button remains visible after resolution.");
+            Assert(errorList.Descendants().Any(element =>
+                    element.Name.LocalName == "Button"
+                    && (element.Attribute("Content")?.Value ?? string.Empty)
+                        == "Open location"
+                    && element.Attributes().Any(attribute =>
+                        attribute.Name.LocalName == "IsEnabled"
+                        && attribute.Value.Contains("CanOpenLocation"))),
+                "The error picker does not expose a guarded Open location action.");
+
+            var confirmation = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "FixAllErrorsConfirmationDialog.xaml"));
+            var confirmButton = confirmation.Descendants().Single(element =>
+                element.Name.LocalName == "Button"
+                && (element.Attribute("Content")?.Value ?? string.Empty)
+                    == "Fix all errors");
+            Assert((confirmButton.Attribute("Style")?.Value ?? string.Empty)
+                    .Contains("CppPilotSharedPrimaryButtonStyle"),
+                "The affirmative Fix all action is not visually primary.");
+            var cancelButton = confirmation.Descendants().Single(element =>
+                element.Name.LocalName == "Button"
+                && (element.Attribute("Content")?.Value ?? string.Empty) == "Cancel");
+            Assert((cancelButton.Attribute("Style")?.Value ?? string.Empty)
+                    .Contains("CppPilotSharedButtonStyle")
+                    && (cancelButton.Attribute("IsDefault")?.Value ?? string.Empty) == "True"
+                    && (cancelButton.Attribute("IsCancel")?.Value ?? string.Empty) == "True",
+                "Cancel is not the safe keyboard default in the Fix all confirmation.");
+        }
+
+        private static void ErrorVerificationStatesAreTracked()
+        {
+            var resolved = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\root.cpp",
+                    10,
+                    2,
+                    "C2065",
+                    "root failure",
+                    "root raw line"),
+                "FirstProject",
+                isLikelyRootCause: true);
+            var secondary = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\secondary.cpp",
+                    20,
+                    3,
+                    "C2143",
+                    "secondary failure",
+                    "secondary raw line"),
+                "FirstProject",
+                isLikelyRootCause: false);
+            var newError = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\new.cpp",
+                    30,
+                    4,
+                    "C2440",
+                    "new failure",
+                    "new raw line"),
+                "FirstProject");
+
+            var states = ExplainBuildErrorsCommand.ApplyVerificationStates(
+                new[] { resolved, secondary },
+                new[] { secondary, newError },
+                new[] { resolved });
+
+            Assert(states.Single(choice => choice.Diagnostic.Code == "C2065").FixState
+                    == DiagnosticFixState.Resolved,
+                "A diagnostic removed by verification is not shown as resolved.");
+            Assert(states.Single(choice => choice.Diagnostic.Code == "C2143").FixState
+                    == DiagnosticFixState.Ready,
+                "An unattempted remaining diagnostic received a misleading failure state.");
+            Assert(states.Single(choice => choice.Diagnostic.Code == "C2440").FixState
+                    == DiagnosticFixState.New,
+                "A diagnostic introduced after the fix is not identified as new.");
+
+            var stillPresent = ExplainBuildErrorsCommand.ApplyVerificationStates(
+                new[] { resolved },
+                new[] { resolved },
+                new[] { resolved });
+            Assert(stillPresent.Single().FixState == DiagnosticFixState.StillPresent,
+                "An attempted diagnostic that survives the rebuild is not marked as still present.");
+            var sameCodeAtAnotherLine = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\root.cpp",
+                    40,
+                    2,
+                    "C2065",
+                    "root failure",
+                    "another occurrence"),
+                "FirstProject");
+            Assert(!ExplainBuildErrorsCommand.IsSameDiagnosticOccurrence(
+                    resolved.Diagnostic,
+                    sameCodeAtAnotherLine.Diagnostic),
+                "Two occurrences of the same compiler code in one file share an unsafe identity.");
+            AssertEqual(
+                ExplainBuildErrorsCommand.CreateDiagnosticSignature(
+                    new[] { resolved, secondary }),
+                ExplainBuildErrorsCommand.CreateDiagnosticSignature(
+                    new[] { secondary, resolved }),
+                "Diagnostic progress detection depends on Error List ordering.");
+        }
+
+        private static void ErrorChoicesAreDeduplicatedAndPrioritized()
+        {
+            var first = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\first.cpp",
+                    10,
+                    2,
+                    "C2065",
+                    "first failure",
+                    "first raw line"),
+                "FirstProject");
+            var duplicate = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\first.cpp",
+                    10,
+                    2,
+                    "C2065",
+                    "first failure",
+                    "duplicate raw line"),
+                "FirstProject");
+            var secondary = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\first.cpp",
+                    20,
+                    3,
+                    "C2143",
+                    "secondary failure",
+                    "secondary raw line"),
+                "FirstProject");
+            var anotherFile = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\second.cpp",
+                    25,
+                    3,
+                    "C2039",
+                    "independent failure",
+                    "independent raw line"),
+                "FirstProject");
+            var otherProject = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\third.cpp",
+                    30,
+                    4,
+                    "LNK2019",
+                    "link failure",
+                    "link raw line"),
+                "SecondProject");
+
+            var choices = ExplainBuildErrorsCommand.DeduplicateAndClassifyErrors(
+                new[] { first, duplicate, secondary, anotherFile, otherProject });
+
+            AssertEqual("4", choices.Count.ToString(),
+                "Equivalent Build and IntelliSense diagnostics were not deduplicated.");
+            Assert(choices[0].IsLikelyRootCause,
+                "The first error in a file is not selected as an independent root.");
+            Assert(!choices[1].IsLikelyRootCause,
+                "A later error in the same file is treated as independent.");
+            Assert(choices[2].IsLikelyRootCause,
+                "A different file in the same project is not treated independently.");
+            Assert(choices[3].IsLikelyRootCause,
+                "The first error in another project is not treated independently.");
+
+            var batch = ExplainBuildErrorsCommand.SelectFixAllBatch(choices, 2);
+            AssertEqual("2", batch.Count.ToString(),
+                "Fix all does not respect its diagnostic batch size.");
+            Assert(batch.Select(choice => choice.Diagnostic.FilePath)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2,
+                "Fix all spends one batch on multiple cascading errors from the same file.");
+        }
+
+        private static void ErrorFixPickerShowsEveryDiagnostic()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                var choices = new[]
+                {
+                    new VisualStudioDiagnosticChoice(
+                        new BuildDiagnostic(
+                            "C:\\src\\first.cpp",
+                            10,
+                            2,
+                            "C2065",
+                            "first failure",
+                            "first raw line"),
+                        "Libraries\\Technical\\Technical.vcxproj"),
+                    new VisualStudioDiagnosticChoice(
+                        new BuildDiagnostic(
+                            "C:\\build\\Microsoft.CppCommon.targets",
+                            155,
+                            5,
+                            "MSB3073",
+                            "second failure",
+                            "second raw line"),
+                        "SecondProject")
+                };
+
+                control.ShowErrorFixChoices(
+                    choices,
+                    rebuildScope: "Projects: FirstProject, SecondProject",
+                    canRebuildAgain: true);
+
+                Assert(control.ErrorSelectionPanel.Visibility
+                        == System.Windows.Visibility.Visible,
+                    "The error picker is not visible when Visual Studio reports errors.");
+                AssertEqual("3", System.Windows.Controls.Grid.GetRow(
+                        control.ErrorSelectionPanel).ToString(),
+                    "The error actions are placed below the detailed analysis.");
+                AssertEqual("4", System.Windows.Controls.Grid.GetRow(
+                        control.ResultDocumentPanel).ToString(),
+                    "The detailed analysis still occupies the space above error actions.");
+                AssertEqual("2", control.ErrorSelectionList.Items.Count.ToString(),
+                    "The error picker did not show one choice per diagnostic.");
+                AssertEqual("Build errors found", control.OperationTitleText.Text,
+                    "The Error List picker does not use the existing Build Check state language.");
+                Assert(control.OperationMetadataText.Text.Contains("Visual Studio Error List"),
+                    "The Build Check surface does not identify the Error List source.");
+                Assert(control.FixAllErrorsButton.Visibility
+                        == System.Windows.Visibility.Visible,
+                    "The shared error page does not expose the existing global fix action.");
+                AssertEqual("Fix all errors", control.FixAllErrorsButton.Content?.ToString()
+                        ?? string.Empty,
+                    "The global Build Fix action is not clearly distinguished from row fixes.");
+                Assert(control.FixBuildErrorsButton.Visibility
+                        == System.Windows.Visibility.Collapsed,
+                    "The error picker duplicates Fix all in the lower action bar.");
+                Assert(control.BuildFixScopeText.Text.Contains(
+                        "Projects: FirstProject, SecondProject"),
+                    "The error page does not state which projects verification will rebuild.");
+                var firstChoice = (VisualStudioDiagnosticChoice)
+                    control.ErrorSelectionList.Items[0];
+                AssertEqual("Project: Technical", firstChoice.ProjectLabel,
+                    "The error card exposes a vcxproj path instead of its project name.");
+                Assert(control.RebuildAgainButton.Visibility
+                        == System.Windows.Visibility.Visible,
+                    "The error page cannot rebuild again when diagnostics remain.");
+
+                control.ShowErrorFixProgress(
+                    choices,
+                    "Fixing C2065 with Codex...",
+                    "Correction in progress.",
+                    "Project: Technical");
+                control.SetOperationActive(true);
+                Assert(control.OperationMetadataText.Text.StartsWith(
+                        "Running",
+                        StringComparison.Ordinal),
+                    "An active diagnostic correction is presented as completed.");
+                Assert(control.PageScrollViewer.IsEnabled,
+                    "The page scrollbar is disabled while a diagnostic is being fixed.");
+                Assert(!control.ErrorSelectionPanel.IsEnabled,
+                    "Diagnostic actions remain enabled during a fix operation.");
+                control.SetOperationActive(false);
+
+                control.ShowErrorFixChoices(new[]
+                {
+                    choices[0].WithState(DiagnosticFixState.Resolved)
+                });
+                AssertEqual("\u2713 Resolved",
+                    choices[0].WithState(DiagnosticFixState.Resolved).StatusLabel,
+                    "The resolved state does not expose a clear success marker.");
+                AssertEqual("Build succeeded", control.OperationTitleText.Text,
+                    "A resolved-only result still looks like a failing build.");
+                Assert(control.FixAllErrorsButton.Visibility
+                        == System.Windows.Visibility.Collapsed,
+                    "Fix all remains available when every displayed diagnostic is resolved.");
+            });
+        }
+
         private static void LegacyChatHistorySurvivesUpgrade()
         {
             var directory = CreateTestDirectory();
@@ -1011,6 +1730,22 @@ namespace CppPilot.Tests
                 "An invalid Codex model catalog was accepted.");
         }
 
+        private static void CodexModelCatalogDeduplicatesVisibleModels()
+        {
+            var models = CodexModelReader.ParseResponse(
+                "{\"result\":{\"data\":["
+                    + "{\"model\":\" gpt-5.3-codex \"},"
+                    + "{\"model\":\"GPT-5.3-CODEX\"},"
+                    + "{\"model\":\"openai/gpt-5.4\",\"hidden\":false},"
+                    + "{\"model\":\"private-model\",\"hidden\":true}]}}" );
+
+            Assert(models.SequenceEqual(new[] { "gpt-5.3-codex", "openai/gpt-5.4" }),
+                "The Codex model selector did not trim, filter, and deduplicate the catalog.");
+            Assert(CodexModelReader.ParseResponse(
+                    "{\"error\":{\"message\":\"not signed in\"}}").Count == 0,
+                "An app-server model error was exposed as a selectable model.");
+        }
+
         private static void CodexSettingsExposeModelSelection()
         {
             var root = FindRepositoryRoot();
@@ -1030,6 +1765,28 @@ namespace CppPilot.Tests
             Assert(document.Descendants().Any(element =>
                     (element.Attribute("Content")?.Value ?? string.Empty) == "Save model"),
                 "Codex Settings no longer exposes the model save action.");
+        }
+
+        private static void CodexSettingsKeepsCustomModelAvailable()
+        {
+            RunOnStaThread(() =>
+            {
+                var dialog = new CodexSettingsDialog(
+                    "Signed in",
+                    "team/custom-codex",
+                    new[] { "gpt-5.3-codex", "GPT-5.3-CODEX" });
+                var models = dialog.ModelComboBox.Items
+                    .Cast<string>()
+                    .ToArray();
+
+                AssertEqual("team/custom-codex", dialog.ModelComboBox.Text,
+                    "A saved custom model was not selected when reopening Codex Settings.");
+                Assert(models.Contains("Codex default")
+                        && models.Contains("team/custom-codex"),
+                    "Codex Settings dropped either the default or the saved custom model.");
+                AssertEqual("3", models.Length.ToString(),
+                    "Codex Settings did not deduplicate model names case-insensitively.");
+            });
         }
 
         private static void HomeIsShownOncePerVersion()
@@ -1060,6 +1817,8 @@ namespace CppPilot.Tests
         {
             AssertEqual("build", CppPilotTelemetry.ClassifyOperation("CheckLastBuildWarningsAsync"),
                 "A build operation was classified incorrectly.");
+            AssertEqual("build", CppPilotTelemetry.ClassifyOperation("FixSelectedDiagnosticAsync"),
+                "A Visual Studio diagnostic operation was classified incorrectly.");
             AssertEqual("review", CppPilotTelemetry.ClassifyOperation("ReviewBranchChangesAsync"),
                 "A review operation was classified incorrectly.");
             AssertEqual("chat", CppPilotTelemetry.ClassifyOperation("SendCodexChatPromptAsync"),
@@ -1224,7 +1983,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.3.0", projectVersion,
+            AssertEqual("1.4.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
@@ -1311,7 +2070,12 @@ namespace CppPilot.Tests
                     "BasedOn=\"{StaticResource CppPilotSharedButtonStyle}\""),
                 "The tool-window buttons no longer inherit the shared secondary style.");
 
-            foreach (var dialog in new[] { "CodexSettingsDialog.xaml", "CodexSetupDialog.xaml" })
+            foreach (var dialog in new[]
+            {
+                "CodexSettingsDialog.xaml",
+                "CodexSetupDialog.xaml",
+                "FixAllErrorsConfirmationDialog.xaml"
+            })
             {
                 var xaml = File.ReadAllText(Path.Combine(root, "src", "CppPilot", dialog));
                 Assert(xaml.Contains("CppPilotStyles.xaml"),
@@ -1325,6 +2089,64 @@ namespace CppPilot.Tests
                 "CppPilot.VS2019.csproj"));
             Assert(vs2019Project.Contains("CppPilotStyles.xaml"),
                 "The VS2019 package does not compile the shared visual styles.");
+            Assert(vs2019Project.Contains("FixAllErrorsConfirmationDialog.xaml"),
+                "The VS2019 package does not compile the Fix all confirmation dialog.");
+
+            var toolWindowDocument = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var resultDocument = toolWindowDocument.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "ResultDocument"));
+            AssertEqual("0", resultDocument.Attribute("BorderThickness")?.Value
+                    ?? string.Empty,
+                "The read-only result surface still exposes an interactive hover border.");
+            Assert(resultDocument.Parent?.Name.LocalName == "Border"
+                    && (resultDocument.Parent.Attribute("BorderBrush")?.Value
+                        ?? string.Empty).Contains("ControlOutlineKey"),
+                "The result surface is not wrapped in a passive Visual Studio border.");
+        }
+
+        private static void SecondaryButtonStatesRemainVisuallyDistinct()
+        {
+            var root = FindRepositoryRoot();
+            var styles = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotStyles.xaml"));
+            var secondaryStyle = styles.Descendants().Single(element =>
+                element.Name.LocalName == "Style"
+                && element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Key"
+                    && attribute.Value == "CppPilotSharedButtonStyle"));
+            var disabledTrigger = secondaryStyle.Descendants().Single(element =>
+                element.Name.LocalName == "Trigger"
+                && (element.Attribute("Property")?.Value ?? string.Empty) == "IsEnabled"
+                && (element.Attribute("Value")?.Value ?? string.Empty) == "False");
+            var disabledOpacity = disabledTrigger.Elements().Single(element =>
+                element.Name.LocalName == "Setter"
+                && (element.Attribute("Property")?.Value ?? string.Empty) == "Opacity");
+            var disabledForeground = disabledTrigger.Elements().Single(element =>
+                element.Name.LocalName == "Setter"
+                && (element.Attribute("Property")?.Value ?? string.Empty) == "Foreground");
+            var primaryStyle = styles.Descendants().Single(element =>
+                element.Name.LocalName == "Style"
+                && element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Key"
+                    && attribute.Value == "CppPilotSharedPrimaryButtonStyle"));
+
+            AssertEqual("0.28", disabledOpacity.Attribute("Value")?.Value ?? string.Empty,
+                "Disabled buttons no longer look clearly unavailable.");
+            Assert((disabledForeground.Attribute("Value")?.Value ?? string.Empty)
+                    .Contains("GrayTextKey"),
+                "Disabled buttons no longer use the Visual Studio disabled-text color.");
+            Assert((primaryStyle.Attribute("BasedOn")?.Value ?? string.Empty)
+                    .Contains("CppPilotSharedButtonStyle"),
+                "Primary and secondary buttons no longer share interaction behavior.");
         }
 
         private static void PersistentHomeNavigationRemainsAvailable()
@@ -1380,6 +2202,25 @@ namespace CppPilot.Tests
             Assert(!Find("FixBuildErrorsButton").Ancestors()
                     .Any(element => element.Name.LocalName == "Popup"),
                 "The primary build-fix action was moved out of the main action bar.");
+            var pageScrollViewer = Find("PageScrollViewer");
+            AssertEqual(
+                "Auto",
+                pageScrollViewer.Attribute("VerticalScrollBarVisibility")?.Value
+                    ?? string.Empty,
+                "The operation page no longer owns the vertical scrollbar.");
+            var errorList = Find("ErrorSelectionList");
+            var nearestScrollViewer = errorList.Ancestors().First(element =>
+                element.Name.LocalName == "ScrollViewer");
+            Assert(ReferenceEquals(nearestScrollViewer, pageScrollViewer),
+                "The error list still uses a nested scrollbar instead of the whole page.");
+            var pageContent = pageScrollViewer.Elements().Single(element =>
+                element.Name.LocalName == "Grid");
+            AssertEqual("0,0,14,0", pageContent.Attribute("Margin")?.Value
+                    ?? string.Empty,
+                "The page borders can be covered by Visual Studio's overlay scrollbar.");
+            AssertEqual("0,8,8,8", Find("ActionBar").Attribute("Margin")?.Value
+                    ?? string.Empty,
+                "The lower action bar can touch or overflow the tool-window edge.");
             Assert(Find("NewChatButton").Ancestors().Any(element =>
                     element.Attributes().Any(attribute =>
                         attribute.Name.LocalName == "Name"
@@ -1429,6 +2270,44 @@ namespace CppPilot.Tests
                     "Codex Chat was disabled for a solution outside Git.");
                 Assert(!control.HomeReviewButton.IsEnabled,
                     "Git review was enabled outside a Git workspace.");
+            });
+        }
+
+        private static void HomeActionsFollowContextAndOperationState()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                control.ShowHome(
+                    "CppPilot",
+                    "main",
+                    hasSolution: true,
+                    hasGitWorkspace: true,
+                    hasSelectedProject: true);
+                control.UpdateHomeCodexUsage("Usage available");
+
+                Assert(control.HomeCheckBuildButton.IsEnabled
+                        && control.HomeReviewButton.IsEnabled
+                        && control.HomeBuildProjectButton.IsEnabled
+                        && control.HomeCodexSettingsButton.IsEnabled
+                        && control.HomeCodexUsageRefreshButton.IsEnabled,
+                    "CppPilot Home did not enable actions supported by the current context.");
+
+                control.SetOperationActive(true);
+                Assert(!control.HomeCheckBuildButton.IsEnabled
+                        && !control.HomeReviewButton.IsEnabled
+                        && !control.HomeBuildProjectButton.IsEnabled
+                        && !control.HomeCodexSettingsButton.IsEnabled
+                        && !control.HomeCodexUsageRefreshButton.IsEnabled,
+                    "CppPilot Home left an action enabled during a running operation.");
+
+                control.SetOperationActive(false);
+                Assert(control.HomeCheckBuildButton.IsEnabled
+                        && control.HomeReviewButton.IsEnabled
+                        && control.HomeBuildProjectButton.IsEnabled
+                        && control.HomeCodexSettingsButton.IsEnabled
+                        && control.HomeCodexUsageRefreshButton.IsEnabled,
+                    "CppPilot Home did not restore context-aware actions after completion.");
             });
         }
 
@@ -1566,6 +2445,24 @@ namespace CppPilot.Tests
                 Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             return directory;
+        }
+
+        private static void DeleteTestDirectory(string directory)
+        {
+            if (!Directory.Exists(directory))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(
+                directory,
+                "*",
+                SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
+            Directory.Delete(directory, recursive: true);
         }
 
         private static ParserResult Process(

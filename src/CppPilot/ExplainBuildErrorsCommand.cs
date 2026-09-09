@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Interop;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Imaging;
@@ -33,6 +34,7 @@ namespace CppPilot
         public const int CodexChatCommandId = 0x0108;
         public const int CodexSettingsCommandId = 0x0109;
         public const int HomeCommandId = 0x010A;
+        public const int FixSelectedDiagnosticCommandId = 0x010B;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
@@ -63,6 +65,11 @@ namespace CppPilot
         private string? codexChatWorkingDirectory;
         private ChatConversation? activeChatConversation;
         private Func<DTE2, CancellationToken, Task>? rebuildAfterFix;
+        private string latestRebuildScope = string.Empty;
+        private BuildDiagnostic? selectedVisualStudioDiagnostic;
+        private IReadOnlyList<VisualStudioDiagnosticChoice> latestErrorChoices =
+            Array.Empty<VisualStudioDiagnosticChoice>();
+        private string latestFixContextFingerprint = string.Empty;
         private CancellationTokenSource? activeOperationCancellation;
         private readonly DebuggerEvents debuggerEvents;
         private CrashAnalysisInfoBar? crashInfoBar;
@@ -163,6 +170,22 @@ namespace CppPilot
             checkLastBuildWarningsCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(checkLastBuildWarningsCommand, HasOpenSolution(dte));
             commandService.AddCommand(checkLastBuildWarningsCommand);
+
+            var fixSelectedDiagnosticCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    userCommandInvoked = true;
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(OpenErrorFixPickerAsync));
+                },
+                new CommandID(CommandSet, FixSelectedDiagnosticCommandId));
+            fixSelectedDiagnosticCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(
+                    fixSelectedDiagnosticCommand,
+                    VisualStudioErrorListSelection.ShouldEnableCommand(
+                        HasOpenSolution(dte),
+                        activeOperationCancellation != null));
+            commandService.AddCommand(fixSelectedDiagnosticCommand);
 
             var reviewCurrentChangesCommand = new OleMenuCommand(
                 (_, __) =>
@@ -1448,7 +1471,7 @@ namespace CppPilot
 
                 await BuildSolutionAsync(dte, CurrentOperationToken);
 
-                await AnalyzeBuildOutputAsync(dte, view, BuildSolutionAsync);
+                await AnalyzeBuildOutputAsync(dte, view, BuildSolutionAsync, "Solution");
             }
             catch (OperationCanceledException)
             {
@@ -1477,7 +1500,11 @@ namespace CppPilot
                     view,
                     CurrentOperationToken);
                 view.ShowReadingLastBuild();
-                await AnalyzeBuildOutputAsync(dte, view, rebuildAction: null);
+                await AnalyzeBuildOutputAsync(
+                    dte,
+                    view,
+                    rebuildAction: null,
+                    rebuildScope: string.Empty);
             }
             catch (OperationCanceledException)
             {
@@ -1527,7 +1554,8 @@ namespace CppPilot
                         currentDte,
                         configurationName,
                         projectUniqueName,
-                        cancellationToken));
+                        cancellationToken),
+                    "Project: " + projectName);
             }
             catch (OperationCanceledException)
             {
@@ -1571,10 +1599,144 @@ namespace CppPilot
             }
         }
 
+        private async Task OpenErrorFixPickerAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var currentDte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (currentDte == null)
+                {
+                    throw new InvalidOperationException(
+                        "Visual Studio did not provide the DTE service.");
+                }
+
+                var workingDirectory = GetWorkingDirectory(currentDte);
+                var choices = CreateErrorFixChoices(
+                    currentDte,
+                    workingDirectory,
+                    TryReadBuildOutput(currentDte));
+
+                PrepareErrorListFixAll(currentDte, choices, workingDirectory);
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                view.ShowErrorFixChoices(
+                    choices,
+                    rebuildScope: latestRebuildScope);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task FixSelectedDiagnosticAsync(
+            VisualStudioDiagnosticChoice choice)
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var currentDte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (currentDte == null)
+                {
+                    throw new InvalidOperationException(
+                        "Visual Studio did not provide the DTE service.");
+                }
+
+                var workingDirectory = GetWorkingDirectory(currentDte);
+                var diagnostic = choice.Diagnostic;
+                var project = TryGetProjectForDiagnostic(
+                    currentDte,
+                    diagnostic,
+                    choice.ProjectName);
+                var projectName = project?.Name ?? choice.ProjectName;
+                var configurationName = currentDte.Solution.SolutionBuild
+                    .ActiveConfiguration?.Name ?? string.Empty;
+                var context = VisualStudioErrorListSelection.CreateContext(
+                    diagnostic,
+                    projectName,
+                    configurationName);
+
+                var inheritedRebuildAction = rebuildAfterFix;
+                var inheritedRebuildScope = latestRebuildScope;
+                var inheritedChoices = latestErrorChoices;
+                var inheritedFingerprint = latestFixContextFingerprint;
+                ClearFixState();
+                latestErrorChoices = inheritedChoices;
+                latestFixContextFingerprint = inheritedFingerprint;
+                selectedVisualStudioDiagnostic = diagnostic;
+                latestDiagnostics = context;
+                latestWorkingDirectory = workingDirectory;
+                if (project != null
+                    && IsCppProject(project)
+                    && !string.IsNullOrWhiteSpace(project.UniqueName)
+                    && !string.IsNullOrWhiteSpace(configurationName))
+                {
+                    var projectUniqueName = project.UniqueName;
+                    rebuildAfterFix = (dteToBuild, cancellationToken) => BuildProjectAsync(
+                        dteToBuild,
+                        configurationName,
+                        projectUniqueName,
+                        cancellationToken);
+                    latestRebuildScope = "Project: " + projectName;
+                }
+                else
+                {
+                    rebuildAfterFix = inheritedRebuildAction;
+                    latestRebuildScope = inheritedRebuildScope;
+                }
+
+                await FixBuildAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private bool RefreshChangedFixContext(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            string workingDirectory)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var buildOutput = TryReadBuildOutput(dte);
+            var currentChoices = CreateErrorFixChoices(
+                dte,
+                workingDirectory,
+                buildOutput);
+            var currentFingerprint = CreateFixContextFingerprint(dte, currentChoices);
+            if (string.IsNullOrWhiteSpace(latestFixContextFingerprint)
+                || string.Equals(
+                    latestFixContextFingerprint,
+                    currentFingerprint,
+                    StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            PrepareErrorListFixAll(dte, currentChoices, workingDirectory);
+            view.ShowErrorFixChoices(
+                currentChoices,
+                "The build errors, source files, or active configuration changed. "
+                    + "CppPilot refreshed the page; review the current diagnostics before fixing.",
+                context: null,
+                rebuildScope: latestRebuildScope);
+            return true;
+        }
+
         private async Task AnalyzeBuildOutputAsync(
             DTE2 dte,
             CppPilotToolWindowControl view,
-            Func<DTE2, CancellationToken, Task>? rebuildAction)
+            Func<DTE2, CancellationToken, Task>? rebuildAction,
+            string rebuildScope)
         {
             var buildOutput = await ReadBuildOutputWhenReadyAsync(
                 dte,
@@ -1598,6 +1760,7 @@ namespace CppPilot
             latestDiagnostics = diagnostics;
             latestWorkingDirectory = GetWorkingDirectory(dte);
             rebuildAfterFix = rebuildAction;
+            latestRebuildScope = rebuildScope;
             view.ShowDiagnostics(BuildDiagnostics.ParseNavigable(buildOutput));
             view.ShowAnalyzing();
             var progress = CreateOperationProgress(view);
@@ -1609,7 +1772,327 @@ namespace CppPilot
                 CurrentOperationToken);
 
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            view.ShowExplanation(explanation);
+            var choices = CreateErrorFixChoices(
+                dte,
+                latestWorkingDirectory!,
+                buildOutput);
+            CaptureErrorFixContext(dte, choices);
+            if (rebuildAfterFix == null)
+            {
+                var configurationName = dte.Solution.SolutionBuild
+                    .ActiveConfiguration?.Name ?? string.Empty;
+                rebuildAfterFix = TryCreateProjectRebuildAction(
+                    dte,
+                    choices,
+                    configurationName,
+                    out latestRebuildScope);
+            }
+            view.ShowErrorFixChoices(
+                choices,
+                explanation,
+                context: null,
+                rebuildScope: latestRebuildScope);
+        }
+
+        private static string TryReadBuildOutput(DTE2 dte)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                return ReadBuildOutput(dte);
+            }
+            catch (InvalidOperationException)
+            {
+                return string.Empty;
+            }
+        }
+
+        private static IReadOnlyList<VisualStudioDiagnosticChoice> CreateErrorFixChoices(
+            DTE2 dte,
+            string workingDirectory,
+            string buildOutput)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var choices = VisualStudioErrorListSelection.ReadErrors(dte, workingDirectory);
+            if (choices.Count == 0)
+            {
+                choices = BuildDiagnostics.ParseErrors(buildOutput)
+                    .Select(diagnostic =>
+                    {
+                        var project = TryGetProjectForDiagnostic(dte, diagnostic, string.Empty);
+                        return new VisualStudioDiagnosticChoice(
+                            diagnostic,
+                            project?.Name ?? string.Empty);
+                    })
+                    .ToArray();
+            }
+
+            return DeduplicateAndClassifyErrors(choices.Select(choice => new VisualStudioDiagnosticChoice(
+                    VisualStudioErrorListSelection.EnrichFromBuildOutput(
+                        choice.Diagnostic,
+                        buildOutput),
+                    choice.ProjectName))
+                .ToArray());
+        }
+
+        internal static IReadOnlyList<VisualStudioDiagnosticChoice>
+            DeduplicateAndClassifyErrors(
+                IEnumerable<VisualStudioDiagnosticChoice> choices)
+        {
+            var distinct = choices
+                .GroupBy(choice => choice.Diagnostic.Code
+                    + "|" + Path.GetFileName(choice.Diagnostic.FilePath)
+                    + "|" + choice.Diagnostic.Line
+                    + "|" + choice.Diagnostic.Message.Trim()
+                    + "|" + choice.ProjectName,
+                    StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToArray();
+            var rootScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return distinct.Select(choice =>
+                {
+                    var scope = choice.ProjectName
+                        + "|" + choice.Diagnostic.FilePath;
+                    return new VisualStudioDiagnosticChoice(
+                        choice.Diagnostic,
+                        choice.ProjectName,
+                        rootScopes.Add(scope));
+                })
+                .ToArray();
+        }
+
+        internal static IReadOnlyList<VisualStudioDiagnosticChoice> SelectFixAllBatch(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            int maximumBatchSize)
+        {
+            if (maximumBatchSize <= 0)
+            {
+                return Array.Empty<VisualStudioDiagnosticChoice>();
+            }
+
+            var roots = choices
+                .Where(choice => choice.CanFix && choice.IsLikelyRootCause)
+                .Take(maximumBatchSize)
+                .ToArray();
+            return roots.Length > 0
+                ? roots
+                : choices.Where(choice => choice.CanFix)
+                    .Take(maximumBatchSize)
+                    .ToArray();
+        }
+
+        internal static IReadOnlyList<VisualStudioDiagnosticChoice> ApplyVerificationStates(
+            IReadOnlyList<VisualStudioDiagnosticChoice> previousChoices,
+            IReadOnlyList<VisualStudioDiagnosticChoice> currentChoices,
+            IReadOnlyList<VisualStudioDiagnosticChoice> attemptedChoices)
+        {
+            var remaining = new List<VisualStudioDiagnosticChoice>(currentChoices);
+            var result = new List<VisualStudioDiagnosticChoice>();
+            foreach (var previous in previousChoices)
+            {
+                var matchIndex = remaining.FindIndex(candidate =>
+                    string.Equals(
+                        previous.ProjectName,
+                        candidate.ProjectName,
+                        StringComparison.OrdinalIgnoreCase)
+                    && IsSameDiagnosticOccurrence(
+                        previous.Diagnostic,
+                        candidate.Diagnostic));
+                var wasAttempted = attemptedChoices.Any(candidate =>
+                    string.Equals(
+                        previous.ProjectName,
+                        candidate.ProjectName,
+                        StringComparison.OrdinalIgnoreCase)
+                    && IsSameDiagnosticOccurrence(
+                        previous.Diagnostic,
+                        candidate.Diagnostic));
+                if (matchIndex >= 0)
+                {
+                    var current = remaining[matchIndex];
+                    remaining.RemoveAt(matchIndex);
+                    result.Add(current.WithState(wasAttempted
+                        ? DiagnosticFixState.StillPresent
+                        : DiagnosticFixState.Ready));
+                }
+                else
+                {
+                    result.Add(previous.WithState(DiagnosticFixState.Resolved));
+                }
+            }
+
+            result.AddRange(remaining.Select(choice => choice.WithState(
+                DiagnosticFixState.New)));
+            return result;
+        }
+
+        internal static string CreateDiagnosticSignature(
+            IEnumerable<VisualStudioDiagnosticChoice> choices)
+        {
+            return string.Join(
+                "\n",
+                choices
+                    .Select(choice => choice.ProjectName
+                        + "|" + choice.Diagnostic.Code
+                        + "|" + choice.Diagnostic.FilePath
+                        + "|" + choice.Diagnostic.Line
+                        + "|" + choice.Diagnostic.Column
+                        + "|" + choice.Diagnostic.Message.Trim())
+                    .OrderBy(value => value, StringComparer.OrdinalIgnoreCase));
+        }
+
+        internal static bool IsSameDiagnosticOccurrence(
+            BuildDiagnostic expected,
+            BuildDiagnostic candidate)
+        {
+            return string.Equals(
+                    expected.Code,
+                    candidate.Code,
+                    StringComparison.OrdinalIgnoreCase)
+                && string.Equals(
+                    expected.FilePath,
+                    candidate.FilePath,
+                    StringComparison.OrdinalIgnoreCase)
+                && expected.Line == candidate.Line
+                && expected.Column == candidate.Column
+                && string.Equals(
+                    expected.Message.Trim(),
+                    candidate.Message.Trim(),
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string CreateFixContextFingerprint(
+            DTE2 dte,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var activeConfiguration = dte.Solution.SolutionBuild.ActiveConfiguration;
+            var configurationName = activeConfiguration?.Name ?? string.Empty;
+            if (activeConfiguration is SolutionConfiguration2 configuration)
+            {
+                configurationName += "|" + configuration.PlatformName;
+            }
+            var fileVersions = choices
+                .Select(choice => choice.Diagnostic.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Select(path => path + "|" + TryGetLastWriteTimeUtcTicks(path));
+            return configurationName
+                + "\n" + CreateDiagnosticSignature(choices)
+                + "\n" + string.Join("\n", fileVersions);
+        }
+
+        private static long TryGetLastWriteTimeUtcTicks(string path)
+        {
+            try
+            {
+                return File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0;
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is IOException
+                || exception is NotSupportedException
+                || exception is UnauthorizedAccessException)
+            {
+                return 0;
+            }
+        }
+
+        private void CaptureErrorFixContext(
+            DTE2 dte,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            latestErrorChoices = choices;
+            latestFixContextFingerprint = CreateFixContextFingerprint(dte, choices);
+        }
+
+        private void PrepareErrorListFixAll(
+            DTE2 dte,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string workingDirectory)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            ClearFixState();
+            if (choices.Count == 0)
+            {
+                return;
+            }
+
+            var configurationName = dte.Solution.SolutionBuild
+                .ActiveConfiguration?.Name ?? string.Empty;
+            latestDiagnostics = string.Join(
+                Environment.NewLine + Environment.NewLine,
+                choices.Select(choice => VisualStudioErrorListSelection.CreateContext(
+                    choice.Diagnostic,
+                    choice.ProjectName,
+                    configurationName)));
+            latestWorkingDirectory = workingDirectory;
+            CaptureErrorFixContext(dte, choices);
+
+            rebuildAfterFix = TryCreateProjectRebuildAction(
+                dte,
+                choices,
+                configurationName,
+                out latestRebuildScope);
+        }
+
+        private static Func<DTE2, CancellationToken, Task>?
+            TryCreateProjectRebuildAction(
+                DTE2 dte,
+                IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+                string configurationName,
+                out string scopeLabel)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            scopeLabel = string.Empty;
+            if (string.IsNullOrWhiteSpace(configurationName))
+            {
+                return null;
+            }
+
+            var projects = new List<Project>();
+            var projectNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var choice in choices)
+            {
+                var project = TryGetProjectForDiagnostic(
+                    dte,
+                    choice.Diagnostic,
+                    choice.ProjectName);
+                if (project != null
+                    && IsCppProject(project)
+                    && projectNames.Add(project.UniqueName))
+                {
+                    projects.Add(project);
+                }
+            }
+
+            if (projects.Count > 0)
+            {
+                var projectBuilds = new List<KeyValuePair<string, string>>();
+                foreach (var project in projects)
+                {
+                    projectBuilds.Add(new KeyValuePair<string, string>(
+                        project.Name,
+                        project.UniqueName));
+                }
+
+                scopeLabel = projectBuilds.Count == 1
+                    ? "Project: " + projectBuilds[0].Key
+                    : "Projects: " + string.Join(", ", projectBuilds.Select(project => project.Key));
+                return async (dteToBuild, cancellationToken) =>
+                {
+                    foreach (var project in projectBuilds)
+                    {
+                        await BuildProjectAsync(
+                            dteToBuild,
+                            configurationName,
+                            project.Value,
+                            cancellationToken);
+                    }
+                };
+            }
+
+            return null;
         }
 
         private async Task ReviewCurrentChangesAsync()
@@ -2194,12 +2677,10 @@ namespace CppPilot
             try
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                var diagnosticsToFix = latestDiagnostics;
                 var workingDirectory = latestWorkingDirectory;
                 var rebuildAction = rebuildAfterFix;
-                if (diagnosticsToFix == null
-                    || diagnosticsToFix.Length == 0
-                    || workingDirectory == null
+                var selectedDiagnostic = selectedVisualStudioDiagnostic;
+                if (workingDirectory == null
                     || workingDirectory.Length == 0)
                 {
                     ClearFixState();
@@ -2213,58 +2694,32 @@ namespace CppPilot
                     throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
                 }
 
-                view.ShowFixing();
-                var progress = CreateOperationProgress(view);
-                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
-
-                var fixSummary = await codexCli.FixAsync(
-                    diagnosticsToFix,
-                    workingDirectory,
-                    progress,
-                    CurrentOperationToken);
-                var changes = await FindCodexChangesAsync(snapshot);
-
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                if (rebuildAction == null)
+                if (RefreshChangedFixContext(dte, view, workingDirectory))
                 {
-                    ClearFixState();
-                    view.ShowFixApplied(fixSummary);
-                    OfferCodexChangesReview(view, changes);
                     return;
                 }
 
-                view.ShowRebuilding(fixSummary);
-
-                await rebuildAction(dte, CurrentOperationToken);
-
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                var rebuiltOutput = await ReadBuildOutputWhenReadyAsync(
-                    dte,
-                    CurrentOperationToken);
-                var remainingDiagnostics = BuildDiagnostics.Extract(rebuiltOutput);
-                if (remainingDiagnostics.Length == 0)
+                if (selectedDiagnostic == null)
                 {
-                    ClearFixState();
-                    var analyzedWarnings = await AnalyzeWarningsAsync(
+                    if (!ConfirmFixAllErrors())
+                    {
+                        return;
+                    }
+
+                    await FixAllProgressivelyAsync(
                         dte,
                         view,
-                        rebuiltOutput,
-                        showNoWarnings: false);
-                    if (!analyzedWarnings)
-                    {
-                        view.ShowSuccess(fixSummary);
-                    }
-                }
-                else
-                {
-                    latestDiagnostics = remainingDiagnostics;
-                    latestWorkingDirectory = GetWorkingDirectory(dte);
-                    view.ShowRemainingErrors(
-                        fixSummary,
-                        BuildDiagnostics.ParseNavigable(rebuiltOutput));
+                        workingDirectory,
+                        rebuildAction);
+                    return;
                 }
 
-                OfferCodexChangesReview(view, changes);
+                await FixOneDiagnosticAsync(
+                    dte,
+                    view,
+                    workingDirectory,
+                    rebuildAction,
+                    selectedDiagnostic);
             }
             catch (OperationCanceledException)
             {
@@ -2272,6 +2727,434 @@ namespace CppPilot
             catch (Exception exception)
             {
                 await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task FixOneDiagnosticAsync(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            string workingDirectory,
+            Func<DTE2, CancellationToken, Task>? rebuildAction,
+            BuildDiagnostic selectedDiagnostic)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var previousChoices = latestErrorChoices;
+            var attemptedChoices = previousChoices
+                .Where(choice => IsSameDiagnosticOccurrence(
+                    selectedDiagnostic,
+                    choice.Diagnostic))
+                .Take(1)
+                .ToArray();
+            if (attemptedChoices.Length == 0)
+            {
+                attemptedChoices = new[]
+                {
+                    new VisualStudioDiagnosticChoice(selectedDiagnostic, string.Empty)
+                };
+            }
+
+            var fixingChoices = SetAttemptedState(
+                previousChoices,
+                attemptedChoices,
+                DiagnosticFixState.Fixing);
+            view.ShowErrorFixProgress(
+                fixingChoices,
+                "Fixing " + selectedDiagnostic.Code + " with Codex...",
+                "CppPilot is applying a scoped correction to the selected diagnostic.",
+                latestRebuildScope);
+            var progress = CreateOperationProgress(view);
+            var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
+            var fixSummary = await codexCli.FixVisualStudioDiagnosticAsync(
+                latestDiagnostics ?? selectedDiagnostic.RawLine,
+                workingDirectory,
+                progress,
+                CurrentOperationToken);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            if (rebuildAction == null)
+            {
+                selectedVisualStudioDiagnostic = null;
+                var unverified = SetAttemptedState(
+                    previousChoices,
+                    attemptedChoices,
+                    DiagnosticFixState.NotVerified);
+                view.ShowErrorFixChoices(
+                    unverified,
+                    fixSummary + Environment.NewLine + Environment.NewLine
+                        + "CppPilot could not identify a build scope. Rebuild manually to verify the change.",
+                    context: null,
+                    rebuildScope: null);
+                await RememberCodexChangesAsync(snapshot, view);
+                return;
+            }
+
+            view.ShowErrorFixProgress(
+                SetAttemptedState(
+                    previousChoices,
+                    attemptedChoices,
+                    DiagnosticFixState.Verifying),
+                "Building to verify the fix...",
+                fixSummary,
+                latestRebuildScope);
+            await rebuildAction(dte, CurrentOperationToken);
+            var verification = await ReadVerifiedErrorChoicesAsync(
+                dte,
+                workingDirectory);
+            var displayedChoices = ApplyVerificationStates(
+                previousChoices,
+                verification.Choices,
+                attemptedChoices);
+            StoreCurrentErrorChoices(
+                dte,
+                verification.Choices,
+                workingDirectory,
+                rebuildAction);
+            var selectedRemains = verification.Choices.Any(choice =>
+                IsSameDiagnosticOccurrence(
+                    selectedDiagnostic,
+                    choice.Diagnostic));
+            var summary = fixSummary + Environment.NewLine + Environment.NewLine
+                + (selectedRemains
+                    ? "The selected error is still present."
+                    : "The selected error was resolved.")
+                + (verification.Choices.Count == 0
+                    ? " No build errors remain."
+                    : " " + verification.Choices.Count + " build error"
+                        + (verification.Choices.Count == 1 ? " remains." : "s remain."));
+            view.ShowErrorFixChoices(
+                displayedChoices,
+                summary,
+                context: null,
+                rebuildScope: latestRebuildScope,
+                canRebuildAgain: verification.Choices.Count > 0);
+            await RememberCodexChangesAsync(snapshot, view);
+        }
+
+        private async Task FixAllProgressivelyAsync(
+            DTE2 dte,
+            CppPilotToolWindowControl view,
+            string workingDirectory,
+            Func<DTE2, CancellationToken, Task>? rebuildAction)
+        {
+            const int maximumPasses = 8;
+            const int maximumBatchSize = 8;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var currentChoices = latestErrorChoices
+                .Where(choice => choice.CanFix)
+                .ToArray();
+            if (currentChoices.Length == 0)
+            {
+                return;
+            }
+
+            var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
+            var summaries = new List<string>();
+            var resolvedHistory = new List<VisualStudioDiagnosticChoice>();
+            IReadOnlyList<VisualStudioDiagnosticChoice> displayedChoices = currentChoices;
+            for (var pass = 1; pass <= maximumPasses && currentChoices.Length > 0; pass++)
+            {
+                var attemptedChoices = SelectFixAllBatch(
+                    currentChoices,
+                    maximumBatchSize);
+
+                var fixingChoices = SetAttemptedState(
+                    currentChoices,
+                    attemptedChoices,
+                    DiagnosticFixState.Fixing);
+                view.ShowErrorFixProgress(
+                    fixingChoices,
+                    "Fix all: pass " + pass + " of " + maximumPasses,
+                    "CppPilot is correcting a batch of " + attemptedChoices.Count
+                        + " independent error"
+                        + (attemptedChoices.Count == 1 ? "." : "s."),
+                    latestRebuildScope);
+                var progress = CreateOperationProgress(view);
+                var fixSummary = await codexCli.FixAsync(
+                    CreateFixPrompt(dte, attemptedChoices),
+                    workingDirectory,
+                    progress,
+                    CurrentOperationToken);
+                summaries.Add("Pass " + pass + ": " + fixSummary);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                if (rebuildAction == null)
+                {
+                    displayedChoices = SetAttemptedState(
+                        currentChoices,
+                        attemptedChoices,
+                        DiagnosticFixState.NotVerified);
+                    view.ShowErrorFixChoices(
+                        displayedChoices,
+                        string.Join(Environment.NewLine + Environment.NewLine, summaries)
+                            + Environment.NewLine + Environment.NewLine
+                            + "CppPilot could not identify a build scope. Rebuild manually to verify the changes.",
+                        context: null,
+                        rebuildScope: null);
+                    await RememberCodexChangesAsync(snapshot, view);
+                    return;
+                }
+
+                view.ShowErrorFixProgress(
+                    SetAttemptedState(
+                        currentChoices,
+                        attemptedChoices,
+                        DiagnosticFixState.Verifying),
+                    "Verifying pass " + pass + " of " + maximumPasses + "...",
+                    "CppPilot is rebuilding " + latestRebuildScope + ".",
+                    latestRebuildScope);
+                var previousSignature = CreateDiagnosticSignature(currentChoices);
+                await rebuildAction(dte, CurrentOperationToken);
+                var verification = await ReadVerifiedErrorChoicesAsync(
+                    dte,
+                    workingDirectory);
+                displayedChoices = ApplyVerificationStates(
+                    currentChoices,
+                    verification.Choices,
+                    attemptedChoices);
+                resolvedHistory.RemoveAll(resolved => verification.Choices.Any(current =>
+                    IsSameDiagnosticOccurrence(
+                        resolved.Diagnostic,
+                        current.Diagnostic)));
+                foreach (var resolved in displayedChoices.Where(choice =>
+                    choice.FixState == DiagnosticFixState.Resolved))
+                {
+                    if (!resolvedHistory.Any(existing =>
+                        IsSameDiagnosticOccurrence(
+                            existing.Diagnostic,
+                            resolved.Diagnostic)))
+                    {
+                        resolvedHistory.Add(resolved);
+                    }
+                }
+
+                displayedChoices = resolvedHistory
+                    .Concat(displayedChoices.Where(choice =>
+                        choice.FixState != DiagnosticFixState.Resolved))
+                    .ToArray();
+                StoreCurrentErrorChoices(
+                    dte,
+                    verification.Choices,
+                    workingDirectory,
+                    rebuildAction);
+                if (verification.Choices.Count == 0)
+                {
+                    currentChoices = Array.Empty<VisualStudioDiagnosticChoice>();
+                    break;
+                }
+
+                var nextChoices = verification.Choices.ToArray();
+                if (string.Equals(
+                    previousSignature,
+                    CreateDiagnosticSignature(nextChoices),
+                    StringComparison.Ordinal))
+                {
+                    currentChoices = nextChoices;
+                    summaries.Add("CppPilot stopped because the rebuild did not change the diagnostics.");
+                    break;
+                }
+
+                currentChoices = nextChoices;
+            }
+
+            var remainingCount = currentChoices.Length;
+            var resultSummary = string.Join(
+                    Environment.NewLine + Environment.NewLine,
+                    summaries)
+                + Environment.NewLine + Environment.NewLine
+                + (remainingCount == 0
+                    ? "No build errors remain."
+                    : remainingCount + " build error"
+                        + (remainingCount == 1 ? " remains." : "s remain."));
+            view.ShowErrorFixChoices(
+                displayedChoices,
+                resultSummary,
+                context: null,
+                rebuildScope: latestRebuildScope,
+                canRebuildAgain: remainingCount > 0);
+            await RememberCodexChangesAsync(snapshot, view);
+        }
+
+        private static IReadOnlyList<VisualStudioDiagnosticChoice> SetAttemptedState(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            IReadOnlyList<VisualStudioDiagnosticChoice> attemptedChoices,
+            DiagnosticFixState state)
+        {
+            return choices.Select(choice => attemptedChoices.Any(attempted =>
+                    string.Equals(
+                        choice.ProjectName,
+                        attempted.ProjectName,
+                        StringComparison.OrdinalIgnoreCase)
+                    && IsSameDiagnosticOccurrence(
+                        choice.Diagnostic,
+                        attempted.Diagnostic))
+                    ? choice.WithState(state)
+                    : choice)
+                .ToArray();
+        }
+
+        private static string CreateFixPrompt(
+            DTE2 dte,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var configurationName = dte.Solution.SolutionBuild
+                .ActiveConfiguration?.Name ?? string.Empty;
+            return string.Join(
+                Environment.NewLine + Environment.NewLine,
+                choices.Select(choice => VisualStudioErrorListSelection.CreateContext(
+                    choice.Diagnostic,
+                    choice.ProjectName,
+                    configurationName)));
+        }
+
+        private async Task<(string BuildOutput, IReadOnlyList<VisualStudioDiagnosticChoice> Choices)>
+            ReadVerifiedErrorChoicesAsync(
+                DTE2 dte,
+                string workingDirectory)
+        {
+            await WaitForErrorListToStabilizeAsync(
+                dte,
+                workingDirectory,
+                CurrentOperationToken);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var buildOutput = await ReadBuildOutputWhenReadyAsync(
+                dte,
+                CurrentOperationToken);
+            return (
+                buildOutput,
+                CreateErrorFixChoices(dte, workingDirectory, buildOutput));
+        }
+
+        private void StoreCurrentErrorChoices(
+            DTE2 dte,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string workingDirectory,
+            Func<DTE2, CancellationToken, Task>? rebuildAction)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            selectedVisualStudioDiagnostic = null;
+            latestDiagnostics = CreateFixPrompt(dte, choices);
+            latestWorkingDirectory = workingDirectory;
+            rebuildAfterFix = rebuildAction;
+            CaptureErrorFixContext(dte, choices);
+        }
+
+        private bool ConfirmFixAllErrors()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var dialog = new FixAllErrorsConfirmationDialog();
+            try
+            {
+#if VS2019
+                var owner = new IntPtr(dte.MainWindow.HWnd);
+#else
+                var owner = dte.MainWindow.HWnd;
+#endif
+                if (owner != IntPtr.Zero)
+                {
+                    new WindowInteropHelper(dialog).Owner = owner;
+                }
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is InvalidOperationException
+                || exception is COMException)
+            {
+                CppPilotLog.Info(
+                    "CppPilot could not attach the Fix all confirmation to Visual Studio: "
+                        + exception.Message);
+            }
+
+            return dialog.ShowDialog() == true;
+        }
+
+        private async Task RebuildAndRefreshAsync()
+        {
+            var rebuildAction = rebuildAfterFix;
+            var workingDirectory = latestWorkingDirectory;
+            var rebuildScope = latestRebuildScope;
+            if (rebuildAction == null || string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                return;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+            if (dte == null)
+            {
+                throw new InvalidOperationException(
+                    "Visual Studio did not provide the DTE service.");
+            }
+
+            var view = await ShowToolWindowAsync("CppPilot Build Check");
+            var previousChoices = latestErrorChoices;
+            view.ShowErrorFixProgress(
+                previousChoices.Select(choice => choice.WithState(
+                    DiagnosticFixState.Verifying)).ToArray(),
+                "Building to refresh errors...",
+                "Rebuilding the configured verification scope.",
+                rebuildScope);
+            await rebuildAction(dte, CurrentOperationToken);
+            var verification = await ReadVerifiedErrorChoicesAsync(
+                dte,
+                workingDirectory!);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var displayedChoices = ApplyVerificationStates(
+                previousChoices,
+                verification.Choices,
+                Array.Empty<VisualStudioDiagnosticChoice>());
+            StoreCurrentErrorChoices(
+                dte,
+                verification.Choices,
+                workingDirectory!,
+                rebuildAction);
+            latestRebuildScope = rebuildScope;
+            view.ShowErrorFixChoices(
+                displayedChoices,
+                verification.Choices.Count == 0
+                    ? "The verification rebuild completed successfully. No build errors remain."
+                    : "The rebuild completed and " + verification.Choices.Count
+                        + " build error"
+                        + (verification.Choices.Count == 1 ? " remains." : "s remain."),
+                context: null,
+                rebuildScope: rebuildScope,
+                canRebuildAgain: verification.Choices.Count > 0);
+        }
+
+        private static async Task WaitForErrorListToStabilizeAsync(
+            DTE2 dte,
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            string? previousSignature = null;
+            var stableSamples = 0;
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    cancellationToken);
+                var signature = string.Join(
+                    "\n",
+                    VisualStudioErrorListSelection.ReadErrors(dte, workingDirectory)
+                        .Select(choice => choice.Diagnostic.Code
+                            + "|" + choice.Diagnostic.FilePath
+                            + "|" + choice.Diagnostic.Line
+                            + "|" + choice.Diagnostic.Message));
+                if (string.Equals(signature, previousSignature, StringComparison.Ordinal))
+                {
+                    stableSamples++;
+                    if (stableSamples >= 2)
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    previousSignature = signature;
+                    stableSamples = 0;
+                }
+
+                await Task.Delay(250, cancellationToken);
             }
         }
 
@@ -2418,14 +3301,26 @@ namespace CppPilot
             view.OfferCodexChangesReview(
                 changes.ExclusiveFiles.Count,
                 changes.MixedFiles.Count);
-            view.AppendActivity(
-                "Detected "
-                    + (changes.ExclusiveFiles.Count + changes.MixedFiles.Count)
-                    + " file(s) changed during this Codex action."
-                    + (changes.MixedFiles.Count == 0
-                        ? string.Empty
-                        : " Files with pre-existing changes will be excluded from the isolated review.")
-                    + " Review and undo actions are available under More actions.");
+            view.AppendActivity(CreateCodexChangesActivity(
+                changes.ExclusiveFiles.Count,
+                changes.MixedFiles.Count));
+        }
+
+        internal static string CreateCodexChangesActivity(
+            int isolatedFileCount,
+            int mixedFileCount)
+        {
+            var message = "Detected "
+                + (isolatedFileCount + mixedFileCount)
+                + " file(s) changed during this Codex action.";
+            if (mixedFileCount > 0)
+            {
+                message += " Files with pre-existing changes will be excluded from the isolated review.";
+            }
+
+            return message + (isolatedFileCount > 0
+                ? " Review and undo actions are available under More actions."
+                : " Inspect mixed changes is available under More actions.");
         }
 
         private async Task ReviewLatestCodexChangesAsync()
@@ -2534,6 +3429,10 @@ namespace CppPilot
             latestCrashAnalysis = null;
             latestCrashWorkingDirectory = null;
             rebuildAfterFix = null;
+            latestRebuildScope = string.Empty;
+            selectedVisualStudioDiagnostic = null;
+            latestErrorChoices = Array.Empty<VisualStudioDiagnosticChoice>();
+            latestFixContextFingerprint = string.Empty;
         }
 
         private async Task<CppPilotToolWindowControl> ShowToolWindowAsync(
@@ -2571,6 +3470,10 @@ namespace CppPilot
             window.Control.DeleteChatHistoryRequested = DeleteChatConversationAsync;
             window.Control.FixWarningRequested =
                 warning => RunOperationAsync(() => FixSelectedWarningAsync(warning));
+            window.Control.FixDiagnosticRequested =
+                choice => RunOperationAsync(() => FixSelectedDiagnosticAsync(choice));
+            window.Control.RebuildRequested =
+                () => RunOperationAsync(RebuildAndRefreshAsync);
             window.Control.OpenDiagnosticRequested = OpenDiagnosticAsync;
             window.Control.CancelRequested = CancelCurrentOperationAsync;
             window.Control.ClearLocalDataRequested = ClearLocalDataAsync;
@@ -2826,6 +3729,111 @@ namespace CppPilot
             throw new InvalidOperationException(
                 "Select a project in Solution Explorer, then run "
                 + "CppPilot: Build Selected Project and Check Errors.");
+        }
+
+        private static bool TryGetSelectedVisualStudioDiagnostic(
+            DTE2 dte,
+            string workingDirectory,
+            out BuildDiagnostic? diagnostic)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return VisualStudioErrorListSelection.TryReadSelected(
+                    dte,
+                    workingDirectory,
+                    out diagnostic)
+                || VisualStudioErrorListSelection.TryReadSelected(
+                    ServiceProvider.GlobalProvider,
+                    workingDirectory,
+                    out diagnostic);
+        }
+
+        private static Project? TryGetProjectForDiagnostic(
+            DTE2 dte,
+            BuildDiagnostic diagnostic,
+            string selectedProjectName)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                var containingProject = dte.Solution.FindProjectItem(diagnostic.FilePath)
+                    ?.ContainingProject;
+                if (containingProject != null)
+                {
+                    return containingProject;
+                }
+
+                return string.IsNullOrWhiteSpace(selectedProjectName)
+                    ? null
+                    : FindProjectByName(dte.Solution.Projects, selectedProjectName);
+            }
+            catch (Exception exception) when (
+                exception is COMException
+                || exception is ArgumentException
+                || exception is NotSupportedException)
+            {
+                return null;
+            }
+        }
+
+        private static Project? FindProjectByName(
+            Projects projects,
+            string projectName)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            for (var index = 1; index <= projects.Count; index++)
+            {
+                var project = projects.Item(index);
+                if (project == null)
+                {
+                    continue;
+                }
+
+                if (string.Equals(project.Name, projectName, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        project.UniqueName,
+                        projectName,
+                        StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        Path.GetFileNameWithoutExtension(project.UniqueName),
+                        projectName,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return project;
+                }
+
+                var items = project.ProjectItems;
+                if (items == null)
+                {
+                    continue;
+                }
+
+                for (var itemIndex = 1; itemIndex <= items.Count; itemIndex++)
+                {
+                    var nested = items.Item(itemIndex)?.SubProject;
+                    if (nested == null)
+                    {
+                        continue;
+                    }
+
+                    if (string.Equals(
+                            nested.Name,
+                            projectName,
+                            StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(
+                            nested.UniqueName,
+                            projectName,
+                            StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(
+                            Path.GetFileNameWithoutExtension(nested.UniqueName),
+                            projectName,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return nested;
+                    }
+                }
+            }
+
+            return null;
         }
 
         private static bool TryGetSelectedProject(DTE2 dte, out Project? project)
