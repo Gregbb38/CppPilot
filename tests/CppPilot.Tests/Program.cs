@@ -99,6 +99,7 @@ namespace CppPilot.Tests
                 GitChangesWindowReviewUsesExistingWorkflow,
                 GitChangesButtonInjectionIsIdempotent,
                 GitChangesButtonSkipsUnsupportedLayouts,
+                GitChangesInitialDiscoveryIsTimeSliced,
                 ReviewOutputFollowsUiLanguage,
                 LocalizedUncommittedReviewKeepsNativeScope,
                 ReleaseWorkflowValidatesBothVisualStudioFamilies,
@@ -2599,8 +2600,8 @@ namespace CppPilot.Tests
                 "CppPilot",
                 "ExplainBuildErrorsCommand.cs"));
             Assert(
-                commandSource.Contains(
-                    "GitChangesReviewButton.Initialize(\n                StartCurrentChangesReviewAsync")
+                commandSource.Contains("GitChangesReviewButton.Initialize(")
+                && commandSource.Contains("StartCurrentChangesReviewAsync,")
                 && commandSource.Contains(
                     "return RunOperationAsync(ReviewCurrentChangesAsync);"),
                 "The Git Changes button no longer reuses the current-changes review workflow.");
@@ -2692,14 +2693,27 @@ namespace CppPilot.Tests
                     var button = layout.Children
                         .OfType<System.Windows.Controls.Button>()
                         .Single();
+                    var chrome = button.Content as System.Windows.Controls.Border;
+                    var buttonContent = chrome?.Child as System.Windows.Controls.StackPanel;
+                    var label = buttonContent?.Children
+                        .OfType<System.Windows.Controls.TextBlock>()
+                        .SingleOrDefault();
                     AssertEqual(
                         "Revoir avec CppPilot",
-                        button.Content?.ToString() ?? string.Empty,
+                        label?.Text ?? string.Empty,
                         "The injected Git review button does not use the selected language.");
                     AssertEqual(
                         GitChangesReviewButton.ReviewButtonName,
                         button.Name,
                         "The injected Git review action lost its stable UI identity.");
+                    Assert(button.HorizontalAlignment == System.Windows.HorizontalAlignment.Right
+                            && button.BorderThickness == new System.Windows.Thickness(0)
+                            && chrome != null
+                            && chrome.CornerRadius.TopLeft > 0
+                            && buttonContent?.Children
+                                .OfType<System.Windows.Controls.Border>()
+                                .Any() == true,
+                        "The Git review action is no longer a compact themed secondary button.");
                 }
                 finally
                 {
@@ -2745,6 +2759,36 @@ namespace CppPilot.Tests
                     "The Git integration accepted a commit area without an editor.");
                 Assert(emptyCommitArea.Child == null,
                     "The unsupported Git commit layout was unexpectedly changed.");
+            });
+        }
+
+        private static void GitChangesInitialDiscoveryIsTimeSliced()
+        {
+            RunOnStaThread(() =>
+            {
+                var root = new System.Windows.Controls.Grid();
+                for (var index = 0; index < 200; index++)
+                {
+                    root.Children.Add(new System.Windows.Controls.Border
+                    {
+                        Child = new System.Windows.Controls.TextBlock
+                        {
+                            Text = index.ToString()
+                        }
+                    });
+                }
+
+                var pending = new Queue<System.Windows.DependencyObject>();
+                pending.Enqueue(root);
+                var hasMore = GitChangesReviewButton.ProcessVisualTreeBatch(
+                    pending,
+                    GitChangesReviewButton.VisualTreeNodesPerIdlePass,
+                    out var installed);
+
+                Assert(hasMore && pending.Count > 0 && !installed,
+                    "Initial Git Changes discovery traversed the complete Visual Studio tree in one UI pass.");
+                Assert(GitChangesReviewButton.VisualTreeNodesPerIdlePass <= 64,
+                    "The Git Changes discovery slice can monopolize the Visual Studio UI thread.");
             });
         }
 
