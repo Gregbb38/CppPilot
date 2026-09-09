@@ -14,11 +14,13 @@ namespace CppPilot
         public CodexSetupDialog(string details)
         {
             InitializeComponent();
+            CppPilotLocalizer.Apply(this);
             if (!string.IsNullOrWhiteSpace(details))
             {
                 SetupDescription.Text = details
-                    + "\n\nInstall Codex with the official OpenAI installer, "
-                    + "or select an existing codex.exe.";
+                    + "\n\n"
+                    + CppPilotLocalizer.Text(
+                        "Install Codex with the official OpenAI installer, or select an existing codex.exe.");
             }
         }
 

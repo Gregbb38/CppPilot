@@ -59,7 +59,15 @@ namespace CppPilot.Tests
                 ErrorListCommandRemainsIntegrated,
                 ErrorChoicesAreDeduplicatedAndPrioritized,
                 ErrorVerificationStatesAreTracked,
+                FixAllBatchSkipsCompletedDiagnostics,
+                VerificationKeepsProjectsIsolated,
                 ErrorFixPickerShowsEveryDiagnostic,
+                VisualStudioLanguageSelectsSupportedTranslation,
+                UnsupportedVisualStudioLanguageFallsBackToEnglish,
+                LocalizedToolWindowUsesConfiguredLanguage,
+                UiLanguageOverrideIsPersisted,
+                SettingsDialogOffersEveryUiLanguage,
+                LocalizerPreservesDynamicTextRuns,
                 TelemetryConsentIsExplicitAndResettable,
                 CodexModelPreferenceIsValidatedAndPersisted,
                 CodexModelOverrideIsAppliedToEveryExecShape,
@@ -73,6 +81,8 @@ namespace CppPilot.Tests
                 SecondaryButtonStatesRemainVisuallyDistinct,
                 PersistentHomeNavigationRemainsAvailable,
                 ResponsiveActionLayoutRemainsCompact,
+                PageScrollingUsesOneVerticalViewport,
+                ChatAutoScrollRespectsReaderPosition,
                 HomeChatDoesNotRequireGit,
                 HomeActionsFollowContextAndOperationState,
                 CodexUsageWindowsAreParsedAndFormatted,
@@ -120,6 +130,212 @@ namespace CppPilot.Tests
             var result = Process("not-json");
             AssertEqual(string.Empty, result.Output, "Malformed JSON produced output.");
             AssertEqual(string.Empty, result.Errors, "Malformed JSON produced an error.");
+        }
+
+        private static void VisualStudioLanguageSelectsSupportedTranslation()
+        {
+            try
+            {
+                AssertEqual("fr", CppPilotLocalizer.ResolveLanguage(1036),
+                    "French Visual Studio did not select French.");
+                AssertEqual("de", CppPilotLocalizer.ResolveLanguage(1031),
+                    "German Visual Studio did not select German.");
+                AssertEqual("it", CppPilotLocalizer.ResolveLanguage(1040),
+                    "Italian Visual Studio did not select Italian.");
+                AssertEqual("es", CppPilotLocalizer.ResolveLanguage(3082),
+                    "Spanish Visual Studio did not select Spanish.");
+
+                CppPilotLocalizer.Configure(1036);
+                AssertEqual("Tout corriger", CppPilotLocalizer.Text("Fix all errors"),
+                    "The French build-fix action was not translated.");
+                CppPilotLocalizer.Configure(1031);
+                AssertEqual("Alle Fehler beheben", CppPilotLocalizer.Text("Fix all errors"),
+                    "The German build-fix action was not translated.");
+                CppPilotLocalizer.Configure(1040);
+                AssertEqual("Correggi tutti gli errori", CppPilotLocalizer.Text("Fix all errors"),
+                    "The Italian build-fix action was not translated.");
+                CppPilotLocalizer.Configure(3082);
+                AssertEqual("Corregir todos los errores", CppPilotLocalizer.Text("Fix all errors"),
+                    "The Spanish build-fix action was not translated.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void UnsupportedVisualStudioLanguageFallsBackToEnglish()
+        {
+            try
+            {
+                AssertEqual("en", CppPilotLocalizer.ResolveLanguage(1041),
+                    "An unsupported Visual Studio language did not fall back to English.");
+                AssertEqual("en", CppPilotLocalizer.ResolveLanguage(-1),
+                    "An invalid Visual Studio locale did not fall back to English.");
+                CppPilotLocalizer.Configure(1041);
+                AssertEqual("Fix all errors", CppPilotLocalizer.Text("Fix all errors"),
+                    "English was not retained for an unsupported Visual Studio language.");
+                AssertEqual("Runtime text", CppPilotLocalizer.Text("Runtime text"),
+                    "An untranslated runtime string was not retained.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void LocalizedToolWindowUsesConfiguredLanguage()
+        {
+            try
+            {
+                CppPilotLocalizer.Configure(1036);
+                RunOnStaThread(() =>
+                {
+                    var control = new CppPilotToolWindowControl();
+                    AssertEqual("Tout corriger", control.FixAllErrorsButton.Content?.ToString()
+                        ?? string.Empty, "The generated error action did not use French.");
+                    AssertEqual("Vérifier le dernier build",
+                        control.HomeCheckBuildButton.Content?.ToString() ?? string.Empty,
+                        "The static Home interface did not use French.");
+                });
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void UiLanguageOverrideIsPersisted()
+        {
+            var directory = CreateTestDirectory();
+            var preferencesPath = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(preferencesPath);
+                AssertEqual(string.Empty, store.GetUiLanguage(),
+                    "The default interface language was not automatic.");
+                store.SetUiLanguage("DE");
+                AssertEqual("de", new CppPilotPreferencesStore(preferencesPath).GetUiLanguage(),
+                    "The manual interface language was not persisted.");
+                CppPilotLocalizer.Configure(1041, store.GetUiLanguage());
+                AssertEqual("de", CppPilotLocalizer.Language,
+                    "The manual language did not override Visual Studio's locale.");
+                store.SetUiLanguage(string.Empty);
+                AssertEqual(string.Empty, store.GetUiLanguage(),
+                    "Automatic language selection could not be restored.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void SettingsDialogOffersEveryUiLanguage()
+        {
+            try
+            {
+                CppPilotLocalizer.Configure(1036);
+                RunOnStaThread(() =>
+                {
+                    var dialog = new CodexSettingsDialog(
+                        "Signed in",
+                        string.Empty,
+                        Array.Empty<string>(),
+                        "es");
+                    var options = dialog.LanguageComboBox.Items
+                        .Cast<CodexSettingsDialog.UiLanguageOption>()
+                        .ToArray();
+                    Assert(options.Select(option => option.Code).SequenceEqual(
+                            new[] { string.Empty, "en", "fr", "de", "it", "es" }),
+                        "Codex Settings does not offer Automatic and all five UI languages.");
+                    AssertEqual("es", dialog.LanguageComboBox.SelectedValue?.ToString()
+                            ?? string.Empty,
+                        "The saved interface language was not selected when settings reopened.");
+                    AssertEqual("Automatique (Visual Studio)", options[0].DisplayName,
+                        "The Automatic language choice was not localized.");
+                });
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void LocalizerPreservesDynamicTextRuns()
+        {
+            try
+            {
+                CppPilotLocalizer.Configure(1036);
+                RunOnStaThread(() =>
+                {
+                    var text = new System.Windows.Controls.TextBlock();
+                    var code = new Run("C2065");
+                    var location = new Run(" - file.cpp(4,2)");
+                    text.Inlines.Add(code);
+                    text.Inlines.Add(location);
+
+                    CppPilotLocalizer.Apply(text);
+
+                    AssertEqual("2", text.Inlines.Count.ToString(),
+                        "Localization replaced dynamic diagnostic Runs.");
+                    Assert(ReferenceEquals(code, text.Inlines.FirstInline)
+                            && ReferenceEquals(location, text.Inlines.LastInline),
+                        "Localization detached dynamic diagnostic content.");
+                });
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void PageScrollingUsesOneVerticalViewport()
+        {
+            var root = FindRepositoryRoot();
+            var document = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var home = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "HomePanel"));
+            AssertEqual("Border", home.Name.LocalName,
+                "Home still owns a nested ScrollViewer that intercepts the mouse wheel.");
+
+            var result = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "ResultDocument"));
+            AssertEqual("Disabled",
+                result.Attribute("VerticalScrollBarVisibility")?.Value ?? string.Empty,
+                "The chat document still competes with the page scrollbar.");
+            AssertEqual("ResultDocument_PreviewMouseWheel",
+                result.Attribute("PreviewMouseWheel")?.Value ?? string.Empty,
+                "Chat mouse-wheel input is not redirected to the page viewport.");
+
+            var source = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml.cs"));
+            Assert(source.Contains("PageScrollViewer.ScrollToEnd()")
+                    && !source.Contains("ResultDocument.ScrollToEnd()"),
+                "Chat updates scroll a viewport other than the visible page.");
+        }
+
+        private static void ChatAutoScrollRespectsReaderPosition()
+        {
+            Assert(CppPilotToolWindowControl.IsNearBottom(960, 1000),
+                "Chat did not remain pinned within the bottom tolerance.");
+            Assert(!CppPilotToolWindowControl.IsNearBottom(700, 1000),
+                "Chat would pull a reader back to the bottom after scrolling upward.");
+            Assert(CppPilotToolWindowControl.IsNearBottom(0, 0),
+                "An unscrollable chat viewport was not treated as being at the bottom.");
+            Assert(!CppPilotToolWindowControl.IsNearBottom(double.NaN, 1000),
+                "An invalid viewport position enabled automatic scrolling.");
         }
 
         private static void CodexActionChangesPreservePreExistingOwnership()
@@ -1305,7 +1521,9 @@ namespace CppPilot.Tests
             Assert(errorList.Descendants().Any(element =>
                     element.Name.LocalName == "DataTrigger"
                     && (element.Attribute("Value")?.Value ?? string.Empty)
-                        == "\u2713 Resolved"
+                        == "True"
+                    && (element.Attribute("Binding")?.Value ?? string.Empty)
+                        .Contains("IsResolved")
                     && element.Descendants().Any(setter =>
                         setter.Name.LocalName == "Setter"
                         && (setter.Attribute("Property")?.Value ?? string.Empty)
@@ -1316,7 +1534,7 @@ namespace CppPilot.Tests
             Assert(errorList.Descendants().Any(element =>
                     element.Name.LocalName == "Button"
                     && (element.Attribute("Content")?.Value ?? string.Empty)
-                        == "Open location"
+                        .Contains("OpenLocationLabel")
                     && element.Attributes().Any(attribute =>
                         attribute.Name.LocalName == "IsEnabled"
                         && attribute.Value.Contains("CanOpenLocation"))),
@@ -1486,6 +1704,61 @@ namespace CppPilot.Tests
             Assert(batch.Select(choice => choice.Diagnostic.FilePath)
                     .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2,
                 "Fix all spends one batch on multiple cascading errors from the same file.");
+        }
+
+        private static void FixAllBatchSkipsCompletedDiagnostics()
+        {
+            var resolvedRoot = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\resolved.cpp", 4, 2, "C2065", "resolved", "resolved raw"),
+                "Technical",
+                isLikelyRootCause: true,
+                fixState: DiagnosticFixState.Resolved);
+            var fixingRoot = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\fixing.cpp", 5, 2, "C2143", "fixing", "fixing raw"),
+                "Technical",
+                isLikelyRootCause: true,
+                fixState: DiagnosticFixState.Fixing);
+            var actionableSecondary = new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic(
+                    "C:\\src\\secondary.cpp", 6, 2, "C2440", "secondary", "secondary raw"),
+                "Technical",
+                isLikelyRootCause: false);
+
+            var batch = ExplainBuildErrorsCommand.SelectFixAllBatch(
+                new[] { resolvedRoot, fixingRoot, actionableSecondary },
+                maximumBatchSize: 8);
+
+            AssertEqual("1", batch.Count.ToString(),
+                "Fix all included completed or already-running diagnostics.");
+            Assert(ReferenceEquals(actionableSecondary, batch[0]),
+                "Fix all did not fall back to an actionable secondary diagnostic.");
+            AssertEqual("0", ExplainBuildErrorsCommand.SelectFixAllBatch(
+                    new[] { actionableSecondary }, maximumBatchSize: 0).Count.ToString(),
+                "Fix all ignored a zero batch limit.");
+        }
+
+        private static void VerificationKeepsProjectsIsolated()
+        {
+            var diagnostic = new BuildDiagnostic(
+                "C:\\src\\shared.cpp", 10, 3, "C2065", "missing symbol", "raw");
+            var firstProject = new VisualStudioDiagnosticChoice(diagnostic, "FirstProject");
+            var sameOccurrenceOtherProject = new VisualStudioDiagnosticChoice(
+                diagnostic,
+                "SecondProject");
+
+            var states = ExplainBuildErrorsCommand.ApplyVerificationStates(
+                new[] { firstProject },
+                new[] { sameOccurrenceOtherProject },
+                new[] { firstProject });
+
+            Assert(states.Single(choice => choice.ProjectName == "FirstProject").FixState
+                    == DiagnosticFixState.Resolved,
+                "Verification matched an error reported by a different project.");
+            Assert(states.Single(choice => choice.ProjectName == "SecondProject").FixState
+                    == DiagnosticFixState.New,
+                "Verification did not identify the other project's diagnostic as new.");
         }
 
         private static void ErrorFixPickerShowsEveryDiagnostic()
@@ -1763,8 +2036,15 @@ namespace CppPilot.Tests
                     .Contains("ComboBoxStyleKey"),
                 "The Codex model selector no longer follows the Visual Studio theme.");
             Assert(document.Descendants().Any(element =>
-                    (element.Attribute("Content")?.Value ?? string.Empty) == "Save model"),
-                "Codex Settings no longer exposes the model save action.");
+                    (element.Attribute("Content")?.Value ?? string.Empty) == "Save settings"),
+                "Codex Settings no longer exposes its save action.");
+            var languageSelector = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "LanguageComboBox"));
+            Assert((languageSelector.Attribute("Style")?.Value ?? string.Empty)
+                    .Contains("ComboBoxStyleKey"),
+                "The interface language selector does not follow the Visual Studio theme.");
         }
 
         private static void CodexSettingsKeepsCustomModelAvailable()
@@ -1899,6 +2179,8 @@ namespace CppPilot.Tests
                     "Legacy preferences unexpectedly enabled telemetry.");
                 AssertEqual(string.Empty, store.GetCodexModel(),
                     "Legacy preferences unexpectedly selected a Codex model.");
+                AssertEqual(string.Empty, store.GetUiLanguage(),
+                    "Legacy preferences unexpectedly selected an interface language.");
                 store.SetTelemetryConsent(true);
                 AssertEqual("Enabled", store.GetTelemetryConsent(),
                     "New preferences could not replace the legacy preference format.");
@@ -1983,7 +2265,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.4.0", projectVersion,
+            AssertEqual("1.5.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

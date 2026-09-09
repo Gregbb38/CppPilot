@@ -23,6 +23,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
@@ -61,16 +62,35 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Grid.Row="3"
+        <StackPanel Grid.Row="3" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold" Text="Interface language" />
+            <ComboBox x:Name="LanguageComboBox"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
+                      Margin="0,7,0,0"
+                      MinHeight="28"
+                      Padding="8,4"
+                      IsEditable="False"
+                      DisplayMemberPath="DisplayName"
+                      SelectedValuePath="Code"
+                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="Automatic follows Visual Studio. A manual choice takes effect after Visual Studio restarts."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="4"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
             <Button MinWidth="92"
                     Margin="0,0,8,0"
                     Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
-                    Content="Save model"
+                    Content="Save settings"
                     IsDefault="True"
-                    Click="SaveModelButton_Click" />
+                    Click="SaveSettingsButton_Click" />
             <Button MinWidth="92"
                     Margin="0,0,8,0"
                     Style="{StaticResource CppPilotSharedButtonStyle}"

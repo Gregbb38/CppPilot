@@ -10,19 +10,21 @@ namespace CppPilot
         Test,
         Rescan,
         Change,
-        SaveModel
+        SaveSettings
     }
 
     public partial class CodexSettingsDialog : Window
     {
-        private const string DefaultModelLabel = "Codex default";
+        private static string DefaultModelLabel => CppPilotLocalizer.Text("Codex default");
 
         public CodexSettingsDialog(
             string status,
             string selectedModel,
-            IEnumerable<string> availableModels)
+            IEnumerable<string> availableModels,
+            string selectedUiLanguage = "")
         {
             InitializeComponent();
+            CppPilotLocalizer.Apply(this);
             StatusText.Text = status;
             var models = new[] { DefaultModelLabel }
                 .Concat(availableModels ?? Enumerable.Empty<string>())
@@ -35,12 +37,24 @@ namespace CppPilot
             ModelComboBox.Text = string.IsNullOrWhiteSpace(selectedModel)
                 ? DefaultModelLabel
                 : selectedModel;
+            LanguageComboBox.ItemsSource = new[]
+            {
+                new UiLanguageOption(string.Empty, CppPilotLocalizer.Text("Automatic (Visual Studio)")),
+                new UiLanguageOption("en", "English"),
+                new UiLanguageOption("fr", "Français"),
+                new UiLanguageOption("de", "Deutsch"),
+                new UiLanguageOption("it", "Italiano"),
+                new UiLanguageOption("es", "Español")
+            };
+            LanguageComboBox.SelectedValue =
+                CppPilotPreferencesStore.NormalizeUiLanguage(selectedUiLanguage);
         }
 
         internal CodexSettingsChoice Choice { get; private set; }
         internal string SelectedModel { get; private set; } = string.Empty;
+        internal string SelectedUiLanguage { get; private set; } = string.Empty;
 
-        private void SaveModelButton_Click(object sender, RoutedEventArgs e)
+        private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
         {
             var model = ModelComboBox.Text.Trim();
             SelectedModel = string.Equals(
@@ -49,7 +63,20 @@ namespace CppPilot
                 System.StringComparison.OrdinalIgnoreCase)
                 ? string.Empty
                 : model;
-            CloseWithChoice(CodexSettingsChoice.SaveModel);
+            SelectedUiLanguage = LanguageComboBox.SelectedValue as string ?? string.Empty;
+            CloseWithChoice(CodexSettingsChoice.SaveSettings);
+        }
+
+        public sealed class UiLanguageOption
+        {
+            internal UiLanguageOption(string code, string displayName)
+            {
+                Code = code;
+                DisplayName = displayName;
+            }
+
+            public string Code { get; }
+            public string DisplayName { get; }
         }
 
         private void TestButton_Click(object sender, RoutedEventArgs e)

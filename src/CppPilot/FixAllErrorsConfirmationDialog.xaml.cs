@@ -7,6 +7,7 @@ namespace CppPilot
         public FixAllErrorsConfirmationDialog()
         {
             InitializeComponent();
+            CppPilotLocalizer.Apply(this);
         }
 
         private void FixAllButton_Click(object sender, RoutedEventArgs e)

@@ -90,6 +90,16 @@ namespace CppPilot
             ThreadHelper.ThrowIfNotOnUIThread();
             this.package = package ?? throw new ArgumentNullException(nameof(package));
             this.dte = dte ?? throw new ArgumentNullException(nameof(dte));
+            var selectedUiLanguage = preferencesStore.GetUiLanguage();
+            try
+            {
+                CppPilotLocalizer.Configure(dte.LocaleID, selectedUiLanguage);
+            }
+            catch (Exception exception)
+            {
+                CppPilotLocalizer.Configure(0, selectedUiLanguage);
+                CppPilotLog.Error("CppPilot could not read the Visual Studio UI language.", exception);
+            }
             try
             {
                 CppPilotTelemetry.SetVisualStudioVersion(dte.Version);
@@ -117,6 +127,7 @@ namespace CppPilot
                     _ = package.JoinableTaskFactory.RunAsync(OpenHomeSafelyAsync);
                 },
                 new CommandID(CommandSet, HomeCommandId));
+            homeCommand.Text = CppPilotLocalizer.Text("Home");
             homeCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(homeCommand, activeOperationCancellation == null);
             commandService.AddCommand(homeCommand);
@@ -129,6 +140,7 @@ namespace CppPilot
                         () => RunOperationAsync(CheckBuildAsync));
                 },
                 new CommandID(CommandSet, CommandId));
+            command.Text = CppPilotLocalizer.Text("Build Solution and Check Errors");
             command.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(command, HasOpenSolution(dte));
             commandService.AddCommand(command);
@@ -141,6 +153,7 @@ namespace CppPilot
                         () => RunOperationAsync(CheckLastBuildAsync));
                 },
                 new CommandID(CommandSet, CheckLastBuildCommandId));
+            checkLastBuildCommand.Text = CppPilotLocalizer.Text("Check Last Build Errors");
             checkLastBuildCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(checkLastBuildCommand, HasOpenSolution(dte));
             commandService.AddCommand(checkLastBuildCommand);
@@ -153,6 +166,8 @@ namespace CppPilot
                         () => RunOperationAsync(CheckSelectedProjectAsync));
                 },
                 new CommandID(CommandSet, CheckSelectedProjectCommandId));
+            checkSelectedProjectCommand.Text = CppPilotLocalizer.Text(
+                "Build Selected Project and Check Errors");
             checkSelectedProjectCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(
                     checkSelectedProjectCommand,
@@ -167,6 +182,8 @@ namespace CppPilot
                         () => RunOperationAsync(CheckLastBuildWarningsAsync));
                 },
                 new CommandID(CommandSet, CheckLastBuildWarningsCommandId));
+            checkLastBuildWarningsCommand.Text = CppPilotLocalizer.Text(
+                "Check Last Build Warnings");
             checkLastBuildWarningsCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(checkLastBuildWarningsCommand, HasOpenSolution(dte));
             commandService.AddCommand(checkLastBuildWarningsCommand);
@@ -179,6 +196,7 @@ namespace CppPilot
                         () => RunOperationAsync(OpenErrorFixPickerAsync));
                 },
                 new CommandID(CommandSet, FixSelectedDiagnosticCommandId));
+            fixSelectedDiagnosticCommand.Text = CppPilotLocalizer.Text("Fix with CppPilot");
             fixSelectedDiagnosticCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(
                     fixSelectedDiagnosticCommand,
@@ -195,6 +213,8 @@ namespace CppPilot
                         () => RunOperationAsync(ReviewCurrentChangesAsync));
                 },
                 new CommandID(CommandSet, ReviewCurrentChangesCommandId));
+            reviewCurrentChangesCommand.Text = CppPilotLocalizer.Text(
+                "Review Current Changes");
             reviewCurrentChangesCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(reviewCurrentChangesCommand, HasGitWorkspace(dte));
             commandService.AddCommand(reviewCurrentChangesCommand);
@@ -207,6 +227,7 @@ namespace CppPilot
                         () => RunOperationAsync(ReviewBranchChangesAsync));
                 },
                 new CommandID(CommandSet, ReviewBranchChangesCommandId));
+            reviewBranchChangesCommand.Text = CppPilotLocalizer.Text("Review Branch Changes");
             reviewBranchChangesCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(reviewBranchChangesCommand, HasGitWorkspace(dte));
             commandService.AddCommand(reviewBranchChangesCommand);
@@ -219,6 +240,8 @@ namespace CppPilot
                         () => RunOperationAsync(ReviewEntireCurrentFileAsync));
                 },
                 new CommandID(CommandSet, ReviewEntireCurrentFileCommandId));
+            reviewEntireCurrentFileCommand.Text = CppPilotLocalizer.Text(
+                "Review Entire Current File");
             reviewEntireCurrentFileCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(
                     reviewEntireCurrentFileCommand,
@@ -233,6 +256,8 @@ namespace CppPilot
                         () => RunOperationAsync(ReviewCurrentFileChangesAsync));
                 },
                 new CommandID(CommandSet, ReviewCurrentFileChangesCommandId));
+            reviewCurrentFileChangesCommand.Text = CppPilotLocalizer.Text(
+                "Review Changes in Current File");
             reviewCurrentFileChangesCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(
                     reviewCurrentFileChangesCommand,
@@ -248,6 +273,7 @@ namespace CppPilot
                         () => RunOperationAsync(OpenCodexChatAsync));
                 },
                 new CommandID(CommandSet, CodexChatCommandId));
+            codexChatCommand.Text = CppPilotLocalizer.Text("Codex Chat...");
             commandService.AddCommand(codexChatCommand);
 
             var codexSettingsCommand = new OleMenuCommand(
@@ -258,6 +284,7 @@ namespace CppPilot
                         () => RunOperationAsync(ConfigureCodexCliAsync));
                 },
                 new CommandID(CommandSet, CodexSettingsCommandId));
+            codexSettingsCommand.Text = CppPilotLocalizer.Text("Codex CLI Settings...");
             commandService.AddCommand(codexSettingsCommand);
 
             _ = package.JoinableTaskFactory.RunAsync(ShowHomeOnFirstLaunchAsync);
@@ -1127,7 +1154,8 @@ namespace CppPilot
                 var dialog = new CodexSettingsDialog(
                     status,
                     preferencesStore.GetCodexModel(),
-                    models);
+                    models,
+                    preferencesStore.GetUiLanguage());
                 if (dialog.ShowDialog() != true
                     || dialog.Choice == CodexSettingsChoice.Close)
                 {
@@ -1147,15 +1175,15 @@ namespace CppPilot
                     continue;
                 }
 
-                if (dialog.Choice == CodexSettingsChoice.SaveModel)
+                if (dialog.Choice == CodexSettingsChoice.SaveSettings)
                 {
                     try
                     {
                         preferencesStore.SetCodexModel(dialog.SelectedModel);
+                        preferencesStore.SetUiLanguage(dialog.SelectedUiLanguage);
                         toolWindowControl?.AppendActivity(
-                            string.IsNullOrWhiteSpace(dialog.SelectedModel)
-                                ? "Codex model reset to the Codex default."
-                                : "Codex model set to " + dialog.SelectedModel + ".");
+                            CppPilotLocalizer.Text(
+                                "Settings saved. Restart Visual Studio to apply an interface language change."));
                         return;
                     }
                     catch (ArgumentException exception)
@@ -3441,7 +3469,7 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
             if (!string.IsNullOrWhiteSpace(caption))
             {
-                currentToolWindowCaption = caption!;
+                currentToolWindowCaption = CppPilotLocalizer.Text(caption!);
             }
 
             var window = await package.ShowToolWindowAsync(

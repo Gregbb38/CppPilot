@@ -23,6 +23,16 @@ sign-in operations display a **Cancel** button. Cancellation terminates the acti
 Codex or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
 
+## Interface languages
+
+CppPilot follows the interface language configured in Visual Studio. The
+extension UI is available in English, French, German, Italian, and Spanish. If
+Visual Studio uses another language, CppPilot remains in English. Changing the
+Visual Studio language takes effect the next time the extension package loads.
+Under **Codex Settings**, **Interface language** can override this behavior with
+one of the five supported languages. **Automatic (Visual Studio)** remains the
+default. Restart Visual Studio after changing this setting.
+
 ## CppPilot Home
 
 Run **Extensions > CppPilot > Home** to open a themed starting page. Home shows

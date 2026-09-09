@@ -190,14 +190,12 @@
             </Grid>
         </Border>
 
-        <ScrollViewer x:Name="HomePanel"
-                      Grid.Row="1"
-                      Grid.RowSpan="5"
-                      Panel.ZIndex="10"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
-                      Visibility="Collapsed">
+        <Border x:Name="HomePanel"
+                Grid.Row="1"
+                Grid.RowSpan="5"
+                Panel.ZIndex="10"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                Visibility="Collapsed">
             <StackPanel MaxWidth="820"
                         HorizontalAlignment="Stretch"
                         Margin="4,4,4,16">
@@ -380,7 +378,7 @@
                            TextWrapping="Wrap"
                            Text="Analysis runs in the Codex read-only sandbox. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
             </StackPanel>
-        </ScrollViewer>
+        </Border>
 
         <Grid x:Name="ChatHistoryPanel"
               Grid.Row="2"
@@ -429,8 +427,9 @@
                          Padding="10"
                          IsReadOnly="True"
                          IsDocumentEnabled="True"
-                         VerticalScrollBarVisibility="Auto"
+                         VerticalScrollBarVisibility="Disabled"
                          HorizontalScrollBarVisibility="Disabled"
+                         PreviewMouseWheel="ResultDocument_PreviewMouseWheel"
                          Background="Transparent"
                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                          BorderThickness="0"
@@ -546,8 +545,8 @@
                                                 <Style TargetType="{x:Type Border}">
                                                     <Setter Property="Background" Value="Transparent" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
-                                                                     Value="&#x2713; Resolved">
+                                                        <DataTrigger Binding="{Binding IsResolved, Mode=OneWay}"
+                                                                     Value="True">
                                                             <Setter Property="Background" Value="#2EA043" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -577,8 +576,8 @@
                                                             <Setter Property="BorderBrush"
                                                                     Value="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
-                                                                             Value="&#x2713; Resolved">
+                                                                <DataTrigger Binding="{Binding IsResolved, Mode=OneWay}"
+                                                                             Value="True">
                                                                     <Setter Property="Background" Value="#2EA043" />
                                                                     <Setter Property="BorderBrush" Value="#2EA043" />
                                                                 </DataTrigger>
@@ -590,8 +589,8 @@
                                                         <TextBlock.Style>
                                                             <Style TargetType="{x:Type TextBlock}">
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
-                                                                                 Value="&#x2713; Resolved">
+                                                                    <DataTrigger Binding="{Binding IsResolved, Mode=OneWay}"
+                                                                                 Value="True">
                                                                         <Setter Property="Foreground" Value="White" />
                                                                         <Setter Property="FontWeight" Value="SemiBold" />
                                                                     </DataTrigger>
@@ -612,7 +611,7 @@
                                                 MinWidth="104"
                                                 Margin="0,0,8,0"
                                                 VerticalAlignment="Center"
-                                                Content="Open location"
+                                                Content="{Binding OpenLocationLabel, Mode=OneWay}"
                                                 Tag="{Binding}"
                                                 IsEnabled="{Binding CanOpenLocation, Mode=OneWay}"
                                                 Click="OpenDiagnosticChoiceButton_Click" />
@@ -627,8 +626,8 @@
                                                 <Style TargetType="{x:Type Button}"
                                                        BasedOn="{StaticResource CppPilotPrimaryButtonStyle}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding StatusLabel, Mode=OneWay}"
-                                                                     Value="&#x2713; Resolved">
+                                                        <DataTrigger Binding="{Binding IsResolved, Mode=OneWay}"
+                                                                     Value="True">
                                                             <Setter Property="Visibility" Value="Collapsed" />
                                                         </DataTrigger>
                                                     </Style.Triggers>

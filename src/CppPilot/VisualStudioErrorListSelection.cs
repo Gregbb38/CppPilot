@@ -47,7 +47,7 @@ namespace CppPilot
             {
                 if (string.IsNullOrWhiteSpace(ProjectName))
                 {
-                    return "Project unknown";
+                    return CppPilotLocalizer.Text("Project unknown");
                 }
 
                 try
@@ -60,11 +60,11 @@ namespace CppPilot
                         StringComparison.OrdinalIgnoreCase)
                             ? Path.GetFileNameWithoutExtension(normalized)
                             : ProjectName;
-                    return "Project: " + displayName;
+                    return CppPilotLocalizer.Format("Project: {0}", displayName);
                 }
                 catch (ArgumentException)
                 {
-                    return "Project: " + ProjectName;
+                    return CppPilotLocalizer.Format("Project: {0}", ProjectName);
                 }
             }
         }
@@ -75,25 +75,27 @@ namespace CppPilot
                 switch (FixState)
                 {
                     case DiagnosticFixState.Fixing:
-                        return "Correction in progress...";
+                        return CppPilotLocalizer.Text("Correction in progress...");
                     case DiagnosticFixState.Verifying:
-                        return "Verifying...";
+                        return CppPilotLocalizer.Text("Verifying...");
                     case DiagnosticFixState.Resolved:
-                        return "\u2713 Resolved";
+                        return "\u2713 " + CppPilotLocalizer.Text("Resolved");
                     case DiagnosticFixState.StillPresent:
-                        return "Still present";
+                        return CppPilotLocalizer.Text("Still present");
                     case DiagnosticFixState.New:
-                        return "New error";
+                        return CppPilotLocalizer.Text("New error");
                     case DiagnosticFixState.NotVerified:
-                        return "Not verified";
+                        return CppPilotLocalizer.Text("Not verified");
                     default:
-                        return "Ready to fix";
+                        return CppPilotLocalizer.Text("Ready to fix");
                 }
             }
         }
         public string FixButtonLabel => FixState == DiagnosticFixState.StillPresent
-            ? "Try another fix"
-            : "Fix";
+            ? CppPilotLocalizer.Text("Try another fix")
+            : CppPilotLocalizer.Text("Fix");
+        public string OpenLocationLabel => CppPilotLocalizer.Text("Open location");
+        public bool IsResolved => FixState == DiagnosticFixState.Resolved;
         public bool CanFix => FixState != DiagnosticFixState.Fixing
             && FixState != DiagnosticFixState.Verifying
             && FixState != DiagnosticFixState.Resolved;

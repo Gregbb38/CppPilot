@@ -23,6 +23,7 @@ namespace CppPilot
         private const int MaximumRenderedChatMessages = 40;
         private const int MaximumRenderedChatCharacters = 120_000;
         private const int MaximumRenderedMessageCharacters = 60_000;
+        private const double AutoScrollBottomTolerance = 48;
         private const int MaximumChatMessagesInMemory = 200;
         private const int MaximumChatCharactersInMemory = 2_000_000;
         private const long MaximumAttachedImageBytes = 20 * 1024 * 1024;
@@ -73,16 +74,22 @@ namespace CppPilot
         public CppPilotToolWindowControl()
         {
             InitializeComponent();
+            CppPilotLocalizer.Apply(this);
             var version = typeof(CppPilotToolWindowControl).Assembly.GetName().Version;
             HomeVersionText.Text = version == null
-                ? "Version unknown"
-                : "Version " + version.Major + "." + version.Minor + "." + version.Build;
+                ? CppPilotLocalizer.Text("Version unknown")
+                : CppPilotLocalizer.Format(
+                    "Version {0}",
+                    version.Major + "." + version.Minor + "." + version.Build);
             operationTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromSeconds(1)
             };
             operationTimer.Tick += (_, __) => UpdateOperationMetadata();
-            RenderDocument("Ready to check the build.", string.Empty, includeLocations: false);
+            RenderDocument(
+                CppPilotLocalizer.Text("Ready to check the build."),
+                string.Empty,
+                includeLocations: false);
         }
 
         public Func<Task>? FixRequested { get; set; }
@@ -146,8 +153,9 @@ namespace CppPilot
             HomePanel.Visibility = Visibility.Visible;
             HomeSolutionText.Text = solution;
             HomeBranchText.Text = branch;
-            HomeCodexStatusText.Text = "Checking installation and authentication...";
-            HomeCodexUsageText.Text = "Checking available usage...";
+            HomeCodexStatusText.Text = CppPilotLocalizer.Text(
+                "Checking installation and authentication...");
+            HomeCodexUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
             HomeCodexUsageRefreshButton.IsEnabled = false;
             ActivityIndicator.Visibility = Visibility.Visible;
             UpdateHomeActionAvailability(operationActive);
@@ -155,7 +163,7 @@ namespace CppPilot
 
         public void UpdateHomeCodexStatus(string status)
         {
-            HomeCodexStatusText.Text = status;
+            HomeCodexStatusText.Text = CppPilotLocalizer.Text(status);
         }
 
         public void UpdateHomeCodexUsage(string usage)
@@ -200,7 +208,7 @@ namespace CppPilot
                 }
             }
 
-            CancelOperationButton.Content = "Cancel";
+            CancelOperationButton.Content = CppPilotLocalizer.Text("Cancel");
             CancelOperationButton.IsEnabled = active;
             CancelOperationButton.Visibility = active
                 ? Visibility.Visible
@@ -234,7 +242,8 @@ namespace CppPilot
             HomeReviewBranchButton.IsEnabled = !active && homeHasGitWorkspace;
             HomeCodexSettingsButton.IsEnabled = !active;
             HomeCodexUsageRefreshButton.IsEnabled = !active
-                && HomeCodexUsageText.Text != "Checking available usage...";
+                && HomeCodexUsageText.Text != CppPilotLocalizer.Text(
+                    "Checking available usage...");
         }
 
         public void ShowCancelled()
@@ -289,7 +298,7 @@ namespace CppPilot
 
         public void ShowAnalyzing()
         {
-            FixBuildErrorsButton.Content = "Fix build errors";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix build errors");
             ShowState(
                 "Analyzing build errors with Codex...",
                 "The build failed. CppPilot is identifying the root errors.",
@@ -299,7 +308,7 @@ namespace CppPilot
 
         public void ShowExplanation(string explanation)
         {
-            FixBuildErrorsButton.Content = "Fix build errors";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix build errors");
             ShowState("Build errors found", explanation, isBusy: false, canFix: true);
         }
 
@@ -310,7 +319,7 @@ namespace CppPilot
             operationContext = string.IsNullOrWhiteSpace(projectName)
                 ? "Visual Studio Error List"
                 : "Project: " + projectName;
-            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
             var diagnosticLabel = string.Equals(
                 diagnostic.Code,
                 "VS",
@@ -326,7 +335,7 @@ namespace CppPilot
 
         public void ShowSelectedDiagnosticExplanation(string explanation)
         {
-            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
             ShowState(
                 "Selected diagnostic explained",
                 explanation,
@@ -413,7 +422,7 @@ namespace CppPilot
 
         public void ShowFixingSelectedDiagnostic(BuildDiagnostic diagnostic)
         {
-            FixBuildErrorsButton.Content = "Fix selected diagnostic";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
             var diagnosticLabel = string.Equals(
                 diagnostic.Code,
                 "VS",
@@ -490,7 +499,7 @@ namespace CppPilot
             BuildDiagnostic diagnostic)
         {
             ShowDiagnostics(new[] { diagnostic });
-            FixBuildErrorsButton.Content = "Try another fix";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Try another fix");
             ShowState(
                 "The selected diagnostic remains",
                 details + Environment.NewLine + Environment.NewLine
@@ -586,7 +595,7 @@ namespace CppPilot
         {
             HideHome();
             operationContext = "Workspace: " + activeConversation.WorkingDirectory;
-            OperationTitleText.Text = "Codex chat";
+            OperationTitleText.Text = CppPilotLocalizer.Text("Codex chat");
             OperationStatusPanel.Visibility = Visibility.Visible;
             UpdateOperationMetadata();
             ClearDiagnostics();
@@ -728,7 +737,7 @@ namespace CppPilot
                 operationContext = context!;
             }
             diagnostics.Clear();
-            FixBuildErrorsButton.Content = "Fix all errors";
+            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix all errors");
             ShowState(
                 onlyResolved
                     ? "Build succeeded"
@@ -736,10 +745,14 @@ namespace CppPilot
                         ? "No build errors found"
                         : "Build errors found",
                 available.Count == 0
-                    ? "CppPilot did not find an error in Visual Studio's Error List."
+                    ? CppPilotLocalizer.Text(
+                        "CppPilot did not find an error in Visual Studio's Error List.")
                     : string.IsNullOrWhiteSpace(analysis)
-                        ? actionableCount + " error" + (actionableCount == 1 ? " is" : "s are")
-                            + " available. Choose Fix for one error or Fix all errors."
+                        ? CppPilotLocalizer.Format(
+                            actionableCount == 1
+                                ? "{0} error is available. Choose Fix for one error or Fix all errors."
+                                : "{0} errors are available. Choose Fix for one error or Fix all errors.",
+                            actionableCount)
                         : analysis!,
                 isBusy: false,
                 canFix: actionableCount > 0);
@@ -751,10 +764,11 @@ namespace CppPilot
                 : Visibility.Collapsed;
             FixAllErrorsButton.IsEnabled = actionableCount > 0 && !operationActive;
             ShowDiagnostics(available.Select(choice => choice.Diagnostic).ToArray());
-            BuildFixScopeText.Text = "Verification: "
-                + (string.IsNullOrWhiteSpace(rebuildScope)
-                    ? "manual rebuild required"
-                    : rebuildScope);
+            BuildFixScopeText.Text = CppPilotLocalizer.Format(
+                "Verification: {0}",
+                string.IsNullOrWhiteSpace(rebuildScope)
+                    ? CppPilotLocalizer.Text("manual rebuild required")
+                    : LocalizeContext(rebuildScope!));
             ErrorSelectionList.ItemsSource = available;
             ErrorSelectionPanel.Visibility = available.Count > 0
                 ? Visibility.Visible
@@ -777,7 +791,7 @@ namespace CppPilot
                 details,
                 context: null,
                 rebuildScope: rebuildScope);
-            OperationTitleText.Text = title;
+            OperationTitleText.Text = CppPilotLocalizer.Text(title);
             operationState = "Running";
             UpdateOperationMetadata();
             ActivityIndicator.Visibility = Visibility.Visible;
@@ -811,6 +825,8 @@ namespace CppPilot
                     return;
                 }
 
+                var keepAtBottom = IsPageNearBottom();
+
                 const string modelPrefix = "Codex model: ";
                 if (line.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase))
                 {
@@ -834,7 +850,7 @@ namespace CppPilot
                     line.Length));
                 activityCharacters += line.Length;
                 TrimActivity();
-                QueueChatScroll();
+                QueueChatScroll(keepAtBottom);
             }
             catch (Exception exception)
             {
@@ -846,11 +862,13 @@ namespace CppPilot
 
         private void ShowState(string status, string result, bool isBusy, bool canFix)
         {
+            var localizedStatus = CppPilotLocalizer.Text(status);
+            var localizedResult = CppPilotLocalizer.Text(result);
             HideHome();
             Grid.SetRow(ResultDocumentPanel, 3);
             Grid.SetRow(ErrorSelectionPanel, 4);
             OperationStatusPanel.Visibility = Visibility.Visible;
-            OperationTitleText.Text = status.TrimEnd('.', ' ');
+            OperationTitleText.Text = localizedStatus.TrimEnd('.', ' ');
             if (isBusy)
             {
                 operationState = "Running";
@@ -868,7 +886,7 @@ namespace CppPilot
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             DisableWarningSelection();
             DisableErrorSelection();
-            RenderDocument(status, result, includeLocations: !isBusy);
+            RenderDocument(localizedStatus, localizedResult, includeLocations: !isBusy);
             ActivityIndicator.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
@@ -894,18 +912,34 @@ namespace CppPilot
                 : operationElapsed;
             var parts = new List<string>
             {
-                operationState,
-                "Duration: " + (elapsed.TotalHours >= 1
+                CppPilotLocalizer.Text(operationState),
+                CppPilotLocalizer.Text("Duration") + ": " + (elapsed.TotalHours >= 1
                     ? elapsed.ToString(@"h\:mm\:ss")
                     : elapsed.ToString(@"m\:ss"))
             };
             if (!string.IsNullOrWhiteSpace(operationContext))
             {
-                parts.Add(operationContext);
+                parts.Add(LocalizeContext(operationContext));
             }
 
-            parts.Add("Model: " + operationModel);
+            parts.Add(CppPilotLocalizer.Text("Model") + ": "
+                + CppPilotLocalizer.Text(operationModel));
             OperationMetadataText.Text = string.Join("  ·  ", parts);
+        }
+
+        private static string LocalizeContext(string context)
+        {
+            if (context.StartsWith("Project: ", StringComparison.Ordinal))
+            {
+                return CppPilotLocalizer.Format("Project: {0}", context.Substring(9));
+            }
+
+            if (context.StartsWith("Projects: ", StringComparison.Ordinal))
+            {
+                return CppPilotLocalizer.Format("Projects: {0}", context.Substring(10));
+            }
+
+            return CppPilotLocalizer.Text(context);
         }
 
         private void RenderChatTranscript()
@@ -955,7 +989,7 @@ namespace CppPilot
             }
 
             ResultDocument.Document = document;
-            QueueChatScroll();
+            QueueChatScroll(scrollToEnd: true);
             CopyButton.Visibility = chatMessages.Count == 0
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -966,8 +1000,13 @@ namespace CppPilot
             "Usage",
             "VSTHRD001:Avoid legacy thread switching APIs",
             Justification = "Dispatcher.BeginInvoke coalesces scrolling after WPF layout without blocking the Visual Studio UI thread.")]
-        private void QueueChatScroll()
+        private void QueueChatScroll(bool scrollToEnd)
         {
+            if (!scrollToEnd)
+            {
+                return;
+            }
+
             if (pendingChatScroll != null
                 && pendingChatScroll.Status == DispatcherOperationStatus.Pending)
             {
@@ -981,7 +1020,7 @@ namespace CppPilot
                     {
                         try
                         {
-                            ResultDocument.ScrollToEnd();
+                            PageScrollViewer.ScrollToEnd();
                         }
                         catch (InvalidOperationException)
                         {
@@ -999,6 +1038,7 @@ namespace CppPilot
         private void AppendChatMessageIncrementally(ChatHistoryMessage message)
         {
             var stopwatch = Stopwatch.StartNew();
+            var keepAtBottom = IsPageNearBottom();
             var section = chatMessagesSection;
             if (section == null || !ReferenceEquals(ResultDocument.Document, chatDocument))
             {
@@ -1026,8 +1066,63 @@ namespace CppPilot
             renderedChatCharacters += messageCharacters;
             UpdateOmittedChatMessageNotice(ResultDocument.Document);
             CopyButton.Visibility = Visibility.Visible;
-            QueueChatScroll();
+            QueueChatScroll(keepAtBottom);
             LogSlowUiPhase("Append chat message", stopwatch);
+        }
+
+        private bool IsPageNearBottom()
+        {
+            return IsNearBottom(
+                PageScrollViewer.VerticalOffset,
+                PageScrollViewer.ScrollableHeight);
+        }
+
+        internal static bool IsNearBottom(double verticalOffset, double scrollableHeight)
+        {
+            if (double.IsNaN(verticalOffset)
+                || double.IsInfinity(verticalOffset)
+                || double.IsNaN(scrollableHeight)
+                || double.IsInfinity(scrollableHeight))
+            {
+                return false;
+            }
+
+            return scrollableHeight <= 0
+                || scrollableHeight - Math.Max(0, verticalOffset)
+                    <= AutoScrollBottomTolerance;
+        }
+
+        private void ResultDocument_PreviewMouseWheel(
+            object sender,
+            MouseWheelEventArgs e)
+        {
+            if (e.Handled || e.Delta == 0)
+            {
+                return;
+            }
+
+            CancelPendingChatScroll();
+            var lines = SystemParameters.WheelScrollLines;
+            var distance = lines < 0
+                ? Math.Max(48, PageScrollViewer.ViewportHeight)
+                : Math.Max(1, lines) * 16.0;
+            var target = PageScrollViewer.VerticalOffset
+                - Math.Sign(e.Delta) * distance;
+            PageScrollViewer.ScrollToVerticalOffset(Math.Max(
+                0,
+                Math.Min(PageScrollViewer.ScrollableHeight, target)));
+            e.Handled = true;
+        }
+
+        private void CancelPendingChatScroll()
+        {
+            if (pendingChatScroll != null
+                && pendingChatScroll.Status == DispatcherOperationStatus.Pending)
+            {
+                pendingChatScroll.Abort();
+            }
+
+            pendingChatScroll = null;
         }
 
         private void UpdateOmittedChatMessageNotice(FlowDocument document)
@@ -1787,7 +1882,7 @@ namespace CppPilot
             }
 
             CancelOperationButton.IsEnabled = false;
-            CancelOperationButton.Content = "Cancelling...";
+            CancelOperationButton.Content = CppPilotLocalizer.Text("Cancelling...");
             await RunUiActionAsync("Cancel operation", handler);
         }
 
@@ -1889,7 +1984,6 @@ namespace CppPilot
             {
                 ActivityIndicator.Visibility = Visibility.Collapsed;
                 SetChatBusy(false);
-                QueueChatScroll();
                 ChatInput.Focus();
             }
         }
@@ -2030,7 +2124,7 @@ namespace CppPilot
                 return;
             }
 
-            HomeCodexUsageText.Text = "Checking available usage...";
+            HomeCodexUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
             HomeCodexUsageRefreshButton.IsEnabled = false;
             ActivityIndicator.Visibility = Visibility.Visible;
             _ = RunUiActionAsync(
@@ -2152,7 +2246,8 @@ namespace CppPilot
                 || exception is NotSupportedException
                 || exception is OutOfMemoryException)
             {
-                PendingAttachmentsText.Text = "CppPilot could not paste the clipboard image.";
+                PendingAttachmentsText.Text = CppPilotLocalizer.Text(
+                    "CppPilot could not paste the clipboard image.");
                 return true;
             }
         }
@@ -2298,12 +2393,12 @@ namespace CppPilot
             try
             {
                 Clipboard.SetText(CppPilotLog.CreateDiagnosticReport());
-                CopyDiagnosticsMenuItem.Content = "Diagnostics copied";
+                CopyDiagnosticsMenuItem.Content = CppPilotLocalizer.Text("Diagnostics copied");
             }
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not copy diagnostic information.", exception);
-                CopyDiagnosticsMenuItem.Content = "Copy failed";
+                CopyDiagnosticsMenuItem.Content = CppPilotLocalizer.Text("Copy failed");
             }
         }
 
@@ -2351,7 +2446,7 @@ namespace CppPilot
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not open the feedback form.", exception);
-                SendFeedbackMenuItem.Content = "Feedback unavailable";
+                SendFeedbackMenuItem.Content = CppPilotLocalizer.Text("Feedback unavailable");
                 SendFeedbackMenuItem.ToolTip = CppPilotLinks.FeedbackForm;
             }
         }
@@ -2367,7 +2462,7 @@ namespace CppPilot
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not open the issue form.", exception);
-                ReportIssueMenuItem.Content = "Issue form unavailable";
+                ReportIssueMenuItem.Content = CppPilotLocalizer.Text("Issue form unavailable");
                 ReportIssueMenuItem.ToolTip = CppPilotLinks.ReportIssue;
             }
         }

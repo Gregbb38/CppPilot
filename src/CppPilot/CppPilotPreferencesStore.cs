@@ -11,6 +11,7 @@ namespace CppPilot
         public bool TelemetryInvitationShown { get; set; }
         public string HomeVersionSeen { get; set; } = string.Empty;
         public string CodexModel { get; set; } = string.Empty;
+        public string UiLanguage { get; set; } = string.Empty;
     }
 
     internal sealed class CppPilotPreferencesStore
@@ -66,6 +67,37 @@ namespace CppPilot
             var preferences = Load();
             preferences.CodexModel = normalized;
             Save(preferences);
+        }
+
+        public string GetUiLanguage()
+        {
+            return NormalizeUiLanguage(Load().UiLanguage);
+        }
+
+        public void SetUiLanguage(string? language)
+        {
+            var normalized = NormalizeUiLanguage(language);
+            if (!string.IsNullOrWhiteSpace(language)
+                && normalized.Length == 0)
+            {
+                throw new ArgumentException("Unsupported CppPilot interface language.", nameof(language));
+            }
+
+            var preferences = Load();
+            preferences.UiLanguage = normalized;
+            Save(preferences);
+        }
+
+        internal static string NormalizeUiLanguage(string? language)
+        {
+            var normalized = language?.Trim().ToLowerInvariant() ?? string.Empty;
+            return normalized == "en"
+                || normalized == "fr"
+                || normalized == "de"
+                || normalized == "it"
+                || normalized == "es"
+                    ? normalized
+                    : string.Empty;
         }
 
         internal static bool IsValidCodexModel(string? model)

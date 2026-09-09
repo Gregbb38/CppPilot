@@ -2,6 +2,16 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.5.0 - 2026-09-09
+
+- Localize the CppPilot interface in French, German, Italian, and Spanish.
+- Select the language from Visual Studio's configured UI locale.
+- Add an **Interface language** setting with Automatic, English, French, German,
+  Italian, and Spanish choices.
+- Keep English as the fallback for unsupported locales and untranslated runtime content.
+- Localize tool-window actions, build-fix statuses, generated diagnostic controls,
+  setup and model dialogs, and extension commands.
+
 ## 1.4.0 - 2026-09-08
 
 - Add **Fix with CppPilot** only to the Visual Studio Error List toolbar and its
