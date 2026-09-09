@@ -215,6 +215,10 @@ namespace CppPilot
                 { "Check Last Build Warnings", "Vérifier les avertissements du dernier build" },
                 { "Fix with CppPilot", "Corriger avec CppPilot" },
                 { "Review Current Changes", "Revoir les modifications actuelles" },
+                { "Review with CppPilot", "Revoir avec CppPilot" },
+                { "Current changes review", "Revue des modifications actuelles" },
+                { "Reviewing current Git changes...", "Revue des modifications Git actuelles..." },
+                { "Codex is reviewing the Git diff.", "Codex analyse les modifications Git." },
                 { "Review Branch Changes", "Revoir les modifications de la branche" },
                 { "Review Entire Current File", "Revoir tout le fichier actuel" },
                 { "Review Changes in Current File", "Revoir les modifications du fichier actuel" },
@@ -237,7 +241,14 @@ namespace CppPilot
                 { "Automatic (Visual Studio)", "Automatique (Visual Studio)" },
                 { "Automatic follows Visual Studio. A manual choice takes effect after Visual Studio restarts.", "Le mode automatique suit Visual Studio. Un choix manuel prend effet après le redémarrage de Visual Studio." },
                 { "Save settings", "Enregistrer les paramètres" },
-                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Paramètres enregistrés. Redémarrez Visual Studio pour appliquer un changement de langue de l’interface." }
+                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Paramètres enregistrés. Redémarrez Visual Studio pour appliquer un changement de langue de l’interface." },
+                { "Crash analysis", "Analyse de crash" },
+                { "Show crash analysis notifications while debugging", "Afficher les notifications d’analyse de crash pendant le débogage" },
+                { "CppPilot only analyzes a crash after you choose the notification action.", "CppPilot analyse un crash uniquement lorsque vous choisissez l’action proposée dans la notification." },
+                { "Analyze crash", "Analyser le crash" },
+                { "CppPilot detected an exception. Analyze the current call stack and local variables?", "CppPilot a détecté une exception. Analyser la pile d’appels et les variables locales actuelles ?" },
+                { "CppPilot detected a breakpoint or native debug break. Analyze the current call stack and local variables?", "CppPilot a détecté un point d’arrêt ou une interruption native. Analyser la pile d’appels et les variables locales actuelles ?" },
+                { "Don't show again", "Ne plus afficher" }
             });
         }
 
@@ -313,6 +324,10 @@ namespace CppPilot
                 { "Check Last Build Warnings", "Warnungen des letzten Builds prüfen" },
                 { "Fix with CppPilot", "Mit CppPilot beheben" },
                 { "Review Current Changes", "Aktuelle Änderungen prüfen" },
+                { "Review with CppPilot", "Mit CppPilot prüfen" },
+                { "Current changes review", "Überprüfung der aktuellen Änderungen" },
+                { "Reviewing current Git changes...", "Aktuelle Git-Änderungen werden geprüft..." },
+                { "Codex is reviewing the Git diff.", "Codex prüft die Git-Änderungen." },
                 { "Review Branch Changes", "Branch-Änderungen prüfen" },
                 { "Review Entire Current File", "Gesamte aktuelle Datei prüfen" },
                 { "Review Changes in Current File", "Änderungen in aktueller Datei prüfen" },
@@ -339,7 +354,14 @@ namespace CppPilot
                 { "Automatic (Visual Studio)", "Automatisch (Visual Studio)" },
                 { "Automatic follows Visual Studio. A manual choice takes effect after Visual Studio restarts.", "Automatisch folgt Visual Studio. Eine manuelle Auswahl wird nach dem Neustart von Visual Studio wirksam." },
                 { "Save settings", "Einstellungen speichern" },
-                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Einstellungen gespeichert. Starten Sie Visual Studio neu, um die Sprache zu ändern." }
+                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Einstellungen gespeichert. Starten Sie Visual Studio neu, um die Sprache zu ändern." },
+                { "Crash analysis", "Absturzanalyse" },
+                { "Show crash analysis notifications while debugging", "Benachrichtigungen zur Absturzanalyse beim Debuggen anzeigen" },
+                { "CppPilot only analyzes a crash after you choose the notification action.", "CppPilot analysiert einen Absturz erst, nachdem Sie die Aktion in der Benachrichtigung ausgewählt haben." },
+                { "Analyze crash", "Absturz analysieren" },
+                { "CppPilot detected an exception. Analyze the current call stack and local variables?", "CppPilot hat eine Ausnahme erkannt. Aktuellen Aufrufstapel und lokale Variablen analysieren?" },
+                { "CppPilot detected a breakpoint or native debug break. Analyze the current call stack and local variables?", "CppPilot hat einen Haltepunkt oder eine native Debugunterbrechung erkannt. Aktuellen Aufrufstapel und lokale Variablen analysieren?" },
+                { "Don't show again", "Nicht mehr anzeigen" }
             });
         }
 
@@ -414,6 +436,10 @@ namespace CppPilot
                 { "Check Last Build Warnings", "Controlla avvisi dell'ultima build" },
                 { "Fix with CppPilot", "Correggi con CppPilot" },
                 { "Review Current Changes", "Rivedi modifiche correnti" },
+                { "Review with CppPilot", "Rivedi con CppPilot" },
+                { "Current changes review", "Revisione delle modifiche correnti" },
+                { "Reviewing current Git changes...", "Revisione delle modifiche Git correnti..." },
+                { "Codex is reviewing the Git diff.", "Codex sta esaminando le modifiche Git." },
                 { "Review Branch Changes", "Rivedi modifiche del branch" },
                 { "Review Entire Current File", "Rivedi intero file corrente" },
                 { "Review Changes in Current File", "Rivedi modifiche nel file corrente" },
@@ -440,7 +466,14 @@ namespace CppPilot
                 { "Automatic (Visual Studio)", "Automatica (Visual Studio)" },
                 { "Automatic follows Visual Studio. A manual choice takes effect after Visual Studio restarts.", "La modalità automatica segue Visual Studio. Una scelta manuale viene applicata dopo il riavvio di Visual Studio." },
                 { "Save settings", "Salva impostazioni" },
-                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Impostazioni salvate. Riavvia Visual Studio per applicare la modifica della lingua." }
+                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Impostazioni salvate. Riavvia Visual Studio per applicare la modifica della lingua." },
+                { "Crash analysis", "Analisi degli arresti anomali" },
+                { "Show crash analysis notifications while debugging", "Mostra le notifiche di analisi degli arresti anomali durante il debug" },
+                { "CppPilot only analyzes a crash after you choose the notification action.", "CppPilot analizza un arresto anomalo solo dopo aver scelto l’azione nella notifica." },
+                { "Analyze crash", "Analizza arresto anomalo" },
+                { "CppPilot detected an exception. Analyze the current call stack and local variables?", "CppPilot ha rilevato un’eccezione. Analizzare lo stack di chiamate e le variabili locali correnti?" },
+                { "CppPilot detected a breakpoint or native debug break. Analyze the current call stack and local variables?", "CppPilot ha rilevato un punto di interruzione o un’interruzione di debug nativa. Analizzare lo stack di chiamate e le variabili locali correnti?" },
+                { "Don't show again", "Non mostrare più" }
             });
         }
 
@@ -516,6 +549,10 @@ namespace CppPilot
                 { "Check Last Build Warnings", "Comprobar advertencias de la última compilación" },
                 { "Fix with CppPilot", "Corregir con CppPilot" },
                 { "Review Current Changes", "Revisar cambios actuales" },
+                { "Review with CppPilot", "Revisar con CppPilot" },
+                { "Current changes review", "Revisión de los cambios actuales" },
+                { "Reviewing current Git changes...", "Revisando los cambios actuales de Git..." },
+                { "Codex is reviewing the Git diff.", "Codex está revisando los cambios de Git." },
                 { "Review Branch Changes", "Revisar cambios de la rama" },
                 { "Review Entire Current File", "Revisar todo el archivo actual" },
                 { "Review Changes in Current File", "Revisar cambios del archivo actual" },
@@ -542,7 +579,14 @@ namespace CppPilot
                 { "Automatic (Visual Studio)", "Automático (Visual Studio)" },
                 { "Automatic follows Visual Studio. A manual choice takes effect after Visual Studio restarts.", "El modo automático sigue a Visual Studio. Una elección manual se aplica después de reiniciar Visual Studio." },
                 { "Save settings", "Guardar configuración" },
-                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Configuración guardada. Reinicia Visual Studio para aplicar el cambio de idioma." }
+                { "Settings saved. Restart Visual Studio to apply an interface language change.", "Configuración guardada. Reinicia Visual Studio para aplicar el cambio de idioma." },
+                { "Crash analysis", "Análisis de bloqueos" },
+                { "Show crash analysis notifications while debugging", "Mostrar notificaciones de análisis de bloqueos durante la depuración" },
+                { "CppPilot only analyzes a crash after you choose the notification action.", "CppPilot solo analiza un bloqueo después de elegir la acción de la notificación." },
+                { "Analyze crash", "Analizar bloqueo" },
+                { "CppPilot detected an exception. Analyze the current call stack and local variables?", "CppPilot detectó una excepción. ¿Analizar la pila de llamadas y las variables locales actuales?" },
+                { "CppPilot detected a breakpoint or native debug break. Analyze the current call stack and local variables?", "CppPilot detectó un punto de interrupción o una interrupción nativa. ¿Analizar la pila de llamadas y las variables locales actuales?" },
+                { "Don't show again", "No volver a mostrar" }
             });
         }
 

@@ -21,7 +21,8 @@ namespace CppPilot
             string status,
             string selectedModel,
             IEnumerable<string> availableModels,
-            string selectedUiLanguage = "")
+            string selectedUiLanguage = "",
+            bool crashNotificationsEnabled = true)
         {
             InitializeComponent();
             CppPilotLocalizer.Apply(this);
@@ -48,11 +49,13 @@ namespace CppPilot
             };
             LanguageComboBox.SelectedValue =
                 CppPilotPreferencesStore.NormalizeUiLanguage(selectedUiLanguage);
+            CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
         }
 
         internal CodexSettingsChoice Choice { get; private set; }
         internal string SelectedModel { get; private set; } = string.Empty;
         internal string SelectedUiLanguage { get; private set; } = string.Empty;
+        internal bool CrashNotificationsEnabled { get; private set; } = true;
 
         private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
         {
@@ -64,6 +67,7 @@ namespace CppPilot
                 ? string.Empty
                 : model;
             SelectedUiLanguage = LanguageComboBox.SelectedValue as string ?? string.Empty;
+            CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
             CloseWithChoice(CodexSettingsChoice.SaveSettings);
         }
 

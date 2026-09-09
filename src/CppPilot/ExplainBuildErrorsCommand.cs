@@ -8,7 +8,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Interop;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Imaging;
@@ -23,6 +22,13 @@ namespace CppPilot
 {
     internal sealed class ExplainBuildErrorsCommand
     {
+        internal const int MaximumCrashStackFrames = 12;
+        internal const int MaximumCrashArguments = 20;
+        internal const int MaximumCrashLocals = 40;
+        internal const int MaximumCrashExpressionNameLength = 160;
+        internal const int MaximumCrashExpressionTypeLength = 160;
+        internal const int MaximumCrashExpressionValueLength = 500;
+
         public const int CommandId = 0x0100;
         public const int CheckLastBuildCommandId = 0x0101;
         public const int CheckSelectedProjectCommandId = 0x0102;
@@ -208,9 +214,8 @@ namespace CppPilot
             var reviewCurrentChangesCommand = new OleMenuCommand(
                 (_, __) =>
                 {
-                    userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
-                        () => RunOperationAsync(ReviewCurrentChangesAsync));
+                        StartCurrentChangesReviewAsync);
                 },
                 new CommandID(CommandSet, ReviewCurrentChangesCommandId));
             reviewCurrentChangesCommand.Text = CppPilotLocalizer.Text(
@@ -287,7 +292,17 @@ namespace CppPilot
             codexSettingsCommand.Text = CppPilotLocalizer.Text("Codex CLI Settings...");
             commandService.AddCommand(codexSettingsCommand);
 
+            GitChangesReviewButton.Initialize(
+                StartCurrentChangesReviewAsync,
+                () => HasGitWorkspace(dte) && activeOperationCancellation == null);
+
             _ = package.JoinableTaskFactory.RunAsync(ShowHomeOnFirstLaunchAsync);
+        }
+
+        private Task StartCurrentChangesReviewAsync()
+        {
+            userCommandInvoked = true;
+            return RunOperationAsync(ReviewCurrentChangesAsync);
         }
 
         private async Task ShowHomeOnFirstLaunchAsync()
@@ -467,14 +482,11 @@ namespace CppPilot
             ref dbgExecutionAction executionAction)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            if (reason != dbgEventReason.dbgEventReasonBreakpoint
-                && reason != dbgEventReason.dbgEventReasonExceptionThrown
-                && reason != dbgEventReason.dbgEventReasonExceptionNotHandled)
-            {
-                return;
-            }
-
-            if (!IsCppDocument(dte.ActiveDocument))
+            if (!ShouldOfferCrashNotification(
+                    preferencesStore.GetCrashNotificationsEnabled(),
+                    reason,
+                    IsCppDocument(dte.ActiveDocument),
+                    isConfiguredUserBreakpoint: false))
             {
                 return;
             }
@@ -505,13 +517,21 @@ namespace CppPilot
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
+            var isConfiguredUserBreakpoint = false;
             if (reason == dbgEventReason.dbgEventReasonBreakpoint)
             {
                 var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
-                if (dte != null && IsConfiguredUserBreakpointHit(dte))
-                {
-                    return;
-                }
+                isConfiguredUserBreakpoint = dte != null
+                    && IsConfiguredUserBreakpointHit(dte);
+            }
+
+            if (!ShouldOfferCrashNotification(
+                    preferencesStore.GetCrashNotificationsEnabled(),
+                    reason,
+                    isCppDocument: true,
+                    isConfiguredUserBreakpoint))
+            {
+                return;
             }
 
             var infoBarFactory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
@@ -531,23 +551,57 @@ namespace CppPilot
             }
 
             crashInfoBar?.Close();
-            var reasonLabel = reason == dbgEventReason.dbgEventReasonExceptionThrown
+            var notificationText = reason == dbgEventReason.dbgEventReasonExceptionThrown
                 || reason == dbgEventReason.dbgEventReasonExceptionNotHandled
-                ? "an exception"
-                : "a breakpoint or native debug break";
+                ? CppPilotLocalizer.Text(
+                    "CppPilot detected an exception. Analyze the current call stack and local variables?")
+                : CppPilotLocalizer.Text(
+                    "CppPilot detected a breakpoint or native debug break. Analyze the current call stack and local variables?");
+            var analyzeLabel = CppPilotLocalizer.Text("Analyze crash");
+            var disableLabel = CppPilotLocalizer.Text("Don't show again");
             var model = new InfoBarModel(
-                "CppPilot detected " + reasonLabel
-                    + ". Analyze the current call stack and local variables?",
-                new[] { new InfoBarButton("Analyze Crash") },
+                notificationText,
+                new[]
+                {
+                    new InfoBarButton(analyzeLabel),
+                    new InfoBarButton(disableLabel)
+                },
                 KnownMonikers.StatusInformation,
                 isCloseButtonVisible: true);
             var element = infoBarFactory.CreateInfoBar(model);
             var notification = new CrashAnalysisInfoBar(
                 package,
-                () => RunOperationAsync(AnalyzeCurrentCrashAsync));
+                () => RunOperationAsync(AnalyzeCurrentCrashAsync),
+                () =>
+                {
+                    preferencesStore.SetCrashNotificationsEnabled(false);
+                    crashInfoBar = null;
+                },
+                analyzeLabel,
+                disableLabel);
             notification.Attach(element);
             crashInfoBar = notification;
             host.AddInfoBar(element);
+        }
+
+        internal static bool ShouldOfferCrashNotification(
+            bool notificationsEnabled,
+            dbgEventReason reason,
+            bool isCppDocument,
+            bool isConfiguredUserBreakpoint)
+        {
+            if (!notificationsEnabled || !isCppDocument)
+            {
+                return false;
+            }
+
+            if (reason == dbgEventReason.dbgEventReasonBreakpoint)
+            {
+                return !isConfiguredUserBreakpoint;
+            }
+
+            return reason == dbgEventReason.dbgEventReasonExceptionThrown
+                || reason == dbgEventReason.dbgEventReasonExceptionNotHandled;
         }
 
         private static bool IsConfiguredUserBreakpointHit(DTE2 dte)
@@ -751,7 +805,7 @@ namespace CppPilot
             {
                 foreach (EnvDTE.StackFrame frame in currentThread.StackFrames)
                 {
-                    if (frameCount >= 12)
+                    if (frameCount >= MaximumCrashStackFrames)
                     {
                         context.AppendLine("... additional frames omitted");
                         break;
@@ -768,7 +822,11 @@ namespace CppPilot
 
             try
             {
-                AppendExpressions(context, "ARGUMENTS", currentFrame.Arguments, 20);
+                AppendExpressions(
+                    context,
+                    "ARGUMENTS",
+                    currentFrame.Arguments,
+                    MaximumCrashArguments);
             }
             catch (COMException exception)
             {
@@ -778,7 +836,11 @@ namespace CppPilot
 
             try
             {
-                AppendExpressions(context, "LOCALS", currentFrame.Locals, 40);
+                AppendExpressions(
+                    context,
+                    "LOCALS",
+                    currentFrame.Locals,
+                    MaximumCrashLocals);
             }
             catch (COMException exception)
             {
@@ -824,21 +886,32 @@ namespace CppPilot
 
                 context.AppendLine(
                     "- "
-                    + TruncateDebuggerValue(expression.Name, 160)
+                    + TruncateDebuggerValue(
+                        expression.Name,
+                        MaximumCrashExpressionNameLength)
                     + " : "
-                    + TruncateDebuggerValue(expression.Type, 160)
+                    + TruncateDebuggerValue(
+                        expression.Type,
+                        MaximumCrashExpressionTypeLength)
                     + " = "
-                    + TruncateDebuggerValue(expression.Value, 500));
+                    + TruncateDebuggerValue(
+                        expression.Value,
+                        MaximumCrashExpressionValueLength));
                 count++;
             }
         }
 
-        private static string TruncateDebuggerValue(string? value, int maximumLength)
+        internal static string TruncateDebuggerValue(string? value, int maximumLength)
         {
             var normalized = (value ?? string.Empty)
                 .Replace("\r\n", " ")
                 .Replace('\r', ' ')
                 .Replace('\n', ' ');
+            if (maximumLength <= 0)
+            {
+                return normalized.Length == 0 ? string.Empty : "...";
+            }
+
             return normalized.Length <= maximumLength
                 ? normalized
                 : normalized.Substring(0, maximumLength).TrimEnd() + "...";
@@ -1155,7 +1228,8 @@ namespace CppPilot
                     status,
                     preferencesStore.GetCodexModel(),
                     models,
-                    preferencesStore.GetUiLanguage());
+                    preferencesStore.GetUiLanguage(),
+                    preferencesStore.GetCrashNotificationsEnabled());
                 if (dialog.ShowDialog() != true
                     || dialog.Choice == CodexSettingsChoice.Close)
                 {
@@ -1181,6 +1255,13 @@ namespace CppPilot
                     {
                         preferencesStore.SetCodexModel(dialog.SelectedModel);
                         preferencesStore.SetUiLanguage(dialog.SelectedUiLanguage);
+                        preferencesStore.SetCrashNotificationsEnabled(
+                            dialog.CrashNotificationsEnabled);
+                        if (!dialog.CrashNotificationsEnabled)
+                        {
+                            crashInfoBar?.Close();
+                            crashInfoBar = null;
+                        }
                         toolWindowControl?.AppendActivity(
                             CppPilotLocalizer.Text(
                                 "Settings saved. Restart Visual Studio to apply an interface language change."));
@@ -2540,11 +2621,13 @@ namespace CppPilot
                     ? await codexCli.ReviewFileChangesAsync(
                         context.RelativePath,
                         context.Patch,
+                        CppPilotLocalizer.Language,
                         context.RepositoryRoot,
                         progress,
                         CurrentOperationToken)
                     : await codexCli.ReviewEntireFileAsync(
                         context.RelativePath,
+                        CppPilotLocalizer.Language,
                         context.RepositoryRoot,
                         progress,
                         CurrentOperationToken);
@@ -2635,6 +2718,7 @@ namespace CppPilot
                     uncommitted,
                     baseBranch,
                     branchDiff,
+                    CppPilotLocalizer.Language,
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
@@ -2729,11 +2813,6 @@ namespace CppPilot
 
                 if (selectedDiagnostic == null)
                 {
-                    if (!ConfirmFixAllErrors())
-                    {
-                        return;
-                    }
-
                     await FixAllProgressivelyAsync(
                         dte,
                         view,
@@ -3067,35 +3146,6 @@ namespace CppPilot
             CaptureErrorFixContext(dte, choices);
         }
 
-        private bool ConfirmFixAllErrors()
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var dialog = new FixAllErrorsConfirmationDialog();
-            try
-            {
-#if VS2019
-                var owner = new IntPtr(dte.MainWindow.HWnd);
-#else
-                var owner = dte.MainWindow.HWnd;
-#endif
-                if (owner != IntPtr.Zero)
-                {
-                    new WindowInteropHelper(dialog).Owner = owner;
-                }
-            }
-            catch (Exception exception) when (
-                exception is ArgumentException
-                || exception is InvalidOperationException
-                || exception is COMException)
-            {
-                CppPilotLog.Info(
-                    "CppPilot could not attach the Fix all confirmation to Visual Studio: "
-                        + exception.Message);
-            }
-
-            return dialog.ShowDialog() == true;
-        }
-
         private async Task RebuildAndRefreshAsync()
         {
             var rebuildAction = rebuildAfterFix;
@@ -3248,6 +3298,7 @@ namespace CppPilot
                     findings,
                     latestReviewedPatch,
                     reviewScope,
+                    CppPilotLocalizer.Language,
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
@@ -3386,6 +3437,7 @@ namespace CppPilot
 
             var review = await codexCli.ReviewCodexChangesAsync(
                 patch,
+                CppPilotLocalizer.Language,
                 changes.RepositoryRoot,
                 CreateOperationProgress(view),
                 CurrentOperationToken);

@@ -23,6 +23,15 @@ sign-in operations display a **Cancel** button. Cancellation terminates the acti
 Codex or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
 
+## Release validation
+
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-Release.ps1`
+to restore locked dependencies, build both the Visual Studio 2022+ and Visual
+Studio 2019 VSIX packages, run the regression suite, and inspect both generated
+packages. See [the release validation matrix](docs/RELEASE-VALIDATION.md) for the
+1.1-1.6 coverage and the small set of Visual Studio smoke tests that cannot be
+replaced by headless automation.
+
 ## Interface languages
 
 CppPilot follows the interface language configured in Visual Studio. The
@@ -247,7 +256,8 @@ the complete file and related code for context. CppPilot displays the complete
 Codex review response without removing findings by source location.
 
 Run **Extensions > CppPilot > Review > Review Current Changes** to review staged,
-unstaged, and untracked changes in the current Git repository.
+unstaged, and untracked changes in the current Git repository. The same review is
+available from **Review with CppPilot** in Visual Studio's Git Changes commit area.
 
 Run **Extensions > CppPilot > Review > Review Branch Changes** to review the
 current branch against its detected base branch. CppPilot checks, in order:

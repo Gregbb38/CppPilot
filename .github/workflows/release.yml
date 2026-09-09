@@ -37,6 +37,10 @@ jobs:
       - name: Run regression tests
         run: dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release --no-restore
 
+      - name: Validate both VSIX packages
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/Test-VsixPackages.ps1
+
       - name: Upload Visual Studio 2022+ VSIX
         uses: actions/upload-artifact@v4
         with:

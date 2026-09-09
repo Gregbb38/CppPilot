@@ -24,6 +24,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
@@ -81,7 +82,20 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Grid.Row="4"
+        <StackPanel Grid.Row="4" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold" Text="Crash analysis" />
+            <CheckBox x:Name="CrashNotificationsCheckBox"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.CheckBoxStyleKey}}"
+                      Margin="0,8,0,0"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      Content="Show crash analysis notifications while debugging" />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="CppPilot only analyzes a crash after you choose the notification action."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="5"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">

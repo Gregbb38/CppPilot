@@ -12,6 +12,7 @@ namespace CppPilot
         public string HomeVersionSeen { get; set; } = string.Empty;
         public string CodexModel { get; set; } = string.Empty;
         public string UiLanguage { get; set; } = string.Empty;
+        public bool CrashNotificationsEnabled { get; set; } = true;
     }
 
     internal sealed class CppPilotPreferencesStore
@@ -85,6 +86,18 @@ namespace CppPilot
 
             var preferences = Load();
             preferences.UiLanguage = normalized;
+            Save(preferences);
+        }
+
+        public bool GetCrashNotificationsEnabled()
+        {
+            return Load().CrashNotificationsEnabled;
+        }
+
+        public void SetCrashNotificationsEnabled(bool enabled)
+        {
+            var preferences = Load();
+            preferences.CrashNotificationsEnabled = enabled;
             Save(preferences);
         }
 

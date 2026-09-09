@@ -2,6 +2,21 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.6.0 - 2026-09-09
+
+- Add a themed **Review with CppPilot** button to Visual Studio's Git Changes
+  commit area.
+- Reuse the existing current-changes review workflow for staged, unstaged, and
+  untracked files, including its repository context and read-only guarantees.
+- Disable the Git-window action while another CppPilot operation is running.
+- Produce review headings, findings, explanations, and summaries in CppPilot's
+  selected interface language while preserving code and diagnostic text.
+- Add a setting to disable automatic crash-analysis notifications during debugging;
+  existing installations keep notifications enabled by default.
+- Allow crash notifications to be disabled immediately with **Don't show again**
+  directly from the notification banner.
+- Start **Fix all errors** immediately without an additional confirmation dialog.
+
 ## 1.5.0 - 2026-09-09
 
 - Localize the CppPilot interface in French, German, Italian, and Spanish.
