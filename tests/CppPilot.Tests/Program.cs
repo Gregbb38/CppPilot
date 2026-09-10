@@ -87,6 +87,8 @@ namespace CppPilot.Tests
                 CodexSettingsExposeModelSelection,
                 CodexSettingsKeepsCustomModelAvailable,
                 HomeIsShownOncePerVersion,
+                RestoredToolWindowStartsOnHome,
+                RestoredToolWindowIsHydratedOnStartup,
                 HomeCodexSettingsActionRemainsVisible,
                 SharedVisualStylesRemainPackaged,
                 SecondaryButtonStatesRemainVisuallyDistinct,
@@ -94,6 +96,10 @@ namespace CppPilot.Tests
                 ResponsiveActionLayoutRemainsCompact,
                 PageScrollingUsesOneVerticalViewport,
                 ChatAutoScrollRespectsReaderPosition,
+                ChatFileDropCoversEntireChat,
+                ChatFileDropAttachesTextAndImages,
+                ChatFileDropIgnoresUnsupportedPayloads,
+                ClearingChatAttachmentsPreservesReaderPosition,
                 HomeChatDoesNotRequireGit,
                 HomeActionsFollowContextAndOperationState,
                 GitChangesWindowReviewUsesExistingWorkflow,
@@ -668,6 +674,141 @@ namespace CppPilot.Tests
                 "An unscrollable chat viewport was not treated as being at the bottom.");
             Assert(!CppPilotToolWindowControl.IsNearBottom(double.NaN, 1000),
                 "An invalid viewport position enabled automatic scrolling.");
+            Assert(CppPilotToolWindowControl.ShouldScrollChatToEnd(false, false),
+                "Opening another conversation did not reveal its newest message.");
+            Assert(CppPilotToolWindowControl.ShouldScrollChatToEnd(true, true),
+                "A reader already at the bottom was not kept with the live chat.");
+            Assert(!CppPilotToolWindowControl.ShouldScrollChatToEnd(true, false),
+                "Refreshing the active conversation pulled the reader away from their position.");
+        }
+
+        private static void ChatFileDropCoversEntireChat()
+        {
+            var root = FindRepositoryRoot();
+            var document = XDocument.Load(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml"));
+            var control = document.Root
+                ?? throw new InvalidOperationException("The CppPilot tool window XAML has no root.");
+            AssertEqual("True", control.Attribute("AllowDrop")?.Value ?? string.Empty,
+                "The full chat surface does not accept dropped files.");
+            AssertEqual(
+                "ChatSurface_PreviewDrop",
+                control.Attribute("PreviewDrop")?.Value ?? string.Empty,
+                "A child control can still consume file drops before CppPilot receives them.");
+            var composer = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "ChatComposerPanel"));
+            AssertEqual("True", composer.Attribute("AllowDrop")?.Value ?? string.Empty,
+                "The chat composer is no longer registered as a native WPF drop target.");
+            AssertEqual(
+                "ChatSurface_PreviewDrop",
+                composer.Attribute("PreviewDrop")?.Value ?? string.Empty,
+                "The chat composer does not intercept drops before the text editor consumes them.");
+
+            var source = File.ReadAllText(Path.Combine(
+                root,
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml.cs"));
+            Assert(source.Contains("GetDataPresent(DataFormats.FileDrop)")
+                    && source.Contains("AddDroppedAttachments(e.Data)"),
+                "Dropped files are not routed through the shared attachment validation.");
+        }
+
+        private static void ChatFileDropAttachesTextAndImages()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var sourcePath = Path.Combine(directory, "Widget.cpp");
+                var imagePath = Path.Combine(directory, "diagram.png");
+                File.WriteAllText(sourcePath, "int answer = 42;");
+                File.WriteAllBytes(imagePath, new byte[] { 137, 80, 78, 71 });
+
+                RunOnStaThread(() =>
+                {
+                    var conversation = new ChatConversation
+                    {
+                        WorkingDirectory = directory
+                    };
+                    var control = new CppPilotToolWindowControl();
+                    control.ShowChat(conversation, new[] { conversation });
+                    var data = new System.Windows.DataObject();
+                    data.SetData(
+                        System.Windows.DataFormats.FileDrop,
+                        new[] { sourcePath, imagePath });
+
+                    control.AddDroppedAttachments(data);
+
+                    Assert(control.PendingAttachmentsText.Text.Contains("Widget.cpp")
+                            && control.PendingAttachmentsText.Text.Contains("diagram.png"),
+                        "Dropping a source file and an image did not attach both files.");
+                    Assert(control.SendChatButton.IsEnabled,
+                        "Dropped files did not enable sending the chat message.");
+                });
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ChatFileDropIgnoresUnsupportedPayloads()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunOnStaThread(() =>
+                {
+                    var missingPath = Path.Combine(directory, "missing.cpp");
+                    var fileDrop = new System.Windows.DataObject();
+                    fileDrop.SetData(
+                        System.Windows.DataFormats.FileDrop,
+                        new[] { directory, missingPath });
+                    Assert(!CppPilotToolWindowControl
+                            .GetDroppedAttachmentPaths(fileDrop)
+                            .Any(),
+                        "A directory or missing path was treated as a chat file.");
+
+                    var textDrop = new System.Windows.DataObject();
+                    textDrop.SetData(System.Windows.DataFormats.Text, "not a file");
+                    Assert(!CppPilotToolWindowControl
+                            .GetDroppedAttachmentPaths(textDrop)
+                            .Any(),
+                        "Plain dragged text was treated as a file attachment.");
+                });
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ClearingChatAttachmentsPreservesReaderPosition()
+        {
+            var source = File.ReadAllText(Path.Combine(
+                FindRepositoryRoot(),
+                "src",
+                "CppPilot",
+                "CppPilotToolWindowControl.xaml.cs"));
+            var handler = source.IndexOf(
+                "private void ClearAttachmentsButton_Click",
+                StringComparison.Ordinal);
+            var nextHandler = source.IndexOf(
+                "private void UpdatePendingAttachments",
+                handler,
+                StringComparison.Ordinal);
+            Assert(handler >= 0 && nextHandler > handler,
+                "The clear-attachments handler could not be inspected.");
+            var body = source.Substring(handler, nextHandler - handler);
+            Assert(body.Contains("var preservedOffset = PageScrollViewer.VerticalOffset")
+                    && body.Contains("ChatInput.Focus()")
+                    && body.Contains("preservedOffset: preservedOffset"),
+                "Clearing chat attachments can still move focus and scroll to the transcript start.");
         }
 
         private static void CodexActionChangesPreservePreExistingOwnership()
@@ -2404,6 +2545,82 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void RestoredToolWindowStartsOnHome()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                Assert(control.HomePanel.Visibility == System.Windows.Visibility.Visible,
+                    "A restored CppPilot window did not start on Home.");
+                Assert(control.ResultDocument.Visibility == System.Windows.Visibility.Collapsed,
+                    "A restored CppPilot window exposed the obsolete build-ready placeholder.");
+                AssertEqual(
+                    "No solution open",
+                    control.HomeSolutionText.Text,
+                    "The initial Home state did not use a safe solution placeholder.");
+            });
+        }
+
+        private static void RestoredToolWindowIsHydratedOnStartup()
+        {
+            var source = File.ReadAllText(Path.Combine(
+                FindRepositoryRoot(),
+                "src",
+                "CppPilot",
+                "ExplainBuildErrorsCommand.cs"));
+            Assert(!source.Contains("FindExistingToolWindow()?.Control.IsVisible"),
+                "Startup hydration still depends on unreliable WPF visibility state.");
+            Assert(source.Contains("ConfigureToolWindow(restoredWindow)")
+                    && source.Contains("PopulateHomeAsync(view, markHomeSeen: true)"),
+                "A restored tool window is not configured and populated directly.");
+
+            Assert(
+                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: false,
+                    restoredToolWindowExists: true,
+                    hasOpenSolution: true,
+                    isDesignMode: true),
+                "A visible restored tool window was not scheduled for Home hydration.");
+            Assert(
+                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: false,
+                    restoredToolWindowExists: false,
+                    hasOpenSolution: true,
+                    isDesignMode: true),
+                "CppPilot would reopen a closed Home window on every startup.");
+            Assert(
+                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: false,
+                    restoredToolWindowExists: true,
+                    hasOpenSolution: false,
+                    isDesignMode: true),
+                "A restored Home window was left with placeholder data while the solution was still loading.");
+            Assert(
+                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: true,
+                    restoredToolWindowExists: false,
+                    hasOpenSolution: false,
+                    isDesignMode: true),
+                "CppPilot would open a new Home window before a solution was available.");
+            Assert(
+                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: true,
+                    operationActive: false,
+                    offerForVersion: true,
+                    restoredToolWindowExists: true,
+                    hasOpenSolution: true,
+                    isDesignMode: true),
+                "Startup Home could overwrite a view explicitly requested by the user.");
+        }
+
         private static void TelemetryClassificationIsCoarse()
         {
             AssertEqual("build", CppPilotTelemetry.ClassifyOperation("CheckLastBuildWarningsAsync"),
@@ -2724,11 +2941,13 @@ namespace CppPilot.Tests
 
         private static void LocalizedUncommittedReviewKeepsNativeScope()
         {
+            var arguments = CodexCli.CreateUncommittedReviewArguments("fr");
             Assert(
-                CodexCli.UncommittedReviewArguments.Contains("review --ephemeral --json")
-                && CodexCli.UncommittedReviewArguments.Contains("--uncommitted")
-                && CodexCli.UncommittedReviewArguments.EndsWith(" -", StringComparison.Ordinal),
-                "The localized review no longer uses native uncommitted scope with a stdin prompt.");
+                arguments.Contains("review --ephemeral --json")
+                && arguments.EndsWith("--uncommitted", StringComparison.Ordinal)
+                && !arguments.EndsWith(" -", StringComparison.Ordinal)
+                && !arguments.Contains("--uncommitted -"),
+                "The native uncommitted review still receives an incompatible positional prompt.");
 
             var french = CodexCli.CreateReviewLanguageInstruction("fr");
             Assert(
@@ -2736,6 +2955,10 @@ namespace CppPilot.Tests
                 && french.Contains("identifiers")
                 && french.Contains("compiler diagnostics"),
                 "The French review instruction could alter technical tokens.");
+            Assert(
+                arguments.Contains("developer_instructions=")
+                && arguments.Contains(french),
+                "The native uncommitted review lost its localized developer instruction.");
         }
 
         private static void GitChangesButtonSkipsUnsupportedLayouts()

@@ -70,6 +70,7 @@ namespace CppPilot
         private int renderedChatCharacters;
         private int omittedChatMessages;
         private DispatcherOperation? pendingChatScroll;
+        private long chatScrollGeneration;
 
         public CppPilotToolWindowControl()
         {
@@ -86,10 +87,12 @@ namespace CppPilot
                 Interval = TimeSpan.FromSeconds(1)
             };
             operationTimer.Tick += (_, __) => UpdateOperationMetadata();
-            RenderDocument(
-                CppPilotLocalizer.Text("Ready to check the build."),
-                string.Empty,
-                includeLocations: false);
+            ShowHome(
+                CppPilotLocalizer.Text("No solution open"),
+                CppPilotLocalizer.Text("Not a Git workspace"),
+                hasSolution: false,
+                hasGitWorkspace: false,
+                hasSelectedProject: false);
         }
 
         public Func<Task>? FixRequested { get; set; }
@@ -593,6 +596,16 @@ namespace CppPilot
             ChatConversation activeConversation,
             IReadOnlyList<ChatConversation> conversations)
         {
+            var sameConversation = chatMode
+                && string.Equals(
+                    activeChatConversationId,
+                    activeConversation.Id,
+                    StringComparison.Ordinal)
+                && ReferenceEquals(ResultDocument.Document, chatDocument);
+            var wasNearBottom = sameConversation && IsPageNearBottom();
+            var preservedOffset = sameConversation && !wasNearBottom
+                ? (double?)PageScrollViewer.VerticalOffset
+                : null;
             HideHome();
             operationContext = "Workspace: " + activeConversation.WorkingDirectory;
             OperationTitleText.Text = CppPilotLocalizer.Text("Codex chat");
@@ -624,7 +637,9 @@ namespace CppPilot
             AttachFilesButton.IsEnabled = true;
             UpdatePendingAttachments();
             UpdateSendChatButton();
-            RenderChatTranscript();
+            RenderChatTranscript(
+                ShouldScrollChatToEnd(sameConversation, wasNearBottom),
+                preservedOffset);
             ChatInput.Focus();
         }
 
@@ -942,7 +957,9 @@ namespace CppPilot
             return CppPilotLocalizer.Text(context);
         }
 
-        private void RenderChatTranscript()
+        private void RenderChatTranscript(
+            bool scrollToEnd = true,
+            double? preservedOffset = null)
         {
             var stopwatch = Stopwatch.StartNew();
             var document = new FlowDocument
@@ -961,9 +978,8 @@ namespace CppPilot
             if (chatMessages.Count == 0)
             {
                 document.Blocks.Add(new Paragraph(new Run(
-                    "Ask Codex to explore the repository, explain code, or implement a feature. "
-                    + "Press Enter to send, or Shift+Enter for a new line. "
-                    + "You can also drop images or text files onto the composer."))
+                    CppPilotLocalizer.Text(
+                        "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.")))
                 {
                     Margin = new Thickness(0, 2, 0, 4)
                 });
@@ -989,7 +1005,7 @@ namespace CppPilot
             }
 
             ResultDocument.Document = document;
-            QueueChatScroll(scrollToEnd: true);
+            QueueChatScroll(scrollToEnd, preservedOffset);
             CopyButton.Visibility = chatMessages.Count == 0
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -1000,27 +1016,55 @@ namespace CppPilot
             "Usage",
             "VSTHRD001:Avoid legacy thread switching APIs",
             Justification = "Dispatcher.BeginInvoke coalesces scrolling after WPF layout without blocking the Visual Studio UI thread.")]
-        private void QueueChatScroll(bool scrollToEnd)
+        private void QueueChatScroll(
+            bool scrollToEnd,
+            double? preservedOffset = null)
         {
-            if (!scrollToEnd)
+            if (!scrollToEnd && !preservedOffset.HasValue)
             {
                 return;
             }
 
-            if (pendingChatScroll != null
+            if (scrollToEnd
+                && !preservedOffset.HasValue
+                && pendingChatScroll != null
                 && pendingChatScroll.Status == DispatcherOperationStatus.Pending)
             {
                 return;
             }
+
+            CancelPendingChatScroll();
+
+            var generation = chatScrollGeneration;
+            var expectedDocument = chatDocument;
 
             try
             {
                 pendingChatScroll = Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
+                        if (generation != chatScrollGeneration
+                            || !chatMode
+                            || !ReferenceEquals(ResultDocument.Document, expectedDocument))
+                        {
+                            return;
+                        }
+
+                        pendingChatScroll = null;
                         try
                         {
-                            PageScrollViewer.ScrollToEnd();
+                            if (scrollToEnd)
+                            {
+                                PageScrollViewer.ScrollToEnd();
+                            }
+                            else if (preservedOffset.HasValue)
+                            {
+                                PageScrollViewer.ScrollToVerticalOffset(Math.Max(
+                                    0,
+                                    Math.Min(
+                                        PageScrollViewer.ScrollableHeight,
+                                        preservedOffset.Value)));
+                            }
                         }
                         catch (InvalidOperationException)
                         {
@@ -1042,7 +1086,11 @@ namespace CppPilot
             var section = chatMessagesSection;
             if (section == null || !ReferenceEquals(ResultDocument.Document, chatDocument))
             {
-                RenderChatTranscript();
+                RenderChatTranscript(
+                    scrollToEnd: keepAtBottom,
+                    preservedOffset: keepAtBottom
+                        ? null
+                        : (double?)PageScrollViewer.VerticalOffset);
                 return;
             }
 
@@ -1092,6 +1140,43 @@ namespace CppPilot
                     <= AutoScrollBottomTolerance;
         }
 
+        internal static bool ShouldScrollChatToEnd(
+            bool sameConversation,
+            bool wasNearBottom)
+        {
+            return !sameConversation || wasNearBottom;
+        }
+
+        private void PageScrollViewer_PreviewMouseDown(
+            object sender,
+            MouseButtonEventArgs e)
+        {
+            if (chatMode)
+            {
+                CancelPendingChatScroll();
+            }
+        }
+
+        private void PageScrollViewer_PreviewMouseWheel(
+            object sender,
+            MouseWheelEventArgs e)
+        {
+            if (chatMode)
+            {
+                CancelPendingChatScroll();
+            }
+        }
+
+        private void ChatInput_RequestBringIntoView(
+            object sender,
+            RequestBringIntoViewEventArgs e)
+        {
+            if (chatMode)
+            {
+                e.Handled = true;
+            }
+        }
+
         private void ResultDocument_PreviewMouseWheel(
             object sender,
             MouseWheelEventArgs e)
@@ -1116,6 +1201,11 @@ namespace CppPilot
 
         private void CancelPendingChatScroll()
         {
+            unchecked
+            {
+                chatScrollGeneration++;
+            }
+
             if (pendingChatScroll != null
                 && pendingChatScroll.Status == DispatcherOperationStatus.Pending)
             {
@@ -1984,7 +2074,10 @@ namespace CppPilot
             {
                 ActivityIndicator.Visibility = Visibility.Collapsed;
                 SetChatBusy(false);
-                ChatInput.Focus();
+                if (IsKeyboardFocusWithin)
+                {
+                    ChatInput.Focus();
+                }
             }
         }
 
@@ -2252,18 +2345,43 @@ namespace CppPilot
             }
         }
 
-        private void ChatComposerPanel_PreviewDragOver(object sender, DragEventArgs e)
+        private void ChatSurface_PreviewDragOver(object sender, DragEventArgs e)
         {
-            e.Effects = GetDroppedAttachmentPaths(e.Data).Any()
-                ? DragDropEffects.Copy
-                : DragDropEffects.None;
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return;
+            }
+
+            e.Effects = chatMode
+                && !chatBusy
+                && GetDroppedAttachmentPaths(e.Data).Any()
+                    ? DragDropEffects.Copy
+                    : DragDropEffects.None;
             e.Handled = true;
         }
 
-        private void ChatComposerPanel_Drop(object sender, DragEventArgs e)
+        private void ChatSurface_PreviewDrop(object sender, DragEventArgs e)
         {
-            AddPendingAttachments(GetDroppedAttachmentPaths(e.Data));
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            {
+                return;
+            }
+
+            if (!chatMode || chatBusy)
+            {
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+
+            AddDroppedAttachments(e.Data);
+            e.Effects = DragDropEffects.Copy;
             e.Handled = true;
+        }
+
+        internal void AddDroppedAttachments(IDataObject data)
+        {
+            AddPendingAttachments(GetDroppedAttachmentPaths(data));
         }
 
         private void AddPendingAttachments(IEnumerable<string> paths)
@@ -2344,7 +2462,7 @@ namespace CppPilot
             UpdateSendChatButton();
         }
 
-        private static IEnumerable<string> GetDroppedAttachmentPaths(IDataObject data)
+        internal static IEnumerable<string> GetDroppedAttachmentPaths(IDataObject data)
         {
             return data.GetDataPresent(DataFormats.FileDrop)
                 && data.GetData(DataFormats.FileDrop) is string[] paths
@@ -2354,17 +2472,22 @@ namespace CppPilot
 
         private void ClearAttachmentsButton_Click(object sender, RoutedEventArgs e)
         {
+            var preservedOffset = PageScrollViewer.VerticalOffset;
             pendingChatImages.Clear();
             pendingChatFiles.Clear();
             UpdatePendingAttachments();
             UpdateSendChatButton();
+            ChatInput.Focus();
+            QueueChatScroll(
+                scrollToEnd: false,
+                preservedOffset: preservedOffset);
         }
 
         private void UpdatePendingAttachments()
         {
             var paths = pendingChatImages.Concat(pendingChatFiles).ToArray();
             PendingAttachmentsText.Text = paths.Length == 0
-                ? string.Empty
+                ? CppPilotLocalizer.Text("Drop files anywhere in the chat")
                 : paths.Length
                     + (paths.Length == 1 ? " attachment: " : " attachments: ")
                     + string.Join(

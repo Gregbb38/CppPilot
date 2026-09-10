@@ -11,11 +11,16 @@ All notable changes to CppPilot are documented here.
 - Disable the Git-window action while another CppPilot operation is running.
 - Produce review headings, findings, explanations, and summaries in CppPilot's
   selected interface language while preserving code and diagnostic text.
+- Keep native uncommitted reviews compatible with current Codex CLI versions by
+  passing the selected response language as invocation configuration rather than
+  as a positional review prompt.
 - Add a setting to disable automatic crash-analysis notifications during debugging;
   existing installations keep notifications enabled by default.
 - Allow crash notifications to be disabled immediately with **Don't show again**
   directly from the notification banner.
 - Start **Fix all errors** immediately without an additional confirmation dialog.
+- Restore an open CppPilot tool window to Home after Visual Studio restarts instead
+  of showing the obsolete empty build-check state.
 
 ## 1.5.0 - 2026-09-09
 

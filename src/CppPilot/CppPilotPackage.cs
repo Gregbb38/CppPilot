@@ -46,6 +46,13 @@ namespace CppPilot
             }
         }
 
+        internal CppPilotToolWindow? FindExistingToolWindow()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return FindToolWindow(typeof(CppPilotToolWindow), 0, create: false)
+                as CppPilotToolWindow;
+        }
+
         private static void RegisterExceptionMonitoring()
         {
             if (Interlocked.Exchange(ref exceptionMonitoringRegistered, 1) != 0)

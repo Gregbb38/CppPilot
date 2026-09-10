@@ -78,6 +78,7 @@ namespace CppPilot
         private string latestFixContextFingerprint = string.Empty;
         private CancellationTokenSource? activeOperationCancellation;
         private readonly DebuggerEvents debuggerEvents;
+        private readonly SolutionEvents solutionEvents;
         private CrashAnalysisInfoBar? crashInfoBar;
         private TelemetryConsentInfoBar? telemetryConsentInfoBar;
         private bool activeOperationHadError;
@@ -126,6 +127,8 @@ namespace CppPilot
             chatHistory = chatHistoryStore.Load();
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+            solutionEvents = dte.Events.SolutionEvents;
+            solutionEvents.Opened += OnSolutionOpened;
             var homeCommand = new OleMenuCommand(
                 (_, __) =>
                 {
@@ -309,20 +312,47 @@ namespace CppPilot
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(2), package.DisposalToken);
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
-                    package.DisposalToken);
-                var version = GetExtensionVersion();
-                if (userCommandInvoked
-                    || activeOperationCancellation != null
-                    || !preferencesStore.ShouldShowHome(version)
-                    || !HasOpenSolution(dte)
-                    || dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode)
+                for (var attempt = 0; attempt < 30; attempt++)
                 {
-                    return;
-                }
+                    await Task.Delay(
+                        attempt == 0
+                            ? TimeSpan.FromSeconds(2)
+                            : TimeSpan.FromSeconds(1),
+                        package.DisposalToken);
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                        package.DisposalToken);
+                    var version = GetExtensionVersion();
+                    var restoredWindow = package is CppPilotPackage cppPilotPackage
+                        ? cppPilotPackage.FindExistingToolWindow()
+                        : null;
+                    if (ShouldOpenHomeOnStartup(
+                            userCommandInvoked,
+                            activeOperationCancellation != null,
+                            preferencesStore.ShouldShowHome(version),
+                            restoredWindow != null,
+                            HasOpenSolution(dte),
+                            dte.Debugger.CurrentMode == dbgDebugMode.dbgDesignMode))
+                    {
+                        if (restoredWindow != null)
+                        {
+                            currentToolWindowCaption = CppPilotLocalizer.Text("CppPilot Home");
+                            restoredWindow.Caption = currentToolWindowCaption;
+                            var view = ConfigureToolWindow(restoredWindow);
+                            await PopulateHomeAsync(view, markHomeSeen: true);
+                        }
+                        else
+                        {
+                            await OpenHomeAsync();
+                        }
 
-                await OpenHomeAsync();
+                        return;
+                    }
+
+                    if (userCommandInvoked || activeOperationCancellation != null)
+                    {
+                        return;
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -330,6 +360,62 @@ namespace CppPilot
             catch (Exception exception)
             {
                 CppPilotLog.Error("CppPilot could not show its welcome page.", exception);
+            }
+        }
+
+        internal static bool ShouldOpenHomeOnStartup(
+            bool commandInvoked,
+            bool operationActive,
+            bool offerForVersion,
+            bool restoredToolWindowExists,
+            bool hasOpenSolution,
+            bool isDesignMode)
+        {
+            return !commandInvoked
+                && !operationActive
+                && (restoredToolWindowExists
+                    || (offerForVersion && hasOpenSolution))
+                && isDesignMode;
+        }
+
+        private void OnSolutionOpened()
+        {
+            _ = package.JoinableTaskFactory.RunAsync(RefreshRestoredHomeAsync);
+        }
+
+        private async Task RefreshRestoredHomeAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                if (userCommandInvoked
+                    || activeOperationCancellation != null
+                    || dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode
+                    || !(package is CppPilotPackage cppPilotPackage))
+                {
+                    return;
+                }
+
+                var restoredWindow = cppPilotPackage.FindExistingToolWindow();
+                if (restoredWindow == null)
+                {
+                    return;
+                }
+
+                currentToolWindowCaption = CppPilotLocalizer.Text("CppPilot Home");
+                restoredWindow.Caption = currentToolWindowCaption;
+                var view = ConfigureToolWindow(restoredWindow);
+                await PopulateHomeAsync(view, markHomeSeen: true);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error(
+                    "CppPilot could not refresh Home after opening the solution.",
+                    exception);
             }
         }
 
@@ -350,6 +436,14 @@ namespace CppPilot
 
         private async Task OpenHomeAsync()
         {
+            var view = await ShowToolWindowAsync("CppPilot Home");
+            await PopulateHomeAsync(view, markHomeSeen: true);
+        }
+
+        private async Task PopulateHomeAsync(
+            CppPilotToolWindowControl view,
+            bool markHomeSeen)
+        {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
             var hasSolution = HasOpenSolution(dte);
@@ -365,14 +459,16 @@ namespace CppPilot
             }
 
             var branch = hasGitWorkspace ? "Detecting..." : "Not a Git workspace";
-            var view = await ShowToolWindowAsync("CppPilot Home");
             view.ShowHome(
                 solution,
                 branch,
                 hasSolution,
                 hasGitWorkspace,
                 hasSelectedProject);
-            preferencesStore.MarkHomeSeen(GetExtensionVersion());
+            if (markHomeSeen)
+            {
+                preferencesStore.MarkHomeSeen(GetExtensionVersion());
+            }
 
             var workingDirectory = GetWorkingDirectory(dte);
             if (hasGitWorkspace)
@@ -3536,6 +3632,13 @@ namespace CppPilot
             }
 
             window.Caption = currentToolWindowCaption;
+            return ConfigureToolWindow(window);
+        }
+
+        private CppPilotToolWindowControl ConfigureToolWindow(
+            CppPilotToolWindow window)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
             window.Control.FixRequested = () => RunOperationAsync(FixBuildAsync);
             window.Control.FixReviewRequested = () => RunOperationAsync(FixReviewFindingsAsync);
             window.Control.ReviewCodexChangesRequested =

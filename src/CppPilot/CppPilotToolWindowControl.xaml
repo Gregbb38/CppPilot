@@ -5,7 +5,10 @@
              Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
              Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
              MinWidth="360"
-             MinHeight="220">
+             MinHeight="220"
+             AllowDrop="True"
+             PreviewDragOver="ChatSurface_PreviewDragOver"
+             PreviewDrop="ChatSurface_PreviewDrop">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -137,6 +140,8 @@
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       CanContentScroll="False"
+                      PreviewMouseDown="PageScrollViewer_PreviewMouseDown"
+                      PreviewMouseWheel="PageScrollViewer_PreviewMouseWheel"
                       Focusable="False">
             <Grid Margin="0,0,14,0">
                 <Grid.RowDefinitions>
@@ -646,8 +651,8 @@
               Grid.Row="5"
               Margin="0,0,0,12"
               AllowDrop="True"
-              PreviewDragOver="ChatComposerPanel_PreviewDragOver"
-              Drop="ChatComposerPanel_Drop"
+              PreviewDragOver="ChatSurface_PreviewDragOver"
+              PreviewDrop="ChatSurface_PreviewDrop"
               Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -659,12 +664,14 @@
                 <TextBox x:Name="ChatInput"
                          MinHeight="82"
                          MaxHeight="180"
+                         AllowDrop="True"
                          Padding="11,9"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto"
                          TextChanged="ChatInput_TextChanged"
                          PreviewKeyDown="ChatInput_PreviewKeyDown"
+                         RequestBringIntoView="ChatInput_RequestBringIntoView"
                          Background="Transparent"
                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                          CaretBrush="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"

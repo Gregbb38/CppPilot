@@ -52,7 +52,10 @@ build the selected C++ project.
 
 Home is offered once for each installed CppPilot version when the package first
 loads with a solution open and Visual Studio is not debugging. It remains
-available from the Extensions menu afterward. **Clear local data** resets the
+available from the Extensions menu afterward. If Visual Studio restores an open
+CppPilot tool window after a restart, that window returns to Home and refreshes
+the current solution context instead of showing an empty previous-operation view.
+**Clear local data** resets the
 local Home display state.
 
 ## Chat history

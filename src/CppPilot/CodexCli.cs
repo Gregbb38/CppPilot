@@ -14,8 +14,6 @@ namespace CppPilot
     internal sealed class CodexCli
     {
         private const string ExecutableEnvironmentVariable = "CPPPILOT_CODEX_PATH";
-        internal const string UncommittedReviewArguments =
-            "exec -c approval_policy=\"on-request\" review --ephemeral --json --uncommitted -";
         private static readonly object InstallationCacheLock = new object();
         private static readonly TimeSpan InstallationCacheDuration = TimeSpan.FromMinutes(2);
         private static CodexInstallationInfo? cachedInstallation;
@@ -431,14 +429,26 @@ namespace CppPilot
             }
 
             return await ExecuteAsync(
-                CreateReviewLanguageInstruction(responseLanguage),
+                string.Empty,
                 "read-only",
                 "Codex returned no review findings.",
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: UncommittedReviewArguments,
+                argumentsOverride: CreateUncommittedReviewArguments(responseLanguage),
                 requireCommandSandboxHelper: true);
+        }
+
+        internal static string CreateUncommittedReviewArguments(string? responseLanguage)
+        {
+            // Codex rejects a positional prompt (including stdin via "-") when
+            // --uncommitted selects the native review scope. A per-invocation developer
+            // instruction preserves CppPilot's output language without changing that scope.
+            return "exec -c approval_policy=\"on-request\" -c "
+                + QuoteArgument(
+                    "developer_instructions="
+                        + CreateReviewLanguageInstruction(responseLanguage))
+                + " review --ephemeral --json --uncommitted";
         }
 
         private async Task<string> ExecuteAsync(

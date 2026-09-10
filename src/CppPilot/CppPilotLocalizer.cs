@@ -148,6 +148,8 @@ namespace CppPilot
                 { "Choose one error. CppPilot uses the protected Build Fix workflow and rebuilds only its project when possible.", "Choisissez une erreur. CppPilot utilise le workflow Build Fix protégé et rebuild uniquement son projet lorsque c’est possible." },
                 { "Fix all errors", "Tout corriger" },
                 { "Attach files", "Joindre des fichiers" },
+                { "Drop files anywhere in the chat", "Glissez des fichiers n’importe où dans le chat" },
+                { "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.", "Demandez à Codex d’explorer le dépôt, d’expliquer du code ou d’implémenter une fonctionnalité. Appuyez sur Entrée pour envoyer ou sur Maj+Entrée pour insérer une nouvelle ligne. Vous pouvez glisser des images ou des fichiers de code, texte et logs n’importe où dans le chat." },
                 { "Clear", "Effacer" },
                 { "Send", "Envoyer" },
                 { "Cancel", "Annuler" },
@@ -196,7 +198,8 @@ namespace CppPilot
                 { "Select codex.exe", "Sélectionner codex.exe" },
                 { "Save model", "Enregistrer le modèle" },
                 { "Test Codex", "Tester Codex" },
-                { "Rescan", "Rechercher" },
+                { "Refresh detection", "Actualiser la détection" },
+                { "Search again for a compatible local Codex CLI installation", "Rechercher à nouveau une installation locale compatible du CLI Codex" },
                 { "Change...", "Modifier..." },
                 { "Close", "Fermer" },
                 { "Fix all build errors?", "Corriger toutes les erreurs de build ?" }
@@ -270,7 +273,10 @@ namespace CppPilot
                 { "Open location", "Speicherort öffnen" },
                 { "Build errors to fix", "Zu behebende Buildfehler" },
                 { "Fix all errors", "Alle Fehler beheben" },
-                { "Attach files", "Dateien anhängen" }, { "Clear", "Leeren" },
+                { "Attach files", "Dateien anhängen" },
+                { "Drop files anywhere in the chat", "Dateien an einer beliebigen Stelle im Chat ablegen" },
+                { "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.", "Bitten Sie Codex, das Repository zu untersuchen, Code zu erklären oder eine Funktion zu implementieren. Drücken Sie zum Senden die Eingabetaste oder Umschalt+Eingabetaste für eine neue Zeile. Bilder sowie Code-, Text- und Protokolldateien können Sie an einer beliebigen Stelle im Chat ablegen." },
+                { "Clear", "Leeren" },
                 { "Send", "Senden" }, { "Cancel", "Abbrechen" },
                 { "More actions ▾", "Weitere Aktionen ▾" },
                 { "Copy diagnostics", "Diagnosen kopieren" }, { "Copy result", "Ergebnis kopieren" },
@@ -307,7 +313,9 @@ namespace CppPilot
                 { "Open install guide", "Installationsanleitung öffnen" },
                 { "Select codex.exe", "codex.exe auswählen" },
                 { "Save model", "Modell speichern" }, { "Test Codex", "Codex testen" },
-                { "Rescan", "Neu suchen" }, { "Change...", "Ändern..." },
+                { "Refresh detection", "Erkennung aktualisieren" },
+                { "Search again for a compatible local Codex CLI installation", "Erneut nach einer kompatiblen lokalen Codex-CLI-Installation suchen" },
+                { "Change...", "Ändern..." },
                 { "Close", "Schließen" }, { "Fix all build errors?", "Alle Buildfehler beheben?" }
             }), new[,]
             {
@@ -383,7 +391,10 @@ namespace CppPilot
                 { "Open location", "Apri percorso" },
                 { "Build errors to fix", "Errori di build da correggere" },
                 { "Fix all errors", "Correggi tutti gli errori" },
-                { "Attach files", "Allega file" }, { "Clear", "Cancella" },
+                { "Attach files", "Allega file" },
+                { "Drop files anywhere in the chat", "Trascina i file in qualsiasi punto della chat" },
+                { "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.", "Chiedi a Codex di esplorare il repository, spiegare il codice o implementare una funzionalità. Premi Invio per inviare o Maiusc+Invio per una nuova riga. Puoi trascinare immagini o file di codice, testo e log in qualsiasi punto della chat." },
+                { "Clear", "Cancella" },
                 { "Send", "Invia" }, { "Cancel", "Annulla" },
                 { "More actions ▾", "Altre azioni ▾" },
                 { "Copy diagnostics", "Copia diagnostica" }, { "Copy result", "Copia risultato" },
@@ -419,7 +430,9 @@ namespace CppPilot
                 { "Open install guide", "Apri guida d’installazione" },
                 { "Select codex.exe", "Seleziona codex.exe" },
                 { "Save model", "Salva modello" }, { "Test Codex", "Testa Codex" },
-                { "Rescan", "Ripeti ricerca" }, { "Change...", "Modifica..." },
+                { "Refresh detection", "Aggiorna rilevamento" },
+                { "Search again for a compatible local Codex CLI installation", "Cerca di nuovo un'installazione locale compatibile della CLI Codex" },
+                { "Change...", "Modifica..." },
                 { "Close", "Chiudi" }, { "Fix all build errors?", "Correggere tutti gli errori di build?" }
             }), new[,]
             {
@@ -495,7 +508,10 @@ namespace CppPilot
                 { "Open location", "Abrir ubicación" },
                 { "Build errors to fix", "Errores de compilación para corregir" },
                 { "Fix all errors", "Corregir todos los errores" },
-                { "Attach files", "Adjuntar archivos" }, { "Clear", "Limpiar" },
+                { "Attach files", "Adjuntar archivos" },
+                { "Drop files anywhere in the chat", "Arrastra archivos a cualquier parte del chat" },
+                { "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.", "Pide a Codex que explore el repositorio, explique código o implemente una función. Pulsa Entrar para enviar o Mayús+Entrar para una nueva línea. Puedes arrastrar imágenes o archivos de código, texto y registros a cualquier parte del chat." },
+                { "Clear", "Limpiar" },
                 { "Send", "Enviar" }, { "Cancel", "Cancelar" },
                 { "More actions ▾", "Más acciones ▾" },
                 { "Copy diagnostics", "Copiar diagnósticos" }, { "Copy result", "Copiar resultado" },
@@ -532,7 +548,9 @@ namespace CppPilot
                 { "Open install guide", "Abrir guía de instalación" },
                 { "Select codex.exe", "Seleccionar codex.exe" },
                 { "Save model", "Guardar modelo" }, { "Test Codex", "Probar Codex" },
-                { "Rescan", "Buscar de nuevo" }, { "Change...", "Cambiar..." },
+                { "Refresh detection", "Actualizar detección" },
+                { "Search again for a compatible local Codex CLI installation", "Volver a buscar una instalación local compatible de la CLI de Codex" },
+                { "Change...", "Cambiar..." },
                 { "Close", "Cerrar" }, { "Fix all build errors?", "¿Corregir todos los errores de compilación?" }
             }), new[,]
             {

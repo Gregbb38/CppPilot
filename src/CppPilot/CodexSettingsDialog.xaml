@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vsshell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
         Title="CppPilot: Codex CLI Settings"
-        Width="640"
+        Width="700"
         SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
@@ -110,10 +110,11 @@
                     Style="{StaticResource CppPilotSharedButtonStyle}"
                     Content="Test Codex"
                     Click="TestButton_Click" />
-            <Button MinWidth="82"
+            <Button MinWidth="128"
                     Margin="0,0,8,0"
                     Style="{StaticResource CppPilotSharedButtonStyle}"
-                    Content="Rescan"
+                    Content="Refresh detection"
+                    ToolTip="Search again for a compatible local Codex CLI installation"
                     Click="RescanButton_Click" />
             <Button MinWidth="92"
                     Margin="0,0,8,0"
