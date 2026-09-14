@@ -19,7 +19,6 @@ namespace CppPilot
         {
             var selected = CppPilotPreferencesStore.NormalizeUiLanguage(overrideLanguage);
             language = selected.Length > 0 ? selected : ResolveLanguage(visualStudioLcid);
-            CppPilotLog.Info("CppPilot UI language: " + language + ".");
         }
 
         internal static string ResolveLanguage(int visualStudioLcid)

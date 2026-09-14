@@ -32,16 +32,30 @@ namespace CppPilot
             CancellationToken cancellationToken,
             IProgress<ServiceProgressData> progress)
         {
-            CppPilotLog.Info("CppPilot package initialization started.");
+            // AsyncPackage can be activated while Visual Studio is restoring a solution or
+            // a persisted tool window.  Keep file I/O and the fairly large localization
+            // table initialization away from the UI thread during that critical path.
+            await Task.Run(
+                () =>
+                {
+                    CppPilotLog.Info("CppPilot package initialization started.");
+                    _ = CppPilotLocalizer.ResolveLanguage(0);
+                },
+                cancellationToken).ConfigureAwait(false);
             try
             {
                 RegisterExceptionMonitoring();
                 await ExplainBuildErrorsCommand.InitializeAsync(this);
-                CppPilotLog.Info("CppPilot package initialized.");
+                await Task.Run(
+                    () => CppPilotLog.Info("CppPilot package initialized."),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception)
             {
-                CppPilotLog.Error("CppPilot package initialization failed.", exception);
+                await Task.Run(
+                    () => CppPilotLog.Error(
+                        "CppPilot package initialization failed.",
+                        exception)).ConfigureAwait(false);
                 throw;
             }
         }

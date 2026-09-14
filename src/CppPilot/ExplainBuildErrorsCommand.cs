@@ -53,9 +53,10 @@ namespace CppPilot
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
         private readonly BackgroundPersistenceQueue chatHistoryPersistence =
             new BackgroundPersistenceQueue();
-        private readonly CppPilotPreferencesStore preferencesStore =
-            new CppPilotPreferencesStore();
-        private readonly List<ChatConversation> chatHistory;
+        private readonly CppPilotPreferencesStore preferencesStore;
+        private readonly List<ChatConversation> chatHistory =
+            new List<ChatConversation>();
+        private bool chatHistoryLoaded;
         private CppPilotToolWindowControl? toolWindowControl;
         private string? latestDiagnostics;
         private string? latestWorkingDirectory;
@@ -92,12 +93,15 @@ namespace CppPilot
         private ExplainBuildErrorsCommand(
             AsyncPackage package,
             OleMenuCommandService commandService,
-            DTE2 dte)
+            DTE2 dte,
+            CppPilotPreferencesStore preferencesStore,
+            string selectedUiLanguage)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             this.package = package ?? throw new ArgumentNullException(nameof(package));
             this.dte = dte ?? throw new ArgumentNullException(nameof(dte));
-            var selectedUiLanguage = preferencesStore.GetUiLanguage();
+            this.preferencesStore = preferencesStore
+                ?? throw new ArgumentNullException(nameof(preferencesStore));
             try
             {
                 CppPilotLocalizer.Configure(dte.LocaleID, selectedUiLanguage);
@@ -124,7 +128,6 @@ namespace CppPilot
                 StatusObserved = status =>
                     CppPilotTelemetry.TrackCodexStatus(preferencesStore, status)
             };
-            chatHistory = chatHistoryStore.Load();
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
             solutionEvents = dte.Events.SolutionEvents;
@@ -1648,6 +1651,10 @@ namespace CppPilot
 
         public static async Task InitializeAsync(AsyncPackage package)
         {
+            var preferencesStore = new CppPilotPreferencesStore();
+            var selectedUiLanguage = await Task.Run(
+                preferencesStore.GetUiLanguage,
+                package.DisposalToken).ConfigureAwait(false);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
             var commandService = await package.GetServiceAsync(typeof(IMenuCommandService))
                 as OleMenuCommandService;
@@ -1655,7 +1662,12 @@ namespace CppPilot
 
             if (commandService != null && dte != null)
             {
-                _ = new ExplainBuildErrorsCommand(package, commandService, dte);
+                _ = new ExplainBuildErrorsCommand(
+                    package,
+                    commandService,
+                    dte,
+                    preferencesStore,
+                    selectedUiLanguage);
             }
         }
 
@@ -2348,6 +2360,7 @@ namespace CppPilot
                             + exception.Message);
                 }
 
+                await EnsureChatHistoryLoadedAsync(CurrentOperationToken);
                 var resumesExistingSession = activeChatConversation != null
                     && string.Equals(
                         codexChatWorkingDirectory,
@@ -2565,6 +2578,7 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
             chatHistory.Clear();
+            chatHistoryLoaded = true;
             var workingDirectory = codexChatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory
                 ?? Environment.CurrentDirectory;
@@ -2583,6 +2597,26 @@ namespace CppPilot
             };
             chatHistory.Add(conversation);
             return conversation;
+        }
+
+        private async Task EnsureChatHistoryLoadedAsync(CancellationToken cancellationToken)
+        {
+            if (chatHistoryLoaded)
+            {
+                return;
+            }
+
+            var loadedHistory = await Task.Run(
+                chatHistoryStore.Load,
+                cancellationToken).ConfigureAwait(false);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (chatHistoryLoaded)
+            {
+                return;
+            }
+
+            chatHistory.AddRange(loadedHistory);
+            chatHistoryLoaded = true;
         }
 
         private IReadOnlyList<ChatConversation> GetCurrentChatHistory()

@@ -2,6 +2,13 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.6.1 - 2026-09-14
+
+- Keep package startup file I/O and localization initialization off Visual
+  Studio's UI thread.
+- Load chat history lazily in the background when Codex Chat is first opened
+  instead of while Visual Studio restores a solution or the CppPilot Home page.
+
 ## 1.6.0 - 2026-09-09
 
 - Add a themed **Review with CppPilot** button to Visual Studio's Git Changes
