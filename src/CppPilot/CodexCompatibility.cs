@@ -32,7 +32,8 @@ namespace CppPilot
         public static CodexCompatibilityResult Evaluate(
             string execHelp,
             string reviewHelp,
-            string resumeHelp)
+            string resumeHelp,
+            string appServerHelp)
         {
             var missing = new List<string>();
             Require(execHelp, "--json", "JSON event output", missing);
@@ -47,6 +48,7 @@ namespace CppPilot
                 new[] { "--image", "-i," },
                 "images in resumed chats",
                 missing);
+            Require(appServerHelp, "--listen", "interactive approval protocol", missing);
 
             return new CodexCompatibilityResult(missing);
         }

@@ -2,6 +2,25 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.1 - 2026-09-25
+
+- Route Claude and Codex command, file-change, and elevated-permission requests
+  through a non-modal Visual Studio InfoBar instead of leaving unattended CLI
+  sessions unable to request approval.
+- Add one-time approval, exact-request approval for the current operation, denial,
+  queued prompts, and fail-closed cancellation behavior.
+- Show complete permission details in a non-modal window, including the exact
+  request, affected files, working directory, reason, and an in-memory-only
+  bounded decision history.
+- Use Claude's hosted `stream-json` permission protocol and Codex `app-server`
+  approval protocol, with capability-based compatibility checks and actionable
+  errors when either protocol is unsupported.
+- Keep repeated Claude and Codex command approvals scoped to identical requests,
+  and use Codex's native same-files approval scope for file changes.
+- Add process-level Claude permission round-trip tests, Codex approval protocol
+  tests, compatibility matrices, concurrency and cancellation coverage, and
+  localized permission UI in French, German, Italian, and Spanish.
+
 ## 1.7.0 - 2026-09-25
 
 - Add Claude Code CLI as an alternative to Codex CLI for build diagnostics,

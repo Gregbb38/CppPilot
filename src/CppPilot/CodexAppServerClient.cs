@@ -1,0 +1,658 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CppPilot
+{
+    internal sealed class CodexAppServerTurnResult
+    {
+        public CodexAppServerTurnResult(string response, string threadId)
+        {
+            Response = response;
+            ThreadId = threadId;
+        }
+
+        public string Response { get; }
+
+        public string ThreadId { get; }
+    }
+
+    internal static class CodexAppServerClient
+    {
+        private const int MaximumMessageCharacters = 2_000_000;
+
+        internal static async Task<CodexAppServerTurnResult> ExecuteAsync(
+            string executable,
+            string prompt,
+            string sandbox,
+            string workingDirectory,
+            string? model,
+            string? sessionId,
+            IReadOnlyList<string> imagePaths,
+            bool persistSession,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>
+                permissionRequested,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+        {
+            var port = ReserveLoopbackPort();
+            var endpoint = new Uri("ws://127.0.0.1:" + port + "/");
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = executable,
+                Arguments = "app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            var executableDirectory = Path.GetDirectoryName(executable);
+            if (!string.IsNullOrWhiteSpace(executableDirectory))
+            {
+                startInfo.EnvironmentVariables["PATH"] = executableDirectory + Path.PathSeparator
+                    + (startInfo.EnvironmentVariables["PATH"] ?? string.Empty);
+            }
+
+            using (var process = new Process { StartInfo = startInfo })
+            using (cancellationToken.Register(() => TryKill(process)))
+            {
+                if (!process.Start())
+                {
+                    throw new InvalidOperationException("Codex app-server could not be started.");
+                }
+
+                var outputTask = process.StandardOutput.ReadToEndAsync();
+                var errorTask = process.StandardError.ReadToEndAsync();
+                ClientWebSocket? socket = null;
+                try
+                {
+                    socket = await ConnectAsync(endpoint, process, cancellationToken);
+                    var approvedForOperation = new HashSet<string>(StringComparer.Ordinal);
+                    var itemDetails = new Dictionary<string, string>(StringComparer.Ordinal);
+                    long requestId = 1;
+
+                    await SendAsync(socket, new JObject
+                    {
+                        ["id"] = requestId,
+                        ["method"] = "initialize",
+                        ["params"] = new JObject
+                        {
+                            ["clientInfo"] = new JObject
+                            {
+                                ["name"] = "cpppilot",
+                                ["title"] = "CppPilot",
+                                ["version"] = "1.7.1"
+                            },
+                            ["capabilities"] = new JObject
+                            {
+                                ["experimentalApi"] = true
+                            }
+                        }
+                    }, cancellationToken);
+                    await ReceiveResponseAsync(
+                        socket,
+                        requestId++,
+                        permissionRequested,
+                        approvedForOperation,
+                        progress,
+                        null,
+                        workingDirectory,
+                        itemDetails,
+                        cancellationToken);
+                    await SendAsync(socket, new JObject
+                    {
+                        ["method"] = "initialized"
+                    }, cancellationToken);
+
+                    var threadMethod = string.IsNullOrWhiteSpace(sessionId)
+                        ? "thread/start"
+                        : "thread/resume";
+                    var threadParameters = new JObject
+                    {
+                        ["cwd"] = workingDirectory,
+                        ["approvalPolicy"] = "on-request",
+                        ["approvalsReviewer"] = "user",
+                        ["sandbox"] = sandbox,
+                        ["model"] = string.IsNullOrWhiteSpace(model)
+                            ? JValue.CreateNull()
+                            : new JValue(model)
+                    };
+                    if (string.IsNullOrWhiteSpace(sessionId))
+                    {
+                        threadParameters["ephemeral"] = !persistSession;
+                    }
+                    else
+                    {
+                        threadParameters["threadId"] = sessionId;
+                    }
+
+                    await SendAsync(socket, new JObject
+                    {
+                        ["id"] = requestId,
+                        ["method"] = threadMethod,
+                        ["params"] = threadParameters
+                    }, cancellationToken);
+                    var threadResponse = await ReceiveResponseAsync(
+                        socket,
+                        requestId++,
+                        permissionRequested,
+                        approvedForOperation,
+                        progress,
+                        null,
+                        workingDirectory,
+                        itemDetails,
+                        cancellationToken);
+                    var threadId = threadResponse["result"]?["thread"]?.Value<string>("id")
+                        ?? sessionId
+                        ?? throw new InvalidOperationException(
+                            "Codex app-server did not return a thread identifier.");
+
+                    var input = new JArray
+                    {
+                        new JObject
+                        {
+                            ["type"] = "text",
+                            ["text"] = prompt
+                        }
+                    };
+                    foreach (var imagePath in imagePaths.Where(path => !string.IsNullOrWhiteSpace(path)))
+                    {
+                        input.Add(new JObject
+                        {
+                            ["type"] = "localImage",
+                            ["path"] = imagePath
+                        });
+                    }
+
+                    await SendAsync(socket, new JObject
+                    {
+                        ["id"] = requestId,
+                        ["method"] = "turn/start",
+                        ["params"] = new JObject
+                        {
+                            ["threadId"] = threadId,
+                            ["input"] = input
+                        }
+                    }, cancellationToken);
+                    var response = new StringBuilder();
+                    await ReceiveResponseAsync(
+                        socket,
+                        requestId,
+                        permissionRequested,
+                        approvedForOperation,
+                        progress,
+                        response,
+                        workingDirectory,
+                        itemDetails,
+                        cancellationToken);
+
+                    while (true)
+                    {
+                        var message = await ReceiveAsync(socket, cancellationToken);
+                        if (message["method"] != null && message["id"] != null)
+                        {
+                            await HandleServerRequestAsync(
+                                socket,
+                                message,
+                                permissionRequested,
+                                approvedForOperation,
+                                workingDirectory,
+                                itemDetails,
+                                cancellationToken);
+                            continue;
+                        }
+
+                        ProcessNotification(message, response, progress, itemDetails);
+                        if (string.Equals(
+                                message.Value<string>("method"),
+                                "turn/completed",
+                                StringComparison.Ordinal))
+                        {
+                            var turn = message["params"]?["turn"];
+                            var status = turn?.Value<string>("status");
+                            if (string.Equals(status, "failed", StringComparison.Ordinal))
+                            {
+                                throw new InvalidOperationException(
+                                    turn?["error"]?.Value<string>("message")
+                                        ?? "Codex app-server reported a failed turn.");
+                            }
+                            if (string.Equals(status, "interrupted", StringComparison.Ordinal))
+                            {
+                                throw new OperationCanceledException(
+                                    "The Codex operation was interrupted.",
+                                    cancellationToken);
+                            }
+                            break;
+                        }
+                    }
+
+                    return new CodexAppServerTurnResult(response.ToString().Trim(), threadId);
+                }
+                finally
+                {
+                    if (socket != null)
+                    {
+                        socket.Dispose();
+                    }
+                    TryKill(process);
+                    await Task.WhenAll(outputTask, errorTask);
+                }
+            }
+        }
+
+        private static async Task<JObject> ReceiveResponseAsync(
+            ClientWebSocket socket,
+            long expectedId,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>
+                permissionRequested,
+            ISet<string> approvedForOperation,
+            IProgress<string>? progress,
+            StringBuilder? response,
+            string workingDirectory,
+            IDictionary<string, string> itemDetails,
+            CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                var message = await ReceiveAsync(socket, cancellationToken);
+                if (message["method"] != null && message["id"] != null)
+                {
+                    await HandleServerRequestAsync(
+                        socket,
+                        message,
+                        permissionRequested,
+                        approvedForOperation,
+                        workingDirectory,
+                        itemDetails,
+                        cancellationToken);
+                    continue;
+                }
+
+                if (message["id"] != null
+                    && string.Equals(
+                        message["id"]!.ToString(Formatting.None),
+                        expectedId.ToString(),
+                        StringComparison.Ordinal))
+                {
+                    if (message["error"] != null)
+                    {
+                        throw new InvalidOperationException(
+                            message["error"]?.Value<string>("message")
+                                ?? "Codex app-server request failed.");
+                    }
+                    return message;
+                }
+
+                ProcessNotification(message, response, progress, itemDetails);
+            }
+        }
+
+        internal static async Task HandleServerRequestAsync(
+            ClientWebSocket socket,
+            JObject request,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>
+                permissionRequested,
+            ISet<string> approvedForOperation,
+            string workingDirectory,
+            IDictionary<string, string> itemDetails,
+            CancellationToken cancellationToken)
+        {
+            var response = await CreateServerResponseAsync(
+                request,
+                permissionRequested,
+                approvedForOperation,
+                workingDirectory,
+                cancellationToken,
+                itemDetails);
+            await SendAsync(socket, response, cancellationToken);
+        }
+
+        internal static async Task<JObject> CreateServerResponseAsync(
+            JObject request,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>
+                permissionRequested,
+            ISet<string> approvedForOperation,
+            string workingDirectory,
+            CancellationToken cancellationToken,
+            IDictionary<string, string>? itemDetails = null)
+        {
+            var method = request.Value<string>("method") ?? string.Empty;
+            var parameters = request["params"] as JObject ?? new JObject();
+            var response = new JObject { ["id"] = request["id"]?.DeepClone() };
+            if (string.Equals(method, "item/commandExecution/requestApproval", StringComparison.Ordinal))
+            {
+                var command = parameters.Value<string>("command") ?? string.Empty;
+                var key = CreateOperationKey("Codex:command:", parameters);
+                var decision = await RequestDecisionAsync(
+                    permissionRequested,
+                    approvedForOperation,
+                    new AgentPermissionRequest(
+                        "Codex",
+                        "run a command",
+                        parameters.ToString(Formatting.None),
+                        key,
+                        GetWorkingDirectory(parameters, workingDirectory),
+                        GetReason(parameters),
+                        command),
+                    cancellationToken);
+                response["result"] = new JObject
+                {
+                    ["decision"] = ToCodexDecision(decision)
+                };
+            }
+            else if (string.Equals(method, "item/fileChange/requestApproval", StringComparison.Ordinal))
+            {
+                var root = parameters.Value<string>("grantRoot") ?? string.Empty;
+                var itemId = parameters.Value<string>("itemId") ?? string.Empty;
+                var affectedFiles = itemDetails != null
+                    && itemDetails.TryGetValue(itemId, out var capturedFiles)
+                        ? capturedFiles
+                        : string.Empty;
+                var exactDetails = parameters.ToString(Formatting.None);
+                if (!string.IsNullOrWhiteSpace(affectedFiles))
+                {
+                    exactDetails += Environment.NewLine + Environment.NewLine
+                        + "Affected files:" + Environment.NewLine + affectedFiles;
+                }
+                var decision = await permissionRequested(
+                    new AgentPermissionRequest(
+                        "Codex",
+                        "change files",
+                        exactDetails,
+                        CreateOperationKey("Codex:file:", parameters),
+                        GetWorkingDirectory(parameters, workingDirectory),
+                        GetReason(parameters),
+                        string.IsNullOrWhiteSpace(affectedFiles) ? root : affectedFiles),
+                    cancellationToken);
+                response["result"] = new JObject
+                {
+                    ["decision"] = decision == AgentPermissionDecision.AllowForOperation
+                        ? "acceptForSession"
+                        : ToCodexDecision(decision)
+                };
+            }
+            else if (string.Equals(method, "item/permissions/requestApproval", StringComparison.Ordinal))
+            {
+                var requested = parameters["permissions"] as JObject ?? new JObject();
+                var key = CreateOperationKey("Codex:permissions:", parameters);
+                var decision = await RequestDecisionAsync(
+                    permissionRequested,
+                    approvedForOperation,
+                    new AgentPermissionRequest(
+                        "Codex",
+                        "use additional permissions",
+                        requested.ToString(Formatting.None),
+                        key,
+                        GetWorkingDirectory(parameters, workingDirectory),
+                        GetReason(parameters)),
+                    cancellationToken);
+                response["result"] = new JObject
+                {
+                    ["permissions"] = decision == AgentPermissionDecision.Deny
+                        ? new JObject()
+                        : requested.DeepClone(),
+                    ["scope"] = "turn"
+                };
+            }
+            else
+            {
+                throw CreatePermissionProtocolException(
+                    "unsupported server request '" + (method.Length == 0 ? "<missing>" : method) + "'");
+            }
+            return response;
+        }
+
+        private static async Task<AgentPermissionDecision> RequestDecisionAsync(
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>> handler,
+            ISet<string> approvedForOperation,
+            AgentPermissionRequest request,
+            CancellationToken cancellationToken)
+        {
+            if (approvedForOperation.Contains(request.OperationKey))
+            {
+                return AgentPermissionDecision.AllowOnce;
+            }
+            var decision = await handler(request, cancellationToken);
+            if (decision == AgentPermissionDecision.AllowForOperation)
+            {
+                approvedForOperation.Add(request.OperationKey);
+            }
+            return decision;
+        }
+
+        internal static string ToCodexDecision(AgentPermissionDecision decision)
+        {
+            switch (decision)
+            {
+                case AgentPermissionDecision.AllowOnce:
+                    return "accept";
+                case AgentPermissionDecision.AllowForOperation:
+                    return "accept";
+                default:
+                    return "decline";
+            }
+        }
+
+        private static string? GetReason(JObject parameters)
+        {
+            var reason = parameters.Value<string>("reason");
+            return string.IsNullOrWhiteSpace(reason) ? null : reason!.Trim();
+        }
+
+        private static string GetWorkingDirectory(JObject parameters, string fallback)
+        {
+            var requestedDirectory = parameters.Value<string>("cwd");
+            return string.IsNullOrWhiteSpace(requestedDirectory)
+                ? fallback
+                : requestedDirectory!.Trim();
+        }
+
+        internal static string CreateOperationKey(string prefix, JObject parameters)
+        {
+            var stable = (JObject)parameters.DeepClone();
+            foreach (var transportField in new[]
+            {
+                "approvalId", "itemId", "startedAtMs", "threadId", "turnId"
+            })
+            {
+                stable.Remove(transportField);
+            }
+            return prefix + stable.ToString(Formatting.None);
+        }
+
+        private static InvalidOperationException CreatePermissionProtocolException(string detail)
+        {
+            return new InvalidOperationException(
+                "Codex app-server's permission protocol is not compatible with this CppPilot "
+                    + "version (" + detail + "). Update Codex CLI and CppPilot, then try again.");
+        }
+
+        internal static void ProcessNotification(
+            JObject message,
+            StringBuilder? response,
+            IProgress<string>? progress,
+            IDictionary<string, string>? itemDetails = null)
+        {
+            var method = message.Value<string>("method");
+            if (string.Equals(method, "item/agentMessage/delta", StringComparison.Ordinal))
+            {
+                response?.Append(message["params"]?.Value<string>("delta") ?? string.Empty);
+                return;
+            }
+            if (string.Equals(method, "item/started", StringComparison.Ordinal))
+            {
+                var item = message["params"]?["item"];
+                if (string.Equals(item?.Value<string>("type"), "commandExecution", StringComparison.Ordinal))
+                {
+                    progress?.Report("Codex is running a command...");
+                }
+                if (string.Equals(item?.Value<string>("type"), "fileChange", StringComparison.Ordinal))
+                {
+                    CaptureFileChangeDetails(item, itemDetails);
+                }
+                return;
+            }
+            if (string.Equals(method, "item/updated", StringComparison.Ordinal))
+            {
+                var item = message["params"]?["item"];
+                if (string.Equals(item?.Value<string>("type"), "fileChange", StringComparison.Ordinal))
+                {
+                    CaptureFileChangeDetails(item, itemDetails);
+                }
+            }
+        }
+
+        private static void CaptureFileChangeDetails(
+            JToken? item,
+            IDictionary<string, string>? itemDetails)
+        {
+            var itemId = item?.Value<string>("id");
+            if (itemDetails == null || string.IsNullOrWhiteSpace(itemId))
+            {
+                return;
+            }
+            var paths = (item?["changes"] as JArray ?? new JArray())
+                .Select(change => change.Value<string>("path"))
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToArray();
+            if (paths.Length > 0)
+            {
+                itemDetails[itemId!] = string.Join(Environment.NewLine, paths);
+            }
+        }
+
+        private static async Task<ClientWebSocket> ConnectAsync(
+            Uri endpoint,
+            Process process,
+            CancellationToken cancellationToken)
+        {
+            Exception? lastError = null;
+            for (var attempt = 0; attempt < 30; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.HasExited)
+                {
+                    throw new InvalidOperationException(
+                        "Codex app-server exited before accepting a connection.");
+                }
+                var socket = new ClientWebSocket();
+                try
+                {
+                    await socket.ConnectAsync(endpoint, cancellationToken);
+                    return socket;
+                }
+                catch (Exception exception) when (
+                    exception is WebSocketException || exception is IOException)
+                {
+                    lastError = exception;
+                    socket.Dispose();
+                    await Task.Delay(100, cancellationToken);
+                }
+            }
+            throw new InvalidOperationException(
+                "CppPilot could not connect to Codex app-server.",
+                lastError);
+        }
+
+        private static async Task SendAsync(
+            ClientWebSocket socket,
+            JObject message,
+            CancellationToken cancellationToken)
+        {
+            var bytes = new UTF8Encoding(false).GetBytes(message.ToString(Formatting.None));
+            await socket.SendAsync(
+                new ArraySegment<byte>(bytes),
+                WebSocketMessageType.Text,
+                endOfMessage: true,
+                cancellationToken);
+        }
+
+        private static async Task<JObject> ReceiveAsync(
+            ClientWebSocket socket,
+            CancellationToken cancellationToken)
+        {
+            var buffer = new byte[16 * 1024];
+            using (var stream = new MemoryStream())
+            {
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await socket.ReceiveAsync(
+                        new ArraySegment<byte>(buffer),
+                        cancellationToken);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        throw new EndOfStreamException("Codex app-server closed the connection.");
+                    }
+                    await stream.WriteAsync(
+                        buffer,
+                        0,
+                        result.Count,
+                        cancellationToken);
+                    if (stream.Length > MaximumMessageCharacters * 4L)
+                    {
+                        throw new InvalidOperationException(
+                            "Codex app-server returned an unexpectedly large message.");
+                    }
+                }
+                while (!result.EndOfMessage);
+
+                var json = Encoding.UTF8.GetString(stream.ToArray());
+                try
+                {
+                    return JObject.Parse(json);
+                }
+                catch (JsonException exception)
+                {
+                    throw new InvalidOperationException(
+                        "Codex app-server's permission protocol returned invalid JSON. "
+                            + "Update Codex CLI and CppPilot, then try again.",
+                        exception);
+                }
+            }
+        }
+
+        private static int ReserveLoopbackPort()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                return ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            finally
+            {
+                listener.Stop();
+            }
+        }
+
+        private static void TryKill(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+}

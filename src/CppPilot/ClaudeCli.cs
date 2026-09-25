@@ -243,7 +243,10 @@ namespace CppPilot
             IProgress<string>? progress,
             CancellationToken cancellationToken,
             bool persistSession = true,
-            IReadOnlyList<string>? additionalDirectories = null)
+            IReadOnlyList<string>? additionalDirectories = null,
+            bool allowCommands = false,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
+                permissionRequested = null)
         {
             var executable = FindInstalledExecutable();
             if (executable == null)
@@ -264,7 +267,9 @@ namespace CppPilot
                 model,
                 sessionId,
                 persistSession,
-                additionalDirectories);
+                additionalDirectories,
+                allowCommands,
+                requestPermissions: permissionRequested != null);
 
             progress?.Report("Starting Claude...");
             var startInfo = CreateStartInfo(executable, arguments, workingDirectory);
@@ -285,20 +290,60 @@ namespace CppPilot
 
                 var output = new StringBuilder();
                 var errors = new StringBuilder();
+                var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
                 string? startedSessionId = sessionId;
                 var outputTask = Task.Run(async () =>
                 {
                     string? line;
                     while ((line = await process.StandardOutput.ReadLineAsync()) != null)
                     {
+                        if (await TryHandlePermissionRequestAsync(
+                                line,
+                                process,
+                                permissionRequested,
+                                operationApprovals,
+                                workingDirectory,
+                                cancellationToken))
+                        {
+                            continue;
+                        }
                         ProcessEvent(line, output, progress, ref startedSessionId);
+                        if (IsResultEvent(line))
+                        {
+                            process.StandardInput.Close();
+                        }
                     }
                 }, cancellationToken);
                 var errorTask = process.StandardError.ReadToEndAsync();
 
-                var bytes = new UTF8Encoding(false).GetBytes(prompt);
-                await process.StandardInput.BaseStream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
-                process.StandardInput.Close();
+                if (permissionRequested == null)
+                {
+                    var bytes = new UTF8Encoding(false).GetBytes(prompt);
+                    await process.StandardInput.BaseStream.WriteAsync(
+                        bytes,
+                        0,
+                        bytes.Length,
+                        cancellationToken);
+                    process.StandardInput.Close();
+                }
+                else
+                {
+                    var userMessage = new JObject
+                    {
+                        ["type"] = "user",
+                        ["message"] = new JObject
+                        {
+                            ["role"] = "user",
+                            ["content"] = prompt
+                        },
+                        ["parent_tool_use_id"] = JValue.CreateNull(),
+                        ["session_id"] = "default"
+                    };
+                    await WriteJsonLineAsync(
+                        process,
+                        userMessage,
+                        cancellationToken);
+                }
                 await Task.Run(() => process.WaitForExit(), cancellationToken);
                 await Task.WhenAll(outputTask, errorTask);
                 errors.Append(await errorTask);
@@ -324,15 +369,30 @@ namespace CppPilot
             string? model,
             string? sessionId,
             bool persistSession = true,
-            IReadOnlyList<string>? additionalDirectories = null)
+            IReadOnlyList<string>? additionalDirectories = null,
+            bool allowCommands = false,
+            bool requestPermissions = false)
         {
-            var arguments = "-p --input-format text --output-format stream-json --verbose "
-                + "--permission-prompts none --permission-mode "
+            var allowedTools = "Read Glob Grep "
+                + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\"";
+            if (allowCommands && !requestPermissions)
+            {
+                // Chat is an explicit user-directed workflow. Pre-approve command tools because
+                // print mode has no interactive permission UI; automated analysis remains on the
+                // narrow read-only allow-list above.
+                allowedTools += " Bash PowerShell";
+            }
+
+            var arguments = "-p --input-format "
+                + (requestPermissions ? "stream-json" : "text")
+                + " --output-format stream-json --verbose --permission-prompts "
+                + (requestPermissions ? "host" : "none")
+                + " --permission-mode "
                 + (allowEdits
-                    ? "acceptEdits --allowedTools Read Glob Grep "
-                        + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\""
-                    : "dontAsk --allowedTools Read Glob Grep "
-                        + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\" "
+                    ? (requestPermissions ? "manual" : "acceptEdits")
+                        + " --allowedTools " + allowedTools
+                    : (requestPermissions ? "manual" : "dontAsk")
+                        + " --allowedTools " + allowedTools + " "
                         + "--disallowedTools Edit Write NotebookEdit");
             if (!persistSession)
             {
@@ -355,6 +415,169 @@ namespace CppPilot
                 arguments += " --resume " + QuoteArgument(sessionId!);
             }
             return arguments;
+        }
+
+        private static async Task<bool> TryHandlePermissionRequestAsync(
+            string line,
+            Process process,
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
+                permissionRequested,
+            ISet<string> operationApprovals,
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            JObject value;
+            try
+            {
+                value = JObject.Parse(line);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            if (!string.Equals(value.Value<string>("type"), "control_request", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var subtype = value["request"]?.Value<string>("subtype");
+            if (!string.Equals(subtype, "can_use_tool", StringComparison.Ordinal))
+            {
+                throw CreatePermissionProtocolException(
+                    "unsupported control request '" + (subtype ?? "<missing>") + "'");
+            }
+
+            var requestId = value.Value<string>("request_id");
+            var request = value["request"] as JObject ?? new JObject();
+            var toolName = request.Value<string>("tool_name");
+            var input = request["input"] as JObject;
+            if (string.IsNullOrWhiteSpace(requestId)
+                || string.IsNullOrWhiteSpace(toolName)
+                || input == null)
+            {
+                throw CreatePermissionProtocolException("incomplete can_use_tool request");
+            }
+
+            var exactInput = input.ToString(Formatting.None);
+            var operationKey = CreatePermissionOperationKey(toolName!, input);
+            AgentPermissionDecision decision;
+            if (operationApprovals.Contains(operationKey))
+            {
+                decision = AgentPermissionDecision.AllowOnce;
+            }
+            else if (permissionRequested == null)
+            {
+                decision = AgentPermissionDecision.Deny;
+            }
+            else
+            {
+                var details = input.Value<string>("command")
+                    ?? input.Value<string>("file_path")
+                    ?? exactInput;
+                decision = await permissionRequested(
+                    new AgentPermissionRequest(
+                        "Claude",
+                        "use " + toolName,
+                        exactInput,
+                        operationKey,
+                        workingDirectory,
+                        request.Value<string>("description")
+                            ?? request.Value<string>("reason"),
+                        details),
+                    cancellationToken);
+            }
+
+            if (decision == AgentPermissionDecision.AllowForOperation)
+            {
+                operationApprovals.Add(operationKey);
+            }
+
+            var permissionResponse = CreatePermissionResponse(
+                requestId!,
+                input,
+                decision);
+            await WriteJsonLineAsync(process, permissionResponse, cancellationToken);
+            return true;
+        }
+
+        internal static JObject CreatePermissionResponse(
+            string requestId,
+            JObject input,
+            AgentPermissionDecision decision)
+        {
+            if (string.IsNullOrWhiteSpace(requestId) || input == null)
+            {
+                throw CreatePermissionProtocolException("invalid permission response data");
+            }
+            var allow = decision != AgentPermissionDecision.Deny;
+            return new JObject
+            {
+                ["type"] = "control_response",
+                ["response"] = new JObject
+                {
+                    ["subtype"] = "success",
+                    ["request_id"] = requestId,
+                    ["response"] = allow
+                        ? new JObject
+                        {
+                            ["behavior"] = "allow",
+                            ["updatedInput"] = input.DeepClone()
+                        }
+                        : new JObject
+                        {
+                            ["behavior"] = "deny",
+                            ["message"] = "Permission denied by the user in CppPilot."
+                        }
+                }
+            };
+        }
+
+        internal static string CreatePermissionOperationKey(string toolName, JObject input)
+        {
+            if (string.IsNullOrWhiteSpace(toolName) || input == null)
+            {
+                throw CreatePermissionProtocolException("invalid permission scope");
+            }
+            return "Claude:" + toolName.Trim() + ":" + input.ToString(Formatting.None);
+        }
+
+        private static InvalidOperationException CreatePermissionProtocolException(string detail)
+        {
+            return new InvalidOperationException(
+                "Claude's permission protocol is not compatible with this CppPilot version ("
+                    + detail
+                    + "). Update Claude Code and CppPilot, then try again.");
+        }
+
+        private static bool IsResultEvent(string line)
+        {
+            try
+            {
+                return string.Equals(
+                    JObject.Parse(line).Value<string>("type"),
+                    "result",
+                    StringComparison.Ordinal);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static async Task WriteJsonLineAsync(
+            Process process,
+            JObject value,
+            CancellationToken cancellationToken)
+        {
+            var bytes = new UTF8Encoding(false).GetBytes(
+                value.ToString(Formatting.None) + "\n");
+            await process.StandardInput.BaseStream.WriteAsync(
+                bytes,
+                0,
+                bytes.Length,
+                cancellationToken);
+            await process.StandardInput.BaseStream.FlushAsync(cancellationToken);
         }
 
         internal static string CreateActionableError(string error)

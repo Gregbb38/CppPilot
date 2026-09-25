@@ -37,7 +37,9 @@ namespace CppPilot
             Require(help, "--permission-mode", "permission modes", missing);
             Require(help, "dontAsk", "unattended read-only mode", missing);
             Require(help, "acceptEdits", "workspace edit mode", missing);
+            Require(help, "manual", "host-reviewed permission mode", missing);
             Require(help, "--permission-prompts", "unattended permission handling", missing);
+            Require(help, "host", "host permission prompts", missing);
             Require(help, "--add-dir", "attachment directory access", missing);
             Require(help, "--no-session-persistence", "ephemeral requests", missing);
             RequireAny(help, new[] { "--allowedTools", "--allowed-tools" }, "tool allow-list", missing);

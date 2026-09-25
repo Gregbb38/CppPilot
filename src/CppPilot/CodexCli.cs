@@ -54,6 +54,9 @@ namespace CppPilot
 
         public Func<string?>? ProviderProvider { get; set; }
 
+        public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
+            PermissionRequestedHandler { get; set; }
+
         public static string? FindInstalledExecutable(bool requiresSandboxHelper)
         {
             try
@@ -126,12 +129,21 @@ namespace CppPilot
                 executable,
                 "exec resume --help",
                 cancellationToken);
-            await Task.WhenAll(execHelpTask, reviewHelpTask, resumeHelpTask);
+            var appServerHelpTask = ReadHelpAsync(
+                executable,
+                "app-server --help",
+                cancellationToken);
+            await Task.WhenAll(
+                execHelpTask,
+                reviewHelpTask,
+                resumeHelpTask,
+                appServerHelpTask);
 
             var result = CodexCompatibility.Evaluate(
                 await execHelpTask,
                 await reviewHelpTask,
-                await resumeHelpTask);
+                await resumeHelpTask,
+                await appServerHelpTask);
             if (result.IsSupported)
             {
                 lock (CompatibilityCacheLock)
@@ -320,7 +332,8 @@ namespace CppPilot
                 progress,
                 cancellationToken,
                 argumentsOverride: CreateReviewArguments(),
-                requireCommandSandboxHelper: true);
+                requireCommandSandboxHelper: true,
+                useAppServerForApprovals: true);
         }
 
         public async Task<string> ReviewFileChangesAsync(
@@ -339,7 +352,8 @@ namespace CppPilot
                 progress,
                 cancellationToken,
                 argumentsOverride: CreateReviewArguments(),
-                requireCommandSandboxHelper: true);
+                requireCommandSandboxHelper: true,
+                useAppServerForApprovals: true);
         }
 
         public async Task<string> ReviewCodexChangesAsync(
@@ -357,7 +371,8 @@ namespace CppPilot
                 progress,
                 cancellationToken,
                 argumentsOverride: CreateReviewArguments(),
-                requireCommandSandboxHelper: true);
+                requireCommandSandboxHelper: true,
+                useAppServerForApprovals: true);
         }
 
         public async Task<CodexChatTurnResult> ChatAsync(
@@ -396,7 +411,9 @@ namespace CppPilot
                         progress,
                         cancellationToken,
                         persistSession: true,
-                        additionalDirectories: attachmentDirectories);
+                        additionalDirectories: attachmentDirectories,
+                        allowCommands: true,
+                        permissionRequested: PermissionRequestedHandler);
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -423,7 +440,9 @@ namespace CppPilot
                         progress,
                         cancellationToken,
                         persistSession: true,
-                        additionalDirectories: attachmentDirectories);
+                        additionalDirectories: attachmentDirectories,
+                        allowCommands: true,
+                        permissionRequested: PermissionRequestedHandler);
                 }
                 if (string.IsNullOrWhiteSpace(turn.SessionId))
                 {
@@ -432,7 +451,6 @@ namespace CppPilot
                 ReportClaudeStatus("found", "supported");
                 return turn;
             }
-            var arguments = CreateChatArguments(sessionId, imagePaths);
             var response = await ExecuteAsync(
                 prompt,
                 "workspace-write",
@@ -440,9 +458,11 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: arguments,
                 requireCommandSandboxHelper: true,
-                threadStarted: id => startedSessionId = id);
+                threadStarted: id => startedSessionId = id,
+                appServerSessionId: sessionId,
+                appServerImagePaths: imagePaths,
+                persistAppServerSession: true);
             if (startedSessionId == null || startedSessionId.Trim().Length == 0)
             {
                 throw new InvalidOperationException(
@@ -474,7 +494,8 @@ namespace CppPilot
                     progress,
                     cancellationToken,
                     argumentsOverride: CreateReviewArguments(),
-                    requireCommandSandboxHelper: true);
+                    requireCommandSandboxHelper: true,
+                    useAppServerForApprovals: true);
                 return review;
             }
 
@@ -492,14 +513,18 @@ namespace CppPilot
             }
 
             return await ExecuteAsync(
-                string.Empty,
+                "Review all staged, unstaged, and untracked changes in this repository. "
+                    + "Report only actionable correctness, security, or regression findings "
+                    + "with file and line references. "
+                    + CreateReviewLanguageInstruction(responseLanguage),
                 "read-only",
                 "Codex returned no review findings.",
                 workingDirectory,
                 progress,
                 cancellationToken,
                 argumentsOverride: CreateUncommittedReviewArguments(responseLanguage),
-                requireCommandSandboxHelper: true);
+                requireCommandSandboxHelper: true,
+                useAppServerForApprovals: true);
         }
 
         internal static string CreateUncommittedReviewArguments(string? responseLanguage)
@@ -563,7 +588,11 @@ namespace CppPilot
             CancellationToken cancellationToken,
             string? argumentsOverride = null,
             bool requireCommandSandboxHelper = false,
-            Action<string>? threadStarted = null)
+            Action<string>? threadStarted = null,
+            string? appServerSessionId = null,
+            IReadOnlyList<string>? appServerImagePaths = null,
+            bool persistAppServerSession = false,
+            bool useAppServerForApprovals = false)
         {
             if (UsesClaude())
             {
@@ -579,7 +608,8 @@ namespace CppPilot
                         sessionId: null,
                         progress,
                         cancellationToken,
-                        persistSession: false);
+                        persistSession: false,
+                        permissionRequested: PermissionRequestedHandler);
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -605,7 +635,8 @@ namespace CppPilot
                         sessionId: null,
                         progress,
                         cancellationToken,
-                        persistSession: false);
+                        persistSession: false,
+                        permissionRequested: PermissionRequestedHandler);
                 }
                 ReportClaudeStatus("found", "supported");
                 return result.Response;
@@ -730,6 +761,27 @@ namespace CppPilot
                     ? GetConfiguredModel(workingDirectory)
                     : modelOverride!) + ".");
             ReportProgress(progress, "Starting Codex...");
+
+            if (PermissionRequestedHandler != null
+                && (argumentsOverride == null || useAppServerForApprovals))
+            {
+                var appServerResult = await CodexAppServerClient.ExecuteAsync(
+                    executable,
+                    prompt,
+                    sandbox,
+                    workingDirectory,
+                    modelOverride,
+                    appServerSessionId,
+                    appServerImagePaths ?? Array.Empty<string>(),
+                    persistAppServerSession,
+                    PermissionRequestedHandler,
+                    progress,
+                    cancellationToken);
+                threadStarted?.Invoke(appServerResult.ThreadId);
+                return string.IsNullOrWhiteSpace(appServerResult.Response)
+                    ? emptyOutputMessage
+                    : appServerResult.Response;
+            }
 
             var startInfo = new ProcessStartInfo
             {

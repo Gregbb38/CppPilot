@@ -45,6 +45,7 @@ namespace CppPilot.Tests
                 CompleteCodexBundleIsPreferred,
                 KnownCodexWindowsInstallationsAreDetected,
                 CompatibleCodexHelpIsAccepted,
+                CodexCompatibilityAcceptsCapabilityEquivalentVersions,
                 ShortImageOptionIsAccepted,
                 MissingCodexCapabilityIsReported,
                 ResumedChatImagesAreRequired,
@@ -87,16 +88,30 @@ namespace CppPilot.Tests
                 ExplicitAgentProviderSelectionIsSticky,
                 OperationMetadataUsesSelectedAgentDefaultModel,
                 CompatibleClaudeHelpIsAccepted,
+                ClaudeCompatibilityAcceptsCapabilityEquivalentVersions,
                 MissingClaudeCapabilitiesAreReported,
                 CodexCommandProfilesCoverEveryRequestMode,
                 ClaudeCommandProfilesCoverEveryRequestMode,
                 ClaudeArgumentsEnforceReadOnlyAnalysis,
                 ClaudeArgumentsEnableEditsAndResume,
                 ClaudeChatArgumentsExposeAttachmentDirectories,
+                ClaudePermissionRequestsUseHostControl,
+                ClaudePermissionScopeIsExact,
+                AgentPermissionChoicesAreStable,
+                AgentPermissionDetailsActionDoesNotGrantAccess,
+                AgentPermissionDetailsRemainCompleteAndInMemory,
+                AgentPermissionHistoryIsMemoryBounded,
+                AgentPermissionQueueSerializesAndRecoversFromCancellation,
+                CodexAppServerPermissionDecisionsMatchProtocol,
+                CodexAppServerApprovalRequestsAreHandledEndToEnd,
+                CodexAppServerAgentDeltasAreCollected,
+                CodexAppServerFilePathsAreCorrelated,
                 ClaudeDetectionCacheCanBeInvalidated,
                 ClaudeNativeWindowsInstallIsDetected,
                 ClaudeCommandFilesUseTheWindowsCommandProcessor,
                 ClaudeCommandFileExecutesAndResumesAJsonSession,
+                ClaudeHostPermissionRoundTripExecutes,
+                MalformedClaudePermissionProtocolIsActionable,
                 ClaudeAuthenticationErrorsAreActionable,
                 ClaudeJsonEventsProduceResponseAndSession,
                 ClaudeToolEventsReportProgress,
@@ -555,7 +570,11 @@ namespace CppPilot.Tests
                         && CppPilotLocalizer.Text("Automatic (Visual Studio)")
                             != "Automatic (Visual Studio)"
                         && CppPilotLocalizer.Text("Review Current Changes")
-                            != "Review Current Changes",
+                            != "Review Current Changes"
+                        && CppPilotLocalizer.Text("Allow until this request ends")
+                            != "Allow until this request ends"
+                        && CppPilotLocalizer.Text("View details") != "View details"
+                        && CppPilotLocalizer.Text("Exact request") != "Exact request",
                         "The release 1.5 translation surface is incomplete for "
                             + language.Code
                             + ".");
@@ -1674,8 +1693,36 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral --image",
                 "--uncommitted",
-                "--json --image");
+                "--json --image",
+                "--listen");
             Assert(result.IsSupported, "A compatible Codex CLI was rejected.");
+        }
+
+        private static void CodexCompatibilityAcceptsCapabilityEquivalentVersions()
+        {
+            foreach (var helpSuffix in new[]
+            {
+                string.Empty,
+                " --future-option --experimental-feature",
+                "\r\nCodex CLI next release"
+            })
+            {
+                var result = CodexCompatibility.Evaluate(
+                    "--json --sandbox --skip-git-repo-check --ephemeral --image" + helpSuffix,
+                    "--uncommitted" + helpSuffix,
+                    "--json --image" + helpSuffix,
+                    "--listen" + helpSuffix);
+                Assert(result.IsSupported,
+                    "A capability-equivalent Codex CLI version was rejected.");
+            }
+
+            Assert(!CodexCompatibility.Evaluate(
+                    "--json --sandbox --skip-git-repo-check --ephemeral --image",
+                    "--uncommitted",
+                    "--json --image",
+                    "serve over stdio")
+                .IsSupported,
+                "A Codex version without the WebSocket approval transport was accepted.");
         }
 
         private static void ShortImageOptionIsAccepted()
@@ -1683,7 +1730,8 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral -i,",
                 "--uncommitted",
-                "--json -i,");
+                "--json -i,",
+                "--listen");
             Assert(result.IsSupported,
                 "A Codex CLI exposing the supported short image option was rejected.");
         }
@@ -1693,7 +1741,8 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral",
                 "--uncommitted",
-                "--json --image");
+                "--json --image",
+                "--listen");
             Assert(!result.IsSupported, "A Codex CLI without images was accepted.");
             Assert(
                 result.GetErrorMessage().Contains("image attachments"),
@@ -1705,7 +1754,8 @@ namespace CppPilot.Tests
             var result = CodexCompatibility.Evaluate(
                 "--json --sandbox --skip-git-repo-check --ephemeral --image",
                 "--uncommitted",
-                "--json");
+                "--json",
+                "--listen");
             Assert(!result.IsSupported,
                 "A Codex CLI without resumed-chat images was accepted.");
             Assert(
@@ -1715,8 +1765,12 @@ namespace CppPilot.Tests
 
         private static void EveryMissingCapabilityIsReportedOnce()
         {
-            var result = CodexCompatibility.Evaluate(string.Empty, string.Empty, string.Empty);
-            AssertEqual("8", result.MissingCapabilities.Count.ToString(),
+            var result = CodexCompatibility.Evaluate(
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty);
+            AssertEqual("9", result.MissingCapabilities.Count.ToString(),
                 "The complete Codex compatibility contract is not covered.");
             AssertEqual(
                 result.MissingCapabilities.Count.ToString(),
@@ -1731,7 +1785,8 @@ namespace CppPilot.Tests
                 "image attachments",
                 "Git review",
                 "chat resume JSON output",
-                "images in resumed chats"
+                "images in resumed chats",
+                "interactive approval protocol"
             })
             {
                 Assert(result.MissingCapabilities.Contains(capability),
@@ -2687,11 +2742,32 @@ namespace CppPilot.Tests
         {
             var result = ClaudeCompatibility.Evaluate(
                 "-p, --print --input-format text --output-format <format> text json stream-json "
-                    + "--resume <session> --model <model> --permission-mode <mode> dontAsk acceptEdits "
-                    + "--permission-prompts none --add-dir <path> --no-session-persistence "
+                    + "--resume <session> --model <model> --permission-mode <mode> dontAsk acceptEdits manual "
+                    + "--permission-prompts none host --add-dir <path> --no-session-persistence "
                     + "--allowedTools <tools> --disallowedTools <tools>");
             Assert(result.IsSupported,
                 "A Claude CLI exposing every required capability was rejected.");
+        }
+
+        private static void ClaudeCompatibilityAcceptsCapabilityEquivalentVersions()
+        {
+            var contract = "-p, --print --input-format text --output-format text json stream-json "
+                + "--resume --model --permission-mode dontAsk acceptEdits manual "
+                + "--permission-prompts none host --add-dir --no-session-persistence "
+                + "--allowed-tools --disallowed-tools";
+            foreach (var help in new[]
+            {
+                contract,
+                "Claude Code future\r\n" + contract + " --new-capability"
+            })
+            {
+                Assert(ClaudeCompatibility.Evaluate(help).IsSupported,
+                    "A capability-equivalent Claude CLI version was rejected.");
+            }
+
+            Assert(!ClaudeCompatibility.Evaluate(contract.Replace(" host", string.Empty))
+                    .IsSupported,
+                "A Claude version without host permission prompts was accepted.");
         }
 
         private static void MissingClaudeCapabilitiesAreReported()
@@ -2806,24 +2882,32 @@ namespace CppPilot.Tests
                 "sonnet",
                 null,
                 persistSession: true,
-                additionalDirectories: new[] { @"C:\Images\CppPilot chat" });
+                additionalDirectories: new[] { @"C:\Images\CppPilot chat" },
+                allowCommands: true);
             Assert(newChat.Contains("--permission-mode acceptEdits")
                     && newChat.Contains("--model \"sonnet\"")
                     && newChat.Contains("--add-dir \"C:\\Images\\CppPilot chat\"")
+                    && newChat.Contains(" Bash PowerShell")
                     && !newChat.Contains("--resume")
                     && !newChat.Contains("--no-session-persistence"),
-                "A new Claude chat lost its persistent edit, model, or attachment profile.");
+                "A new Claude chat lost its persistent edit, command, model, or attachment profile.");
 
             var resumedChat = ClaudeCli.CreateArguments(
                 true,
                 "sonnet",
                 "session-123",
-                persistSession: true);
+                persistSession: true,
+                allowCommands: true);
             Assert(resumedChat.Contains("--resume \"session-123\"")
                     && resumedChat.Contains("--model \"sonnet\"")
                     && resumedChat.Contains("--permission-prompts none")
+                    && resumedChat.Contains(" Bash PowerShell")
                     && !resumedChat.Contains("--no-session-persistence"),
-                "A resumed Claude chat lost its session, model, or non-interactive permission profile.");
+                "A resumed Claude chat lost its session, command, model, or non-interactive permission profile.");
+
+            Assert(!analysis.Contains(" Bash PowerShell")
+                    && !fix.Contains(" Bash PowerShell"),
+                "An automated Claude workflow unexpectedly gained unrestricted command tools.");
         }
 
         private static void ClaudeArgumentsEnforceReadOnlyAnalysis()
@@ -2876,10 +2960,398 @@ namespace CppPilot.Tests
                 additionalDirectories: new[]
                 {
                     @"C:\Users\Test User\AppData\Local\CppPilot\chat-images"
-                });
+                },
+                allowCommands: true);
             Assert(arguments.Contains(
-                    "--add-dir \"C:\\Users\\Test User\\AppData\\Local\\CppPilot\\chat-images\""),
-                "Claude chat did not receive its external attachment directory.");
+                    "--add-dir \"C:\\Users\\Test User\\AppData\\Local\\CppPilot\\chat-images\"")
+                    && arguments.Contains(" Bash PowerShell"),
+                "Claude chat did not receive its external attachment directory or command tools.");
+        }
+
+        private static void ClaudePermissionRequestsUseHostControl()
+        {
+            var arguments = ClaudeCli.CreateArguments(
+                allowEdits: true,
+                model: "sonnet",
+                sessionId: null,
+                persistSession: true,
+                additionalDirectories: null,
+                allowCommands: true,
+                requestPermissions: true);
+            Assert(arguments.Contains("--input-format stream-json")
+                    && arguments.Contains("--permission-prompts host")
+                    && arguments.Contains("--permission-mode manual"),
+                "Claude host-reviewed permissions lost their bidirectional control protocol.");
+            Assert(!arguments.Contains(" Bash PowerShell"),
+                "Claude host-reviewed permissions still pre-approved unrestricted command tools.");
+
+            var readOnly = ClaudeCli.CreateArguments(
+                allowEdits: false,
+                model: null,
+                sessionId: null,
+                persistSession: false,
+                requestPermissions: true);
+            Assert(readOnly.Contains("--permission-mode manual")
+                    && readOnly.Contains("--disallowedTools Edit Write NotebookEdit"),
+                "Claude read-only requests cannot ask for commands while keeping edits denied.");
+        }
+
+        private static void ClaudePermissionScopeIsExact()
+        {
+            var first = ClaudeCli.CreatePermissionOperationKey(
+                "PowerShell",
+                Newtonsoft.Json.Linq.JObject.Parse("{\"command\":\"Get-Process\"}"));
+            var same = ClaudeCli.CreatePermissionOperationKey(
+                "PowerShell",
+                Newtonsoft.Json.Linq.JObject.Parse("{\"command\":\"Get-Process\"}"));
+            var different = ClaudeCli.CreatePermissionOperationKey(
+                "PowerShell",
+                Newtonsoft.Json.Linq.JObject.Parse("{\"command\":\"Remove-Item file.txt\"}"));
+            AssertEqual(first, same,
+                "An identical Claude permission request changed scope.");
+            Assert(!string.Equals(first, different, StringComparison.Ordinal),
+                "Different PowerShell commands shared one Claude permission scope.");
+
+            var allowed = ClaudeCli.CreatePermissionResponse(
+                "request-1",
+                Newtonsoft.Json.Linq.JObject.Parse("{\"command\":\"Get-Process\"}"),
+                AgentPermissionDecision.AllowForOperation);
+            var denied = ClaudeCli.CreatePermissionResponse(
+                "request-2",
+                Newtonsoft.Json.Linq.JObject.Parse("{\"command\":\"Remove-Item file.txt\"}"),
+                AgentPermissionDecision.Deny);
+            AssertEqual("allow",
+                allowed["response"]?["response"]?.Value<string>("behavior") ?? string.Empty,
+                "Claude did not receive an allow control response.");
+            AssertEqual("deny",
+                denied["response"]?["response"]?.Value<string>("behavior") ?? string.Empty,
+                "Claude did not receive a deny control response.");
+        }
+
+        private static void AgentPermissionChoicesAreStable()
+        {
+            AssertEqual(
+                AgentPermissionDecision.AllowOnce.ToString(),
+                AgentPermissionInfoBar.ResolveAction(
+                    "Allow once",
+                    "Allow once",
+                    "Allow for this operation",
+                    "Deny").ToString(),
+                "The one-time permission action was not recognized.");
+            AssertEqual(
+                AgentPermissionDecision.AllowForOperation.ToString(),
+                AgentPermissionInfoBar.ResolveAction(
+                    "Allow for this operation",
+                    "Allow once",
+                    "Allow for this operation",
+                    "Deny").ToString(),
+                "The operation-scoped permission action was not recognized.");
+            AssertEqual(
+                AgentPermissionDecision.Deny.ToString(),
+                AgentPermissionInfoBar.ResolveAction(
+                    "unexpected",
+                    "Allow once",
+                    "Allow for this operation",
+                    "Deny").ToString(),
+                "An unknown permission action did not fail closed.");
+        }
+
+        private static void AgentPermissionDetailsActionDoesNotGrantAccess()
+        {
+            Assert(AgentPermissionInfoBar.IsDetailsAction("View details", "View details"),
+                "The permission details action was not recognized.");
+            Assert(!AgentPermissionInfoBar.IsDetailsAction("Allow once", "View details"),
+                "An approval action was confused with permission details.");
+            AssertEqual(
+                AgentPermissionDecision.Deny.ToString(),
+                AgentPermissionInfoBar.ResolveAction(
+                    "View details",
+                    "Allow once",
+                    "Allow until this request ends",
+                    "Deny").ToString(),
+                "A details action could grant access if it bypassed its dedicated handler.");
+        }
+
+        private static void AgentPermissionDetailsRemainCompleteAndInMemory()
+        {
+            var exactCommand = "powershell -Command \"" + new string('x', 900) + "\"";
+            var request = new AgentPermissionRequest(
+                "Claude",
+                "use PowerShell",
+                exactCommand,
+                "exact-key",
+                @"C:\work\repo",
+                "Required to inspect the dump");
+            var history = new[]
+            {
+                new AgentPermissionHistoryEntry(
+                    request,
+                    AgentPermissionDecision.Deny,
+                    DateTime.UtcNow)
+            };
+            var content = AgentPermissionDetailsWindow.FormatContent(request, history);
+            Assert(content.Contains(exactCommand)
+                    && content.Contains(@"C:\work\repo")
+                    && content.Contains("Required to inspect the dump"),
+                "Permission details hid part of the exact request, directory, or reason.");
+            Assert(typeof(AgentPermissionHistoryEntry).GetProperties()
+                    .All(property => property.Name != "FilePath"),
+                "Permission history unexpectedly exposes a persistence path.");
+        }
+
+        private static void AgentPermissionHistoryIsMemoryBounded()
+        {
+            var history = new AgentPermissionHistory(capacity: 2);
+            for (var index = 1; index <= 3; index++)
+            {
+                history.Add(new AgentPermissionHistoryEntry(
+                    new AgentPermissionRequest(
+                        "Codex",
+                        "run a command",
+                        "command-" + index),
+                    AgentPermissionDecision.AllowOnce,
+                    DateTime.UtcNow.AddSeconds(index)));
+            }
+            var snapshot = history.Snapshot();
+            AssertEqual("2", snapshot.Count.ToString(),
+                "Permission history exceeded its in-memory capacity.");
+            AssertEqual("command-2", snapshot[0].Request.Details,
+                "Permission history did not evict its oldest entry.");
+            AssertEqual("command-3", snapshot[1].Request.Details,
+                "Permission history lost its newest entry.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD003:Avoid awaiting foreign Tasks",
+            Justification = "The test intentionally coordinates externally completed Tasks.")]
+        private static void AgentPermissionQueueSerializesAndRecoversFromCancellation()
+        {
+            var queue = new AgentPermissionRequestQueue();
+            var releaseFirst = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var firstEntered = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var executionOrder = new List<string>();
+            var first = queue.EnqueueAsync(async () =>
+            {
+                executionOrder.Add("first-start");
+                firstEntered.TrySetResult(true);
+                await releaseFirst.Task;
+                executionOrder.Add("first-end");
+                return 1;
+            }, CancellationToken.None);
+            firstEntered.Task.GetAwaiter().GetResult();
+
+            var cancelledSource = new CancellationTokenSource();
+            var cancelledEntered = false;
+            var cancelled = queue.EnqueueAsync(() =>
+            {
+                cancelledEntered = true;
+                return Task.FromResult(2);
+            }, cancelledSource.Token);
+            cancelledSource.Cancel();
+            try
+            {
+                cancelled.GetAwaiter().GetResult();
+                throw new InvalidOperationException("A queued permission ignored cancellation.");
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            Assert(!cancelledEntered,
+                "A cancelled permission request entered the protected UI section.");
+
+            var thirdEntered = false;
+            var third = queue.EnqueueAsync(() =>
+            {
+                thirdEntered = true;
+                executionOrder.Add("third");
+                return Task.FromResult(3);
+            }, CancellationToken.None);
+            Assert(!thirdEntered,
+                "Two permission prompts entered the UI section concurrently.");
+            releaseFirst.TrySetResult(true);
+            AssertEqual("1", first.GetAwaiter().GetResult().ToString(),
+                "The first queued permission returned the wrong result.");
+            AssertEqual("3", third.GetAwaiter().GetResult().ToString(),
+                "The permission queue did not recover after a cancelled waiter.");
+            Assert(executionOrder.SequenceEqual(new[] { "first-start", "first-end", "third" }),
+                "Permission requests were not serialized in arrival order.");
+        }
+
+        private static void CodexAppServerPermissionDecisionsMatchProtocol()
+        {
+            AssertEqual("accept",
+                CodexAppServerClient.ToCodexDecision(AgentPermissionDecision.AllowOnce),
+                "Codex one-time approval uses the wrong app-server decision.");
+            AssertEqual("accept",
+                CodexAppServerClient.ToCodexDecision(AgentPermissionDecision.AllowForOperation),
+                "Codex exact-scope approval was widened to an app-server session decision.");
+            AssertEqual("decline",
+                CodexAppServerClient.ToCodexDecision(AgentPermissionDecision.Deny),
+                "Codex denial uses the wrong app-server decision.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void CodexAppServerApprovalRequestsAreHandledEndToEnd()
+        {
+            var approvals = new HashSet<string>(StringComparer.Ordinal);
+            var handlerCalls = 0;
+            AgentPermissionRequest? observed = null;
+            Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>> handler =
+                (request, _) =>
+                {
+                    handlerCalls++;
+                    observed = request;
+                    return Task.FromResult(handlerCalls == 1
+                        ? AgentPermissionDecision.AllowForOperation
+                        : AgentPermissionDecision.Deny);
+                };
+            var commandRequest = Newtonsoft.Json.Linq.JObject.Parse(
+                "{\"id\":7,\"method\":\"item/commandExecution/requestApproval\","
+                    + "\"params\":{\"command\":\"dotnet test\",\"cwd\":\"C:\\\\work\\\\repo\","
+                    + "\"reason\":\"verify changes\",\"itemId\":\"item-1\","
+                    + "\"turnId\":\"turn-1\",\"startedAtMs\":1}}");
+            var first = CodexAppServerClient.CreateServerResponseAsync(
+                    commandRequest,
+                    handler,
+                    approvals,
+                    @"C:\work\repo",
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+            var repeatedRequest = (Newtonsoft.Json.Linq.JObject)commandRequest.DeepClone();
+            repeatedRequest["id"] = 8;
+            repeatedRequest["params"]!["itemId"] = "item-2";
+            repeatedRequest["params"]!["turnId"] = "turn-2";
+            repeatedRequest["params"]!["startedAtMs"] = 2;
+            var repeated = CodexAppServerClient.CreateServerResponseAsync(
+                    repeatedRequest,
+                    handler,
+                    approvals,
+                    @"C:\work\repo",
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+            AssertEqual("1", handlerCalls.ToString(),
+                "An identical Codex request was presented twice after exact-scope approval.");
+            AssertEqual("accept", first["result"]?.Value<string>("decision") ?? string.Empty,
+                "Codex did not receive the approved command decision.");
+            AssertEqual("accept", repeated["result"]?.Value<string>("decision") ?? string.Empty,
+                "Codex did not reuse the exact approved request.");
+            Assert(observed != null
+                    && observed.Details.Contains("dotnet test")
+                    && observed.Summary == "dotnet test"
+                    && observed.WorkingDirectory == @"C:\work\repo"
+                    && observed.Reason == "verify changes",
+                "Codex permission context lost its command, directory, or reason.");
+
+            var changedRequest = Newtonsoft.Json.Linq.JObject.Parse(
+                "{\"id\":9,\"method\":\"item/commandExecution/requestApproval\","
+                    + "\"params\":{\"command\":\"dotnet publish\",\"reason\":\"publish\"}}");
+            var changed = CodexAppServerClient.CreateServerResponseAsync(
+                    changedRequest,
+                    handler,
+                    approvals,
+                    @"C:\work\repo",
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+            AssertEqual("decline", changed["result"]?.Value<string>("decision") ?? string.Empty,
+                "A different Codex command reused an unrelated approval.");
+
+            var fileResponse = CodexAppServerClient.CreateServerResponseAsync(
+                    Newtonsoft.Json.Linq.JObject.Parse(
+                        "{\"id\":10,\"method\":\"item/fileChange/requestApproval\","
+                            + "\"params\":{\"grantRoot\":\"C:\\\\work\\\\repo\","
+                            + "\"reason\":\"update source\"}}"),
+                    (_, __) => Task.FromResult(AgentPermissionDecision.AllowForOperation),
+                    approvals,
+                    @"C:\work\repo",
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+            AssertEqual("acceptForSession",
+                fileResponse["result"]?.Value<string>("decision") ?? string.Empty,
+                "Codex was not asked to limit repeated file approval to the same files.");
+
+            try
+            {
+                CodexAppServerClient.CreateServerResponseAsync(
+                        Newtonsoft.Json.Linq.JObject.Parse(
+                            "{\"id\":11,\"method\":\"future/approval\",\"params\":{}}"),
+                        handler,
+                        approvals,
+                        @"C:\work\repo",
+                        CancellationToken.None)
+                    .GetAwaiter().GetResult();
+                throw new InvalidOperationException(
+                    "An unknown Codex permission protocol request was accepted.");
+            }
+            catch (InvalidOperationException exception)
+            {
+                Assert(exception.Message.Contains("Update Codex CLI and CppPilot"),
+                    "A Codex protocol mismatch did not provide update guidance.");
+            }
+        }
+
+        private static void CodexAppServerAgentDeltasAreCollected()
+        {
+            var output = new StringBuilder();
+            CodexAppServerClient.ProcessNotification(
+                Newtonsoft.Json.Linq.JObject.Parse(
+                    "{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"first \"}}"),
+                output,
+                null);
+            CodexAppServerClient.ProcessNotification(
+                Newtonsoft.Json.Linq.JObject.Parse(
+                    "{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"second\"}}"),
+                output,
+                null);
+            AssertEqual("first second", output.ToString(),
+                "Codex app-server response deltas were not collected in order.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void CodexAppServerFilePathsAreCorrelated()
+        {
+            var details = new Dictionary<string, string>(StringComparer.Ordinal);
+            CodexAppServerClient.ProcessNotification(
+                Newtonsoft.Json.Linq.JObject.Parse(
+                    "{\"method\":\"item/started\",\"params\":{\"item\":{"
+                        + "\"type\":\"fileChange\",\"id\":\"change-1\",\"changes\":["
+                        + "{\"path\":\"src/a.cpp\"},{\"path\":\"src/b.h\"}]}}}"),
+                null,
+                null,
+                details);
+            AgentPermissionRequest? observed = null;
+            CodexAppServerClient.CreateServerResponseAsync(
+                    Newtonsoft.Json.Linq.JObject.Parse(
+                        "{\"id\":12,\"method\":\"item/fileChange/requestApproval\","
+                            + "\"params\":{\"itemId\":\"change-1\","
+                            + "\"reason\":\"apply patch\"}}"),
+                    (request, _) =>
+                    {
+                        observed = request;
+                        return Task.FromResult(AgentPermissionDecision.Deny);
+                    },
+                    new HashSet<string>(StringComparer.Ordinal),
+                    @"C:\work\repo",
+                    CancellationToken.None,
+                    details)
+                .GetAwaiter().GetResult();
+            Assert(observed != null
+                    && observed.Summary.Contains("src/a.cpp")
+                    && observed.Summary.Contains("src/b.h")
+                    && observed.Details.Contains("Affected files:"),
+                "Codex file approval did not expose the affected paths.");
         }
 
         private static void ClaudeDetectionCacheCanBeInvalidated()
@@ -2996,7 +3468,7 @@ namespace CppPilot.Tests
                     executable,
                     "@echo off\r\n"
                         + "if \"%~1\"==\"--help\" (\r\n"
-                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits --permission-prompts --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
                         + "set /p CPPPILOT_PROMPT=\r\n"
@@ -3022,6 +3494,137 @@ namespace CppPilot.Tests
                     "Claude stream-json output was not returned by the process integration.");
                 AssertEqual("fake-session", turn.SessionId,
                     "Claude's resumed process session was not captured.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    previous,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void ClaudeHostPermissionRoundTripExecutes()
+        {
+            var directory = Path.Combine(CreateTestDirectory(), "Claude Permission Test");
+            Directory.CreateDirectory(directory);
+            var executable = Path.Combine(directory, "claude.cmd");
+            var previous = Environment.GetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                EnvironmentVariableTarget.Process);
+            AgentPermissionRequest? observed = null;
+            try
+            {
+                File.WriteAllText(
+                    executable,
+                    "@echo off\r\n"
+                        + "if \"%~1\"==\"--help\" (\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  exit /b 0\r\n"
+                        + ")\r\n"
+                        + "set /p CPPPILOT_PROMPT=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-1\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect processes\",\"input\":{\"command\":\"Get-Process\"}}}\r\n"
+                        + "set /p CPPPILOT_PERMISSION=\r\n"
+                        + "echo {\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"permission round trip complete\",\"session_id\":\"permission-session\"}\r\n");
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    executable,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                var turn = ClaudeCli.ExecuteAsync(
+                        "inspect",
+                        allowEdits: true,
+                        "empty",
+                        directory,
+                        model: null,
+                        sessionId: null,
+                        progress: null,
+                        CancellationToken.None,
+                        permissionRequested: (request, _) =>
+                        {
+                            observed = request;
+                            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+                        })
+                    .GetAwaiter()
+                    .GetResult();
+                AssertEqual("permission round trip complete", turn.Response,
+                    "Claude did not continue after the host permission response.");
+                Assert(observed != null
+                        && observed.Provider == "Claude"
+                        && observed.Details.Contains("Get-Process")
+                        && observed.Summary == "Get-Process"
+                        && observed.WorkingDirectory == directory
+                        && observed.Reason == "inspect processes",
+                    "Claude's host permission request lost protocol context.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    previous,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void MalformedClaudePermissionProtocolIsActionable()
+        {
+            var directory = Path.Combine(CreateTestDirectory(), "Claude Protocol Test");
+            Directory.CreateDirectory(directory);
+            var executable = Path.Combine(directory, "claude.cmd");
+            var previous = Environment.GetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                EnvironmentVariableTarget.Process);
+            try
+            {
+                File.WriteAllText(
+                    executable,
+                    "@echo off\r\n"
+                        + "if \"%~1\"==\"--help\" (\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  exit /b 0\r\n"
+                        + ")\r\n"
+                        + "set /p CPPPILOT_PROMPT=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\"}}\r\n");
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    executable,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                try
+                {
+                    ClaudeCli.ExecuteAsync(
+                            "inspect",
+                            allowEdits: true,
+                            "empty",
+                            directory,
+                            model: null,
+                            sessionId: null,
+                            progress: null,
+                            CancellationToken.None,
+                            permissionRequested: (_, __) =>
+                                Task.FromResult(AgentPermissionDecision.AllowOnce))
+                        .GetAwaiter()
+                        .GetResult();
+                    throw new InvalidOperationException(
+                        "A malformed Claude permission request was accepted.");
+                }
+                catch (InvalidOperationException exception)
+                {
+                    Assert(exception.Message.Contains("Update Claude Code and CppPilot"),
+                        "A Claude protocol mismatch did not provide update guidance.");
+                }
             }
             finally
             {
@@ -3494,7 +4097,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.0", projectVersion,
+            AssertEqual("1.7.1", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
