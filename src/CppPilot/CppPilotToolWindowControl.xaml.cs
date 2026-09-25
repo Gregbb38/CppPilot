@@ -60,6 +60,7 @@ namespace CppPilot
         private string operationState = "Ready";
         private string operationContext = string.Empty;
         private string operationModel = "Codex default";
+        private string currentAgentName = "AI";
         private bool homeHasSolution;
         private bool homeHasGitWorkspace;
         private bool homeHasSelectedProject;
@@ -197,7 +198,7 @@ namespace CppPilot
                 operationElapsed = TimeSpan.Zero;
                 operationState = "Running";
                 operationContext = string.Empty;
-                operationModel = "Codex default";
+                operationModel = GetDefaultModelName(currentAgentName);
                 operationTimer.Start();
             }
             else if (!active && operationStartedUtc != null)
@@ -234,6 +235,23 @@ namespace CppPilot
             }
             UpdateHomeActionAvailability(active);
             UpdateOperationMetadata();
+        }
+
+        public void SetAgentProvider(string? provider)
+        {
+            currentAgentName = AgentCliProvider.Normalize(provider);
+            operationModel = GetDefaultModelName(currentAgentName);
+            UpdateOperationMetadata();
+        }
+
+        private static string GetDefaultModelName(string provider)
+        {
+            return string.Equals(
+                    provider,
+                    AgentCliProvider.Claude,
+                    StringComparison.Ordinal)
+                ? "Claude default"
+                : "Codex default";
         }
 
         private void UpdateHomeActionAvailability(bool active)
@@ -303,7 +321,7 @@ namespace CppPilot
         {
             FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix build errors");
             ShowState(
-                "Analyzing build errors with Codex...",
+                "Analyzing build errors with the selected AI CLI...",
                 "The build failed. CppPilot is identifying the root errors.",
                 isBusy: true,
                 canFix: false);
@@ -330,7 +348,7 @@ namespace CppPilot
                 ? "the selected diagnostic"
                 : diagnostic.Code;
             ShowState(
-                "Analyzing " + diagnosticLabel + " with Codex...",
+                "Analyzing " + diagnosticLabel + " with the selected AI CLI...",
                 "CppPilot is inspecting the diagnostic selected in Visual Studio's Error List.",
                 isBusy: true,
                 canFix: false);
@@ -349,7 +367,7 @@ namespace CppPilot
         public void ShowAnalyzingWarnings()
         {
             ShowState(
-                "Analyzing build warnings with Codex...",
+                "Analyzing build warnings with the selected AI CLI...",
                 "CppPilot is grouping warnings by root cause and risk.",
                 isBusy: true,
                 canFix: false);
@@ -360,7 +378,7 @@ namespace CppPilot
             operationContext = "Debugger";
             ClearDiagnostics();
             ShowState(
-                "Analyzing debugger break with Codex...",
+                "Analyzing debugger break with the selected AI CLI...",
                 "CppPilot captured the current call stack and a bounded set of local variables.",
                 isBusy: true,
                 canFix: false);
@@ -380,8 +398,8 @@ namespace CppPilot
         public void ShowFixingCrash()
         {
             ShowState(
-                "Fixing the crash with Codex...",
-                "Codex can modify source files inside the current solution workspace.",
+                "Fixing the crash with the selected AI CLI...",
+                "The selected AI CLI can modify source files inside the current solution workspace.",
                 isBusy: true,
                 canFix: false);
         }
@@ -417,8 +435,8 @@ namespace CppPilot
         public void ShowFixing()
         {
             ShowState(
-                "Fixing build errors with Codex...",
-                "Codex can modify files inside the current solution workspace.",
+                "Fixing build errors with the selected AI CLI...",
+                "The selected AI CLI can modify files inside the current solution workspace.",
                 isBusy: true,
                 canFix: false);
         }
@@ -433,7 +451,7 @@ namespace CppPilot
                 ? "the selected diagnostic"
                 : diagnostic.Code;
             ShowState(
-                "Fixing " + diagnosticLabel + " with Codex...",
+                "Fixing " + diagnosticLabel + " with the selected AI CLI...",
                 diagnostic.Location + Environment.NewLine + diagnostic.Message,
                 isBusy: true,
                 canFix: false);
@@ -442,7 +460,7 @@ namespace CppPilot
         public void ShowFixingWarning(BuildDiagnostic warning)
         {
             ShowState(
-                "Fixing " + warning.Code + " with Codex...",
+                "Fixing " + warning.Code + " with the selected AI CLI...",
                 warning.Location + Environment.NewLine + warning.Message,
                 isBusy: true,
                 canFix: false);
@@ -589,7 +607,7 @@ namespace CppPilot
             }
 
             ClearDiagnostics();
-            ShowState(status, "Codex is reviewing the Git diff.", isBusy: true, canFix: false);
+            ShowState(status, "The selected AI CLI is reviewing the Git diff.", isBusy: true, canFix: false);
         }
 
         public void ShowChat(
@@ -608,9 +626,10 @@ namespace CppPilot
                 : null;
             HideHome();
             operationContext = "Workspace: " + activeConversation.WorkingDirectory;
-            OperationTitleText.Text = CppPilotLocalizer.Text("Codex chat");
+            SetAgentProvider(activeConversation.Provider);
+            OperationTitleText.Text = CppPilotLocalizer.Text("AI chat")
+                + " · " + currentAgentName;
             OperationStatusPanel.Visibility = Visibility.Visible;
-            UpdateOperationMetadata();
             ClearDiagnostics();
             chatMode = true;
             chatBusy = false;
@@ -669,7 +688,7 @@ namespace CppPilot
         public void ShowUndoingCodexChanges()
         {
             ShowState(
-                "Undoing Codex changes...",
+                "Undoing AI changes...",
                 "CppPilot is verifying that the affected files have not changed again.",
                 isBusy: true,
                 canFix: false);
@@ -677,7 +696,7 @@ namespace CppPilot
 
         public void ShowCodexChangesUndone(string details)
         {
-            ShowState("Codex changes undone", details, isBusy: false, canFix: false);
+            ShowState("AI changes undone", details, isBusy: false, canFix: false);
         }
 
         public void OfferCodexChangesReview(int isolatedFileCount, int mixedFileCount)
@@ -688,17 +707,17 @@ namespace CppPilot
             ReviewCodexChangesButton.Content = isolatedFileCount == 0
                 ? "Inspect mixed changes"
                 : isolatedFileCount == 1
-                    ? "Review 1 Codex file"
-                    : "Review " + isolatedFileCount + " Codex files";
+                    ? "Review 1 AI-changed file"
+                    : "Review " + isolatedFileCount + " AI-changed files";
             ReviewCodexChangesButton.ToolTip = mixedFileCount == 0
-                ? "Review files changed by the latest Codex action"
+                ? "Review files changed by the latest AI action"
                 : mixedFileCount + " additional file(s) had pre-existing changes and are excluded";
             UndoCodexChangesButton.Visibility = isolatedFileCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             UndoCodexChangesButton.IsEnabled = !operationActive && isolatedFileCount > 0;
             UndoCodexChangesButton.ToolTip = mixedFileCount == 0
-                ? "Restore files that were clean before the latest Codex action"
+                ? "Restore files that were clean before the latest AI action"
                 : "Restore only isolated files; mixed files are never overwritten";
         }
 
@@ -713,8 +732,8 @@ namespace CppPilot
         public void ShowFixingReview()
         {
             ShowState(
-                "Fixing review findings with Codex...",
-                "Codex can modify files inside the current solution workspace.",
+                "Fixing review findings with the selected AI CLI...",
+                "The selected AI CLI can modify files inside the current solution workspace.",
                 isBusy: true,
                 canFix: false);
         }
@@ -842,7 +861,13 @@ namespace CppPilot
 
                 var keepAtBottom = IsPageNearBottom();
 
-                const string modelPrefix = "Codex model: ";
+                const string codexModelPrefix = "Codex model: ";
+                const string claudeModelPrefix = "Claude model: ";
+                var modelPrefix = line.StartsWith(
+                    claudeModelPrefix,
+                    StringComparison.OrdinalIgnoreCase)
+                        ? claudeModelPrefix
+                        : codexModelPrefix;
                 if (line.StartsWith(modelPrefix, StringComparison.OrdinalIgnoreCase))
                 {
                     operationModel = line.Substring(modelPrefix.Length).Trim().TrimEnd('.');
@@ -969,7 +994,7 @@ namespace CppPilot
                 FontSize = this.FontSize
             };
             chatDocument = document;
-            document.Blocks.Add(new Paragraph(new Bold(new Run("Codex Chat")))
+            document.Blocks.Add(new Paragraph(new Bold(new Run("AI Chat")))
             {
                 FontSize = 15,
                 Margin = new Thickness(0, 0, 0, 10)
@@ -979,7 +1004,7 @@ namespace CppPilot
             {
                 document.Blocks.Add(new Paragraph(new Run(
                     CppPilotLocalizer.Text(
-                        "Ask Codex to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.")))
+                        "Ask the selected AI CLI to explore the repository, explain code, or implement a feature. Press Enter to send, or Shift+Enter for a new line. You can drop images, code, text, or log files anywhere in the chat.")))
                 {
                     Margin = new Thickness(0, 2, 0, 4)
                 });
@@ -1292,7 +1317,10 @@ namespace CppPilot
                 BorderBrush = new SolidColorBrush(accent),
                 BorderThickness = new Thickness(3, 0, 0, 0)
             };
-            paragraph.Inlines.Add(new Bold(new Run(isUser ? "You" : "Codex"))
+            paragraph.Inlines.Add(new Bold(new Run(
+                isUser
+                    ? "You"
+                    : string.IsNullOrWhiteSpace(message.Author) ? currentAgentName : message.Author))
             {
                 Foreground = new SolidColorBrush(accent)
             });
@@ -1881,7 +1909,7 @@ namespace CppPilot
                 return;
             }
 
-            await RunUiActionAsync("Review Codex changes", handler);
+            await RunUiActionAsync("Review AI changes", handler);
         }
 
         [SuppressMessage(
@@ -1897,7 +1925,7 @@ namespace CppPilot
                 return;
             }
 
-            await RunUiActionAsync("Undo Codex changes", handler);
+            await RunUiActionAsync("Undo AI changes", handler);
         }
 
         [SuppressMessage(
@@ -2059,7 +2087,7 @@ namespace CppPilot
                 var response = await handler(prompt, images, files);
                 var responseMessage = new ChatHistoryMessage
                 {
-                    Author = "Codex",
+                    Author = currentAgentName,
                     Text = response
                 };
                 chatMessages.Add(responseMessage);
@@ -2192,7 +2220,7 @@ namespace CppPilot
 
         private void HomeChatButton_Click(object sender, RoutedEventArgs e)
         {
-            RunHomeAction("Open Codex Chat", HomeChatRequested);
+            RunHomeAction("Open AI Chat", HomeChatRequested);
         }
 
         private void HomeBuildProjectButton_Click(object sender, RoutedEventArgs e)
@@ -2207,7 +2235,7 @@ namespace CppPilot
 
         private void HomeCodexSettingsButton_Click(object sender, RoutedEventArgs e)
         {
-            RunHomeAction("Open Codex CLI settings", HomeCodexSettingsRequested);
+            RunHomeAction("Open AI CLI settings", HomeCodexSettingsRequested);
         }
 
         private void HomeCodexUsageRefreshButton_Click(object sender, RoutedEventArgs e)
@@ -2260,7 +2288,7 @@ namespace CppPilot
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Attach files to Codex Chat",
+                Title = "Attach files to AI Chat",
                 Filter = "Images, text, code, and logs|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.txt;*.log;*.md;*.c;*.cc;*.cpp;*.cxx;*.h;*.hpp;*.hxx;*.inl;*.ixx;*.cppm;*.json;*.xml;*.yaml;*.yml;*.toml;*.ini;*.cfg;*.config;*.props;*.targets;*.vcxproj;*.sln;*.cs;*.xaml;*.py;*.js;*.ts;*.html;*.css;*.sql;*.csv;*.cmake;*.bat;*.cmd;*.ps1;*.sh|Image files|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|All files|*.*",
                 Multiselect = true,
                 CheckFileExists = true

@@ -71,7 +71,7 @@
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
         <Strings>
           <ButtonText>Review Entire Current File</ButtonText>
-          <ToolTipText>Audit the entire active file with Codex</ToolTipText>
+          <ToolTipText>Audit the entire active file with the selected AI CLI</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -81,7 +81,7 @@
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
         <Strings>
           <ButtonText>Review Changes in Current File</ButtonText>
-          <ToolTipText>Review only Git changes in the active file with Codex</ToolTipText>
+          <ToolTipText>Review only Git changes in the active file with the selected AI CLI</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -90,8 +90,8 @@
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
         <Strings>
-          <ButtonText>Codex Chat...</ButtonText>
-          <ToolTipText>Open a persistent Codex conversation for general development work</ToolTipText>
+          <ButtonText>AI Chat...</ButtonText>
+          <ToolTipText>Open a persistent AI conversation for general development work</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -100,8 +100,8 @@
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
         <Strings>
-          <ButtonText>Codex CLI Settings...</ButtonText>
-          <ToolTipText>View, test, rescan, or change the Codex CLI used by CppPilot</ToolTipText>
+          <ButtonText>AI CLI Settings...</ButtonText>
+          <ToolTipText>Choose, test, rescan, or change the Codex or Claude CLI used by CppPilot</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -111,7 +111,7 @@
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
         <Strings>
           <ButtonText>Build Solution and Check Errors</ButtonText>
-          <ToolTipText>Build the entire solution and explain its build errors with Codex</ToolTipText>
+          <ToolTipText>Build the entire solution and explain its build errors with the selected AI CLI</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -131,7 +131,7 @@
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
         <Strings>
           <ButtonText>Build Selected Project and Check Errors</ButtonText>
-          <ToolTipText>Build only the selected project and explain its build errors with Codex</ToolTipText>
+          <ToolTipText>Build only the selected project and explain its build errors with the selected AI CLI</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
@@ -162,7 +162,7 @@
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
         <Strings>
           <ButtonText>Review Current Changes</ButtonText>
-          <ToolTipText>Review staged, unstaged, and untracked Git changes with Codex</ToolTipText>
+          <ToolTipText>Review staged, unstaged, and untracked Git changes with the selected AI CLI</ToolTipText>
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"

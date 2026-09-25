@@ -1,17 +1,15 @@
 # CppPilot
 
-CppPilot is a Visual Studio extension that assists C++ development with the Codex
-CLI.
+CppPilot is a Visual Studio extension that assists C++ development with a locally
+installed Codex CLI or Claude Code CLI.
 
 > **1.0 stable:** CppPilot provides stabilized build diagnostics, Git reviews,
 > crash analysis, and Codex Chat workflows for Visual Studio C++ development.
 
-If Codex CLI is missing when an operation starts, CppPilot opens a setup dialog.
-The user can open the official OpenAI installation guide, select an existing
-`codex.exe`, or cancel. CppPilot never downloads or executes the installer. After
-installation, select `codex.exe`; CppPilot verifies it with `codex --version` and
-automatically resumes the original operation. The selected executable is saved in
-the user-level `CPPPILOT_CODEX_PATH` environment variable.
+If the selected CLI is missing, CppPilot offers its provider's official installation
+guide or lets the user select an existing executable. CppPilot never downloads or
+executes an installer. Codex selections are stored in `CPPPILOT_CODEX_PATH`; Claude
+selections are stored in `CPPPILOT_CLAUDE_PATH`.
 
 Before every Codex operation, CppPilot runs `codex login status`. It reports
 missing and incomplete installations separately. If credentials are missing, the
@@ -322,8 +320,9 @@ manually, then run **Check Last Build Errors** again.
 
 - Visual Studio 2019, or Visual Studio 2022 or later, with MSVC C++ x64/x86
   build tools;
-- the Codex CLI installed and authenticated (`codex login`);
-- `codex.exe` available in `PATH`.
+- either Codex CLI (authenticated with `codex login`) or Claude Code CLI
+  (authenticated through `claude`);
+- `codex.exe`, `claude.exe`, or `claude.cmd` available in `PATH`.
 
 CppPilot checks the CLI features it uses at runtime rather than requiring an
 undocumented minimum version. If JSON events, sandbox selection, image input,
@@ -338,9 +337,10 @@ Both packages share the same feature code. Their VSIX identities are deliberatel
 different so each version can be published and updated independently.
 
 CppPilot searches for Codex in `CPPPILOT_CODEX_PATH`, the process/user/machine
-`PATH`, and the official OpenAI extension bundles installed in VS Code, VS Code
-Insiders, or Cursor. Invalid saved paths are ignored, and a complete installation
-is preferred automatically. Use **Extensions > CppPilot > Codex CLI Settings...**
+`PATH`, the native Windows installer, WinGet and npm locations, and the official
+OpenAI extension bundles installed in VS Code, VS Code Insiders, or Cursor. Invalid
+saved paths are ignored, and a complete installation is preferred automatically.
+Use **Extensions > CppPilot > Codex CLI Settings...**
 to view the selected path, source, version, sandbox-helper availability, and sign-in
 status, or to test, rescan, and change the installation. The same dialog lets you
 choose a model advertised by the signed-in Codex account or enter an exact model
@@ -350,6 +350,24 @@ configuration again.
 Fix and review actions require a complete Windows Codex bundle containing
 `codex-windows-sandbox-setup.exe`; CppPilot selects such a bundle and prepends its
 directory to the child process `PATH`.
+
+Choose **Claude** in **Extensions > CppPilot > AI CLI Settings...** to use Claude
+Code for all CppPilot operations. CppPilot searches `CPPPILOT_CLAUDE_PATH`, `PATH`,
+and the per-user npm executable directory. Claude model choices are stored
+separately from Codex choices. Read-only operations deny file-editing tools and
+only pre-authorize read tools plus read-only Git inspection commands; fix and chat
+operations use Claude's `acceptEdits` permission mode. Authentication and usage
+limits remain managed by Claude Code.
+
+When only one supported CLI is installed, CppPilot selects it automatically. If
+both Codex and Claude are available, CppPilot keeps the provider selected in
+settings.
+
+Before sending a request, CppPilot checks that Claude supports the non-interactive
+print mode, streamed JSON, session resume, model selection, permission modes, and
+tool allow/deny lists used by the integration. Read-only Git commands are
+pre-authorized for analysis and fix workflows; arbitrary shell commands remain
+subject to Claude's permission policy.
 
 ## Development
 

@@ -227,7 +227,7 @@
                 <TextBlock Margin="0,7,0,18"
                            Opacity="0.78"
                            TextWrapping="Wrap"
-                           Text="Build diagnostics, focused Git reviews, and Codex development assistance from one place." />
+                           Text="Build diagnostics, focused Git reviews, and AI development assistance from one place." />
 
                 <Border Style="{StaticResource CppPilotCardStyle}"
                         Margin="0,0,0,16">
@@ -269,7 +269,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold"
-                                           Text="Codex CLI" />
+                                           Text="AI CLI" />
                                 <TextBlock x:Name="HomeCodexStatusText"
                                            Margin="0,4,12,0"
                                            Opacity="0.78"
@@ -277,7 +277,7 @@
                                            TextWrapping="Wrap" />
                                 <TextBlock Margin="0,9,0,0"
                                            FontWeight="SemiBold"
-                                           Text="Codex usage" />
+                                           Text="Provider usage" />
                                 <Grid Margin="0,4,12,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -294,7 +294,7 @@
                                             Margin="10,0,0,0"
                                             Padding="9,3"
                                             Content="Refresh"
-                                            ToolTip="Refresh Codex usage limits"
+                                            ToolTip="Refresh provider usage information"
                                             Click="HomeCodexUsageRefreshButton_Click" />
                                 </Grid>
                             </StackPanel>
@@ -303,8 +303,8 @@
                                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                                     MinWidth="124"
                                     VerticalAlignment="Center"
-                                    Content="Codex Settings"
-                                    ToolTip="Configure the Codex CLI used by CppPilot"
+                                    Content="AI CLI Settings"
+                                    ToolTip="Choose and configure the AI CLI used by CppPilot"
                                     Click="HomeCodexSettingsButton_Click" />
                         </Grid>
                     </StackPanel>
@@ -352,7 +352,7 @@
                         Margin="0,0,0,14">
                     <StackPanel>
                         <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="Open Codex Chat" />
+                            <TextBlock FontWeight="SemiBold" Text="Open AI Chat" />
                             <TextBlock Margin="0,3,0,0" Opacity="0.75" TextWrapping="Wrap"
                                        Text="Explore code, ask questions, attach images or text files, or implement a feature in the current repository." />
                         </StackPanel>
@@ -381,7 +381,7 @@
 
                 <TextBlock Opacity="0.68"
                            TextWrapping="Wrap"
-                           Text="Analysis runs in the Codex read-only sandbox. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
+                           Text="Analysis runs through the selected AI CLI in read-only mode. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
             </StackPanel>
         </Border>
 
@@ -760,12 +760,12 @@
                                 Visibility="Collapsed" />
                         <Button x:Name="ReviewCodexChangesButton"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
-                                Content="Review Codex changes"
+                                Content="Review AI changes"
                                 Click="ReviewCodexChangesButton_Click"
                                 Visibility="Collapsed" />
                         <Button x:Name="UndoCodexChangesButton"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
-                                Content="Undo Codex changes"
+                                Content="Undo AI changes"
                                 Click="UndoCodexChangesButton_Click"
                                 Visibility="Collapsed" />
                         <Border Height="1" Margin="0,3"

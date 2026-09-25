@@ -43,6 +43,7 @@ namespace CppPilot.Tests
                 PersistenceWorkRunsOffTheCallingThread,
                 PersistenceWorkIsSerialized,
                 CompleteCodexBundleIsPreferred,
+                KnownCodexWindowsInstallationsAreDetected,
                 CompatibleCodexHelpIsAccepted,
                 ShortImageOptionIsAccepted,
                 MissingCodexCapabilityIsReported,
@@ -81,10 +82,33 @@ namespace CppPilot.Tests
                 LocalizerPreservesDynamicTextRuns,
                 TelemetryConsentIsExplicitAndResettable,
                 CodexModelPreferenceIsValidatedAndPersisted,
+                AgentProviderPreferencesRemainIndependent,
+                AgentProviderFallsBackToTheOnlyAvailableCli,
+                ExplicitAgentProviderSelectionIsSticky,
+                OperationMetadataUsesSelectedAgentDefaultModel,
+                CompatibleClaudeHelpIsAccepted,
+                MissingClaudeCapabilitiesAreReported,
+                CodexCommandProfilesCoverEveryRequestMode,
+                ClaudeCommandProfilesCoverEveryRequestMode,
+                ClaudeArgumentsEnforceReadOnlyAnalysis,
+                ClaudeArgumentsEnableEditsAndResume,
+                ClaudeChatArgumentsExposeAttachmentDirectories,
+                ClaudeDetectionCacheCanBeInvalidated,
+                ClaudeNativeWindowsInstallIsDetected,
+                ClaudeCommandFilesUseTheWindowsCommandProcessor,
+                ClaudeCommandFileExecutesAndResumesAJsonSession,
+                ClaudeAuthenticationErrorsAreActionable,
+                ClaudeJsonEventsProduceResponseAndSession,
+                ClaudeToolEventsReportProgress,
+                MalformedClaudeEventsAreIgnored,
+                ClaudeOutputIsBounded,
+                ChatHistoryPreservesClaudeProvider,
                 CodexModelOverrideIsAppliedToEveryExecShape,
                 CodexModelCatalogIsParsedSafely,
                 CodexModelCatalogDeduplicatesVisibleModels,
                 CodexSettingsExposeModelSelection,
+                SettingsExposeCodexAndClaudeProviders,
+                SettingsDialogRemainsModeless,
                 CodexSettingsKeepsCustomModelAvailable,
                 HomeIsShownOncePerVersion,
                 RestoredToolWindowStartsOnHome,
@@ -1519,7 +1543,7 @@ namespace CppPilot.Tests
                 });
 
                 var text = ReadDocumentText(control);
-                Assert(text.Contains("Codex Chat"),
+                Assert(text.Contains("AI Chat"),
                     "Activity trimming removed the chat header.");
                 Assert(text.Contains("KEEP USER MESSAGE"),
                     "Activity trimming removed a user message.");
@@ -1595,6 +1619,54 @@ namespace CppPilot.Tests
                 complete.Executable,
                 selected?.Executable ?? string.Empty,
                 "An incomplete saved bundle was preferred over a complete bundle.");
+        }
+
+        private static void KnownCodexWindowsInstallationsAreDetected()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var localAppData = Path.Combine(directory, "LocalAppData");
+                var applicationData = Path.Combine(directory, "AppData");
+                var nativeExecutable = Path.Combine(
+                    localAppData,
+                    "Programs",
+                    "OpenAI",
+                    "Codex",
+                    "bin",
+                    "codex.exe");
+                var npmExecutable = Path.Combine(
+                    applicationData,
+                    "npm",
+                    "node_modules",
+                    "@openai",
+                    "codex",
+                    "vendor",
+                    "codex.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(nativeExecutable)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(npmExecutable)!);
+                File.WriteAllText(nativeExecutable, string.Empty);
+                File.WriteAllText(npmExecutable, string.Empty);
+
+                var installations = CodexCli.FindKnownWindowsInstallations(
+                    directory,
+                    localAppData,
+                    applicationData);
+                Assert(installations.Any(item =>
+                        string.Equals(item.Executable, nativeExecutable,
+                            StringComparison.OrdinalIgnoreCase)
+                        && item.Source == "Codex Windows installer"),
+                    "The native Codex Windows installation was not detected outside PATH.");
+                Assert(installations.Any(item =>
+                        string.Equals(item.Executable, npmExecutable,
+                            StringComparison.OrdinalIgnoreCase)
+                        && item.Source == "npm package"),
+                    "The Codex npm package executable was not detected outside PATH.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
         }
 
         private static void CompatibleCodexHelpIsAccepted()
@@ -2416,6 +2488,552 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void AgentProviderPreferencesRemainIndependent()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                AssertEqual(AgentCliProvider.Codex,
+                    AgentCliProvider.Normalize(store.Load().AgentProvider),
+                    "Codex was not the backward-compatible default provider.");
+                store.SetCodexModel("gpt-codex");
+                store.SetAgentProvider(AgentCliProvider.Claude);
+                AssertEqual(AgentCliProvider.Claude, store.GetAgentProvider(),
+                    "An explicit Claude selection was replaced by automatic detection.");
+                store.SetAgentModel("sonnet");
+                AssertEqual("sonnet", store.Load().ClaudeModel,
+                    "The Claude model was not persisted.");
+                store.SetAgentProvider(AgentCliProvider.Codex);
+                AssertEqual("gpt-codex", store.GetAgentModel(),
+                    "Selecting Claude overwrote the Codex model.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ClaudeJsonEventsProduceResponseAndSession()
+        {
+            var output = new StringBuilder();
+            string? sessionId = null;
+            ClaudeCli.ProcessEvent(
+                "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"claude-session\",\"model\":\"sonnet\"}",
+                output,
+                null,
+                ref sessionId);
+            ClaudeCli.ProcessEvent(
+                "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"Claude response\",\"session_id\":\"claude-session\"}",
+                output,
+                null,
+                ref sessionId);
+            AssertEqual("claude-session", sessionId ?? string.Empty,
+                "Claude's session identifier was not captured.");
+            AssertEqual("Claude response", output.ToString(),
+                "Claude's final response was not captured.");
+        }
+
+        private static void ClaudeToolEventsReportProgress()
+        {
+            var output = new StringBuilder();
+            string? sessionId = null;
+            var progress = new List<string>();
+            ClaudeCli.ProcessEvent(
+                "{\"type\":\"assistant\",\"session_id\":\"tool-session\","
+                    + "\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Read\"}]}}",
+                output,
+                new ImmediateProgress<string>(progress.Add),
+                ref sessionId);
+            AssertEqual("tool-session", sessionId ?? string.Empty,
+                "Claude tool events did not preserve the session identifier.");
+            Assert(progress.Any(item => item.Contains("Read")),
+                "Claude tool activity was not surfaced as progress.");
+            AssertEqual(string.Empty, output.ToString(),
+                "An intermediate Claude tool event leaked into the final answer.");
+        }
+
+        private static void MalformedClaudeEventsAreIgnored()
+        {
+            var output = new StringBuilder("existing");
+            string? sessionId = "existing-session";
+            ClaudeCli.ProcessEvent("not-json", output, null, ref sessionId);
+            AssertEqual("existing", output.ToString(),
+                "Malformed Claude output corrupted an existing response.");
+            AssertEqual("existing-session", sessionId ?? string.Empty,
+                "Malformed Claude output corrupted the active session.");
+        }
+
+        private static void ClaudeOutputIsBounded()
+        {
+            var output = new StringBuilder();
+            string? sessionId = null;
+            var oversized = new string('x', ClaudeCli.MaximumOutputCharacters + 100);
+            ClaudeCli.ProcessEvent(
+                "{\"type\":\"result\",\"is_error\":false,\"result\":"
+                    + Newtonsoft.Json.JsonConvert.ToString(oversized) + "}",
+                output,
+                null,
+                ref sessionId);
+            AssertEqual(
+                ClaudeCli.MaximumOutputCharacters.ToString(),
+                output.Length.ToString(),
+                "Claude output was not bounded before reaching Visual Studio.");
+        }
+
+        private static void ChatHistoryPreservesClaudeProvider()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "history.json");
+            try
+            {
+                var store = new ChatHistoryStore(path);
+                store.Save(new[]
+                {
+                    new ChatConversation
+                    {
+                        Provider = AgentCliProvider.Claude,
+                        WorkingDirectory = directory,
+                        SessionId = "claude-session"
+                    }
+                });
+                var loaded = store.Load().Single();
+                AssertEqual(AgentCliProvider.Claude, loaded.Provider,
+                    "Chat history lost the Claude provider marker.");
+                AssertEqual("claude-session", loaded.SessionId ?? string.Empty,
+                    "Chat history lost the Claude session identifier.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void AgentProviderFallsBackToTheOnlyAvailableCli()
+        {
+            AssertEqual(
+                AgentCliProvider.Claude,
+                AgentCliProvider.ResolveAvailable(
+                    AgentCliProvider.Codex,
+                    codexAvailable: false,
+                    claudeAvailable: true),
+                "CppPilot did not fall back to the only installed Claude CLI.");
+            AssertEqual(
+                AgentCliProvider.Codex,
+                AgentCliProvider.ResolveAvailable(
+                    AgentCliProvider.Claude,
+                    codexAvailable: true,
+                    claudeAvailable: false),
+                "CppPilot did not fall back to the only installed Codex CLI.");
+            AssertEqual(
+                AgentCliProvider.Claude,
+                AgentCliProvider.ResolveAvailable(
+                    AgentCliProvider.Claude,
+                    codexAvailable: true,
+                    claudeAvailable: true),
+                "CppPilot ignored the selected provider when both CLIs were installed.");
+        }
+
+        private static void ExplicitAgentProviderSelectionIsSticky()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                store.SetAgentProvider(AgentCliProvider.Claude);
+                Assert(store.Load().AgentProviderSelected,
+                    "Selecting Claude did not mark the provider as an explicit choice.");
+                AssertEqual(AgentCliProvider.Claude, store.GetAgentProvider(),
+                    "CppPilot did not preserve an explicit Claude selection.");
+
+                store.SetAgentProvider(AgentCliProvider.Codex);
+                AssertEqual(AgentCliProvider.Codex, store.GetAgentProvider(),
+                    "CppPilot did not preserve an explicit Codex selection.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void OperationMetadataUsesSelectedAgentDefaultModel()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                control.SetAgentProvider(AgentCliProvider.Claude);
+                control.SetOperationActive(true);
+                try
+                {
+                    Assert(control.OperationMetadataText.Text.Contains("Model: Claude default")
+                            && !control.OperationMetadataText.Text.Contains("Codex default"),
+                        "A Claude operation initially displayed the Codex default model.");
+
+                    control.AppendActivity("Claude model: claude-opus-5-5.");
+                    Assert(control.OperationMetadataText.Text.Contains(
+                            "Model: claude-opus-5-5"),
+                        "Claude's reported model did not replace its default label.");
+                }
+                finally
+                {
+                    control.SetOperationActive(false);
+                }
+            });
+        }
+
+        private static void CompatibleClaudeHelpIsAccepted()
+        {
+            var result = ClaudeCompatibility.Evaluate(
+                "-p, --print --input-format text --output-format <format> text json stream-json "
+                    + "--resume <session> --model <model> --permission-mode <mode> dontAsk acceptEdits "
+                    + "--permission-prompts none --add-dir <path> --no-session-persistence "
+                    + "--allowedTools <tools> --disallowedTools <tools>");
+            Assert(result.IsSupported,
+                "A Claude CLI exposing every required capability was rejected.");
+        }
+
+        private static void MissingClaudeCapabilitiesAreReported()
+        {
+            var result = ClaudeCompatibility.Evaluate("--print --output-format json");
+            Assert(!result.IsSupported,
+                "An incomplete Claude CLI was accepted.");
+            Assert(result.MissingCapabilities.Contains("streaming JSON output")
+                    && result.MissingCapabilities.Contains("chat resume")
+                    && result.MissingCapabilities.Contains("permission modes"),
+                "Claude compatibility did not report all missing capabilities.");
+        }
+
+        private static void ClaudeCommandFilesUseTheWindowsCommandProcessor()
+        {
+            var startInfo = ClaudeCli.CreateStartInfo(
+                @"C:\Program Files\Claude\claude.cmd",
+                "--version");
+            AssertEqual(
+                Environment.GetEnvironmentVariable("COMSPEC") ?? "cmd.exe",
+                startInfo.FileName,
+                "Claude .cmd launch did not use the Windows command processor.");
+            Assert(startInfo.Arguments.Contains("claude.cmd")
+                    && startInfo.Arguments.Contains("--version"),
+                "Claude .cmd launch lost its executable or arguments.");
+        }
+
+        private static void CodexCommandProfilesCoverEveryRequestMode()
+        {
+            var analysis = CodexCli.CreateExecArguments("read-only");
+            Assert(analysis.StartsWith("exec --ephemeral ", StringComparison.Ordinal)
+                    && analysis.Contains("--sandbox read-only")
+                    && analysis.Contains("approval_policy=\"on-request\"")
+                    && analysis.Contains("--skip-git-repo-check")
+                    && analysis.EndsWith("--json -", StringComparison.Ordinal),
+                "Codex analysis, explanation, warning, or crash requests lost their read-only profile.");
+
+            var fix = CodexCli.CreateExecArguments("workspace-write");
+            Assert(fix.Contains("--sandbox workspace-write")
+                    && fix.Contains("--ephemeral")
+                    && fix.EndsWith("--json -", StringComparison.Ordinal),
+                "Codex fix requests lost their ephemeral workspace-write profile.");
+
+            var review = CodexCli.CreateReviewArguments();
+            Assert(review.Contains(" review --ephemeral --json -")
+                    && !review.Contains("--sandbox workspace-write"),
+                "Codex file and branch reviews no longer use the native ephemeral review command.");
+
+            var uncommittedReview = CodexCli.CreateUncommittedReviewArguments("en");
+            Assert(uncommittedReview.Contains(" review --ephemeral --json --uncommitted")
+                    && !uncommittedReview.EndsWith(" -", StringComparison.Ordinal),
+                "Codex uncommitted review no longer uses its prompt-free native scope.");
+
+            var directory = CreateTestDirectory();
+            try
+            {
+                var firstImage = Path.Combine(directory, "first screenshot.png");
+                var followUpImage = Path.Combine(directory, "follow-up.png");
+                File.WriteAllBytes(firstImage, new byte[] { 1 });
+                File.WriteAllBytes(followUpImage, new byte[] { 2 });
+
+                var newChat = CodexCli.CreateChatArguments(null, new[] { firstImage });
+                Assert(newChat.StartsWith("exec ", StringComparison.Ordinal)
+                        && !newChat.StartsWith("exec resume ", StringComparison.Ordinal)
+                        && newChat.Contains("--sandbox workspace-write")
+                        && newChat.Contains("-i \"" + firstImage + "\"")
+                        && newChat.EndsWith(" -", StringComparison.Ordinal),
+                    "A new Codex chat lost its writable mode, image, or stdin prompt.");
+
+                var resumedChat = CodexCli.CreateChatArguments(
+                    "session-123",
+                    new[] { followUpImage });
+                Assert(resumedChat.StartsWith("exec resume ", StringComparison.Ordinal)
+                        && resumedChat.Contains("\"session-123\"")
+                        && resumedChat.Contains("-i \"" + followUpImage + "\"")
+                        && resumedChat.EndsWith(" -", StringComparison.Ordinal),
+                    "A resumed Codex chat lost its session, image, or stdin prompt.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void ClaudeCommandProfilesCoverEveryRequestMode()
+        {
+            var analysis = ClaudeCli.CreateArguments(
+                false,
+                null,
+                null,
+                persistSession: false);
+            Assert(analysis.StartsWith(
+                        "-p --input-format text --output-format stream-json --verbose",
+                        StringComparison.Ordinal)
+                    && analysis.Contains("--permission-mode dontAsk")
+                    && analysis.Contains("--disallowedTools Edit Write NotebookEdit")
+                    && analysis.Contains("--no-session-persistence"),
+                "Claude analysis, explanation, warning, crash, or review requests lost their read-only profile.");
+
+            var fix = ClaudeCli.CreateArguments(
+                true,
+                null,
+                null,
+                persistSession: false);
+            Assert(fix.Contains("--permission-mode acceptEdits")
+                    && fix.Contains("--no-session-persistence")
+                    && !fix.Contains("--resume"),
+                "Claude fix requests lost their ephemeral edit profile.");
+
+            var newChat = ClaudeCli.CreateArguments(
+                true,
+                "sonnet",
+                null,
+                persistSession: true,
+                additionalDirectories: new[] { @"C:\Images\CppPilot chat" });
+            Assert(newChat.Contains("--permission-mode acceptEdits")
+                    && newChat.Contains("--model \"sonnet\"")
+                    && newChat.Contains("--add-dir \"C:\\Images\\CppPilot chat\"")
+                    && !newChat.Contains("--resume")
+                    && !newChat.Contains("--no-session-persistence"),
+                "A new Claude chat lost its persistent edit, model, or attachment profile.");
+
+            var resumedChat = ClaudeCli.CreateArguments(
+                true,
+                "sonnet",
+                "session-123",
+                persistSession: true);
+            Assert(resumedChat.Contains("--resume \"session-123\"")
+                    && resumedChat.Contains("--model \"sonnet\"")
+                    && resumedChat.Contains("--permission-prompts none")
+                    && !resumedChat.Contains("--no-session-persistence"),
+                "A resumed Claude chat lost its session, model, or non-interactive permission profile.");
+        }
+
+        private static void ClaudeArgumentsEnforceReadOnlyAnalysis()
+        {
+            var arguments = ClaudeCli.CreateArguments(
+                false,
+                null,
+                null,
+                persistSession: false);
+            Assert(arguments.Contains("--input-format text")
+                    && arguments.Contains("--output-format stream-json")
+                    && arguments.Contains("--permission-prompts none")
+                    && arguments.Contains("--permission-mode dontAsk"),
+                "Claude analysis arguments lost their structured non-interactive mode.");
+            Assert(arguments.Contains("--disallowedTools Edit Write NotebookEdit"),
+                "Claude analysis no longer denies file-editing tools.");
+            Assert(arguments.Contains("Bash(git diff:*)")
+                    && arguments.Contains("Bash(git status:*)"),
+                "Claude analysis no longer allows read-only Git inspection.");
+            Assert(!arguments.Contains("--resume") && !arguments.Contains("--model"),
+                "Claude default analysis unexpectedly overrides a model or session.");
+            Assert(arguments.Contains("--no-session-persistence"),
+                "A one-shot Claude analysis unexpectedly persists a resumable session.");
+        }
+
+        private static void ClaudeArgumentsEnableEditsAndResume()
+        {
+            var arguments = ClaudeCli.CreateArguments(true, "sonnet", "session-123");
+            Assert(arguments.Contains("--permission-mode acceptEdits"),
+                "Claude fixes do not use the edit permission mode.");
+            Assert(arguments.Contains("--permission-prompts none"),
+                "Claude's unattended edit mode can still request interactive permission.");
+            Assert(arguments.Contains("--model \"sonnet\""),
+                "Claude's selected model was not quoted and forwarded.");
+            Assert(arguments.Contains("--resume \"session-123\""),
+                "Claude's chat session was not quoted and resumed.");
+            Assert(!arguments.Contains("--disallowedTools Edit"),
+                "Claude fixes still deny their editing tool.");
+            Assert(!arguments.Contains("--no-session-persistence"),
+                "A resumed Claude chat was incorrectly made ephemeral.");
+        }
+
+        private static void ClaudeChatArgumentsExposeAttachmentDirectories()
+        {
+            var arguments = ClaudeCli.CreateArguments(
+                true,
+                null,
+                null,
+                persistSession: true,
+                additionalDirectories: new[]
+                {
+                    @"C:\Users\Test User\AppData\Local\CppPilot\chat-images"
+                });
+            Assert(arguments.Contains(
+                    "--add-dir \"C:\\Users\\Test User\\AppData\\Local\\CppPilot\\chat-images\""),
+                "Claude chat did not receive its external attachment directory.");
+        }
+
+        private static void ClaudeDetectionCacheCanBeInvalidated()
+        {
+            var directory = CreateTestDirectory();
+            var first = Path.Combine(directory, "first", "claude.cmd");
+            var second = Path.Combine(directory, "second", "claude.cmd");
+            Directory.CreateDirectory(Path.GetDirectoryName(first)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(second)!);
+            File.WriteAllText(first, "@echo off\r\n");
+            File.WriteAllText(second, "@echo off\r\n");
+            var previous = Environment.GetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                EnvironmentVariableTarget.Process);
+            try
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    first,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                AssertEqual(first, ClaudeCli.FindInstalledExecutable() ?? string.Empty,
+                    "Claude did not prioritize its configured executable.");
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    second,
+                    EnvironmentVariableTarget.Process);
+                AssertEqual(first, ClaudeCli.FindInstalledExecutable() ?? string.Empty,
+                    "Claude installation detection did not use its cache.");
+                ClaudeCli.ClearCache();
+                AssertEqual(second, ClaudeCli.FindInstalledExecutable() ?? string.Empty,
+                    "Claude cache invalidation did not expose the new executable.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    previous,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void ClaudeNativeWindowsInstallIsDetected()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var nativeExecutable = Path.Combine(
+                    directory,
+                    ".local",
+                    "bin",
+                    "claude.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(nativeExecutable)!);
+                File.WriteAllText(nativeExecutable, string.Empty);
+
+                AssertEqual(
+                    nativeExecutable,
+                    ClaudeCli.FindKnownInstalledExecutable(
+                        directory,
+                        Path.Combine(directory, "LocalAppData"),
+                        Path.Combine(directory, "AppData")) ?? string.Empty,
+                    "Claude's native Windows installation was not detected outside PATH.");
+
+                File.Delete(nativeExecutable);
+                var wingetExecutable = Path.Combine(
+                    directory,
+                    "LocalAppData",
+                    "Microsoft",
+                    "WinGet",
+                    "Links",
+                    "claude.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(wingetExecutable)!);
+                File.WriteAllText(wingetExecutable, string.Empty);
+                AssertEqual(
+                    wingetExecutable,
+                    ClaudeCli.FindKnownInstalledExecutable(
+                        directory,
+                        Path.Combine(directory, "LocalAppData"),
+                        Path.Combine(directory, "AppData")) ?? string.Empty,
+                    "Claude's WinGet link was not detected outside Visual Studio's PATH.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void ClaudeAuthenticationErrorsAreActionable()
+        {
+            var message = ClaudeCli.CreateActionableError("Error: not logged in");
+            Assert(message.Contains("Run claude in a terminal"),
+                "Claude authentication failures did not include sign-in guidance.");
+            AssertEqual("ordinary failure", ClaudeCli.CreateActionableError("ordinary failure"),
+                "A non-authentication Claude error was rewritten unexpectedly.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void ClaudeCommandFileExecutesAndResumesAJsonSession()
+        {
+            var directory = Path.Combine(CreateTestDirectory(), "Claude CLI Test");
+            Directory.CreateDirectory(directory);
+            var executable = Path.Combine(directory, "claude.cmd");
+            var previous = Environment.GetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                EnvironmentVariableTarget.Process);
+            try
+            {
+                File.WriteAllText(
+                    executable,
+                    "@echo off\r\n"
+                        + "if \"%~1\"==\"--help\" (\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits --permission-prompts --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  exit /b 0\r\n"
+                        + ")\r\n"
+                        + "set /p CPPPILOT_PROMPT=\r\n"
+                        + "echo {\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"fake-session\",\"model\":\"sonnet\"}\r\n"
+                        + "echo {\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"fake response\",\"session_id\":\"fake-session\"}\r\n");
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    executable,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                var turn = ClaudeCli.ExecuteAsync(
+                        "test prompt",
+                        allowEdits: false,
+                        "empty",
+                        directory,
+                        model: null,
+                        sessionId: "previous-session",
+                        progress: null,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                AssertEqual("fake response", turn.Response,
+                    "Claude stream-json output was not returned by the process integration.");
+                AssertEqual("fake-session", turn.SessionId,
+                    "Claude's resumed process session was not captured.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    previous,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+            }
+        }
+
         private static void CodexModelOverrideIsAppliedToEveryExecShape()
         {
             AssertEqual(
@@ -2490,6 +3108,16 @@ namespace CppPilot.Tests
             Assert(document.Descendants().Any(element =>
                     (element.Attribute("Content")?.Value ?? string.Empty) == "Save settings"),
                 "Codex Settings no longer exposes its save action.");
+            foreach (var actionRow in new[]
+            {
+                "SettingsToolActionsPanel",
+                "SettingsConfirmationActionsPanel"
+            })
+            {
+                Assert(document.Descendants().Any(element => element.Attributes().Any(attribute =>
+                        attribute.Name.LocalName == "Name" && attribute.Value == actionRow)),
+                    "AI CLI settings no longer separates its crowded actions into two rows.");
+            }
             var languageSelector = document.Descendants().Single(element =>
                 element.Attributes().Any(attribute =>
                     attribute.Name.LocalName == "Name"
@@ -2518,6 +3146,77 @@ namespace CppPilot.Tests
                     "Codex Settings dropped either the default or the saved custom model.");
                 AssertEqual("3", models.Length.ToString(),
                     "Codex Settings did not deduplicate model names case-insensitively.");
+            });
+        }
+
+        private static void SettingsExposeCodexAndClaudeProviders()
+        {
+            RunOnStaThread(() =>
+            {
+                var dialog = new CodexSettingsDialog(
+                    "Ready",
+                    string.Empty,
+                    Array.Empty<string>(),
+                    selectedProvider: AgentCliProvider.Claude,
+                    claudeInstalled: false);
+                var providers = dialog.ProviderComboBox.Items.Cast<string>().ToArray();
+                Assert(providers.SequenceEqual(new[]
+                    {
+                        AgentCliProvider.Codex,
+                        AgentCliProvider.Claude
+                    }),
+                    "The settings dialog does not offer both supported CLIs.");
+                AssertEqual(AgentCliProvider.Claude, dialog.SelectedProvider,
+                    "The selected Claude provider was not restored.");
+                AssertEqual("Claude default", dialog.ModelComboBox.Text,
+                    "Claude's default model was not presented correctly.");
+                Assert(dialog.InstallButton.Visibility == System.Windows.Visibility.Visible,
+                    "A missing Claude CLI did not expose the official install guide action.");
+                AssertEqual(
+                    "https://code.claude.com/docs/en/getting-started#install-claude-code",
+                    CppPilotLinks.ClaudeCodeInstallation,
+                    "The Claude install action no longer targets the official guide.");
+                dialog.ProviderComboBox.SelectedItem = AgentCliProvider.Codex;
+                Assert(dialog.InstallButton.Visibility == System.Windows.Visibility.Collapsed,
+                    "The install guide remained visible for an installed provider.");
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The dialog is closed synchronously before reading its completed task.")]
+        private static void SettingsDialogRemainsModeless()
+        {
+            RunOnStaThread(() =>
+            {
+                var owner = new System.Windows.Window();
+                var dialog = new CodexSettingsDialog(
+                    "Ready",
+                    string.Empty,
+                    Array.Empty<string>());
+                try
+                {
+                    owner.Show();
+                    var completion = dialog.ShowModelessAsync(owner);
+                    Assert(owner.IsEnabled,
+                        "Opening AI CLI settings disabled its owner window.");
+                    Assert(dialog.IsVisible && ReferenceEquals(dialog.Owner, owner),
+                        "AI CLI settings was not shown as an owned modeless window.");
+                    dialog.Close();
+                    AssertEqual(
+                        CodexSettingsChoice.Close.ToString(),
+                        completion.GetAwaiter().GetResult().ToString(),
+                        "Closing modeless AI CLI settings returned the wrong action.");
+                }
+                finally
+                {
+                    if (dialog.IsVisible)
+                    {
+                        dialog.Close();
+                    }
+                    owner.Close();
+                }
             });
         }
 
@@ -2795,7 +3494,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.6.1", projectVersion,
+            AssertEqual("1.7.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
@@ -3068,7 +3767,7 @@ namespace CppPilot.Tests
                     .Contains("CppPilotPrimaryButtonStyle"),
                 "The Home Codex settings action no longer uses a visible primary style.");
             AssertEqual(
-                "Codex Settings",
+                "AI CLI Settings",
                 button.Attribute("Content")?.Value ?? string.Empty,
                 "The Home Codex settings action is not clearly labelled.");
             Assert(document.Descendants().Any(element =>

@@ -52,6 +52,8 @@ namespace CppPilot
 
         public Func<string?>? ModelOverrideProvider { get; set; }
 
+        public Func<string?>? ProviderProvider { get; set; }
+
         public static string? FindInstalledExecutable(bool requiresSandboxHelper)
         {
             try
@@ -317,8 +319,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: "exec -c approval_policy=\"on-request\" "
-                    + "review --ephemeral --json -",
+                argumentsOverride: CreateReviewArguments(),
                 requireCommandSandboxHelper: true);
         }
 
@@ -337,8 +338,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: "exec -c approval_policy=\"on-request\" "
-                    + "review --ephemeral --json -",
+                argumentsOverride: CreateReviewArguments(),
                 requireCommandSandboxHelper: true);
         }
 
@@ -356,8 +356,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: "exec -c approval_policy=\"on-request\" "
-                    + "review --ephemeral --json -",
+                argumentsOverride: CreateReviewArguments(),
                 requireCommandSandboxHelper: true);
         }
 
@@ -370,18 +369,70 @@ namespace CppPilot
             CancellationToken cancellationToken)
         {
             string? startedSessionId = sessionId;
-            var imageArguments = CreateImageArguments(imagePaths);
-            var arguments = sessionId == null
-                ? "exec -c approval_policy=\"on-request\" "
-                    + "--sandbox workspace-write --skip-git-repo-check "
-                    + "--color never --json"
-                    + imageArguments
-                    + " -"
-                : "exec resume -c approval_policy=\"on-request\" --json"
-                    + imageArguments
-                    + " "
-                    + QuoteArgument(sessionId)
-                    + " -";
+            if (UsesClaude())
+            {
+                var attachmentPrompt = imagePaths.Count == 0
+                    ? prompt
+                    : prompt + Environment.NewLine + Environment.NewLine
+                        + "Image attachments available in the workspace: "
+                        + string.Join(", ", imagePaths.Select(QuoteArgument))
+                        + ". Inspect them with the Read tool.";
+                CodexChatTurnResult turn;
+                var attachmentDirectories = imagePaths
+                    .Select(Path.GetDirectoryName)
+                    .Where(path => !string.IsNullOrWhiteSpace(path))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Cast<string>()
+                    .ToArray();
+                try
+                {
+                    turn = await ClaudeCli.ExecuteAsync(
+                        attachmentPrompt,
+                        allowEdits: true,
+                        "Claude returned no response.",
+                        workingDirectory,
+                        ModelOverrideProvider?.Invoke(),
+                        sessionId,
+                        progress,
+                        cancellationToken,
+                        persistSession: true,
+                        additionalDirectories: attachmentDirectories);
+                }
+                catch (FileNotFoundException exception)
+                {
+                    ReportClaudeStatus("missing", "unknown");
+                    var selected = MissingExecutableHandler == null
+                        ? null
+                        : await MissingExecutableHandler(false, exception.Message, cancellationToken);
+                    if (string.IsNullOrWhiteSpace(selected))
+                    {
+                        throw;
+                    }
+                    Environment.SetEnvironmentVariable(
+                        ClaudeCli.ExecutableEnvironmentVariable,
+                        selected,
+                        EnvironmentVariableTarget.Process);
+                    ClaudeCli.ClearCache();
+                    turn = await ClaudeCli.ExecuteAsync(
+                        attachmentPrompt,
+                        allowEdits: true,
+                        "Claude returned no response.",
+                        workingDirectory,
+                        ModelOverrideProvider?.Invoke(),
+                        sessionId,
+                        progress,
+                        cancellationToken,
+                        persistSession: true,
+                        additionalDirectories: attachmentDirectories);
+                }
+                if (string.IsNullOrWhiteSpace(turn.SessionId))
+                {
+                    throw new InvalidOperationException("Claude did not return a session identifier for the chat.");
+                }
+                ReportClaudeStatus("found", "supported");
+                return turn;
+            }
+            var arguments = CreateChatArguments(sessionId, imagePaths);
             var response = await ExecuteAsync(
                 prompt,
                 "workspace-write",
@@ -422,10 +473,22 @@ namespace CppPilot
                     workingDirectory,
                     progress,
                     cancellationToken,
-                    argumentsOverride: "exec -c approval_policy=\"on-request\" "
-                        + "review --ephemeral --json -",
+                    argumentsOverride: CreateReviewArguments(),
                     requireCommandSandboxHelper: true);
                 return review;
+            }
+
+            if (UsesClaude())
+            {
+                return await ExecuteAsync(
+                    "Review all staged, unstaged, and untracked changes in this repository. "
+                        + "Report only actionable correctness, security, or regression findings with file and line references. "
+                        + CreateReviewLanguageInstruction(responseLanguage),
+                    "read-only",
+                    "Claude returned no review findings.",
+                    workingDirectory,
+                    progress,
+                    cancellationToken);
             }
 
             return await ExecuteAsync(
@@ -451,6 +514,46 @@ namespace CppPilot
                 + " review --ephemeral --json --uncommitted";
         }
 
+        internal static string CreateExecArguments(string sandbox)
+        {
+            if (!string.Equals(sandbox, "read-only", StringComparison.Ordinal)
+                && !string.Equals(sandbox, "workspace-write", StringComparison.Ordinal))
+            {
+                throw new ArgumentOutOfRangeException(nameof(sandbox));
+            }
+
+            return "exec --ephemeral -c approval_policy=\"on-request\" --sandbox " + sandbox
+                + " --skip-git-repo-check --color never --json -";
+        }
+
+        internal static string CreateReviewArguments()
+        {
+            return "exec -c approval_policy=\"on-request\" review --ephemeral --json -";
+        }
+
+        internal static string CreateChatArguments(
+            string? sessionId,
+            IReadOnlyList<string> imagePaths)
+        {
+            if (imagePaths == null)
+            {
+                throw new ArgumentNullException(nameof(imagePaths));
+            }
+
+            var imageArguments = CreateImageArguments(imagePaths);
+            return string.IsNullOrWhiteSpace(sessionId)
+                ? "exec -c approval_policy=\"on-request\" "
+                    + "--sandbox workspace-write --skip-git-repo-check "
+                    + "--color never --json"
+                    + imageArguments
+                    + " -"
+                : "exec resume -c approval_policy=\"on-request\" --json"
+                    + imageArguments
+                    + " "
+                    + QuoteArgument(sessionId!)
+                    + " -";
+        }
+
         private async Task<string> ExecuteAsync(
             string prompt,
             string sandbox,
@@ -462,6 +565,52 @@ namespace CppPilot
             bool requireCommandSandboxHelper = false,
             Action<string>? threadStarted = null)
         {
+            if (UsesClaude())
+            {
+                CodexChatTurnResult result;
+                try
+                {
+                    result = await ClaudeCli.ExecuteAsync(
+                        prompt,
+                        string.Equals(sandbox, "workspace-write", StringComparison.Ordinal),
+                        emptyOutputMessage,
+                        workingDirectory,
+                        ModelOverrideProvider?.Invoke(),
+                        sessionId: null,
+                        progress,
+                        cancellationToken,
+                        persistSession: false);
+                }
+                catch (FileNotFoundException exception)
+                {
+                    ReportClaudeStatus("missing", "unknown");
+                    var selected = MissingExecutableHandler == null
+                        ? null
+                        : await MissingExecutableHandler(false, exception.Message, cancellationToken);
+                    if (string.IsNullOrWhiteSpace(selected))
+                    {
+                        throw;
+                    }
+                    Environment.SetEnvironmentVariable(
+                        ClaudeCli.ExecutableEnvironmentVariable,
+                        selected,
+                        EnvironmentVariableTarget.Process);
+                    ClaudeCli.ClearCache();
+                    result = await ClaudeCli.ExecuteAsync(
+                        prompt,
+                        string.Equals(sandbox, "workspace-write", StringComparison.Ordinal),
+                        emptyOutputMessage,
+                        workingDirectory,
+                        ModelOverrideProvider?.Invoke(),
+                        sessionId: null,
+                        progress,
+                        cancellationToken,
+                        persistSession: false);
+                }
+                ReportClaudeStatus("found", "supported");
+                return result.Response;
+            }
+
             var requiresSandboxHelper = requireCommandSandboxHelper
                 || string.Equals(
                     sandbox,
@@ -573,9 +722,7 @@ namespace CppPilot
             ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
             var modelOverride = ModelOverrideProvider?.Invoke()?.Trim();
-            var arguments = argumentsOverride
-                ?? "exec --ephemeral -c approval_policy=\"on-request\" --sandbox " + sandbox
-                    + " --skip-git-repo-check --color never --json -";
+            var arguments = argumentsOverride ?? CreateExecArguments(sandbox);
             arguments = ApplyModelOverride(arguments, modelOverride);
             ReportProgress(
                 progress,
@@ -731,6 +878,26 @@ namespace CppPilot
                     ? emptyOutputMessage
                     : outputText.Trim();
             }
+        }
+
+        private bool UsesClaude()
+        {
+            return string.Equals(
+                AgentCliProvider.Normalize(ProviderProvider?.Invoke()),
+                AgentCliProvider.Claude,
+                StringComparison.Ordinal);
+        }
+
+        private void ReportClaudeStatus(string installation, string compatibility)
+        {
+            StatusObserved?.Invoke(new CodexTelemetryStatus
+            {
+                Provider = "claude",
+                Installation = installation,
+                Authentication = "unknown",
+                Compatibility = compatibility,
+                SandboxHelper = "not_required"
+            });
         }
 
         private void ReportStatus(CodexInstallationInfo? installation,
@@ -1352,6 +1519,11 @@ namespace CppPilot
                     HasWindowsSandboxHelper(path))));
 
             var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            candidates.AddRange(FindKnownWindowsInstallations(
+                userProfile,
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)));
+
             var extensionDirectories = new[]
             {
                 Path.Combine(userProfile, ".vscode", "extensions"),
@@ -1392,6 +1564,56 @@ namespace CppPilot
                     ? "CppPilot could not find a complete Codex installation containing "
                         + "codex-windows-sandbox-setup.exe."
                     : "CppPilot could not find the Codex CLI.");
+        }
+
+        internal static IReadOnlyList<CodexInstallationInfo> FindKnownWindowsInstallations(
+            string userProfile,
+            string localApplicationData,
+            string applicationData)
+        {
+            var candidates = new List<CodexInstallationInfo>();
+            void Add(string path, string source)
+            {
+                if (File.Exists(path))
+                {
+                    candidates.Add(new CodexInstallationInfo(
+                        path,
+                        source,
+                        HasWindowsSandboxHelper(path)));
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(localApplicationData))
+            {
+                Add(Path.Combine(localApplicationData,
+                        "Programs", "OpenAI", "Codex", "bin", "codex.exe"),
+                    "Codex Windows installer");
+                Add(Path.Combine(localApplicationData,
+                        "Microsoft", "WinGet", "Links", "codex.exe"),
+                    "WinGet");
+            }
+            if (!string.IsNullOrWhiteSpace(userProfile))
+            {
+                Add(Path.Combine(userProfile, ".local", "bin", "codex.exe"),
+                    "Codex user installation");
+            }
+            if (!string.IsNullOrWhiteSpace(applicationData))
+            {
+                var npmDirectory = Path.Combine(applicationData, "npm");
+                Add(Path.Combine(npmDirectory, "codex.exe"), "npm");
+                var npmPackageDirectory = Path.Combine(
+                    npmDirectory,
+                    "node_modules",
+                    "@openai",
+                    "codex");
+                candidates.AddRange(EnumerateExecutables(npmPackageDirectory, "codex.exe")
+                    .Select(path => new CodexInstallationInfo(
+                        path,
+                        "npm package",
+                        HasWindowsSandboxHelper(path))));
+            }
+
+            return candidates;
         }
 
         internal static CodexInstallationInfo? SelectPreferredInstallation(
@@ -1441,11 +1663,35 @@ namespace CppPilot
         {
             try
             {
+                // Searching every installed editor extension recursively can stall Visual
+                // Studio on machines with large extension caches. Codex is only shipped in
+                // OpenAI's ChatGPT extension, so narrow the recursive walk to those bundles.
                 return Directory
-                    .EnumerateFiles(extensionsDirectory, "codex.exe", SearchOption.AllDirectories)
-                    .Where(path => path.IndexOf(
-                        "openai.chatgpt-",
-                        StringComparison.OrdinalIgnoreCase) >= 0)
+                    .EnumerateDirectories(
+                        extensionsDirectory,
+                        "openai.chatgpt-*",
+                        SearchOption.TopDirectoryOnly)
+                    .SelectMany(directory => EnumerateExecutables(directory, "codex.exe"))
+                    .ToArray();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Array.Empty<string>();
+            }
+            catch (IOException)
+            {
+                return Array.Empty<string>();
+            }
+        }
+
+        private static System.Collections.Generic.IEnumerable<string> EnumerateExecutables(
+            string directory,
+            string fileName)
+        {
+            try
+            {
+                return Directory
+                    .EnumerateFiles(directory, fileName, SearchOption.AllDirectories)
                     .ToArray();
             }
             catch (UnauthorizedAccessException)

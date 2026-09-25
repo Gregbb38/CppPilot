@@ -46,6 +46,7 @@ namespace CppPilot
 
     internal sealed class CodexTelemetryStatus
     {
+        public string Provider { get; set; } = "codex";
         public string Installation { get; set; } = "missing";
         public string Authentication { get; set; } = "unknown";
         public string Compatibility { get; set; } = "unknown";
@@ -142,7 +143,7 @@ namespace CppPilot
             CodexTelemetryStatus status)
         {
             if (!IsEnabled(preferences)) return;
-            var key = status.Installation + "|" + status.Authentication + "|"
+            var key = status.Provider + "|" + status.Installation + "|" + status.Authentication + "|"
                 + status.Compatibility + "|" + status.SandboxHelper;
             lock (StatusLock)
             {
@@ -150,8 +151,9 @@ namespace CppPilot
                 lastCodexStatus = key;
             }
 
-            Track(preferences, "CppPilot.CodexStatus", new Dictionary<string, string>
+            Track(preferences, "CppPilot.AgentCliStatus", new Dictionary<string, string>
             {
+                ["provider"] = Normalize(status.Provider, "codex", "claude", "unknown"),
                 ["installation"] = Normalize(status.Installation, "found", "missing", "incomplete"),
                 ["authentication"] = Normalize(status.Authentication, "signed_in", "sign_in_required", "check_failed", "unknown"),
                 ["compatibility"] = Normalize(status.Compatibility, "supported", "unsupported", "unknown"),

@@ -66,10 +66,11 @@ namespace CppPilot
             var repositoryRoot = await RunRequiredAsync(
                 "rev-parse --show-toplevel",
                 workingDirectory,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
             var root = Path.GetFullPath(repositoryRoot)
                 .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var states = await ReadWorkspaceStatesAsync(root, cancellationToken);
+            var states = await ReadWorkspaceStatesAsync(root, cancellationToken)
+                .ConfigureAwait(false);
             return new GitWorkspaceSnapshot(root, states);
         }
 
@@ -84,7 +85,7 @@ namespace CppPilot
 
             var current = await ReadWorkspaceStatesAsync(
                 snapshot.RepositoryRoot,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
             return CompareWorkspaceStates(snapshot, current);
         }
 
@@ -266,7 +267,7 @@ namespace CppPilot
             var status = await RunRawRequiredAsync(
                 "-c core.quotePath=false status --porcelain=v1 -z --untracked-files=all",
                 repositoryRoot,
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
             var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var entries = status.Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
             for (var index = 0; index < entries.Length; index++)
@@ -554,7 +555,8 @@ namespace CppPilot
             string workingDirectory,
             CancellationToken cancellationToken)
         {
-            var result = await RunAsync(arguments, workingDirectory, cancellationToken);
+            var result = await RunAsync(arguments, workingDirectory, cancellationToken)
+                .ConfigureAwait(false);
             if (result.ExitCode != 0)
             {
                 throw new InvalidOperationException(
@@ -571,7 +573,8 @@ namespace CppPilot
             string workingDirectory,
             CancellationToken cancellationToken)
         {
-            var result = await RunAsync(arguments, workingDirectory, cancellationToken);
+            var result = await RunAsync(arguments, workingDirectory, cancellationToken)
+                .ConfigureAwait(false);
             if (result.ExitCode != 0)
             {
                 throw new InvalidOperationException(
@@ -588,7 +591,8 @@ namespace CppPilot
             string workingDirectory,
             CancellationToken cancellationToken)
         {
-            var result = await RunAsync(arguments, workingDirectory, cancellationToken);
+            var result = await RunAsync(arguments, workingDirectory, cancellationToken)
+                .ConfigureAwait(false);
             return result.ExitCode == 0 ? result.Output.Trim() : null;
         }
 
@@ -631,11 +635,12 @@ namespace CppPilot
                     MaximumGitErrorCharacters);
                 using (cancellationToken.Register(() => TryKill(process)))
                 {
-                    await Task.Run(() => process.WaitForExit(), cancellationToken);
+                    await Task.Run(() => process.WaitForExit(), cancellationToken)
+                        .ConfigureAwait(false);
                 }
 
-                var output = await outputTask;
-                var error = await errorTask;
+                var output = await outputTask.ConfigureAwait(false);
+                var error = await errorTask.ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (output.WasTruncated)
                 {

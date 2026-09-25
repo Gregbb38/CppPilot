@@ -2,6 +2,47 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.0 - 2026-09-25
+
+- Add Claude Code CLI as an alternative to Codex CLI for build diagnostics,
+  reviews, crash analysis, fixes, and persistent chat.
+- Add an AI provider selector with independent model preferences and detect
+  `claude.exe` or `claude.cmd` from `CPPPILOT_CLAUDE_PATH`, `PATH`, and npm's
+  per-user executable directory.
+- Keep chat session identifiers separated by provider so Codex and Claude
+  conversations are never resumed through the wrong CLI.
+- Automatically fall back to Claude when it is the only installed supported CLI,
+  and symmetrically to Codex when Claude is unavailable.
+- Validate Claude CLI capabilities before use, cache installation detection, and
+  turn authentication failures into actionable sign-in guidance.
+- Attribute chat responses and file changes to the active AI provider, use
+  provider-neutral UI labels, and record only a coarse Codex/Claude provider value
+  in optional status telemetry.
+- Add process-level regression coverage for a Windows `claude.cmd`, streamed JSON,
+  session resume, permission arguments, and paths containing spaces.
+- Preserve an explicitly selected Codex or Claude provider even when that CLI is
+  temporarily unavailable; automatic fallback now applies only before the user
+  makes a provider choice.
+- Keep Visual Studio usable while AI CLI settings are open, and attach the
+  modeless settings window to the IDE so it restores with its owner.
+- Offer the official Anthropic installation guide when Claude CLI is selected
+  but not detected, while keeping downloads and installer execution user-controlled.
+- Split the AI CLI settings actions into two spaced rows for improved readability.
+- Detect native Windows and WinGet Claude Code installations even when Visual
+  Studio was opened before the installer updated the user's PATH.
+- Add direct Codex discovery for the native Windows installer, WinGet, per-user
+  installation, and npm package paths in addition to existing PATH/editor discovery.
+- Align Claude request arguments with current unattended CLI behavior: deterministic
+  read-only permissions, non-interactive denial, ephemeral one-shot sessions, and
+  explicit access to chat attachment directories.
+- Cover the Codex and Claude analysis, correction, review, new-chat, and resumed-chat
+  command profiles with regression tests.
+- Display the selected provider's default model immediately, then replace it with the
+  concrete model reported or configured by its CLI.
+- Keep Visual Studio responsive while restoring Home and capturing Git state by moving
+  provider discovery and file fingerprinting off the UI thread, and log build-fix phase
+  durations for targeted performance diagnosis.
+
 ## 1.6.1 - 2026-09-14
 
 - Keep package startup file I/O and localization initialization off Visual

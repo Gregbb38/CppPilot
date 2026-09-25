@@ -1,0 +1,463 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace CppPilot
+{
+    internal sealed class ClaudeCli
+    {
+        internal const string ExecutableEnvironmentVariable = "CPPPILOT_CLAUDE_PATH";
+        internal const int MaximumOutputCharacters = 1_000_000;
+        private static readonly object CacheLock = new object();
+        private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(2);
+        private static string? cachedExecutable;
+        private static DateTime cachedAtUtc;
+        private static string? compatibleExecutable;
+        private static DateTime compatibleTimestampUtc;
+
+        internal static string? FindInstalledExecutable(bool forceRefresh = false)
+        {
+            lock (CacheLock)
+            {
+                if (!forceRefresh && DateTime.UtcNow - cachedAtUtc < CacheDuration)
+                {
+                    return cachedExecutable;
+                }
+            }
+
+            var executable = FindInstalledExecutableCore();
+            lock (CacheLock)
+            {
+                cachedExecutable = executable;
+                cachedAtUtc = DateTime.UtcNow;
+            }
+            return executable;
+        }
+
+        internal static void ClearCache()
+        {
+            lock (CacheLock)
+            {
+                cachedExecutable = null;
+                cachedAtUtc = DateTime.MinValue;
+                compatibleExecutable = null;
+                compatibleTimestampUtc = DateTime.MinValue;
+            }
+        }
+
+        private static string? FindInstalledExecutableCore()
+        {
+            var configured = Environment.GetEnvironmentVariable(ExecutableEnvironmentVariable);
+            if (IsExecutable(configured))
+            {
+                return Path.GetFullPath(configured!);
+            }
+
+            var names = new[] { "claude.exe", "claude.cmd" };
+            foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+                .Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                foreach (var name in names)
+                {
+                    try
+                    {
+                        var candidate = Path.Combine(directory.Trim().Trim('"'), name);
+                        if (File.Exists(candidate))
+                        {
+                            return Path.GetFullPath(candidate);
+                        }
+                    }
+                    catch (Exception exception) when (
+                        exception is ArgumentException
+                        || exception is NotSupportedException
+                        || exception is PathTooLongException)
+                    {
+                    }
+                }
+            }
+
+            return FindKnownInstalledExecutable(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+        }
+
+        internal static string? FindKnownInstalledExecutable(
+            string userProfile,
+            string localApplicationData,
+            string applicationData)
+        {
+            var candidates = new[]
+            {
+                Path.Combine(userProfile ?? string.Empty, ".local", "bin", "claude.exe"),
+                Path.Combine(userProfile ?? string.Empty, ".local", "bin", "claude.cmd"),
+                Path.Combine(localApplicationData ?? string.Empty,
+                    "Microsoft", "WinGet", "Links", "claude.exe"),
+                Path.Combine(applicationData ?? string.Empty, "npm", "claude.cmd"),
+                Path.Combine(applicationData ?? string.Empty, "npm", "claude.exe")
+            };
+            return candidates.FirstOrDefault(File.Exists);
+        }
+
+        internal static async Task<ClaudeCompatibilityResult> CheckCompatibilityAsync(
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            var timestamp = File.GetLastWriteTimeUtc(executable);
+            lock (CacheLock)
+            {
+                if (string.Equals(compatibleExecutable, executable, StringComparison.OrdinalIgnoreCase)
+                    && compatibleTimestampUtc == timestamp)
+                {
+                    return new ClaudeCompatibilityResult(Array.Empty<string>());
+                }
+            }
+
+            var help = await ReadCommandOutputAsync(executable, "--help", cancellationToken);
+            var result = ClaudeCompatibility.Evaluate(help);
+            if (result.IsSupported)
+            {
+                lock (CacheLock)
+                {
+                    compatibleExecutable = executable;
+                    compatibleTimestampUtc = timestamp;
+                }
+            }
+            return result;
+        }
+
+        internal static string? GetExecutableValidationError(string executable)
+        {
+            if (!IsExecutable(executable))
+            {
+                return "The selected Claude CLI executable does not exist or is not claude.exe/claude.cmd.";
+            }
+
+            return null;
+        }
+
+        internal static ProcessStartInfo CreateStartInfo(
+            string executable,
+            string arguments,
+            string? workingDirectory = null)
+        {
+            var isCommandFile = string.Equals(
+                Path.GetExtension(executable),
+                ".cmd",
+                StringComparison.OrdinalIgnoreCase);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = isCommandFile ? Environment.GetEnvironmentVariable("COMSPEC") ?? "cmd.exe" : executable,
+                Arguments = isCommandFile
+                    ? "/d /s /c \"\"" + executable.Replace("\"", "\"\"") + "\" " + arguments + "\""
+                    : arguments,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            if (!string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                startInfo.WorkingDirectory = workingDirectory;
+            }
+
+            return startInfo;
+        }
+
+        internal static async Task<string> ReadVersionAsync(
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            var startInfo = CreateStartInfo(executable, "--version");
+            using (var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Claude CLI could not be started."))
+            using (cancellationToken.Register(() => TryKill(process)))
+            {
+                process.StandardInput.Close();
+                var outputTask = process.StandardOutput.ReadToEndAsync();
+                var errorTask = process.StandardError.ReadToEndAsync();
+                await Task.Run(() => process.WaitForExit(), cancellationToken);
+                await Task.WhenAll(outputTask, errorTask);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        string.IsNullOrWhiteSpace(await errorTask)
+                            ? "claude --version failed with exit code " + process.ExitCode + "."
+                            : (await errorTask).Trim());
+                }
+
+                return (await outputTask).Trim();
+            }
+        }
+
+        private static async Task<string> ReadCommandOutputAsync(
+            string executable,
+            string arguments,
+            CancellationToken cancellationToken)
+        {
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                var token = timeout.Token;
+                var startInfo = CreateStartInfo(executable, arguments);
+                using (var process = Process.Start(startInfo)
+                    ?? throw new InvalidOperationException("Claude CLI could not be started."))
+                using (token.Register(() => TryKill(process)))
+                {
+                    process.StandardInput.Close();
+                    var outputTask = process.StandardOutput.ReadToEndAsync();
+                    var errorTask = process.StandardError.ReadToEndAsync();
+                    await Task.Run(() => process.WaitForExit(), token);
+                    await Task.WhenAll(outputTask, errorTask);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (process.ExitCode != 0)
+                    {
+                        throw new InvalidOperationException(
+                            string.IsNullOrWhiteSpace(await errorTask)
+                                ? "claude " + arguments + " failed with exit code " + process.ExitCode + "."
+                                : (await errorTask).Trim());
+                    }
+                    return (await outputTask) + Environment.NewLine + (await errorTask);
+                }
+            }
+        }
+
+        internal static async Task<CodexChatTurnResult> ExecuteAsync(
+            string prompt,
+            bool allowEdits,
+            string emptyOutputMessage,
+            string workingDirectory,
+            string? model,
+            string? sessionId,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken,
+            bool persistSession = true,
+            IReadOnlyList<string>? additionalDirectories = null)
+        {
+            var executable = FindInstalledExecutable();
+            if (executable == null)
+            {
+                throw new FileNotFoundException(
+                    "CppPilot could not find Claude CLI. Install Claude Code, add claude to PATH, "
+                        + "or set CPPPILOT_CLAUDE_PATH.");
+            }
+
+            var compatibility = await CheckCompatibilityAsync(executable, cancellationToken);
+            if (!compatibility.IsSupported)
+            {
+                throw new InvalidOperationException(compatibility.GetErrorMessage());
+            }
+
+            var arguments = CreateArguments(
+                allowEdits,
+                model,
+                sessionId,
+                persistSession,
+                additionalDirectories);
+
+            progress?.Report("Starting Claude...");
+            var startInfo = CreateStartInfo(executable, arguments, workingDirectory);
+            using (var process = new Process { StartInfo = startInfo })
+            using (cancellationToken.Register(() => TryKill(process)))
+            {
+                try
+                {
+                    process.Start();
+                }
+                catch (Exception exception)
+                {
+                    throw new InvalidOperationException(
+                        "Unable to start Claude CLI. Install Claude Code, add it to PATH, "
+                            + "or set CPPPILOT_CLAUDE_PATH.",
+                        exception);
+                }
+
+                var output = new StringBuilder();
+                var errors = new StringBuilder();
+                string? startedSessionId = sessionId;
+                var outputTask = Task.Run(async () =>
+                {
+                    string? line;
+                    while ((line = await process.StandardOutput.ReadLineAsync()) != null)
+                    {
+                        ProcessEvent(line, output, progress, ref startedSessionId);
+                    }
+                }, cancellationToken);
+                var errorTask = process.StandardError.ReadToEndAsync();
+
+                var bytes = new UTF8Encoding(false).GetBytes(prompt);
+                await process.StandardInput.BaseStream.WriteAsync(bytes, 0, bytes.Length, cancellationToken);
+                process.StandardInput.Close();
+                await Task.Run(() => process.WaitForExit(), cancellationToken);
+                await Task.WhenAll(outputTask, errorTask);
+                errors.Append(await errorTask);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (process.ExitCode != 0)
+                {
+                    var errorText = errors.ToString().Trim();
+                    throw new InvalidOperationException(
+                        errorText.Length == 0
+                            ? "Claude CLI exited with code " + process.ExitCode + "."
+                            : CreateActionableError(errorText));
+                }
+
+                var response = output.ToString().Trim();
+                return new CodexChatTurnResult(
+                    response.Length == 0 ? emptyOutputMessage : response,
+                    startedSessionId ?? string.Empty);
+            }
+        }
+
+        internal static string CreateArguments(
+            bool allowEdits,
+            string? model,
+            string? sessionId,
+            bool persistSession = true,
+            IReadOnlyList<string>? additionalDirectories = null)
+        {
+            var arguments = "-p --input-format text --output-format stream-json --verbose "
+                + "--permission-prompts none --permission-mode "
+                + (allowEdits
+                    ? "acceptEdits --allowedTools Read Glob Grep "
+                        + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\""
+                    : "dontAsk --allowedTools Read Glob Grep "
+                        + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\" "
+                        + "--disallowedTools Edit Write NotebookEdit");
+            if (!persistSession)
+            {
+                arguments += " --no-session-persistence";
+            }
+            foreach (var directory in additionalDirectories
+                ?? Array.Empty<string>())
+            {
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    arguments += " --add-dir " + QuoteArgument(directory);
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(model))
+            {
+                arguments += " --model " + QuoteArgument(model!);
+            }
+            if (!string.IsNullOrWhiteSpace(sessionId))
+            {
+                arguments += " --resume " + QuoteArgument(sessionId!);
+            }
+            return arguments;
+        }
+
+        internal static string CreateActionableError(string error)
+        {
+            if (error.IndexOf("not logged in", StringComparison.OrdinalIgnoreCase) >= 0
+                || error.IndexOf("authentication", StringComparison.OrdinalIgnoreCase) >= 0
+                || error.IndexOf("unauthorized", StringComparison.OrdinalIgnoreCase) >= 0
+                || error.IndexOf("api key", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "Claude CLI is not authenticated. Run claude in a terminal, complete "
+                    + "the sign-in flow, and try again.\n\n" + error;
+            }
+            return error;
+        }
+
+        internal static void ProcessEvent(
+            string line,
+            StringBuilder output,
+            IProgress<string>? progress,
+            ref string? sessionId)
+        {
+            JObject value;
+            try
+            {
+                value = JObject.Parse(line);
+            }
+            catch (JsonException)
+            {
+                return;
+            }
+
+            sessionId = value.Value<string>("session_id") ?? sessionId;
+            var type = value.Value<string>("type");
+            if (string.Equals(type, "system", StringComparison.Ordinal)
+                && string.Equals(value.Value<string>("subtype"), "init", StringComparison.Ordinal))
+            {
+                var model = value.Value<string>("model");
+                if (!string.IsNullOrWhiteSpace(model))
+                {
+                    progress?.Report("Claude model: " + model + ".");
+                }
+                return;
+            }
+
+            if (string.Equals(type, "assistant", StringComparison.Ordinal))
+            {
+                foreach (var block in value["message"]?["content"] as JArray ?? new JArray())
+                {
+                    if (string.Equals(block.Value<string>("type"), "tool_use", StringComparison.Ordinal))
+                    {
+                        progress?.Report("Claude is using " + (block.Value<string>("name") ?? "a tool") + "...");
+                    }
+                }
+                return;
+            }
+
+            if (!string.Equals(type, "result", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (value.Value<bool?>("is_error") == true)
+            {
+                throw new InvalidOperationException(CreateActionableError(
+                    value.Value<string>("result") ?? "Claude reported an error."));
+            }
+
+            output.Append(value.Value<string>("result") ?? string.Empty);
+            if (output.Length > MaximumOutputCharacters)
+            {
+                output.Remove(0, output.Length - MaximumOutputCharacters);
+            }
+        }
+
+        private static bool IsExecutable(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                return false;
+            }
+
+            var name = Path.GetFileName(path);
+            return string.Equals(name, "claude.exe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "claude.cmd", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string QuoteArgument(string value)
+        {
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
+
+        private static void TryKill(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill();
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+}

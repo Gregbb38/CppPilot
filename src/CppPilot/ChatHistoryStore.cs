@@ -42,6 +42,7 @@ namespace CppPilot
         }
 
         public string? SessionId { get; set; }
+        public string Provider { get; set; } = AgentCliProvider.Codex;
         public string WorkingDirectory { get; set; } = string.Empty;
         public DateTime UpdatedUtc
         {
@@ -278,6 +279,7 @@ namespace CppPilot
 
         private static ChatConversation Normalize(ChatConversation conversation)
         {
+            conversation.Provider = AgentCliProvider.Normalize(conversation.Provider);
             conversation.Title = string.IsNullOrWhiteSpace(conversation.Title)
                 ? "New conversation"
                 : conversation.Title;

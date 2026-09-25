@@ -10,6 +10,8 @@ namespace CppPilot
             "https://github.com/Gregbb38/CppPilot/issues/new?template=bug_report.yml";
         public const string Privacy =
             "https://github.com/Gregbb38/CppPilot/blob/main/PRIVACY.md";
+        public const string ClaudeCodeInstallation =
+            "https://code.claude.com/docs/en/getting-started#install-claude-code";
 
         public static void Open(string url)
         {

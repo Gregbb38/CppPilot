@@ -2,7 +2,8 @@
 
 Last updated: August 25, 2026
 
-CppPilot is a Visual Studio extension that runs a locally installed Codex CLI.
+CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
+Claude Code CLI selected by the user.
 CppPilot includes optional, publisher-operated anonymous telemetry. It is disabled
 by default and sends nothing unless the user explicitly selects **Enable anonymous
 telemetry**. Builds without a configured telemetry endpoint do not show the choice
@@ -16,8 +17,9 @@ When enabled, CppPilot sends small custom events to Microsoft Application Insigh
   outcome, coarse duration range, extension version, and coarse Visual Studio family
   (`vs2019`, `vs2022`, `vs2026`, or `unknown`);
 - technical failure category and HRESULT, without the exception message or stack;
-- Codex CLI state: found, missing, or incomplete; signed in or sign-in required;
-  supported or unsupported; and sandbox helper available or missing.
+- selected AI CLI provider (`codex` or `claude`) and coarse state: found, missing,
+  or incomplete; signed in, sign-in required, or unknown; supported or unsupported;
+  and sandbox helper available, missing, or not required.
 
 CppPilot does not attach a stable user or device identifier. It does not send
 prompts, Codex responses, source code, diffs, build output, file paths, branch,
@@ -33,18 +35,18 @@ again. Telemetry delivery failures are ignored and never block a CppPilot action
 Event retention is controlled by the publisher's Application Insights resource
 and will be kept no longer than necessary to measure adoption and diagnose defects.
 
-## Data processed by Codex
+## Data processed by the selected AI CLI
 
-When a user starts a Codex operation, CppPilot passes the information required for
-that operation to the locally installed Codex CLI. Depending on the selected
+When a user starts an AI operation, CppPilot passes the information required for
+that operation to the locally installed Codex or Claude CLI. Depending on the selected
 feature, this may include prompts, MSVC build diagnostics, Git diffs, source-code
 context, file paths, debugger call stacks, local variable names and values, images,
 and the contents of text or code files explicitly attached by the user.
 
-The Codex CLI communicates with OpenAI under the user's own Codex authentication,
-account, organization policies, and local configuration. OpenAI's applicable
-terms and privacy policies govern that processing. CppPilot does not receive a
-separate copy of the data sent by Codex CLI.
+The selected CLI communicates with OpenAI or Anthropic under the user's own
+authentication, account, organization policies, and local configuration. The
+selected provider's applicable terms and privacy policies govern that processing.
+CppPilot does not receive a separate copy of the data sent by the CLI.
 
 ## Data stored locally
 

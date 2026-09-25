@@ -11,6 +11,9 @@ namespace CppPilot
         public bool TelemetryInvitationShown { get; set; }
         public string HomeVersionSeen { get; set; } = string.Empty;
         public string CodexModel { get; set; } = string.Empty;
+        public string ClaudeModel { get; set; } = string.Empty;
+        public string AgentProvider { get; set; } = AgentCliProvider.Codex;
+        public bool AgentProviderSelected { get; set; }
         public string UiLanguage { get; set; } = string.Empty;
         public bool CrashNotificationsEnabled { get; set; } = true;
     }
@@ -55,6 +58,29 @@ namespace CppPilot
             return IsValidCodexModel(model) ? model : string.Empty;
         }
 
+        public string GetAgentProvider()
+        {
+            var preferences = Load();
+            var preferred = AgentCliProvider.Normalize(preferences.AgentProvider);
+            if (preferences.AgentProviderSelected)
+            {
+                return preferred;
+            }
+
+            return AgentCliProvider.ResolveAvailable(
+                preferred,
+                CodexCli.FindInstalledExecutable(requiresSandboxHelper: false) != null,
+                ClaudeCli.FindInstalledExecutable() != null);
+        }
+
+        public void SetAgentProvider(string? provider)
+        {
+            var preferences = Load();
+            preferences.AgentProvider = AgentCliProvider.Normalize(provider);
+            preferences.AgentProviderSelected = true;
+            Save(preferences);
+        }
+
         public void SetCodexModel(string? model)
         {
             var normalized = model?.Trim() ?? string.Empty;
@@ -67,6 +93,36 @@ namespace CppPilot
 
             var preferences = Load();
             preferences.CodexModel = normalized;
+            Save(preferences);
+        }
+
+        public string GetAgentModel()
+        {
+            if (GetAgentProvider() != AgentCliProvider.Claude)
+            {
+                return GetCodexModel();
+            }
+
+            var model = Load().ClaudeModel?.Trim() ?? string.Empty;
+            return IsValidCodexModel(model) ? model : string.Empty;
+        }
+
+        public void SetAgentModel(string? model)
+        {
+            if (AgentCliProvider.Normalize(Load().AgentProvider) != AgentCliProvider.Claude)
+            {
+                SetCodexModel(model);
+                return;
+            }
+
+            var normalized = model?.Trim() ?? string.Empty;
+            if (!IsValidCodexModel(normalized))
+            {
+                throw new ArgumentException("Enter a valid model ID.", nameof(model));
+            }
+
+            var preferences = Load();
+            preferences.ClaudeModel = normalized;
             Save(preferences);
         }
 
