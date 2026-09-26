@@ -98,6 +98,8 @@ namespace CppPilot.Tests
                 ClaudePermissionRequestsUseHostControl,
                 ClaudePermissionScopeIsExact,
                 AgentPermissionChoicesAreStable,
+                PersistentAgentPermissionsAreExactAndProjectScoped,
+                ExecutablePermissionScopesIgnoreArguments,
                 AgentPermissionDetailsActionDoesNotGrantAccess,
                 AgentPermissionDetailsRemainCompleteAndInMemory,
                 AgentPermissionHistoryIsMemoryBounded,
@@ -573,6 +575,22 @@ namespace CppPilot.Tests
                             != "Review Current Changes"
                         && CppPilotLocalizer.Text("Allow until this request ends")
                             != "Allow until this request ends"
+                        && CppPilotLocalizer.Text("Always allow for this project")
+                            != "Always allow for this project"
+                        && CppPilotLocalizer.Text("Always allow {0} for this project")
+                            != "Always allow {0} for this project"
+                        && CppPilotLocalizer.Text("Always allow {0} for this repository")
+                            != "Always allow {0} for this repository"
+                        && CppPilotLocalizer.Text("Always allow {0} for this folder")
+                            != "Always allow {0} for this folder"
+                        && CppPilotLocalizer.Text("Always allow {0} when working in this folder")
+                            != "Always allow {0} when working in this folder"
+                        && CppPilotLocalizer.Text("Remember this exact request in this working folder")
+                            != "Remember this exact request in this working folder"
+                        && CppPilotLocalizer.Text("this exact request")
+                            != "this exact request"
+                        && CppPilotLocalizer.Text("Persistent permissions")
+                            != "Persistent permissions"
                         && CppPilotLocalizer.Text("View details") != "View details"
                         && CppPilotLocalizer.Text("Exact request") != "Exact request",
                         "The release 1.5 translation surface is incomplete for "
@@ -2979,11 +2997,18 @@ namespace CppPilot.Tests
                 allowCommands: true,
                 requestPermissions: true);
             Assert(arguments.Contains("--input-format stream-json")
-                    && arguments.Contains("--permission-prompts host")
+                    && arguments.Contains("--permission-prompt-tool stdio")
                     && arguments.Contains("--permission-mode manual"),
                 "Claude host-reviewed permissions lost their bidirectional control protocol.");
             Assert(!arguments.Contains(" Bash PowerShell"),
                 "Claude host-reviewed permissions still pre-approved unrestricted command tools.");
+
+            var initialize = ClaudeCli.CreateInitializeRequest();
+            AssertEqual("control_request", initialize.Value<string>("type") ?? string.Empty,
+                "Claude's SDK initialization lost its control request envelope.");
+            AssertEqual("initialize",
+                initialize["request"]?.Value<string>("subtype") ?? string.Empty,
+                "Claude's SDK permission channel is not initialized before the prompt.");
 
             var readOnly = ClaudeCli.CreateArguments(
                 allowEdits: false,
@@ -3036,6 +3061,7 @@ namespace CppPilot.Tests
                     "Allow once",
                     "Allow once",
                     "Allow for this operation",
+                    "Always allow for this project",
                     "Deny").ToString(),
                 "The one-time permission action was not recognized.");
             AssertEqual(
@@ -3044,16 +3070,206 @@ namespace CppPilot.Tests
                     "Allow for this operation",
                     "Allow once",
                     "Allow for this operation",
+                    "Always allow for this project",
                     "Deny").ToString(),
                 "The operation-scoped permission action was not recognized.");
+            AssertEqual(
+                AgentPermissionDecision.AlwaysAllowForProject.ToString(),
+                AgentPermissionInfoBar.ResolveAction(
+                    "Always allow for this project",
+                    "Allow once",
+                    "Allow for this operation",
+                    "Always allow for this project",
+                    "Deny").ToString(),
+                "The persistent project permission action was not recognized.");
             AssertEqual(
                 AgentPermissionDecision.Deny.ToString(),
                 AgentPermissionInfoBar.ResolveAction(
                     "unexpected",
                     "Allow once",
                     "Allow for this operation",
+                    "Always allow for this project",
                     "Deny").ToString(),
                 "An unknown permission action did not fail closed.");
+        }
+
+        private static void PersistentAgentPermissionsAreExactAndProjectScoped()
+        {
+            var directory = CreateTestDirectory();
+            var repository = Path.Combine(directory, "repo");
+            var nested = Path.Combine(repository, "src", "feature");
+            var otherProject = Path.Combine(directory, "other");
+            Directory.CreateDirectory(Path.Combine(repository, ".git"));
+            Directory.CreateDirectory(nested);
+            Directory.CreateDirectory(otherProject);
+            try
+            {
+                var store = new CppPilotPreferencesStore(
+                    Path.Combine(directory, "preferences.json"));
+                var request = new AgentPermissionRequest(
+                    "Claude",
+                    "use PowerShell",
+                    "{\"command\":\"Get-Process\"}",
+                    "Claude:PowerShell:Get-Process",
+                    nested,
+                    summary: "Get-Process");
+                store.RememberAgentPermission(request);
+
+                Assert(store.IsAgentPermissionGranted(request),
+                    "An exact persistent permission was not restored.");
+                Assert(!File.ReadAllText(Path.Combine(directory, "preferences.json"))
+                        .Contains("Get-Process"),
+                    "A persistent permission stored the raw command instead of its fingerprint.");
+                AssertEqual(repository,
+                    store.GetPersistentPermissions().Single().ProjectPath,
+                    "A persistent permission was not scoped to the Git project root.");
+                Assert(CppPilotPreferencesStore.IsPermissionScopeGitRepository(nested),
+                    "A Git repository permission scope was presented as a plain folder.");
+                Assert(!CppPilotPreferencesStore.IsPermissionScopeGitRepository(otherProject),
+                    "A plain dump folder was presented as a Git repository.");
+                Assert(!store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Claude", "use PowerShell", request.Details,
+                        "Claude:PowerShell:Get-Service", nested)),
+                    "A different exact request reused a persistent permission.");
+                Assert(!store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Codex", "run a command", request.Details,
+                        request.OperationKey, nested)),
+                    "Claude and Codex shared a persistent permission.");
+                Assert(!store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Claude", "use PowerShell", request.Details,
+                        request.OperationKey, otherProject)),
+                    "A persistent permission escaped its project.");
+
+                var grant = store.GetPersistentPermissions().Single();
+                store.RevokeAgentPermission(grant);
+                Assert(!store.IsAgentPermissionGranted(request),
+                    "Revoking a persistent permission did not take effect.");
+                store.RememberAgentPermission(request);
+                store.ClearAgentPermissions();
+                AssertEqual("0", store.GetPersistentPermissions().Count.ToString(),
+                    "Revoking every persistent permission did not clear the store.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ExecutablePermissionScopesIgnoreArguments()
+        {
+            const string executable = @"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe";
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z first.dmp -c \".ecxr; !analyze -v; q\"",
+                    out var firstScope,
+                    out var displayName),
+                "CppPilot could not identify a quoted debugger executable.");
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z second.dmp -c \"kp; q\"",
+                    out var secondScope,
+                    out _),
+                "CppPilot could not identify the same executable with different arguments.");
+            AssertEqual(firstScope, secondScope,
+                "Executable permission scope still depends on command arguments.");
+            AssertEqual("cdb.exe", displayName,
+                "The persistent permission does not show the executable name.");
+            var dumpScript = "$d='C:\\dumps'; & '" + executable
+                + "' -z \"$d\\PbpApp1.DMP\" -y \"srv*C:\\symcache*https://msdl.microsoft.com/download/symbols\""
+                + " -c \".ecxr; !analyze -v; q\" 2>&1 | Select-Object -First 120";
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    dumpScript,
+                    out var dumpScriptScope,
+                    out var dumpScriptDisplayName),
+                "CppPilot could not identify cdb.exe inside the generated dump-analysis script.");
+            AssertEqual(firstScope, dumpScriptScope,
+                "The generated dump-analysis script did not reuse the cdb.exe permission scope.");
+            AssertEqual("cdb.exe", dumpScriptDisplayName,
+                "The generated dump-analysis script shows the wrong executable name.");
+            var variableDumpScript = "$cdb = '" + executable
+                + "'; $d = 'C:\\dumps'; foreach ($f in @('PbpApp.DMP','PbpApp (4).DMP')) {"
+                + " & $cdb -z \"$d\\$f\" -y \"srv*C:\\symcache*https://msdl.microsoft.com/download/symbols\""
+                + " -c \".ecxr; !analyze -v; q\" 2>&1 | Select-String 'NotMatched' }";
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    variableDumpScript,
+                    out var variableDumpScope,
+                    out var variableDumpDisplayName),
+                "CppPilot could not resolve a literal executable assigned to a PowerShell variable.");
+            AssertEqual(firstScope, variableDumpScope,
+                "A PowerShell variable invocation did not reuse the cdb.exe permission scope.");
+            AssertEqual("cdb.exe", variableDumpDisplayName,
+                "A PowerShell variable invocation shows the wrong executable name.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "$cdb = Get-DebuggerPath; & $cdb -z dump.dmp",
+                    out _,
+                    out _),
+                "A dynamically assigned executable variable was granted a persistent scope.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "$cdb = '" + executable + "'; $cdb = Get-DebuggerPath; & $cdb -z dump.dmp",
+                    out _,
+                    out _),
+                "A reassigned executable variable was granted a persistent scope.");
+            CppPilotLocalizer.Configure(1033);
+            var executableRequest = new AgentPermissionRequest(
+                "Claude", "use PowerShell", "details", "exact", @"C:\dumps",
+                persistentScopeKey: firstScope,
+                persistentScopeDisplay: displayName);
+            AssertEqual(
+                "Always allow cdb.exe when working in this folder",
+                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                    executableRequest,
+                    isGitRepositoryScope: false),
+                "The executable-wide permission label describes the wrong scope.");
+            var exactRequest = new AgentPermissionRequest(
+                "Claude", "use PowerShell", "details", "exact", @"C:\dumps");
+            AssertEqual(
+                "Remember this exact request in this working folder",
+                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                    exactRequest,
+                    isGitRepositoryScope: false),
+                "The exact-request fallback is presented as executable-wide permission.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z dump.dmp; & 'C:\\Windows\\System32\\whoami.exe'",
+                    out _,
+                    out _),
+                "A command invoking multiple executables was granted a single-executable permission.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "Get-ChildItem '" + executable + "'; Get-Command cdb,windbg -ErrorAction SilentlyContinue",
+                    out _,
+                    out _),
+                "A command that only mentions cdb.exe was mistaken for a cdb.exe invocation.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "Get-Content dump.txt",
+                    out _,
+                    out _),
+                "A PowerShell cmdlet was mistaken for an executable-wide permission.");
+
+            var directory = CreateTestDirectory();
+            try
+            {
+                var store = new CppPilotPreferencesStore(
+                    Path.Combine(directory, "preferences.json"));
+                store.RememberAgentPermission(new AgentPermissionRequest(
+                    "Claude", "use PowerShell", "first", "exact:first", directory,
+                    persistentScopeKey: firstScope,
+                    persistentScopeDisplay: displayName));
+                Assert(store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Claude", "use PowerShell", "second", "exact:second", directory,
+                        persistentScopeKey: secondScope,
+                        persistentScopeDisplay: displayName)),
+                    "A remembered executable was not reused with different arguments.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         }
 
         private static void AgentPermissionDetailsActionDoesNotGrantAccess()
@@ -3068,6 +3284,7 @@ namespace CppPilot.Tests
                     "View details",
                     "Allow once",
                     "Allow until this request ends",
+                    "Always allow for this project",
                     "Deny").ToString(),
                 "A details action could grant access if it bypassed its dedicated handler.");
         }
@@ -3191,7 +3408,7 @@ namespace CppPilot.Tests
                 "Codex one-time approval uses the wrong app-server decision.");
             AssertEqual("accept",
                 CodexAppServerClient.ToCodexDecision(AgentPermissionDecision.AllowForOperation),
-                "Codex exact-scope approval was widened to an app-server session decision.");
+                "Codex operation-scoped approval uses the wrong app-server decision.");
             AssertEqual("decline",
                 CodexAppServerClient.ToCodexDecision(AgentPermissionDecision.Deny),
                 "Codex denial uses the wrong app-server decision.");
@@ -3240,7 +3457,7 @@ namespace CppPilot.Tests
                     CancellationToken.None)
                 .GetAwaiter().GetResult();
             AssertEqual("1", handlerCalls.ToString(),
-                "An identical Codex request was presented twice after exact-scope approval.");
+                "An identical Codex request was presented twice after operation approval.");
             AssertEqual("accept", first["result"]?.Value<string>("decision") ?? string.Empty,
                 "Codex did not receive the approved command decision.");
             AssertEqual("accept", repeated["result"]?.Value<string>("decision") ?? string.Empty,
@@ -3262,8 +3479,10 @@ namespace CppPilot.Tests
                     @"C:\work\repo",
                     CancellationToken.None)
                 .GetAwaiter().GetResult();
-            AssertEqual("decline", changed["result"]?.Value<string>("decision") ?? string.Empty,
-                "A different Codex command reused an unrelated approval.");
+            AssertEqual("accept", changed["result"]?.Value<string>("decision") ?? string.Empty,
+                "A second Codex command in the same operation requested approval again.");
+            AssertEqual("1", handlerCalls.ToString(),
+                "Codex displayed more than one command prompt for one operation.");
 
             var fileResponse = CodexAppServerClient.CreateServerResponseAsync(
                     Newtonsoft.Json.Linq.JObject.Parse(
@@ -3519,6 +3738,7 @@ namespace CppPilot.Tests
                 ClaudeCli.ExecutableEnvironmentVariable,
                 EnvironmentVariableTarget.Process);
             AgentPermissionRequest? observed = null;
+            var handlerCalls = 0;
             try
             {
                 File.WriteAllText(
@@ -3528,9 +3748,13 @@ namespace CppPilot.Tests
                         + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
+                        + "set /p CPPPILOT_INITIALIZE=\r\n"
+                        + "echo {\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"cpppilot-initialize\",\"response\":{}}}\r\n"
                         + "set /p CPPPILOT_PROMPT=\r\n"
                         + "echo {\"type\":\"control_request\",\"request_id\":\"permission-1\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect processes\",\"input\":{\"command\":\"Get-Process\"}}}\r\n"
                         + "set /p CPPPILOT_PERMISSION=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-2\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect services\",\"input\":{\"command\":\"Get-Service\"}}}\r\n"
+                        + "set /p CPPPILOT_PERMISSION_SECOND=\r\n"
                         + "echo {\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"permission round trip complete\",\"session_id\":\"permission-session\"}\r\n");
                 Environment.SetEnvironmentVariable(
                     ClaudeCli.ExecutableEnvironmentVariable,
@@ -3548,13 +3772,16 @@ namespace CppPilot.Tests
                         CancellationToken.None,
                         permissionRequested: (request, _) =>
                         {
+                            handlerCalls++;
                             observed = request;
-                            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+                            return Task.FromResult(AgentPermissionDecision.AllowForOperation);
                         })
                     .GetAwaiter()
                     .GetResult();
                 AssertEqual("permission round trip complete", turn.Response,
                     "Claude did not continue after the host permission response.");
+                AssertEqual("1", handlerCalls.ToString(),
+                    "Claude displayed more than one PowerShell prompt for one operation.");
                 Assert(observed != null
                         && observed.Provider == "Claude"
                         && observed.Details.Contains("Get-Process")
@@ -3595,6 +3822,8 @@ namespace CppPilot.Tests
                         + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
+                        + "set /p CPPPILOT_INITIALIZE=\r\n"
+                        + "echo {\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"cpppilot-initialize\",\"response\":{}}}\r\n"
                         + "set /p CPPPILOT_PROMPT=\r\n"
                         + "echo {\"type\":\"control_request\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\"}}\r\n");
                 Environment.SetEnvironmentVariable(
@@ -3904,6 +4133,24 @@ namespace CppPilot.Tests
                     isDesignMode: true),
                 "A restored Home window was left with placeholder data while the solution was still loading.");
             Assert(
+                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: false,
+                    restoredToolWindowExists: true,
+                    hasOpenSolution: false,
+                    isDesignMode: false),
+                "A restored Home window was not hydrated while a dump was open in the debugger.");
+            Assert(
+                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                    commandInvoked: false,
+                    operationActive: false,
+                    offerForVersion: true,
+                    restoredToolWindowExists: false,
+                    hasOpenSolution: true,
+                    isDesignMode: false),
+                "CppPilot would open a new Home window automatically while debugging.");
+            Assert(
                 !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
@@ -4097,7 +4344,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.1", projectVersion,
+            AssertEqual("1.7.2", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

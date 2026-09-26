@@ -25,6 +25,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
@@ -102,7 +103,34 @@
                        TextWrapping="Wrap" />
         </StackPanel>
 
-        <StackPanel Grid.Row="5"
+        <StackPanel Grid.Row="5" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold" Text="Persistent permissions" />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="Permissions are limited to one executable or exact request and one folder or Git repository."
+                       TextWrapping="Wrap" />
+            <ListBox x:Name="PersistentPermissionsListBox"
+                     Margin="0,8,0,0"
+                     MinHeight="48"
+                     MaxHeight="112"
+                     DisplayMemberPath="DisplayName"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button x:Name="RevokePermissionButton"
+                        MinWidth="132"
+                        Margin="0,0,10,0"
+                        Style="{StaticResource CppPilotSharedButtonStyle}"
+                        Content="Revoke selected"
+                        Click="RevokePermissionButton_Click" />
+                <Button x:Name="ClearPermissionsButton"
+                        MinWidth="112"
+                        Style="{StaticResource CppPilotSharedButtonStyle}"
+                        Content="Revoke all"
+                        Click="ClearPermissionsButton_Click" />
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Row="6"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right">
             <StackPanel x:Name="SettingsToolActionsPanel"

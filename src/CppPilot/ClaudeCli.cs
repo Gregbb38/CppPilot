@@ -292,6 +292,15 @@ namespace CppPilot
                 var errors = new StringBuilder();
                 var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
                 string? startedSessionId = sessionId;
+                if (permissionRequested != null)
+                {
+                    startedSessionId = await InitializeControlProtocolAsync(
+                        process,
+                        output,
+                        progress,
+                        startedSessionId,
+                        cancellationToken);
+                }
                 var outputTask = Task.Run(async () =>
                 {
                     string? line;
@@ -385,8 +394,10 @@ namespace CppPilot
 
             var arguments = "-p --input-format "
                 + (requestPermissions ? "stream-json" : "text")
-                + " --output-format stream-json --verbose --permission-prompts "
-                + (requestPermissions ? "host" : "none")
+                + " --output-format stream-json --verbose "
+                + (requestPermissions
+                    ? "--permission-prompt-tool stdio"
+                    : "--permission-prompts none")
                 + " --permission-mode "
                 + (allowEdits
                     ? (requestPermissions ? "manual" : "acceptEdits")
@@ -415,6 +426,74 @@ namespace CppPilot
                 arguments += " --resume " + QuoteArgument(sessionId!);
             }
             return arguments;
+        }
+
+        internal static JObject CreateInitializeRequest()
+        {
+            return new JObject
+            {
+                ["type"] = "control_request",
+                ["request_id"] = "cpppilot-initialize",
+                ["request"] = new JObject
+                {
+                    ["subtype"] = "initialize",
+                    ["hooks"] = JValue.CreateNull()
+                }
+            };
+        }
+
+        private static async Task<string?> InitializeControlProtocolAsync(
+            Process process,
+            StringBuilder output,
+            IProgress<string>? progress,
+            string? sessionId,
+            CancellationToken cancellationToken)
+        {
+            await WriteJsonLineAsync(process, CreateInitializeRequest(), cancellationToken);
+            while (true)
+            {
+                var line = await process.StandardOutput.ReadLineAsync();
+                if (line == null)
+                {
+                    throw CreatePermissionProtocolException(
+                        "the CLI closed before acknowledging initialization");
+                }
+
+                JObject value;
+                try
+                {
+                    value = JObject.Parse(line);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(
+                        value.Value<string>("type"),
+                        "control_response",
+                        StringComparison.Ordinal)
+                    || !string.Equals(
+                        value["response"]?.Value<string>("request_id"),
+                        "cpppilot-initialize",
+                        StringComparison.Ordinal))
+                {
+                    ProcessEvent(line, output, progress, ref sessionId);
+                    continue;
+                }
+
+                if (!string.Equals(
+                    value["response"]?.Value<string>("subtype"),
+                    "success",
+                    StringComparison.Ordinal))
+                {
+                    throw CreatePermissionProtocolException(
+                        value["response"]?.Value<string>("error")
+                            ?? "initialization was rejected");
+                }
+
+                return sessionId;
+            }
         }
 
         private static async Task<bool> TryHandlePermissionRequestAsync(
@@ -461,8 +540,25 @@ namespace CppPilot
 
             var exactInput = input.ToString(Formatting.None);
             var operationKey = CreatePermissionOperationKey(toolName!, input);
+            var operationScopeKey = "Claude:tool:" + toolName!.Trim();
+            var details = input.Value<string>("command")
+                ?? input.Value<string>("file_path")
+                ?? exactInput;
+            var persistentScopeKey = operationKey;
+            var persistentScopeDisplay = "this exact request";
+            if ((string.Equals(toolName, "PowerShell", StringComparison.Ordinal)
+                    || string.Equals(toolName, "Bash", StringComparison.Ordinal))
+                && AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    input.Value<string>("command") ?? string.Empty,
+                    out var executableScopeKey,
+                    out var executableDisplay))
+            {
+                persistentScopeKey = executableScopeKey;
+                persistentScopeDisplay = executableDisplay;
+            }
             AgentPermissionDecision decision;
-            if (operationApprovals.Contains(operationKey))
+            if (operationApprovals.Contains(operationScopeKey))
             {
                 decision = AgentPermissionDecision.AllowOnce;
             }
@@ -472,9 +568,6 @@ namespace CppPilot
             }
             else
             {
-                var details = input.Value<string>("command")
-                    ?? input.Value<string>("file_path")
-                    ?? exactInput;
                 decision = await permissionRequested(
                     new AgentPermissionRequest(
                         "Claude",
@@ -484,13 +577,16 @@ namespace CppPilot
                         workingDirectory,
                         request.Value<string>("description")
                             ?? request.Value<string>("reason"),
-                        details),
+                        details,
+                        operationScopeKey,
+                        persistentScopeKey,
+                        persistentScopeDisplay),
                     cancellationToken);
             }
 
             if (decision == AgentPermissionDecision.AllowForOperation)
             {
-                operationApprovals.Add(operationKey);
+                operationApprovals.Add(operationScopeKey);
             }
 
             var permissionResponse = CreatePermissionResponse(

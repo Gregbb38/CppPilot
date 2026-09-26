@@ -2,6 +2,25 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.2 - 2026-09-26
+
+- Add persistent Claude and Codex approvals scoped to one executable and one
+  working folder or Git repository, with independent provider scopes and no raw
+  command text stored in preferences.
+- Recognize direct executable calls, calls embedded in PowerShell scripts, and
+  literal executable paths invoked through variables such as `& $cdb`, while
+  falling back to exact-request approval for ambiguous or multi-executable cases.
+- Add settings actions to inspect, revoke, or clear remembered permissions, and
+  distinguish exact-request and executable-wide approval labels.
+- Let one operation-level approval cover repeated requests for the same tool,
+  reducing repeated PowerShell prompts during dump analysis.
+- Initialize Claude's streamed control protocol before sending prompts so hosted
+  permission requests work with current Claude Code CLI releases.
+- Restore and hydrate CppPilot Home when a dump is open without a solution or
+  while Visual Studio is outside normal design mode.
+- Expand regression coverage for both CLI permission protocols, persistent
+  scopes, PowerShell executable detection, dump workflows, and settings UI.
+
 ## 1.7.1 - 2026-09-25
 
 - Route Claude and Codex command, file-change, and elevated-permission requests

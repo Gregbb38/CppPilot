@@ -14,6 +14,7 @@ namespace CppPilot
                 TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly string allowOnceLabel;
         private readonly string allowOperationLabel;
+        private readonly string alwaysAllowLabel;
         private readonly string denyLabel;
         private readonly string detailsLabel;
         private readonly Action showDetails;
@@ -24,12 +25,14 @@ namespace CppPilot
         public AgentPermissionInfoBar(
             string allowOnceLabel,
             string allowOperationLabel,
+            string alwaysAllowLabel,
             string denyLabel,
             string detailsLabel,
             Action showDetails)
         {
             this.allowOnceLabel = allowOnceLabel;
             this.allowOperationLabel = allowOperationLabel;
+            this.alwaysAllowLabel = alwaysAllowLabel;
             this.denyLabel = denyLabel;
             this.detailsLabel = detailsLabel;
             this.showDetails = showDetails ?? throw new ArgumentNullException(nameof(showDetails));
@@ -73,6 +76,7 @@ namespace CppPilot
                     actionItem.Text,
                     allowOnceLabel,
                     allowOperationLabel,
+                    alwaysAllowLabel,
                     denyLabel),
                 close: true);
         }
@@ -81,6 +85,7 @@ namespace CppPilot
             string? actionText,
             string allowOnceText,
             string allowOperationText,
+            string alwaysAllowText,
             string denyText)
         {
             if (string.Equals(actionText, allowOnceText, StringComparison.Ordinal))
@@ -91,6 +96,11 @@ namespace CppPilot
             if (string.Equals(actionText, allowOperationText, StringComparison.Ordinal))
             {
                 return AgentPermissionDecision.AllowForOperation;
+            }
+
+            if (string.Equals(actionText, alwaysAllowText, StringComparison.Ordinal))
+            {
+                return AgentPermissionDecision.AlwaysAllowForProject;
             }
 
             return AgentPermissionDecision.Deny;

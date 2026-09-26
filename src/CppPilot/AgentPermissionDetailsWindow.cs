@@ -111,6 +111,8 @@ namespace CppPilot
                     return CppPilotLocalizer.Text("Allowed once");
                 case AgentPermissionDecision.AllowForOperation:
                     return CppPilotLocalizer.Text("Allowed until the request ended");
+                case AgentPermissionDecision.AlwaysAllowForProject:
+                    return CppPilotLocalizer.Text("Always allowed for this project");
                 default:
                     return CppPilotLocalizer.Text("Denied");
             }

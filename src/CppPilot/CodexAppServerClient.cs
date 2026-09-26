@@ -94,7 +94,7 @@ namespace CppPilot
                             {
                                 ["name"] = "cpppilot",
                                 ["title"] = "CppPilot",
-                                ["version"] = "1.7.1"
+                                ["version"] = "1.7.2"
                             },
                             ["capabilities"] = new JObject
                             {
@@ -336,6 +336,17 @@ namespace CppPilot
             {
                 var command = parameters.Value<string>("command") ?? string.Empty;
                 var key = CreateOperationKey("Codex:command:", parameters);
+                var persistentScopeKey = key;
+                var persistentScopeDisplay = "this exact request";
+                if (AgentPermissionScope.TryCreateExecutableScope(
+                    "Codex",
+                    command,
+                    out var executableScopeKey,
+                    out var executableDisplay))
+                {
+                    persistentScopeKey = executableScopeKey;
+                    persistentScopeDisplay = executableDisplay;
+                }
                 var decision = await RequestDecisionAsync(
                     permissionRequested,
                     approvedForOperation,
@@ -346,7 +357,10 @@ namespace CppPilot
                         key,
                         GetWorkingDirectory(parameters, workingDirectory),
                         GetReason(parameters),
-                        command),
+                        command,
+                        "Codex:command",
+                        persistentScopeKey,
+                        persistentScopeDisplay),
                     cancellationToken);
                 response["result"] = new JObject
                 {
@@ -397,7 +411,8 @@ namespace CppPilot
                         requested.ToString(Formatting.None),
                         key,
                         GetWorkingDirectory(parameters, workingDirectory),
-                        GetReason(parameters)),
+                        GetReason(parameters),
+                        operationScopeKey: "Codex:permissions"),
                     cancellationToken);
                 response["result"] = new JObject
                 {
@@ -421,14 +436,14 @@ namespace CppPilot
             AgentPermissionRequest request,
             CancellationToken cancellationToken)
         {
-            if (approvedForOperation.Contains(request.OperationKey))
+            if (approvedForOperation.Contains(request.OperationScopeKey))
             {
                 return AgentPermissionDecision.AllowOnce;
             }
             var decision = await handler(request, cancellationToken);
             if (decision == AgentPermissionDecision.AllowForOperation)
             {
-                approvedForOperation.Add(request.OperationKey);
+                approvedForOperation.Add(request.OperationScopeKey);
             }
             return decision;
         }
@@ -440,6 +455,8 @@ namespace CppPilot
                 case AgentPermissionDecision.AllowOnce:
                     return "accept";
                 case AgentPermissionDecision.AllowForOperation:
+                    return "accept";
+                case AgentPermissionDecision.AlwaysAllowForProject:
                     return "accept";
                 default:
                     return "decline";

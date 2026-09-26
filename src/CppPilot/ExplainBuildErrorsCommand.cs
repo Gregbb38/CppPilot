@@ -385,8 +385,7 @@ namespace CppPilot
             return !commandInvoked
                 && !operationActive
                 && (restoredToolWindowExists
-                    || (offerForVersion && hasOpenSolution))
-                && isDesignMode;
+                    || (offerForVersion && hasOpenSolution && isDesignMode));
         }
 
         private void OnSolutionOpened()
@@ -402,7 +401,6 @@ namespace CppPilot
                     package.DisposalToken);
                 if (userCommandInvoked
                     || activeOperationCancellation != null
-                    || dte.Debugger.CurrentMode != dbgDebugMode.dbgDesignMode
                     || !(package is CppPilotPackage cppPilotPackage))
                 {
                     return;
@@ -769,7 +767,18 @@ namespace CppPilot
                 var decision = AgentPermissionDecision.Deny;
                 try
                 {
-                    decision = await ShowAgentPermissionAsync(request, cancellationToken);
+                    if (preferencesStore.IsAgentPermissionGranted(request))
+                    {
+                        decision = AgentPermissionDecision.AlwaysAllowForProject;
+                    }
+                    else
+                    {
+                        decision = await ShowAgentPermissionAsync(request, cancellationToken);
+                        if (decision == AgentPermissionDecision.AlwaysAllowForProject)
+                        {
+                            preferencesStore.RememberAgentPermission(request);
+                        }
+                    }
                     return decision;
                 }
                 finally
@@ -790,6 +799,10 @@ namespace CppPilot
             AgentPermissionRequest request,
             CancellationToken cancellationToken)
         {
+            var isGitRepositoryScope = await Task.Run(
+                () => CppPilotPreferencesStore.IsPermissionScopeGitRepository(
+                    request.WorkingDirectory),
+                cancellationToken).ConfigureAwait(false);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             var infoBarFactory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
                 as IVsInfoBarUIFactory;
@@ -810,6 +823,9 @@ namespace CppPilot
             agentPermissionInfoBar?.Close();
             var allowOnceLabel = CppPilotLocalizer.Text("Allow once");
             var allowOperationLabel = CppPilotLocalizer.Text("Allow until this request ends");
+            var alwaysAllowLabel = CreatePersistentPermissionLabel(
+                request,
+                isGitRepositoryScope);
             var denyLabel = CppPilotLocalizer.Text("Deny");
             var detailsLabel = CppPilotLocalizer.Text("View details");
             var details = request.Summary.Replace('\r', ' ').Replace('\n', ' ');
@@ -835,6 +851,7 @@ namespace CppPilot
                     new InfoBarHyperlink(detailsLabel),
                     new InfoBarButton(allowOnceLabel),
                     new InfoBarButton(allowOperationLabel),
+                    new InfoBarButton(alwaysAllowLabel),
                     new InfoBarButton(denyLabel)
                 },
                 KnownMonikers.StatusWarning,
@@ -843,6 +860,7 @@ namespace CppPilot
             var prompt = new AgentPermissionInfoBar(
                 allowOnceLabel,
                 allowOperationLabel,
+                alwaysAllowLabel,
                 denyLabel,
                 detailsLabel,
                 () => ShowAgentPermissionDetails(request));
@@ -907,6 +925,25 @@ namespace CppPilot
                 agentPermissionDetailsWindow.WindowState = System.Windows.WindowState.Normal;
             }
             agentPermissionDetailsWindow.Activate();
+        }
+
+        internal static string CreatePersistentPermissionLabel(
+            AgentPermissionRequest request,
+            bool isGitRepositoryScope)
+        {
+            if (request.HasExecutablePersistentScope)
+            {
+                return CppPilotLocalizer.Format(
+                    isGitRepositoryScope
+                        ? "Always allow {0} when working in this repository"
+                        : "Always allow {0} when working in this folder",
+                    request.PersistentScopeDisplay);
+            }
+
+            return CppPilotLocalizer.Text(
+                isGitRepositoryScope
+                    ? "Remember this exact request in this repository"
+                    : "Remember this exact request in this working folder");
         }
 
         internal static bool ShouldOfferCrashNotification(
@@ -1614,12 +1651,25 @@ namespace CppPilot
                     preferencesStore.GetCrashNotificationsEnabled(),
                     preferencesStore.GetAgentProvider(),
                     CodexCli.FindInstalledExecutable(requiresSandboxHelper: false) != null,
-                    ClaudeCli.FindInstalledExecutable() != null);
+                    ClaudeCli.FindInstalledExecutable() != null,
+                    preferencesStore.GetPersistentPermissions());
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == CodexSettingsChoice.Close)
                 {
                     return;
+                }
+
+                if (choice == CodexSettingsChoice.RevokePermission)
+                {
+                    preferencesStore.RevokeAgentPermission(dialog.SelectedPersistentPermission!);
+                    continue;
+                }
+
+                if (choice == CodexSettingsChoice.ClearPermissions)
+                {
+                    preferencesStore.ClearAgentPermissions();
+                    continue;
                 }
 
                 if (choice == CodexSettingsChoice.Rescan)

@@ -12,7 +12,9 @@ namespace CppPilot
         Rescan,
         Change,
         SaveSettings,
-        Install
+        Install,
+        RevokePermission,
+        ClearPermissions
     }
 
     public partial class CodexSettingsDialog : Window
@@ -32,7 +34,8 @@ namespace CppPilot
             bool crashNotificationsEnabled = true,
             string selectedProvider = AgentCliProvider.Codex,
             bool codexInstalled = true,
-            bool claudeInstalled = true)
+            bool claudeInstalled = true,
+            IEnumerable<AgentPermissionGrant>? persistentPermissions = null)
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
@@ -69,6 +72,12 @@ namespace CppPilot
             LanguageComboBox.SelectedValue =
                 CppPilotPreferencesStore.NormalizeUiLanguage(selectedUiLanguage);
             CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
+            PersistentPermissionsListBox.ItemsSource =
+                (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
+            PersistentPermissionsListBox.SelectedIndex =
+                PersistentPermissionsListBox.Items.Count > 0 ? 0 : -1;
+            RevokePermissionButton.IsEnabled = PersistentPermissionsListBox.Items.Count > 0;
+            ClearPermissionsButton.IsEnabled = PersistentPermissionsListBox.Items.Count > 0;
             UpdateInstallAction();
         }
 
@@ -77,6 +86,7 @@ namespace CppPilot
         internal string SelectedUiLanguage { get; private set; } = string.Empty;
         internal bool CrashNotificationsEnabled { get; private set; } = true;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
+        internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
         internal Task<CodexSettingsChoice> ShowModelessAsync(Window? owner)
         {
@@ -179,6 +189,23 @@ namespace CppPilot
         {
             Choice = CodexSettingsChoice.Close;
             Close();
+        }
+
+        private void RevokePermissionButton_Click(object sender, RoutedEventArgs e)
+        {
+            SelectedPersistentPermission =
+                PersistentPermissionsListBox.SelectedItem as AgentPermissionGrant;
+            if (SelectedPersistentPermission != null)
+            {
+                CaptureSettings();
+                CloseWithChoice(CodexSettingsChoice.RevokePermission);
+            }
+        }
+
+        private void ClearPermissionsButton_Click(object sender, RoutedEventArgs e)
+        {
+            CaptureSettings();
+            CloseWithChoice(CodexSettingsChoice.ClearPermissions);
         }
 
         private void CloseWithChoice(CodexSettingsChoice choice)

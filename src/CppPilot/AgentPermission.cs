@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,7 +12,8 @@ namespace CppPilot
     {
         Deny,
         AllowOnce,
-        AllowForOperation
+        AllowForOperation,
+        AlwaysAllowForProject
     }
 
     internal sealed class AgentPermissionRequest
@@ -22,7 +25,10 @@ namespace CppPilot
             string? operationKey = null,
             string? workingDirectory = null,
             string? reason = null,
-            string? summary = null)
+            string? summary = null,
+            string? operationScopeKey = null,
+            string? persistentScopeKey = null,
+            string? persistentScopeDisplay = null)
         {
             Provider = string.IsNullOrWhiteSpace(provider) ? "AI CLI" : provider.Trim();
             Action = string.IsNullOrWhiteSpace(action) ? "perform an action" : action.Trim();
@@ -33,6 +39,15 @@ namespace CppPilot
             WorkingDirectory = workingDirectory?.Trim() ?? string.Empty;
             Reason = reason?.Trim() ?? string.Empty;
             Summary = string.IsNullOrWhiteSpace(summary) ? Details : summary!.Trim();
+            OperationScopeKey = string.IsNullOrWhiteSpace(operationScopeKey)
+                ? OperationKey
+                : operationScopeKey!.Trim();
+            PersistentScopeKey = string.IsNullOrWhiteSpace(persistentScopeKey)
+                ? OperationKey
+                : persistentScopeKey!.Trim();
+            PersistentScopeDisplay = string.IsNullOrWhiteSpace(persistentScopeDisplay)
+                ? Action
+                : persistentScopeDisplay!.Trim();
         }
 
         public string Provider { get; }
@@ -48,6 +63,320 @@ namespace CppPilot
         public string Reason { get; }
 
         public string Summary { get; }
+
+        public string OperationScopeKey { get; }
+
+        public string PersistentScopeKey { get; }
+
+        public string PersistentScopeDisplay { get; }
+
+        public bool HasExecutablePersistentScope =>
+            PersistentScopeKey.IndexOf(":executable:", StringComparison.Ordinal) >= 0;
+    }
+
+    internal static class AgentPermissionScope
+    {
+        internal static bool TryCreateExecutableScope(
+            string provider,
+            string command,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            if (!TryExtractSingleExecutable(command, out var executable))
+            {
+                return false;
+            }
+
+            var normalized = executable.Trim().Replace('/', '\\').ToLowerInvariant();
+            scopeKey = provider.Trim() + ":executable:" + normalized;
+            displayName = Path.GetFileName(executable.Trim().TrimEnd('\\'));
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                displayName = executable;
+            }
+            return true;
+        }
+
+        private static bool TryExtractSingleExecutable(string command, out string executable)
+        {
+            executable = string.Empty;
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                return false;
+            }
+
+            var text = command.Trim();
+            var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var executableVariables = FindLiteralExecutableVariables(text);
+            var firstIndex = 0;
+            var firstToken = ReadToken(text, ref firstIndex);
+            AddExecutable(firstToken, executables);
+
+            char quote = '\0';
+            for (var index = 0; index < text.Length; index++)
+            {
+                var character = text[index];
+                if (quote != '\0')
+                {
+                    if (character == quote)
+                    {
+                        if (quote == '\''
+                            && index + 1 < text.Length
+                            && text[index + 1] == '\'')
+                        {
+                            index++;
+                            continue;
+                        }
+                        quote = '\0';
+                        continue;
+                    }
+                    if ((character == '`' || character == '\\')
+                        && quote == '"'
+                        && index + 1 < text.Length)
+                    {
+                        index++;
+                    }
+                    continue;
+                }
+                if (character == '\'' || character == '"')
+                {
+                    quote = character;
+                    continue;
+                }
+                if (character == ';' || character == '|')
+                {
+                    var nextTokenIndex = index + 1;
+                    AddExecutable(
+                        ReadInvocationTarget(text, ref nextTokenIndex, executableVariables),
+                        executables);
+                    continue;
+                }
+                if (character != '&'
+                    || (index + 1 < text.Length && text[index + 1] == '&'))
+                {
+                    continue;
+                }
+
+                var tokenIndex = index + 1;
+                SkipWhitespace(text, ref tokenIndex);
+                AddExecutable(
+                    ReadInvocationTarget(text, ref tokenIndex, executableVariables),
+                    executables);
+            }
+
+            if (executables.Count != 1)
+            {
+                return false;
+            }
+            foreach (var candidate in executables)
+            {
+                executable = candidate;
+                break;
+            }
+            return true;
+        }
+
+        private static IDictionary<string, string> FindLiteralExecutableVariables(string command)
+        {
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            char quote = '\0';
+            for (var index = 0; index < command.Length; index++)
+            {
+                var character = command[index];
+                if (quote != '\0')
+                {
+                    if (character == quote)
+                    {
+                        if (quote == '\''
+                            && index + 1 < command.Length
+                            && command[index + 1] == '\'')
+                        {
+                            index++;
+                            continue;
+                        }
+                        quote = '\0';
+                    }
+                    else if ((character == '`' || character == '\\')
+                        && quote == '"'
+                        && index + 1 < command.Length)
+                    {
+                        index++;
+                    }
+                    continue;
+                }
+                if (character == '\'' || character == '"')
+                {
+                    quote = character;
+                    continue;
+                }
+                if (character != '$'
+                    || !TryReadVariableAssignment(
+                        command,
+                        index,
+                        out var variableName,
+                        out var literalValue))
+                {
+                    continue;
+                }
+
+                if (!assigned.Add(variableName))
+                {
+                    values.Remove(variableName);
+                    continue;
+                }
+                if (literalValue.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    values[variableName] = literalValue;
+                }
+            }
+            return values;
+        }
+
+        private static bool TryReadVariableAssignment(
+            string command,
+            int startIndex,
+            out string variableName,
+            out string literalValue)
+        {
+            variableName = string.Empty;
+            literalValue = string.Empty;
+            var index = startIndex;
+            variableName = ReadVariableName(command, ref index);
+            if (variableName.Length == 0)
+            {
+                return false;
+            }
+            SkipWhitespace(command, ref index);
+            if (index >= command.Length || command[index] != '=')
+            {
+                return false;
+            }
+            index++;
+            SkipWhitespace(command, ref index);
+            if (index >= command.Length || (command[index] != '\'' && command[index] != '"'))
+            {
+                return true;
+            }
+
+            var quote = command[index++];
+            var value = new StringBuilder();
+            while (index < command.Length)
+            {
+                var character = command[index++];
+                if (character == quote)
+                {
+                    if (quote == '\'' && index < command.Length && command[index] == '\'')
+                    {
+                        value.Append('\'');
+                        index++;
+                        continue;
+                    }
+                    literalValue = value.ToString();
+                    if (quote == '"' && literalValue.IndexOf('$') >= 0)
+                    {
+                        literalValue = string.Empty;
+                    }
+                    return true;
+                }
+                if (character == '`' && quote == '"' && index < command.Length)
+                {
+                    value.Append(command[index++]);
+                    continue;
+                }
+                value.Append(character);
+            }
+            literalValue = string.Empty;
+            return true;
+        }
+
+        private static string ReadInvocationTarget(
+            string value,
+            ref int index,
+            IDictionary<string, string> executableVariables)
+        {
+            SkipWhitespace(value, ref index);
+            if (index < value.Length && value[index] == '$')
+            {
+                var variableName = ReadVariableName(value, ref index);
+                return executableVariables.TryGetValue(variableName, out var executable)
+                    ? executable
+                    : string.Empty;
+            }
+            return ReadToken(value, ref index);
+        }
+
+        private static string ReadVariableName(string value, ref int index)
+        {
+            if (index >= value.Length || value[index] != '$')
+            {
+                return string.Empty;
+            }
+            index++;
+            var start = index;
+            while (index < value.Length
+                && (char.IsLetterOrDigit(value[index]) || value[index] == '_'))
+            {
+                index++;
+            }
+            return value.Substring(start, index - start);
+        }
+
+        private static void AddExecutable(string token, ISet<string> executables)
+        {
+            var candidate = token.Trim();
+            if (candidate.Length > 0
+                && candidate.IndexOf('=') < 0
+                && candidate.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                executables.Add(candidate);
+            }
+        }
+
+        private static string ReadToken(string value, ref int index)
+        {
+            SkipWhitespace(value, ref index);
+            if (index >= value.Length || value[index] == '$')
+            {
+                return string.Empty;
+            }
+            var token = new StringBuilder();
+            var quote = value[index] == '\'' || value[index] == '"'
+                ? value[index++]
+                : '\0';
+            while (index < value.Length)
+            {
+                var character = value[index++];
+                if (quote != '\0')
+                {
+                    if (character == quote)
+                    {
+                        break;
+                    }
+                    token.Append(character);
+                    continue;
+                }
+                if (char.IsWhiteSpace(character)
+                    || character == ';'
+                    || character == '|'
+                    || character == '&')
+                {
+                    break;
+                }
+                token.Append(character);
+            }
+            return token.ToString();
+        }
+
+        private static void SkipWhitespace(string value, ref int index)
+        {
+            while (index < value.Length && char.IsWhiteSpace(value[index]))
+            {
+                index++;
+            }
+        }
     }
 
     internal sealed class AgentPermissionHistoryEntry

@@ -1,10 +1,36 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 
 namespace CppPilot
 {
+    public sealed class AgentPermissionGrant
+    {
+        public string Provider { get; set; } = string.Empty;
+        public string OperationKeyHash { get; set; } = string.Empty;
+        public string ProjectPath { get; set; } = string.Empty;
+        public string Action { get; set; } = string.Empty;
+        public DateTime GrantedAtUtc { get; set; }
+
+        [JsonIgnore]
+        public string DisplayName
+        {
+            get
+            {
+                var fingerprint = OperationKeyHash?.Length >= 8
+                    ? OperationKeyHash.Substring(0, 8)
+                    : OperationKeyHash ?? string.Empty;
+                return Provider + " — " + Action + " — " + fingerprint
+                    + " — " + ProjectPath;
+            }
+        }
+    }
+
     internal sealed class CppPilotPreferences
     {
         public string TelemetryConsent { get; set; } = "Unknown";
@@ -16,6 +42,8 @@ namespace CppPilot
         public bool AgentProviderSelected { get; set; }
         public string UiLanguage { get; set; } = string.Empty;
         public bool CrashNotificationsEnabled { get; set; } = true;
+        public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
+            new List<AgentPermissionGrant>();
     }
 
     internal sealed class CppPilotPreferencesStore
@@ -155,6 +183,140 @@ namespace CppPilot
             var preferences = Load();
             preferences.CrashNotificationsEnabled = enabled;
             Save(preferences);
+        }
+
+        public IReadOnlyList<AgentPermissionGrant> GetPersistentPermissions()
+        {
+            return NormalizeGrants(Load().PersistentPermissions).ToArray();
+        }
+
+        public bool IsAgentPermissionGranted(AgentPermissionRequest request)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            var projectPath = ResolvePermissionProjectPath(request.WorkingDirectory);
+            var operationKeyHash = ComputePermissionKeyHash(request.PersistentScopeKey);
+            return projectPath.Length > 0 && GetPersistentPermissions().Any(grant =>
+                string.Equals(grant.Provider, request.Provider, StringComparison.Ordinal)
+                && string.Equals(grant.OperationKeyHash, operationKeyHash, StringComparison.Ordinal)
+                && string.Equals(grant.ProjectPath, projectPath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public void RememberAgentPermission(AgentPermissionRequest request)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            var projectPath = ResolvePermissionProjectPath(request.WorkingDirectory);
+            var operationKeyHash = ComputePermissionKeyHash(request.PersistentScopeKey);
+            if (projectPath.Length == 0 || string.IsNullOrWhiteSpace(request.PersistentScopeKey))
+            {
+                return;
+            }
+
+            var preferences = Load();
+            var grants = NormalizeGrants(preferences.PersistentPermissions).ToList();
+            grants.RemoveAll(grant =>
+                string.Equals(grant.Provider, request.Provider, StringComparison.Ordinal)
+                && string.Equals(grant.OperationKeyHash, operationKeyHash, StringComparison.Ordinal)
+                && string.Equals(grant.ProjectPath, projectPath, StringComparison.OrdinalIgnoreCase));
+            grants.Add(new AgentPermissionGrant
+            {
+                Provider = request.Provider,
+                OperationKeyHash = operationKeyHash,
+                ProjectPath = projectPath,
+                Action = request.PersistentScopeDisplay,
+                GrantedAtUtc = DateTime.UtcNow
+            });
+            preferences.PersistentPermissions = grants
+                .OrderByDescending(grant => grant.GrantedAtUtc)
+                .Take(200)
+                .ToList();
+            Save(preferences);
+        }
+
+        public void RevokeAgentPermission(AgentPermissionGrant grant)
+        {
+            if (grant == null)
+            {
+                return;
+            }
+            var preferences = Load();
+            preferences.PersistentPermissions = NormalizeGrants(preferences.PersistentPermissions)
+                .Where(candidate => !(
+                    string.Equals(candidate.Provider, grant.Provider, StringComparison.Ordinal)
+                    && string.Equals(candidate.OperationKeyHash, grant.OperationKeyHash, StringComparison.Ordinal)
+                    && string.Equals(candidate.ProjectPath, grant.ProjectPath, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            Save(preferences);
+        }
+
+        public void ClearAgentPermissions()
+        {
+            var preferences = Load();
+            preferences.PersistentPermissions = new List<AgentPermissionGrant>();
+            Save(preferences);
+        }
+
+        internal static string ResolvePermissionProjectPath(string? workingDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                return string.Empty;
+            }
+            try
+            {
+                var current = new DirectoryInfo(Path.GetFullPath(workingDirectory));
+                var fallback = current.FullName;
+                while (current != null)
+                {
+                    if (Directory.Exists(Path.Combine(current.FullName, ".git"))
+                        || File.Exists(Path.Combine(current.FullName, ".git")))
+                    {
+                        return current.FullName;
+                    }
+                    current = current.Parent;
+                }
+                return fallback;
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is IOException
+                || exception is NotSupportedException
+                || exception is UnauthorizedAccessException)
+            {
+                return string.Empty;
+            }
+        }
+
+        internal static bool IsPermissionScopeGitRepository(string? workingDirectory)
+        {
+            var scope = ResolvePermissionProjectPath(workingDirectory);
+            return scope.Length > 0
+                && (Directory.Exists(Path.Combine(scope, ".git"))
+                    || File.Exists(Path.Combine(scope, ".git")));
+        }
+
+        private static IEnumerable<AgentPermissionGrant> NormalizeGrants(
+            IEnumerable<AgentPermissionGrant>? grants)
+        {
+            return (grants ?? Enumerable.Empty<AgentPermissionGrant>())
+                .Where(grant => grant != null
+                    && !string.IsNullOrWhiteSpace(grant.Provider)
+                    && !string.IsNullOrWhiteSpace(grant.OperationKeyHash)
+                    && !string.IsNullOrWhiteSpace(grant.ProjectPath));
+        }
+
+        private static string ComputePermissionKeyHash(string? operationKey)
+        {
+            using (var algorithm = SHA256.Create())
+            {
+                return Convert.ToBase64String(algorithm.ComputeHash(
+                    Encoding.UTF8.GetBytes(operationKey ?? string.Empty)));
+            }
         }
 
         internal static string NormalizeUiLanguage(string? language)
