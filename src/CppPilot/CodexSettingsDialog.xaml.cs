@@ -21,6 +21,10 @@ namespace CppPilot
     {
         private readonly bool codexInstalled;
         private readonly bool claudeInstalled;
+        private readonly string[] codexModels;
+        private string codexModel;
+        private string claudeModel;
+        private bool settingsInitialized;
 
         private string DefaultModelLabel => SelectedProvider == AgentCliProvider.Claude
             ? "Claude default"
@@ -35,13 +39,23 @@ namespace CppPilot
             string selectedProvider = AgentCliProvider.Codex,
             bool codexInstalled = true,
             bool claudeInstalled = true,
-            IEnumerable<AgentPermissionGrant>? persistentPermissions = null)
+            IEnumerable<AgentPermissionGrant>? persistentPermissions = null,
+            string? codexModel = null,
+            string? claudeModel = null,
+            IEnumerable<string>? codexModels = null)
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
+            this.codexModels = (codexModels ?? availableModels ?? Enumerable.Empty<string>())
+                .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             InitializeComponent();
             CppPilotLocalizer.Apply(this);
             SelectedProvider = AgentCliProvider.Normalize(selectedProvider);
+            this.codexModel = codexModel
+                ?? (SelectedProvider == AgentCliProvider.Codex ? selectedModel : string.Empty);
+            this.claudeModel = claudeModel
+                ?? (SelectedProvider == AgentCliProvider.Claude ? selectedModel : string.Empty);
             ProviderComboBox.ItemsSource = new[]
             {
                 AgentCliProvider.Codex,
@@ -49,17 +63,7 @@ namespace CppPilot
             };
             ProviderComboBox.SelectedItem = SelectedProvider;
             StatusText.Text = status;
-            var models = new[] { DefaultModelLabel }
-                .Concat(availableModels ?? Enumerable.Empty<string>())
-                .Concat(string.IsNullOrWhiteSpace(selectedModel)
-                    ? Enumerable.Empty<string>()
-                    : new[] { selectedModel })
-                .Distinct(System.StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            ModelComboBox.ItemsSource = models;
-            ModelComboBox.Text = string.IsNullOrWhiteSpace(selectedModel)
-                ? DefaultModelLabel
-                : selectedModel;
+            UpdateModelChoices();
             LanguageComboBox.ItemsSource = new[]
             {
                 new UiLanguageOption(string.Empty, CppPilotLocalizer.Text("Automatic (Visual Studio)")),
@@ -79,6 +83,7 @@ namespace CppPilot
             RevokePermissionButton.IsEnabled = PersistentPermissionsListBox.Items.Count > 0;
             ClearPermissionsButton.IsEnabled = PersistentPermissionsListBox.Items.Count > 0;
             UpdateInstallAction();
+            settingsInitialized = true;
         }
 
         internal CodexSettingsChoice Choice { get; private set; }
@@ -113,12 +118,7 @@ namespace CppPilot
         {
             SelectedProvider = AgentCliProvider.Normalize(
                 ProviderComboBox.SelectedItem as string);
-            var model = ModelComboBox.Text.Trim();
-            SelectedModel = string.Equals(model, DefaultModelLabel, System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(model, "Codex default", System.StringComparison.OrdinalIgnoreCase)
-                || string.Equals(model, "Claude default", System.StringComparison.OrdinalIgnoreCase)
-                    ? string.Empty
-                    : model;
+            SelectedModel = NormalizeModel(ModelComboBox.Text);
             SelectedUiLanguage = LanguageComboBox.SelectedValue as string ?? string.Empty;
             CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
         }
@@ -127,13 +127,67 @@ namespace CppPilot
             object sender,
             System.Windows.Controls.SelectionChangedEventArgs e)
         {
+            if (settingsInitialized)
+            {
+                RememberVisibleModel();
+            }
             SelectedProvider = AgentCliProvider.Normalize(
                 ProviderComboBox.SelectedItem as string);
-            if (ModelComboBox != null)
+            if (settingsInitialized)
             {
-                ModelComboBox.Text = DefaultModelLabel;
+                UpdateModelChoices();
             }
             UpdateInstallAction();
+        }
+
+        private void RememberVisibleModel()
+        {
+            if (ModelComboBox == null)
+            {
+                return;
+            }
+            var model = NormalizeModel(ModelComboBox.Text);
+            if (SelectedProvider == AgentCliProvider.Claude)
+            {
+                claudeModel = model;
+            }
+            else
+            {
+                codexModel = model;
+            }
+        }
+
+        private void UpdateModelChoices()
+        {
+            if (ModelComboBox == null)
+            {
+                return;
+            }
+            var selectedModel = SelectedProvider == AgentCliProvider.Claude
+                ? claudeModel
+                : codexModel;
+            ModelComboBox.ItemsSource = new[] { DefaultModelLabel }
+                .Concat(SelectedProvider == AgentCliProvider.Codex
+                    ? codexModels
+                    : Enumerable.Empty<string>())
+                .Concat(string.IsNullOrWhiteSpace(selectedModel)
+                    ? Enumerable.Empty<string>()
+                    : new[] { selectedModel })
+                .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            ModelComboBox.Text = string.IsNullOrWhiteSpace(selectedModel)
+                ? DefaultModelLabel
+                : selectedModel;
+        }
+
+        private string NormalizeModel(string? value)
+        {
+            var model = value?.Trim() ?? string.Empty;
+            return string.Equals(model, DefaultModelLabel, System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(model, "Codex default", System.StringComparison.OrdinalIgnoreCase)
+                || string.Equals(model, "Claude default", System.StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : model;
         }
 
         private void UpdateInstallAction()

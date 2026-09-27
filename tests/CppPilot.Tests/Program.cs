@@ -107,18 +107,22 @@ namespace CppPilot.Tests
                 CodexAppServerPermissionDecisionsMatchProtocol,
                 CodexAppServerApprovalRequestsAreHandledEndToEnd,
                 CodexAppServerAgentDeltasAreCollected,
+                CodexAppServerResponseIsBounded,
+                CodexAppServerAdvertisesCurrentVersion,
                 CodexAppServerFilePathsAreCorrelated,
                 ClaudeDetectionCacheCanBeInvalidated,
                 ClaudeNativeWindowsInstallIsDetected,
                 ClaudeCommandFilesUseTheWindowsCommandProcessor,
                 ClaudeCommandFileExecutesAndResumesAJsonSession,
                 ClaudeHostPermissionRoundTripExecutes,
+                ClaudePermissionHandlerFailureTerminatesPromptly,
                 MalformedClaudePermissionProtocolIsActionable,
                 ClaudeAuthenticationErrorsAreActionable,
                 ClaudeJsonEventsProduceResponseAndSession,
                 ClaudeToolEventsReportProgress,
                 MalformedClaudeEventsAreIgnored,
                 ClaudeOutputIsBounded,
+                ClaudeErrorOutputIsBounded,
                 ChatHistoryPreservesClaudeProvider,
                 CodexModelOverrideIsAppliedToEveryExecShape,
                 CodexModelCatalogIsParsedSafely,
@@ -2578,9 +2582,21 @@ namespace CppPilot.Tests
                 store.SetAgentModel("sonnet");
                 AssertEqual("sonnet", store.Load().ClaudeModel,
                     "The Claude model was not persisted.");
+                AssertEqual("sonnet", store.GetAgentModel(AgentCliProvider.Claude),
+                    "The provider-specific Claude model could not be read independently.");
                 store.SetAgentProvider(AgentCliProvider.Codex);
                 AssertEqual("gpt-codex", store.GetAgentModel(),
                     "Selecting Claude overwrote the Codex model.");
+                AssertEqual("sonnet", store.GetAgentModel(AgentCliProvider.Claude),
+                    "Switching back to Codex hid the saved Claude model.");
+                Assert(CodexCli.UsesClaudeProvider(
+                        AgentCliProvider.Claude,
+                        AgentCliProvider.Codex),
+                    "An active Claude chat did not override the newly configured provider.");
+                Assert(!CodexCli.UsesClaudeProvider(
+                        AgentCliProvider.Codex,
+                        AgentCliProvider.Claude),
+                    "An active Codex chat was rerouted through Claude.");
             }
             finally
             {
@@ -2653,6 +2669,28 @@ namespace CppPilot.Tests
                 ClaudeCli.MaximumOutputCharacters.ToString(),
                 output.Length.ToString(),
                 "Claude output was not bounded before reaching Visual Studio.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void ClaudeErrorOutputIsBounded()
+        {
+            var oversized = new string('e', ClaudeCli.MaximumErrorCharacters + 4096);
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(oversized)))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+            {
+                var captured = ClaudeCli.ReadBoundedAsync(
+                        reader,
+                        ClaudeCli.MaximumErrorCharacters)
+                    .GetAwaiter()
+                    .GetResult();
+                AssertEqual(
+                    ClaudeCli.MaximumErrorCharacters.ToString(),
+                    captured.Length.ToString(),
+                    "Claude's standard error output was retained without a memory bound.");
+            }
         }
 
         private static void ChatHistoryPreservesClaudeProvider()
@@ -2761,7 +2799,7 @@ namespace CppPilot.Tests
             var result = ClaudeCompatibility.Evaluate(
                 "-p, --print --input-format text --output-format <format> text json stream-json "
                     + "--resume <session> --model <model> --permission-mode <mode> dontAsk acceptEdits manual "
-                    + "--permission-prompts none host --add-dir <path> --no-session-persistence "
+                    + "--permission-prompts none --permission-prompt-tool stdio --add-dir <path> --no-session-persistence "
                     + "--allowedTools <tools> --disallowedTools <tools>");
             Assert(result.IsSupported,
                 "A Claude CLI exposing every required capability was rejected.");
@@ -2771,7 +2809,7 @@ namespace CppPilot.Tests
         {
             var contract = "-p, --print --input-format text --output-format text json stream-json "
                 + "--resume --model --permission-mode dontAsk acceptEdits manual "
-                + "--permission-prompts none host --add-dir --no-session-persistence "
+                + "--permission-prompts none --permission-prompt-tool stdio --add-dir --no-session-persistence "
                 + "--allowed-tools --disallowed-tools";
             foreach (var help in new[]
             {
@@ -2783,9 +2821,10 @@ namespace CppPilot.Tests
                     "A capability-equivalent Claude CLI version was rejected.");
             }
 
-            Assert(!ClaudeCompatibility.Evaluate(contract.Replace(" host", string.Empty))
+            Assert(!ClaudeCompatibility.Evaluate(
+                    contract.Replace(" --permission-prompt-tool stdio", string.Empty))
                     .IsSupported,
-                "A Claude version without host permission prompts was accepted.");
+                "A Claude version without the host permission tool was accepted.");
         }
 
         private static void MissingClaudeCapabilitiesAreReported()
@@ -3183,8 +3222,18 @@ namespace CppPilot.Tests
                     out var dumpScriptScope,
                     out var dumpScriptDisplayName),
                 "CppPilot could not identify cdb.exe inside the generated dump-analysis script.");
-            AssertEqual(firstScope, dumpScriptScope,
-                "The generated dump-analysis script did not reuse the cdb.exe permission scope.");
+            var secondDumpScript = "$d='C:\\other'; & '" + executable
+                + "' -z \"$d\\other.DMP\" -c \"kp; q\" 2>&1 | Select-Object -First 40";
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    secondDumpScript,
+                    out var secondDumpScriptScope,
+                    out _),
+                "CppPilot could not identify a second safe dump-analysis script.");
+            AssertEqual(dumpScriptScope, secondDumpScriptScope,
+                "A safe dump script's permission scope still depends on executable arguments.");
+            Assert(!string.Equals(firstScope, dumpScriptScope, StringComparison.Ordinal),
+                "A compound dump script was confused with a direct executable invocation.");
             AssertEqual("cdb.exe", dumpScriptDisplayName,
                 "The generated dump-analysis script shows the wrong executable name.");
             var variableDumpScript = "$cdb = '" + executable
@@ -3197,8 +3246,17 @@ namespace CppPilot.Tests
                     out var variableDumpScope,
                     out var variableDumpDisplayName),
                 "CppPilot could not resolve a literal executable assigned to a PowerShell variable.");
-            AssertEqual(firstScope, variableDumpScope,
-                "A PowerShell variable invocation did not reuse the cdb.exe permission scope.");
+            var secondVariableDumpScript = "$cdb = '" + executable
+                + "'; $d = 'C:\\other'; foreach ($f in @('other.DMP')) {"
+                + " & $cdb -z \"$d\\$f\" -c \"kp; q\" 2>&1 | Select-String 'ERROR' }";
+            Assert(AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    secondVariableDumpScript,
+                    out var secondVariableDumpScope,
+                    out _),
+                "CppPilot could not resolve a second safe variable-based invocation.");
+            AssertEqual(variableDumpScope, secondVariableDumpScope,
+                "A safe variable-based script's scope still depends on executable arguments.");
             AssertEqual("cdb.exe", variableDumpDisplayName,
                 "A PowerShell variable invocation shows the wrong executable name.");
             Assert(!AgentPermissionScope.TryCreateExecutableScope(
@@ -3213,6 +3271,42 @@ namespace CppPilot.Tests
                     out _,
                     out _),
                 "A reassigned executable variable was granted a persistent scope.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z dump.dmp; Remove-Item -Recurse C:\\work",
+                    out _,
+                    out _),
+                "An executable permission could authorize an additional mutating cmdlet.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z dump.dmp; Start-Process evil.exe",
+                    out _,
+                    out _),
+                "An executable permission could authorize a process launched by a cmdlet.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z $(Remove-Item C:\\work)",
+                    out _,
+                    out _),
+                "An executable permission could authorize a dynamic command substitution.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "$x = Remove-Item C:\\work; & '" + executable + "' -z dump.dmp",
+                    out _,
+                    out _),
+                "An executable permission could authorize a command in an assignment.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "$env:PATH = 'C:\\untrusted'; & '" + executable + "' -z dump.dmp",
+                    out _,
+                    out _),
+                "An executable permission could authorize an environment mutation.");
+            Assert(!AgentPermissionScope.TryCreateExecutableScope(
+                    "Claude",
+                    "& '" + executable + "' -z dump.dmp > analysis.txt",
+                    out _,
+                    out _),
+                "An executable permission could authorize an untracked output redirection.");
             CppPilotLocalizer.Configure(1033);
             var executableRequest = new AgentPermissionRequest(
                 "Claude", "use PowerShell", "details", "exact", @"C:\dumps",
@@ -3479,10 +3573,10 @@ namespace CppPilot.Tests
                     @"C:\work\repo",
                     CancellationToken.None)
                 .GetAwaiter().GetResult();
-            AssertEqual("accept", changed["result"]?.Value<string>("decision") ?? string.Empty,
-                "A second Codex command in the same operation requested approval again.");
-            AssertEqual("1", handlerCalls.ToString(),
-                "Codex displayed more than one command prompt for one operation.");
+            AssertEqual("decline", changed["result"]?.Value<string>("decision") ?? string.Empty,
+                "A different Codex command reused an unrelated operation approval.");
+            AssertEqual("2", handlerCalls.ToString(),
+                "Codex did not request approval for a different command scope.");
 
             var fileResponse = CodexAppServerClient.CreateServerResponseAsync(
                     Newtonsoft.Json.Linq.JObject.Parse(
@@ -3533,6 +3627,43 @@ namespace CppPilot.Tests
                 null);
             AssertEqual("first second", output.ToString(),
                 "Codex app-server response deltas were not collected in order.");
+        }
+
+        private static void CodexAppServerResponseIsBounded()
+        {
+            var output = new StringBuilder("existing");
+            CodexAppServerClient.ProcessNotification(
+                new Newtonsoft.Json.Linq.JObject
+                {
+                    ["method"] = "item/agentMessage/delta",
+                    ["params"] = new Newtonsoft.Json.Linq.JObject
+                    {
+                        ["delta"] = new string(
+                            'x',
+                            CodexAppServerClient.MaximumResponseCharacters + 4096)
+                    }
+                },
+                output,
+                null);
+            AssertEqual(
+                CodexAppServerClient.MaximumResponseCharacters.ToString(),
+                output.Length.ToString(),
+                "Codex app-server response deltas were retained without a memory bound.");
+        }
+
+        private static void CodexAppServerAdvertisesCurrentVersion()
+        {
+            var initialize = CodexAppServerClient.CreateInitializeRequest(42);
+            AssertEqual("42", initialize.Value<long>("id").ToString(),
+                "Codex app-server initialization lost its request identifier.");
+            AssertEqual("initialize", initialize.Value<string>("method") ?? string.Empty,
+                "Codex app-server initialization lost its protocol method.");
+            AssertEqual(
+                typeof(CodexAppServerClient).Assembly.GetName().Version?.ToString(3)
+                    ?? "unknown",
+                initialize["params"]?["clientInfo"]?.Value<string>("version")
+                    ?? string.Empty,
+                "Codex app-server advertised a stale hard-coded extension version.");
         }
 
         [SuppressMessage(
@@ -3687,7 +3818,7 @@ namespace CppPilot.Tests
                     executable,
                     "@echo off\r\n"
                         + "if \"%~1\"==\"--help\" (\r\n"
-                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none --permission-prompt-tool stdio --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
                         + "set /p CPPPILOT_PROMPT=\r\n"
@@ -3737,7 +3868,7 @@ namespace CppPilot.Tests
             var previous = Environment.GetEnvironmentVariable(
                 ClaudeCli.ExecutableEnvironmentVariable,
                 EnvironmentVariableTarget.Process);
-            AgentPermissionRequest? observed = null;
+            var observed = new List<AgentPermissionRequest>();
             var handlerCalls = 0;
             try
             {
@@ -3745,7 +3876,7 @@ namespace CppPilot.Tests
                     executable,
                     "@echo off\r\n"
                         + "if \"%~1\"==\"--help\" (\r\n"
-                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none --permission-prompt-tool stdio --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
                         + "set /p CPPPILOT_INITIALIZE=\r\n"
@@ -3773,22 +3904,97 @@ namespace CppPilot.Tests
                         permissionRequested: (request, _) =>
                         {
                             handlerCalls++;
-                            observed = request;
+                            observed.Add(request);
                             return Task.FromResult(AgentPermissionDecision.AllowForOperation);
                         })
                     .GetAwaiter()
                     .GetResult();
                 AssertEqual("permission round trip complete", turn.Response,
                     "Claude did not continue after the host permission response.");
-                AssertEqual("1", handlerCalls.ToString(),
-                    "Claude displayed more than one PowerShell prompt for one operation.");
-                Assert(observed != null
-                        && observed.Provider == "Claude"
-                        && observed.Details.Contains("Get-Process")
-                        && observed.Summary == "Get-Process"
-                        && observed.WorkingDirectory == directory
-                        && observed.Reason == "inspect processes",
+                AssertEqual("2", handlerCalls.ToString(),
+                    "Claude reused a PowerShell approval for a different exact request.");
+                Assert(observed.Count == 2
+                        && observed[0].Provider == "Claude"
+                        && observed[0].Details.Contains("Get-Process")
+                        && observed[0].Summary == "Get-Process"
+                        && observed[0].WorkingDirectory == directory
+                        && observed[0].Reason == "inspect processes"
+                        && observed[1].Details.Contains("Get-Service"),
                     "Claude's host permission request lost protocol context.");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    previous,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void ClaudePermissionHandlerFailureTerminatesPromptly()
+        {
+            var directory = Path.Combine(CreateTestDirectory(), "Claude Handler Failure Test");
+            Directory.CreateDirectory(directory);
+            var executable = Path.Combine(directory, "claude.cmd");
+            var previous = Environment.GetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                EnvironmentVariableTarget.Process);
+            try
+            {
+                File.WriteAllText(
+                    executable,
+                    "@echo off\r\n"
+                        + "if \"%~1\"==\"--help\" (\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none --permission-prompt-tool stdio --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  exit /b 0\r\n"
+                        + ")\r\n"
+                        + "set /p CPPPILOT_INITIALIZE=\r\n"
+                        + "echo {\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"cpppilot-initialize\",\"response\":{}}}\r\n"
+                        + "set /p CPPPILOT_PROMPT=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-failure\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"input\":{\"command\":\"Get-Process\"}}}\r\n"
+                        + "set /p CPPPILOT_PERMISSION=\r\n");
+                Environment.SetEnvironmentVariable(
+                    ClaudeCli.ExecutableEnvironmentVariable,
+                    executable,
+                    EnvironmentVariableTarget.Process);
+                ClaudeCli.ClearCache();
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                try
+                {
+                    ClaudeCli.ExecuteAsync(
+                            "inspect",
+                            allowEdits: true,
+                            "empty",
+                            directory,
+                            model: null,
+                            sessionId: null,
+                            progress: null,
+                            CancellationToken.None,
+                            permissionRequested: (_, __) =>
+                                Task.FromException<AgentPermissionDecision>(
+                                    new InvalidOperationException("permission UI failed")))
+                        .GetAwaiter()
+                        .GetResult();
+                    throw new InvalidOperationException(
+                        "A failed permission handler left Claude running.");
+                }
+                catch (InvalidOperationException exception)
+                {
+                    Assert(exception.Message.Contains("permission UI failed"),
+                        "Claude hid the permission-handler failure.");
+                }
+                finally
+                {
+                    stopwatch.Stop();
+                }
+                Assert(stopwatch.Elapsed < TimeSpan.FromSeconds(5),
+                    "Claude remained blocked after its permission handler failed.");
             }
             finally
             {
@@ -3819,7 +4025,7 @@ namespace CppPilot.Tests
                     executable,
                     "@echo off\r\n"
                         + "if \"%~1\"==\"--help\" (\r\n"
-                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none host --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
+                        + "  echo --print --input-format text --output-format text json stream-json --resume --model --permission-mode dontAsk acceptEdits manual --permission-prompts none --permission-prompt-tool stdio --add-dir --no-session-persistence --allowedTools --disallowedTools\r\n"
                         + "  exit /b 0\r\n"
                         + ")\r\n"
                         + "set /p CPPPILOT_INITIALIZE=\r\n"
@@ -3987,10 +4193,13 @@ namespace CppPilot.Tests
             {
                 var dialog = new CodexSettingsDialog(
                     "Ready",
-                    string.Empty,
-                    Array.Empty<string>(),
+                    "sonnet-custom",
+                    new[] { "gpt-current" },
                     selectedProvider: AgentCliProvider.Claude,
-                    claudeInstalled: false);
+                    claudeInstalled: false,
+                    codexModel: "gpt-saved",
+                    claudeModel: "sonnet-custom",
+                    codexModels: new[] { "gpt-current" });
                 var providers = dialog.ProviderComboBox.Items.Cast<string>().ToArray();
                 Assert(providers.SequenceEqual(new[]
                     {
@@ -4000,8 +4209,8 @@ namespace CppPilot.Tests
                     "The settings dialog does not offer both supported CLIs.");
                 AssertEqual(AgentCliProvider.Claude, dialog.SelectedProvider,
                     "The selected Claude provider was not restored.");
-                AssertEqual("Claude default", dialog.ModelComboBox.Text,
-                    "Claude's default model was not presented correctly.");
+                AssertEqual("sonnet-custom", dialog.ModelComboBox.Text,
+                    "Claude's saved model was not presented correctly.");
                 Assert(dialog.InstallButton.Visibility == System.Windows.Visibility.Visible,
                     "A missing Claude CLI did not expose the official install guide action.");
                 AssertEqual(
@@ -4011,6 +4220,15 @@ namespace CppPilot.Tests
                 dialog.ProviderComboBox.SelectedItem = AgentCliProvider.Codex;
                 Assert(dialog.InstallButton.Visibility == System.Windows.Visibility.Collapsed,
                     "The install guide remained visible for an installed provider.");
+                AssertEqual("gpt-saved", dialog.ModelComboBox.Text,
+                    "Switching to Codex did not restore its independent saved model.");
+                Assert(dialog.ModelComboBox.Items.Cast<string>().Contains("gpt-current"),
+                    "Switching to Codex did not restore its advertised model catalog.");
+                dialog.ProviderComboBox.SelectedItem = AgentCliProvider.Claude;
+                AssertEqual("sonnet-custom", dialog.ModelComboBox.Text,
+                    "Switching back to Claude lost its saved model.");
+                Assert(!dialog.ModelComboBox.Items.Cast<string>().Contains("gpt-current"),
+                    "Claude's model list still contains a Codex-only model.");
             });
         }
 
@@ -4344,7 +4562,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.2", projectVersion,
+            AssertEqual("1.7.3", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

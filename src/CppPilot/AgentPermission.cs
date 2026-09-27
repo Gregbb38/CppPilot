@@ -89,13 +89,227 @@ namespace CppPilot
                 return false;
             }
 
+            if (!TryCreateSafeCommandShape(command, executable, out var commandShape))
+            {
+                return false;
+            }
+
             var normalized = executable.Trim().Replace('/', '\\').ToLowerInvariant();
-            scopeKey = provider.Trim() + ":executable:" + normalized;
+            scopeKey = provider.Trim() + ":executable:" + normalized + commandShape;
             displayName = Path.GetFileName(executable.Trim().TrimEnd('\\'));
             if (string.IsNullOrWhiteSpace(displayName))
             {
                 displayName = executable;
             }
+            return true;
+        }
+
+        private static bool TryCreateSafeCommandShape(
+            string command,
+            string executable,
+            out string commandShape)
+        {
+            commandShape = string.Empty;
+            var executableVariables = FindLiteralExecutableVariables(command);
+            var companions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sawExecutableInvocation = false;
+            var firstTargetIndex = 0;
+            var firstTarget = ReadInvocationTarget(
+                command,
+                ref firstTargetIndex,
+                executableVariables);
+            if (string.Equals(firstTarget, executable, StringComparison.OrdinalIgnoreCase))
+            {
+                sawExecutableInvocation = true;
+            }
+            char quote = '\0';
+
+            for (var index = 0; index < command.Length; index++)
+            {
+                var character = command[index];
+                if (quote != '\0')
+                {
+                    if (quote == '"' && character == '$'
+                        && index + 1 < command.Length && command[index + 1] == '(')
+                    {
+                        return false;
+                    }
+                    if (character == quote)
+                    {
+                        if (quote == '\''
+                            && index + 1 < command.Length
+                            && command[index + 1] == '\'')
+                        {
+                            index++;
+                            continue;
+                        }
+                        quote = '\0';
+                        continue;
+                    }
+                    if (character == '`' && quote == '"' && index + 1 < command.Length)
+                    {
+                        index++;
+                    }
+                    continue;
+                }
+
+                if (character == '\'' || character == '"')
+                {
+                    quote = character;
+                    continue;
+                }
+                if (character == '$'
+                    && index + 1 < command.Length
+                    && command[index + 1] == '(')
+                {
+                    return false;
+                }
+                if (character == '$'
+                    && TryClassifyVariableAssignment(
+                        command,
+                        index,
+                        out var safeAssignment)
+                    && !safeAssignment)
+                {
+                    return false;
+                }
+                if (character == '<'
+                    || (character == '>'
+                        && (index + 1 >= command.Length || command[index + 1] != '&')))
+                {
+                    return false;
+                }
+
+                if (character == '&')
+                {
+                    if ((index > 0 && command[index - 1] == '>')
+                        || (index + 1 < command.Length && command[index + 1] == '&'))
+                    {
+                        continue;
+                    }
+                    var callTargetIndex = index + 1;
+                    var callTarget = ReadInvocationTarget(
+                        command,
+                        ref callTargetIndex,
+                        executableVariables);
+                    if (callTarget.Length == 0
+                        || !string.Equals(
+                            callTarget,
+                            executable,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+                    sawExecutableInvocation = true;
+                    continue;
+                }
+
+                if (index != 0
+                    && character != ';'
+                    && character != '|'
+                    && character != '{'
+                    && character != '}'
+                    && character != '('
+                    && character != '\r'
+                    && character != '\n')
+                {
+                    continue;
+                }
+
+                var targetIndex = index == 0 ? 0 : index + 1;
+                SkipWhitespace(command, ref targetIndex);
+                if (targetIndex >= command.Length
+                    || command[targetIndex] == '&'
+                    || command[targetIndex] == '$'
+                    || command[targetIndex] == '\''
+                    || command[targetIndex] == '"')
+                {
+                    continue;
+                }
+                var target = ReadToken(command, ref targetIndex);
+                if (target.Length == 0 || IsPowerShellControlWord(target))
+                {
+                    continue;
+                }
+                if (string.Equals(target, executable, StringComparison.OrdinalIgnoreCase))
+                {
+                    sawExecutableInvocation = true;
+                    continue;
+                }
+                if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    || !IsSafeOutputCommand(target))
+                {
+                    return false;
+                }
+                companions.Add(target.ToLowerInvariant());
+            }
+
+            if (!sawExecutableInvocation)
+            {
+                return false;
+            }
+            if (companions.Count > 0)
+            {
+                var ordered = new List<string>(companions);
+                ordered.Sort(StringComparer.Ordinal);
+                commandShape = ":output:" + string.Join(",", ordered);
+            }
+            return true;
+        }
+
+        private static bool IsPowerShellControlWord(string value)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "begin":
+                case "catch":
+                case "do":
+                case "else":
+                case "elseif":
+                case "end":
+                case "finally":
+                case "for":
+                case "foreach":
+                case "if":
+                case "process":
+                case "switch":
+                case "try":
+                case "while":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsSafeOutputCommand(string value)
+        {
+            return string.Equals(value, "Select-Object", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "Select-String", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(value, "Out-String", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool TryClassifyVariableAssignment(
+            string command,
+            int startIndex,
+            out bool isSafe)
+        {
+            isSafe = false;
+            var index = startIndex;
+            var variableName = ReadVariableName(command, ref index);
+            if (variableName.Length == 0)
+            {
+                return false;
+            }
+            SkipWhitespace(command, ref index);
+            if (index >= command.Length || command[index] != '=')
+            {
+                return false;
+            }
+            index++;
+            SkipWhitespace(command, ref index);
+            isSafe = variableName.IndexOf(':') < 0
+                && index < command.Length
+                && (command[index] == '\'' || command[index] == '"');
             return true;
         }
 
@@ -317,7 +531,9 @@ namespace CppPilot
             index++;
             var start = index;
             while (index < value.Length
-                && (char.IsLetterOrDigit(value[index]) || value[index] == '_'))
+                && (char.IsLetterOrDigit(value[index])
+                    || value[index] == '_'
+                    || value[index] == ':'))
             {
                 index++;
             }

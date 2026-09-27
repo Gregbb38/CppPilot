@@ -101,6 +101,11 @@ namespace CppPilot
                 ClaudeCli.FindInstalledExecutable() != null);
         }
 
+        internal string GetConfiguredAgentProvider()
+        {
+            return AgentCliProvider.Normalize(Load().AgentProvider);
+        }
+
         public void SetAgentProvider(string? provider)
         {
             var preferences = Load();
@@ -126,7 +131,12 @@ namespace CppPilot
 
         public string GetAgentModel()
         {
-            if (GetAgentProvider() != AgentCliProvider.Claude)
+            return GetAgentModel(GetAgentProvider());
+        }
+
+        public string GetAgentModel(string? provider)
+        {
+            if (AgentCliProvider.Normalize(provider) != AgentCliProvider.Claude)
             {
                 return GetCodexModel();
             }
@@ -137,7 +147,12 @@ namespace CppPilot
 
         public void SetAgentModel(string? model)
         {
-            if (AgentCliProvider.Normalize(Load().AgentProvider) != AgentCliProvider.Claude)
+            SetAgentModel(Load().AgentProvider, model);
+        }
+
+        public void SetAgentModel(string? provider, string? model)
+        {
+            if (AgentCliProvider.Normalize(provider) != AgentCliProvider.Claude)
             {
                 SetCodexModel(model);
                 return;

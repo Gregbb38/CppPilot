@@ -356,8 +356,14 @@ Code for all CppPilot operations. CppPilot searches `CPPPILOT_CLAUDE_PATH`, `PAT
 and the per-user npm executable directory. Claude model choices are stored
 separately from Codex choices. Read-only operations deny file-editing tools and
 only pre-authorize read tools plus read-only Git inspection commands; fix and chat
-operations use Claude's `acceptEdits` permission mode. Authentication and usage
-limits remain managed by Claude Code.
+operations can request edits through CppPilot's Visual Studio approval UI.
+Authentication and usage limits remain managed by Claude Code.
+
+When a Claude or Codex operation needs a command, file change, or additional
+permission, CppPilot displays the approval directly in Visual Studio. You can allow
+it once, for the current request, or remember a safe executable or exact request in
+the current repository or working folder. Remembered approvals can be revoked from
+**AI CLI Settings**.
 
 When only one supported CLI is installed, CppPilot selects it automatically. If
 both Codex and Claude are available, CppPilot keeps the provider selected in

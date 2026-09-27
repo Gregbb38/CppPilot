@@ -22,7 +22,7 @@ When enabled, CppPilot sends small custom events to Microsoft Application Insigh
   and sandbox helper available, missing, or not required.
 
 CppPilot does not attach a stable user or device identifier. It does not send
-prompts, Codex responses, source code, diffs, build output, file paths, branch,
+prompts, AI CLI responses, source code, diffs, build output, file paths, branch,
 project or solution names, images, call stacks, variables, model names, Codex
 installation paths, account details, email addresses, organizations, credentials,
 or tokens. Standard network metadata such as IP address may be processed by

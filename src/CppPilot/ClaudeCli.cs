@@ -15,6 +15,9 @@ namespace CppPilot
     {
         internal const string ExecutableEnvironmentVariable = "CPPPILOT_CLAUDE_PATH";
         internal const int MaximumOutputCharacters = 1_000_000;
+        internal const int MaximumErrorCharacters = 128_000;
+        private static readonly TimeSpan ControlInitializationTimeout =
+            TimeSpan.FromSeconds(15);
         private static readonly object CacheLock = new object();
         private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(2);
         private static string? cachedExecutable;
@@ -178,26 +181,40 @@ namespace CppPilot
             string executable,
             CancellationToken cancellationToken)
         {
-            var startInfo = CreateStartInfo(executable, "--version");
-            using (var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Claude CLI could not be started."))
-            using (cancellationToken.Register(() => TryKill(process)))
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                process.StandardInput.Close();
-                var outputTask = process.StandardOutput.ReadToEndAsync();
-                var errorTask = process.StandardError.ReadToEndAsync();
-                await Task.Run(() => process.WaitForExit(), cancellationToken);
-                await Task.WhenAll(outputTask, errorTask);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (process.ExitCode != 0)
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                var token = timeout.Token;
+                var startInfo = CreateStartInfo(executable, "--version");
+                using (var process = Process.Start(startInfo)
+                    ?? throw new InvalidOperationException("Claude CLI could not be started."))
+                using (token.Register(() => TryKill(process)))
                 {
-                    throw new InvalidOperationException(
-                        string.IsNullOrWhiteSpace(await errorTask)
-                            ? "claude --version failed with exit code " + process.ExitCode + "."
-                            : (await errorTask).Trim());
-                }
+                    process.StandardInput.Close();
+                    var outputTask = ReadBoundedAsync(
+                        process.StandardOutput,
+                        MaximumErrorCharacters);
+                    var errorTask = ReadBoundedAsync(
+                        process.StandardError,
+                        MaximumErrorCharacters);
+                    await Task.Run(() => process.WaitForExit());
+                    await Task.WhenAll(outputTask, errorTask);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (token.IsCancellationRequested)
+                    {
+                        throw new InvalidOperationException(
+                            "claude --version did not finish within 10 seconds.");
+                    }
+                    if (process.ExitCode != 0)
+                    {
+                        throw new InvalidOperationException(
+                            string.IsNullOrWhiteSpace(await errorTask)
+                                ? "claude --version failed with exit code " + process.ExitCode + "."
+                                : (await errorTask).Trim());
+                    }
 
-                return (await outputTask).Trim();
+                    return (await outputTask).Trim();
+                }
             }
         }
 
@@ -216,11 +233,20 @@ namespace CppPilot
                 using (token.Register(() => TryKill(process)))
                 {
                     process.StandardInput.Close();
-                    var outputTask = process.StandardOutput.ReadToEndAsync();
-                    var errorTask = process.StandardError.ReadToEndAsync();
-                    await Task.Run(() => process.WaitForExit(), token);
+                    var outputTask = ReadBoundedAsync(
+                        process.StandardOutput,
+                        MaximumErrorCharacters);
+                    var errorTask = ReadBoundedAsync(
+                        process.StandardError,
+                        MaximumErrorCharacters);
+                    await Task.Run(() => process.WaitForExit());
                     await Task.WhenAll(outputTask, errorTask);
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (token.IsCancellationRequested)
+                    {
+                        throw new InvalidOperationException(
+                            "claude " + arguments + " did not finish within 10 seconds.");
+                    }
                     if (process.ExitCode != 0)
                     {
                         throw new InvalidOperationException(
@@ -288,88 +314,104 @@ namespace CppPilot
                         exception);
                 }
 
-                var output = new StringBuilder();
-                var errors = new StringBuilder();
-                var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
-                string? startedSessionId = sessionId;
-                if (permissionRequested != null)
+                try
                 {
-                    startedSessionId = await InitializeControlProtocolAsync(
-                        process,
-                        output,
-                        progress,
-                        startedSessionId,
-                        cancellationToken);
-                }
-                var outputTask = Task.Run(async () =>
-                {
-                    string? line;
-                    while ((line = await process.StandardOutput.ReadLineAsync()) != null)
+                    var output = new StringBuilder();
+                    var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
+                    string? startedSessionId = sessionId;
+                    if (permissionRequested != null)
                     {
-                        if (await TryHandlePermissionRequestAsync(
-                                line,
-                                process,
-                                permissionRequested,
-                                operationApprovals,
-                                workingDirectory,
-                                cancellationToken))
-                        {
-                            continue;
-                        }
-                        ProcessEvent(line, output, progress, ref startedSessionId);
-                        if (IsResultEvent(line))
-                        {
-                            process.StandardInput.Close();
-                        }
+                        startedSessionId = await InitializeControlProtocolAsync(
+                            process,
+                            output,
+                            progress,
+                            startedSessionId,
+                            cancellationToken);
                     }
-                }, cancellationToken);
-                var errorTask = process.StandardError.ReadToEndAsync();
-
-                if (permissionRequested == null)
-                {
-                    var bytes = new UTF8Encoding(false).GetBytes(prompt);
-                    await process.StandardInput.BaseStream.WriteAsync(
-                        bytes,
-                        0,
-                        bytes.Length,
-                        cancellationToken);
-                    process.StandardInput.Close();
-                }
-                else
-                {
-                    var userMessage = new JObject
+                    var outputTask = Task.Run(async () =>
                     {
-                        ["type"] = "user",
-                        ["message"] = new JObject
+                        string? line;
+                        while ((line = await process.StandardOutput.ReadLineAsync()) != null)
                         {
-                            ["role"] = "user",
-                            ["content"] = prompt
-                        },
-                        ["parent_tool_use_id"] = JValue.CreateNull(),
-                        ["session_id"] = "default"
-                    };
-                    await WriteJsonLineAsync(
-                        process,
-                        userMessage,
-                        cancellationToken);
-                }
-                await Task.Run(() => process.WaitForExit(), cancellationToken);
-                await Task.WhenAll(outputTask, errorTask);
-                errors.Append(await errorTask);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (process.ExitCode != 0)
-                {
-                    var errorText = errors.ToString().Trim();
-                    throw new InvalidOperationException(
-                        errorText.Length == 0
-                            ? "Claude CLI exited with code " + process.ExitCode + "."
-                            : CreateActionableError(errorText));
-                }
+                            if (await TryHandlePermissionRequestAsync(
+                                    line,
+                                    process,
+                                    permissionRequested,
+                                    operationApprovals,
+                                    workingDirectory,
+                                    cancellationToken))
+                            {
+                                continue;
+                            }
+                            ProcessEvent(line, output, progress, ref startedSessionId);
+                            if (IsResultEvent(line))
+                            {
+                                process.StandardInput.Close();
+                            }
+                        }
+                    }, cancellationToken);
+                    var errorTask = ReadBoundedAsync(
+                        process.StandardError,
+                        MaximumErrorCharacters);
 
-                var response = output.ToString().Trim();
-                return new CodexChatTurnResult(
-                    response.Length == 0 ? emptyOutputMessage : response,
-                    startedSessionId ?? string.Empty);
+                    if (permissionRequested == null)
+                    {
+                        var bytes = new UTF8Encoding(false).GetBytes(prompt);
+                        await process.StandardInput.BaseStream.WriteAsync(
+                            bytes,
+                            0,
+                            bytes.Length,
+                            cancellationToken);
+                        process.StandardInput.Close();
+                    }
+                    else
+                    {
+                        var userMessage = new JObject
+                        {
+                            ["type"] = "user",
+                            ["message"] = new JObject
+                            {
+                                ["role"] = "user",
+                                ["content"] = prompt
+                            },
+                            ["parent_tool_use_id"] = JValue.CreateNull(),
+                            ["session_id"] = "default"
+                        };
+                        await WriteJsonLineAsync(
+                            process,
+                            userMessage,
+                            cancellationToken);
+                    }
+                    var exitTask = Task.Run(() => process.WaitForExit());
+                    var firstCompleted = await Task.WhenAny(exitTask, outputTask);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (ReferenceEquals(firstCompleted, outputTask))
+                    {
+                        // Propagate a permission-handler or protocol failure immediately. Claude
+                        // may otherwise remain blocked waiting for a control response forever.
+                        await outputTask;
+                    }
+                    await exitTask;
+                    await outputTask;
+                    var errorText = (await errorTask).Trim();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (process.ExitCode != 0)
+                    {
+                        throw new InvalidOperationException(
+                            errorText.Length == 0
+                                ? "Claude CLI exited with code " + process.ExitCode + "."
+                                : CreateActionableError(errorText));
+                    }
+
+                    var response = output.ToString().Trim();
+                    return new CodexChatTurnResult(
+                        response.Length == 0 ? emptyOutputMessage : response,
+                        startedSessionId ?? string.Empty);
+                }
+                finally
+                {
+                    TryKill(process);
+                }
             }
         }
 
@@ -452,7 +494,17 @@ namespace CppPilot
             await WriteJsonLineAsync(process, CreateInitializeRequest(), cancellationToken);
             while (true)
             {
-                var line = await process.StandardOutput.ReadLineAsync();
+                var readTask = process.StandardOutput.ReadLineAsync();
+                var completed = await Task.WhenAny(
+                    readTask,
+                    Task.Delay(ControlInitializationTimeout, cancellationToken));
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(completed, readTask))
+                {
+                    throw CreatePermissionProtocolException(
+                        "the CLI did not acknowledge initialization within 15 seconds");
+                }
+                var line = await readTask;
                 if (line == null)
                 {
                     throw CreatePermissionProtocolException(
@@ -540,7 +592,6 @@ namespace CppPilot
 
             var exactInput = input.ToString(Formatting.None);
             var operationKey = CreatePermissionOperationKey(toolName!, input);
-            var operationScopeKey = "Claude:tool:" + toolName!.Trim();
             var details = input.Value<string>("command")
                 ?? input.Value<string>("file_path")
                 ?? exactInput;
@@ -557,6 +608,7 @@ namespace CppPilot
                 persistentScopeKey = executableScopeKey;
                 persistentScopeDisplay = executableDisplay;
             }
+            var operationScopeKey = persistentScopeKey;
             AgentPermissionDecision decision;
             if (operationApprovals.Contains(operationScopeKey))
             {
@@ -676,6 +728,24 @@ namespace CppPilot
             await process.StandardInput.BaseStream.FlushAsync(cancellationToken);
         }
 
+        internal static async Task<string> ReadBoundedAsync(
+            StreamReader reader,
+            int maximumCharacters)
+        {
+            var value = new StringBuilder(Math.Min(maximumCharacters, 4096));
+            var buffer = new char[4096];
+            int read;
+            while ((read = await reader.ReadAsync(buffer, 0, buffer.Length)) > 0)
+            {
+                var remaining = maximumCharacters - value.Length;
+                if (remaining > 0)
+                {
+                    value.Append(buffer, 0, Math.Min(read, remaining));
+                }
+            }
+            return value.ToString();
+        }
+
         internal static string CreateActionableError(string error)
         {
             if (error.IndexOf("not logged in", StringComparison.OrdinalIgnoreCase) >= 0
@@ -771,7 +841,29 @@ namespace CppPilot
             {
                 if (!process.HasExited)
                 {
-                    process.Kill();
+                    // npm installations are commonly launched through claude.cmd. Killing only
+                    // cmd.exe leaves its Node child alive, holding the workspace and pipes open.
+                    // taskkill /T terminates the complete CLI tree on supported Windows hosts.
+                    var taskKillPath = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.System),
+                        "taskkill.exe");
+                    if (File.Exists(taskKillPath))
+                    {
+                        using (var treeKill = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = taskKillPath,
+                            Arguments = "/PID " + process.Id + " /T /F",
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        }))
+                        {
+                            treeKill?.WaitForExit(2000);
+                        }
+                    }
+                    if (!process.HasExited)
+                    {
+                        process.Kill();
+                    }
                 }
             }
             catch

@@ -129,6 +129,7 @@ namespace CppPilot
             codexCli = new CodexCli
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,
+                MissingClaudeExecutableHandler = EnsureClaudeCliAsync,
                 AuthenticationRequiredHandler = AuthenticateCodexCliAsync,
                 PermissionRequestedHandler = RequestAgentPermissionAsync,
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
@@ -526,6 +527,7 @@ namespace CppPilot
             var codexUsage = await usageTask;
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
+            view.SetAgentProvider(provider);
             view.UpdateHomeCodexStatus(codexStatus);
             view.UpdateHomeCodexUsage(codexUsage);
             populateStopwatch.Stop();
@@ -1281,7 +1283,8 @@ namespace CppPilot
 
         private async Task<bool> RunOperationAsync(
             Func<Task> operation,
-            bool preserveChat = false)
+            bool preserveChat = false,
+            string? providerOverride = null)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
             if (activeOperationCancellation != null)
@@ -1302,7 +1305,13 @@ namespace CppPilot
             {
                 activeOperationCancellation = cancellation;
                 toolWindowControl?.HideHome();
-                toolWindowControl?.SetAgentProvider(preferencesStore.GetAgentProvider());
+                var provider = providerOverride ?? await Task.Run(
+                        preferencesStore.GetAgentProvider,
+                        cancellation.Token)
+                    .ConfigureAwait(false);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    cancellation.Token);
+                toolWindowControl?.SetAgentProvider(provider);
                 toolWindowControl?.SetOperationActive(true);
                 try
                 {
@@ -1393,7 +1402,7 @@ namespace CppPilot
                 if (!(hostObject is IVsInfoBarHost host)) return;
 
                 var model = new InfoBarModel(
-                    "Help improve CppPilot by sharing anonymous usage, technical failures, and Codex CLI status. No code, prompts, paths, or build output are collected.",
+                    "Help improve CppPilot by sharing anonymous usage, technical failures, and AI CLI status. No code, prompts, paths, or build output are collected.",
                     new IVsInfoBarActionItem[]
                     {
                         new InfoBarButton("Enable anonymous telemetry"),
@@ -1447,6 +1456,7 @@ namespace CppPilot
             IReadOnlyList<string> filePaths)
         {
             var result = "CppPilot is already running another operation.";
+            var chatProvider = activeChatConversation?.Provider;
             await RunOperationAsync(
                 async () =>
                 {
@@ -1455,7 +1465,8 @@ namespace CppPilot
                         imagePaths,
                         filePaths);
                 },
-                preserveChat: true);
+                preserveChat: true,
+                providerOverride: chatProvider);
             return result;
         }
 
@@ -1492,62 +1503,6 @@ namespace CppPilot
             string missingReason,
             CancellationToken cancellationToken)
         {
-            if (preferencesStore.GetAgentProvider() == AgentCliProvider.Claude)
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                var confirmation = VsShellUtilities.ShowMessageBox(
-                    package,
-                    missingReason
-                        + "\n\nYes: open the official Claude Code installation guide."
-                        + "\nNo: select an existing claude.exe or claude.cmd."
-                        + "\nCancel: stop this operation.",
-                    "CppPilot: Claude CLI",
-                    OLEMSGICON.OLEMSGICON_INFO,
-                    OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
-                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
-                if (confirmation == (int)VSConstants.MessageBoxResult.IDYES)
-                {
-                    OpenClaudeInstallationGuide();
-                    activeOperationCancellation?.Cancel();
-                    return null;
-                }
-                if (confirmation != (int)VSConstants.MessageBoxResult.IDNO)
-                {
-                    activeOperationCancellation?.Cancel();
-                    return null;
-                }
-
-                var claudeExecutable = SelectClaudeExecutable();
-                if (claudeExecutable == null)
-                {
-                    activeOperationCancellation?.Cancel();
-                    return null;
-                }
-                var validationError = ClaudeCli.GetExecutableValidationError(claudeExecutable);
-                if (validationError != null)
-                {
-                    ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
-                    return null;
-                }
-                await ClaudeCli.ReadVersionAsync(claudeExecutable, cancellationToken);
-                var compatibility = await ClaudeCli.CheckCompatibilityAsync(
-                    claudeExecutable,
-                    cancellationToken);
-                if (!compatibility.IsSupported)
-                {
-                    ShowSetupMessage(
-                        compatibility.GetErrorMessage(),
-                        OLEMSGICON.OLEMSGICON_WARNING);
-                    return null;
-                }
-                Environment.SetEnvironmentVariable(
-                    ClaudeCli.ExecutableEnvironmentVariable,
-                    claudeExecutable,
-                    EnvironmentVariableTarget.User);
-                ClaudeCli.ClearCache();
-                return claudeExecutable;
-            }
-
             while (true)
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -1628,31 +1583,123 @@ namespace CppPilot
             }
         }
 
+        private async Task<string?> EnsureClaudeCliAsync(
+            string missingReason,
+            CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var confirmation = VsShellUtilities.ShowMessageBox(
+                package,
+                missingReason
+                    + "\n\nYes: open the official Claude Code installation guide."
+                    + "\nNo: select an existing claude.exe or claude.cmd."
+                    + "\nCancel: stop this operation.",
+                "CppPilot: Claude CLI",
+                OLEMSGICON.OLEMSGICON_INFO,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
+                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            if (confirmation == (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                OpenClaudeInstallationGuide();
+                activeOperationCancellation?.Cancel();
+                return null;
+            }
+            if (confirmation != (int)VSConstants.MessageBoxResult.IDNO)
+            {
+                activeOperationCancellation?.Cancel();
+                return null;
+            }
+
+            var executable = SelectClaudeExecutable();
+            if (executable == null)
+            {
+                activeOperationCancellation?.Cancel();
+                return null;
+            }
+            var validationError = ClaudeCli.GetExecutableValidationError(executable);
+            if (validationError != null)
+            {
+                ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
+                return null;
+            }
+            await ClaudeCli.ReadVersionAsync(executable, cancellationToken);
+            var compatibility = await ClaudeCli.CheckCompatibilityAsync(
+                executable,
+                cancellationToken);
+            if (!compatibility.IsSupported)
+            {
+                ShowSetupMessage(
+                    compatibility.GetErrorMessage(),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+                return null;
+            }
+            Environment.SetEnvironmentVariable(
+                ClaudeCli.ExecutableEnvironmentVariable,
+                executable,
+                EnvironmentVariableTarget.User);
+            ClaudeCli.ClearCache();
+            return executable;
+        }
+
         private async Task ConfigureCodexCliAsync()
         {
             var forceRefresh = false;
             while (true)
             {
-                var status = await ReadAgentCliStatusAsync(
+                var selectedProvider = await Task.Run(
+                    preferencesStore.GetAgentProvider,
+                    CurrentOperationToken).ConfigureAwait(false);
+                var statusTask = ReadAgentCliStatusAsync(
+                    forceRefresh,
+                    CurrentOperationToken,
+                    selectedProvider);
+                var modelsTask = ReadAgentModelsAsync(
                     forceRefresh,
                     CurrentOperationToken);
-                var models = await ReadAgentModelsAsync(
-                    forceRefresh,
+                var codexInstalledTask = Task.Run(
+                    () => CodexCli.FindInstalledExecutable(
+                        requiresSandboxHelper: false) != null,
                     CurrentOperationToken);
+                var claudeInstalledTask = Task.Run(
+                    () => ClaudeCli.FindInstalledExecutable() != null,
+                    CurrentOperationToken);
+                var settingsTask = Task.Run(
+                    () => new
+                    {
+                        SelectedModel = preferencesStore.GetAgentModel(selectedProvider),
+                        CodexModel = preferencesStore.GetAgentModel(AgentCliProvider.Codex),
+                        ClaudeModel = preferencesStore.GetAgentModel(AgentCliProvider.Claude),
+                        UiLanguage = preferencesStore.GetUiLanguage(),
+                        CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
+                        Permissions = preferencesStore.GetPersistentPermissions()
+                    },
+                    CurrentOperationToken);
+                await Task.WhenAll(
+                    statusTask,
+                    modelsTask,
+                    codexInstalledTask,
+                    claudeInstalledTask,
+                    settingsTask).ConfigureAwait(false);
+                var status = await statusTask;
+                var models = await modelsTask;
+                var settings = await settingsTask;
                 forceRefresh = false;
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     CurrentOperationToken);
                 var dialog = new CodexSettingsDialog(
                     status,
-                    preferencesStore.GetAgentModel(),
+                    settings.SelectedModel,
                     models,
-                    preferencesStore.GetUiLanguage(),
-                    preferencesStore.GetCrashNotificationsEnabled(),
-                    preferencesStore.GetAgentProvider(),
-                    CodexCli.FindInstalledExecutable(requiresSandboxHelper: false) != null,
-                    ClaudeCli.FindInstalledExecutable() != null,
-                    preferencesStore.GetPersistentPermissions());
+                    settings.UiLanguage,
+                    settings.CrashNotifications,
+                    selectedProvider,
+                    await codexInstalledTask,
+                    await claudeInstalledTask,
+                    settings.Permissions,
+                    settings.CodexModel,
+                    settings.ClaudeModel,
+                    models);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == CodexSettingsChoice.Close)
@@ -1693,7 +1740,9 @@ namespace CppPilot
                     try
                     {
                         preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                        preferencesStore.SetAgentModel(dialog.SelectedModel);
+                        preferencesStore.SetAgentModel(
+                            dialog.SelectedProvider,
+                            dialog.SelectedModel);
                         preferencesStore.SetUiLanguage(dialog.SelectedUiLanguage);
                         preferencesStore.SetCrashNotificationsEnabled(
                             dialog.CrashNotificationsEnabled);
@@ -1818,10 +1867,6 @@ namespace CppPilot
             bool forceRefresh,
             CancellationToken cancellationToken)
         {
-            if (preferencesStore.GetAgentProvider() == AgentCliProvider.Claude)
-            {
-                return Array.Empty<string>();
-            }
             var installation = await CodexCli.FindInstallationAsync(
                 requiresSandboxHelper: false,
                 forceRefresh,
@@ -1836,9 +1881,13 @@ namespace CppPilot
 
         private async Task<string> ReadAgentCliStatusAsync(
             bool forceRefresh,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? providerOverride = null)
         {
-            if (preferencesStore.GetAgentProvider() == AgentCliProvider.Claude)
+            var provider = providerOverride ?? await Task.Run(
+                preferencesStore.GetAgentProvider,
+                cancellationToken).ConfigureAwait(false);
+            if (provider == AgentCliProvider.Claude)
             {
                 var executable = ClaudeCli.FindInstalledExecutable();
                 if (executable == null)
@@ -2807,6 +2856,11 @@ namespace CppPilot
                 }
 
                 await EnsureChatHistoryLoadedAsync(CurrentOperationToken);
+                var selectedProvider = await Task.Run(
+                    preferencesStore.GetAgentProvider,
+                    CurrentOperationToken).ConfigureAwait(false);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
                 var resumesExistingSession = activeChatConversation != null
                     && string.Equals(
                         codexChatWorkingDirectory,
@@ -2814,12 +2868,10 @@ namespace CppPilot
                         StringComparison.OrdinalIgnoreCase)
                     && string.Equals(
                         activeChatConversation.Provider,
-                        preferencesStore.GetAgentProvider(),
+                        selectedProvider,
                         StringComparison.Ordinal);
                 if (!resumesExistingSession)
                 {
-                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
-                        CurrentOperationToken);
                     activeChatConversation = chatHistory
                         .Where(conversation => string.Equals(
                             conversation.WorkingDirectory,
@@ -2827,11 +2879,11 @@ namespace CppPilot
                             StringComparison.OrdinalIgnoreCase)
                             && string.Equals(
                                 conversation.Provider,
-                                preferencesStore.GetAgentProvider(),
+                                selectedProvider,
                                 StringComparison.Ordinal))
                         .OrderByDescending(conversation => conversation.UpdatedUtc)
                         .FirstOrDefault()
-                        ?? CreateChatConversation(chatWorkspace);
+                        ?? CreateChatConversation(chatWorkspace, selectedProvider);
                     codexChatSessionId = activeChatConversation.SessionId;
                     codexChatWorkingDirectory = activeChatConversation.WorkingDirectory;
                 }
@@ -2858,12 +2910,16 @@ namespace CppPilot
             try
             {
                 var workingDirectory = codexChatWorkingDirectory;
-                if (workingDirectory == null || workingDirectory.Length == 0)
+                var conversation = activeChatConversation;
+                if (workingDirectory == null
+                    || workingDirectory.Length == 0
+                    || conversation == null)
                 {
                     return "CppPilot has no active AI Chat workspace. Reopen AI Chat.";
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
+                view.SetAgentProvider(conversation.Provider);
                 var progress = CreateOperationProgress(view);
                 latestCodexChanges = null;
                 view.HideCodexChangesReview();
@@ -2874,13 +2930,18 @@ namespace CppPilot
                         filePaths,
                         workingDirectory),
                     CurrentOperationToken);
+                var chatModel = await Task.Run(
+                    () => preferencesStore.GetAgentModel(conversation.Provider),
+                    CurrentOperationToken).ConfigureAwait(false);
                 var turn = await codexCli.ChatAsync(
                     codexPrompt,
                     codexChatSessionId,
                     imagePaths,
                     workingDirectory,
                     progress,
-                    CurrentOperationToken);
+                    CurrentOperationToken,
+                    conversation.Provider,
+                    chatModel);
                 codexChatSessionId = turn.SessionId;
                 if (activeChatConversation != null)
                 {
@@ -2910,7 +2971,14 @@ namespace CppPilot
                 return;
             }
 
-            activeChatConversation = CreateChatConversation(workingDirectory!);
+            var selectedProvider = await Task.Run(
+                preferencesStore.GetAgentProvider,
+                CurrentOperationToken).ConfigureAwait(false);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                CurrentOperationToken);
+            activeChatConversation = CreateChatConversation(
+                workingDirectory!,
+                selectedProvider);
             codexChatSessionId = null;
             toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
             await SaveChatHistoryAsync();
@@ -2956,7 +3024,12 @@ namespace CppPilot
                 || !string.Equals(
                     conversation.WorkingDirectory,
                     codexChatWorkingDirectory,
-                    StringComparison.OrdinalIgnoreCase))
+                    StringComparison.OrdinalIgnoreCase)
+                || (activeChatConversation != null
+                    && !string.Equals(
+                        conversation.Provider,
+                        activeChatConversation.Provider,
+                        StringComparison.Ordinal)))
             {
                 return;
             }
@@ -2996,7 +3069,8 @@ namespace CppPilot
             if (replacement == null)
             {
                 replacement = CreateChatConversation(
-                    codexChatWorkingDirectory ?? conversation.WorkingDirectory);
+                    codexChatWorkingDirectory ?? conversation.WorkingDirectory,
+                    conversation.Provider);
             }
 
             activeChatConversation = replacement;
@@ -3036,18 +3110,28 @@ namespace CppPilot
             var workingDirectory = codexChatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory
                 ?? Environment.CurrentDirectory;
-            activeChatConversation = CreateChatConversation(workingDirectory);
+            var selectedProvider = await Task.Run(
+                preferencesStore.GetAgentProvider,
+                package.DisposalToken).ConfigureAwait(false);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            activeChatConversation = CreateChatConversation(
+                workingDirectory,
+                selectedProvider);
             codexChatSessionId = null;
             codexChatWorkingDirectory = workingDirectory;
             toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
             toolWindowControl?.AppendActivity("Local CppPilot data was cleared.");
         }
 
-        private ChatConversation CreateChatConversation(string workingDirectory)
+        private ChatConversation CreateChatConversation(
+            string workingDirectory,
+            string? provider = null)
         {
             var conversation = new ChatConversation
             {
-                Provider = preferencesStore.GetAgentProvider(),
+                Provider = AgentCliProvider.Normalize(
+                    provider ?? preferencesStore.GetConfiguredAgentProvider()),
                 WorkingDirectory = workingDirectory
             };
             chatHistory.Add(conversation);
@@ -3078,6 +3162,8 @@ namespace CppPilot
         {
             var workingDirectory = codexChatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory;
+            var provider = activeChatConversation?.Provider
+                ?? preferencesStore.GetConfiguredAgentProvider();
             return chatHistory
                 .Where(conversation => string.Equals(
                     conversation.WorkingDirectory,
@@ -3085,7 +3171,7 @@ namespace CppPilot
                     StringComparison.OrdinalIgnoreCase)
                     && string.Equals(
                         conversation.Provider,
-                        preferencesStore.GetAgentProvider(),
+                        provider,
                         StringComparison.Ordinal))
                 .OrderByDescending(conversation => conversation.UpdatedUtc)
                 .ToArray();
@@ -4210,7 +4296,7 @@ namespace CppPilot
             window.Control.HomeRequested = OpenHomeAsync;
             window.Control.UiExceptionRaised = ShowExceptionAsync;
             toolWindowControl = window.Control;
-            window.Control.SetAgentProvider(preferencesStore.GetAgentProvider());
+            window.Control.SetAgentProvider(preferencesStore.GetConfiguredAgentProvider());
             window.Control.SetOperationActive(activeOperationCancellation != null);
             return window.Control;
         }

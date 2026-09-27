@@ -42,6 +42,12 @@ namespace CppPilot
             set;
         }
 
+        public Func<string, CancellationToken, Task<string?>>? MissingClaudeExecutableHandler
+        {
+            get;
+            set;
+        }
+
         public Func<string, CancellationToken, Task<bool>>? AuthenticationRequiredHandler
         {
             get;
@@ -381,10 +387,13 @@ namespace CppPilot
             IReadOnlyList<string> imagePaths,
             string workingDirectory,
             IProgress<string>? progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? providerOverride = null,
+            string? modelOverride = null)
         {
             string? startedSessionId = sessionId;
-            if (UsesClaude())
+            var selectedModel = modelOverride ?? ModelOverrideProvider?.Invoke();
+            if (UsesClaude(providerOverride))
             {
                 var attachmentPrompt = imagePaths.Count == 0
                     ? prompt
@@ -406,7 +415,7 @@ namespace CppPilot
                         allowEdits: true,
                         "Claude returned no response.",
                         workingDirectory,
-                        ModelOverrideProvider?.Invoke(),
+                        selectedModel,
                         sessionId,
                         progress,
                         cancellationToken,
@@ -418,9 +427,11 @@ namespace CppPilot
                 catch (FileNotFoundException exception)
                 {
                     ReportClaudeStatus("missing", "unknown");
-                    var selected = MissingExecutableHandler == null
+                    var selected = MissingClaudeExecutableHandler == null
                         ? null
-                        : await MissingExecutableHandler(false, exception.Message, cancellationToken);
+                        : await MissingClaudeExecutableHandler(
+                            exception.Message,
+                            cancellationToken);
                     if (string.IsNullOrWhiteSpace(selected))
                     {
                         throw;
@@ -435,7 +446,7 @@ namespace CppPilot
                         allowEdits: true,
                         "Claude returned no response.",
                         workingDirectory,
-                        ModelOverrideProvider?.Invoke(),
+                        selectedModel,
                         sessionId,
                         progress,
                         cancellationToken,
@@ -462,7 +473,9 @@ namespace CppPilot
                 threadStarted: id => startedSessionId = id,
                 appServerSessionId: sessionId,
                 appServerImagePaths: imagePaths,
-                persistAppServerSession: true);
+                persistAppServerSession: true,
+                explicitModelOverride: selectedModel,
+                explicitProviderOverride: providerOverride);
             if (startedSessionId == null || startedSessionId.Trim().Length == 0)
             {
                 throw new InvalidOperationException(
@@ -592,9 +605,11 @@ namespace CppPilot
             string? appServerSessionId = null,
             IReadOnlyList<string>? appServerImagePaths = null,
             bool persistAppServerSession = false,
-            bool useAppServerForApprovals = false)
+            bool useAppServerForApprovals = false,
+            string? explicitModelOverride = null,
+            string? explicitProviderOverride = null)
         {
-            if (UsesClaude())
+            if (UsesClaude(explicitProviderOverride))
             {
                 CodexChatTurnResult result;
                 try
@@ -604,7 +619,7 @@ namespace CppPilot
                         string.Equals(sandbox, "workspace-write", StringComparison.Ordinal),
                         emptyOutputMessage,
                         workingDirectory,
-                        ModelOverrideProvider?.Invoke(),
+                        explicitModelOverride ?? ModelOverrideProvider?.Invoke(),
                         sessionId: null,
                         progress,
                         cancellationToken,
@@ -614,9 +629,11 @@ namespace CppPilot
                 catch (FileNotFoundException exception)
                 {
                     ReportClaudeStatus("missing", "unknown");
-                    var selected = MissingExecutableHandler == null
+                    var selected = MissingClaudeExecutableHandler == null
                         ? null
-                        : await MissingExecutableHandler(false, exception.Message, cancellationToken);
+                        : await MissingClaudeExecutableHandler(
+                            exception.Message,
+                            cancellationToken);
                     if (string.IsNullOrWhiteSpace(selected))
                     {
                         throw;
@@ -631,7 +648,7 @@ namespace CppPilot
                         string.Equals(sandbox, "workspace-write", StringComparison.Ordinal),
                         emptyOutputMessage,
                         workingDirectory,
-                        ModelOverrideProvider?.Invoke(),
+                        explicitModelOverride ?? ModelOverrideProvider?.Invoke(),
                         sessionId: null,
                         progress,
                         cancellationToken,
@@ -752,7 +769,7 @@ namespace CppPilot
 
             ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
-            var modelOverride = ModelOverrideProvider?.Invoke()?.Trim();
+            var modelOverride = (explicitModelOverride ?? ModelOverrideProvider?.Invoke())?.Trim();
             var arguments = argumentsOverride ?? CreateExecArguments(sandbox);
             arguments = ApplyModelOverride(arguments, modelOverride);
             ReportProgress(
@@ -932,10 +949,17 @@ namespace CppPilot
             }
         }
 
-        private bool UsesClaude()
+        private bool UsesClaude(string? providerOverride = null)
+        {
+            return UsesClaudeProvider(providerOverride, ProviderProvider?.Invoke());
+        }
+
+        internal static bool UsesClaudeProvider(
+            string? providerOverride,
+            string? configuredProvider)
         {
             return string.Equals(
-                AgentCliProvider.Normalize(ProviderProvider?.Invoke()),
+                AgentCliProvider.Normalize(providerOverride ?? configuredProvider),
                 AgentCliProvider.Claude,
                 StringComparison.Ordinal);
         }

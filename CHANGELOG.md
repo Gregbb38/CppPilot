@@ -2,6 +2,26 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.3 - 2026-09-27
+
+- Harden remembered executable permissions so compound PowerShell commands only
+  reuse approvals for safe output-processing shapes and reject additional
+  commands, substitutions, redirections, or environment mutations.
+- Keep Claude and Codex conversations, sessions, models, missing-CLI setup, and
+  operation metadata bound to the provider that started the conversation.
+- Restore provider-specific model choices when switching providers and keep Codex
+  model discovery out of Claude's model selector.
+- Move CLI discovery and settings preparation away from Visual Studio's UI thread
+  and correct chat restoration after asynchronous provider detection.
+- Align Claude compatibility checks with its streamed permission-prompt protocol,
+  bound CLI output, terminate command-file child processes, and fail promptly on
+  permission-handler or initialization failures.
+- Bound Codex app-server console and response memory, and advertise the current
+  extension version instead of a hard-coded protocol version.
+- Expand the regression suite to 154 tests covering provider isolation, safe
+  executable scopes, command approvals, process cleanup, memory limits, and both
+  Visual Studio package families.
+
 ## 1.7.2 - 2026-09-26
 
 - Add persistent Claude and Codex approvals scoped to one executable and one

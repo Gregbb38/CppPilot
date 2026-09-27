@@ -30,6 +30,7 @@ namespace CppPilot
     internal static class CodexAppServerClient
     {
         private const int MaximumMessageCharacters = 2_000_000;
+        internal const int MaximumResponseCharacters = 1_000_000;
 
         internal static async Task<CodexAppServerTurnResult> ExecuteAsync(
             string executable,
@@ -74,8 +75,8 @@ namespace CppPilot
                     throw new InvalidOperationException("Codex app-server could not be started.");
                 }
 
-                var outputTask = process.StandardOutput.ReadToEndAsync();
-                var errorTask = process.StandardError.ReadToEndAsync();
+                var outputTask = DrainAsync(process.StandardOutput);
+                var errorTask = DrainAsync(process.StandardError);
                 ClientWebSocket? socket = null;
                 try
                 {
@@ -84,24 +85,10 @@ namespace CppPilot
                     var itemDetails = new Dictionary<string, string>(StringComparer.Ordinal);
                     long requestId = 1;
 
-                    await SendAsync(socket, new JObject
-                    {
-                        ["id"] = requestId,
-                        ["method"] = "initialize",
-                        ["params"] = new JObject
-                        {
-                            ["clientInfo"] = new JObject
-                            {
-                                ["name"] = "cpppilot",
-                                ["title"] = "CppPilot",
-                                ["version"] = "1.7.2"
-                            },
-                            ["capabilities"] = new JObject
-                            {
-                                ["experimentalApi"] = true
-                            }
-                        }
-                    }, cancellationToken);
+                    await SendAsync(
+                        socket,
+                        CreateInitializeRequest(requestId),
+                        cancellationToken);
                     await ReceiveResponseAsync(
                         socket,
                         requestId++,
@@ -253,6 +240,40 @@ namespace CppPilot
             }
         }
 
+        private static async Task DrainAsync(StreamReader reader)
+        {
+            var buffer = new char[4096];
+            while (await reader.ReadAsync(buffer, 0, buffer.Length) > 0)
+            {
+                // app-server communicates over WebSocket. Its redirected console streams are
+                // drained only to prevent the child process from blocking; retaining them would
+                // allow a verbose long-running session to grow CppPilot's memory without bound.
+            }
+        }
+
+        internal static JObject CreateInitializeRequest(long requestId)
+        {
+            return new JObject
+            {
+                ["id"] = requestId,
+                ["method"] = "initialize",
+                ["params"] = new JObject
+                {
+                    ["clientInfo"] = new JObject
+                    {
+                        ["name"] = "cpppilot",
+                        ["title"] = "CppPilot",
+                        ["version"] = typeof(CodexAppServerClient).Assembly
+                            .GetName().Version?.ToString(3) ?? "unknown"
+                    },
+                    ["capabilities"] = new JObject
+                    {
+                        ["experimentalApi"] = true
+                    }
+                }
+            };
+        }
+
         private static async Task<JObject> ReceiveResponseAsync(
             ClientWebSocket socket,
             long expectedId,
@@ -358,7 +379,7 @@ namespace CppPilot
                         GetWorkingDirectory(parameters, workingDirectory),
                         GetReason(parameters),
                         command,
-                        "Codex:command",
+                        persistentScopeKey,
                         persistentScopeKey,
                         persistentScopeDisplay),
                     cancellationToken);
@@ -412,7 +433,7 @@ namespace CppPilot
                         key,
                         GetWorkingDirectory(parameters, workingDirectory),
                         GetReason(parameters),
-                        operationScopeKey: "Codex:permissions"),
+                        operationScopeKey: key),
                     cancellationToken);
                 response["result"] = new JObject
                 {
@@ -506,7 +527,10 @@ namespace CppPilot
             var method = message.Value<string>("method");
             if (string.Equals(method, "item/agentMessage/delta", StringComparison.Ordinal))
             {
-                response?.Append(message["params"]?.Value<string>("delta") ?? string.Empty);
+                AppendBounded(
+                    response,
+                    message["params"]?.Value<string>("delta") ?? string.Empty,
+                    MaximumResponseCharacters);
                 return;
             }
             if (string.Equals(method, "item/started", StringComparison.Ordinal))
@@ -529,6 +553,22 @@ namespace CppPilot
                 {
                     CaptureFileChangeDetails(item, itemDetails);
                 }
+            }
+        }
+
+        private static void AppendBounded(
+            StringBuilder? destination,
+            string value,
+            int maximumCharacters)
+        {
+            if (destination == null || string.IsNullOrEmpty(value))
+            {
+                return;
+            }
+            var remaining = maximumCharacters - destination.Length;
+            if (remaining > 0)
+            {
+                destination.Append(value, 0, Math.Min(value.Length, remaining));
             }
         }
 
