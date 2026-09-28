@@ -4066,7 +4066,7 @@ namespace CppPilot.Tests
                     previous,
                     EnvironmentVariableTarget.Process);
                 ClaudeCli.ClearCache();
-                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+                DeleteTestDirectoryWithRetry(Path.GetDirectoryName(directory)!);
             }
         }
 
@@ -4149,7 +4149,7 @@ namespace CppPilot.Tests
                     previous,
                     EnvironmentVariableTarget.Process);
                 ClaudeCli.ClearCache();
-                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+                DeleteTestDirectoryWithRetry(Path.GetDirectoryName(directory)!);
             }
         }
 
@@ -4223,7 +4223,7 @@ namespace CppPilot.Tests
                     previous,
                     EnvironmentVariableTarget.Process);
                 ClaudeCli.ClearCache();
-                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+                DeleteTestDirectoryWithRetry(Path.GetDirectoryName(directory)!);
             }
         }
 
@@ -4288,7 +4288,7 @@ namespace CppPilot.Tests
                     previous,
                     EnvironmentVariableTarget.Process);
                 ClaudeCli.ClearCache();
-                Directory.Delete(Path.GetDirectoryName(directory)!, true);
+                DeleteTestDirectoryWithRetry(Path.GetDirectoryName(directory)!);
             }
         }
 
@@ -5477,6 +5477,25 @@ namespace CppPilot.Tests
                 Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             return directory;
+        }
+
+        private static void DeleteTestDirectoryWithRetry(string path)
+        {
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                try
+                {
+                    Directory.Delete(path, true);
+                    return;
+                }
+                catch (Exception exception) when (
+                    attempt < 9
+                    && (exception is IOException
+                        || exception is UnauthorizedAccessException))
+                {
+                    Thread.Sleep(100);
+                }
+            }
         }
 
         private static void DeleteTestDirectory(string directory)
