@@ -14,6 +14,14 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
+## Nouveautés de la version 1.7.4
+
+- Les autorisations Claude peuvent être mémorisées par outil et par projet, sans nouvelle demande pour chaque changement d’arguments.
+- PowerShell et Bash disposent d’autorisations distinctes à l’échelle du dépôt, avec des libellés explicites.
+- Edit, Write et NotebookEdit partagent une autorisation pour les fichiers internes au projet ; les modifications externes restent exactes.
+- Les inspections Git et fichiers sûres en lecture seule sont regroupées, et Codex réutilise l’autorisation des modifications pendant l’opération.
+- Les autorisations restent séparées par fournisseur et projet et peuvent être révoquées depuis les réglages du CLI IA.
+
 ## Corrigez les erreurs de build depuis Visual Studio
 
 - Ouvrez la même page d’erreurs depuis la liste d’erreurs, la dernière sortie Build ou une commande de build CppPilot.
@@ -48,7 +56,9 @@ Choisissez Codex ou Claude et conservez une préférence de modèle distincte po
 
 ## Autorisations dans Visual Studio
 
-Lorsqu’un CLI souhaite lancer une commande, modifier des fichiers ou obtenir un accès supplémentaire, CppPilot affiche une notification Visual Studio non modale. Consultez la demande complète—commande, fichiers concernés, répertoire de travail et motif—puis autorisez-la une fois, autorisez la même demande jusqu’à la fin de l’opération ou refusez-la. Les demandes sont mises en file d’attente, fermer une demande la refuse, et l’historique borné reste uniquement en mémoire.
+Lorsqu’un CLI souhaite lancer une commande, modifier des fichiers ou obtenir un accès supplémentaire, CppPilot affiche une notification Visual Studio non modale. Consultez la demande complète—commande, fichiers concernés, répertoire de travail et motif—puis autorisez-la une fois, autorisez l’outil ou le groupe affiché jusqu’à la fin de l’opération, mémorisez-le pour le dépôt ou dossier courant, ou refusez-la. Les autorisations PowerShell et Bash couvrent explicitement toutes les commandes lancées par ce shell dans le projet.
+
+Les autorisations mémorisées peuvent être consultées, révoquées individuellement ou entièrement effacées dans **Réglages du CLI IA**. CppPilot stocke uniquement l’empreinte et la portée de l’autorisation, jamais le texte brut de la commande. Les demandes sont mises en file d’attente, fermer une demande la refuse, et l’historique borné des décisions reste uniquement en mémoire.
 
 ## Prérequis
 

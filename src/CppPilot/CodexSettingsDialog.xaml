@@ -107,7 +107,7 @@
             <TextBlock FontWeight="SemiBold" Text="Persistent permissions" />
             <TextBlock Margin="0,6,0,0"
                        Style="{StaticResource CppPilotMutedTextStyle}"
-                       Text="Permissions are limited to one executable or exact request and one folder or Git repository."
+                       Text="Permissions are limited to one tool, a tool group, one executable, or an exact request and one folder or Git repository."
                        TextWrapping="Wrap" />
             <ListBox x:Name="PersistentPermissionsListBox"
                      Margin="0,8,0,0"

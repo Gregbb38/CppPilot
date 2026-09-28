@@ -359,7 +359,23 @@ namespace CppPilot
                 var key = CreateOperationKey("Codex:command:", parameters);
                 var persistentScopeKey = key;
                 var persistentScopeDisplay = "this exact request";
-                if (AgentPermissionScope.TryCreateExecutableScope(
+                if (AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Codex",
+                    command,
+                    out var gitScopeKey,
+                    out var gitScopeDisplay))
+                {
+                    persistentScopeKey = gitScopeKey;
+                    persistentScopeDisplay = gitScopeDisplay;
+                }
+                else if (AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                    "Codex", command, GetWorkingDirectory(parameters, workingDirectory),
+                    out var inspectionScopeKey, out var inspectionScopeDisplay))
+                {
+                    persistentScopeKey = inspectionScopeKey;
+                    persistentScopeDisplay = inspectionScopeDisplay;
+                }
+                else if (AgentPermissionScope.TryCreateExecutableScope(
                     "Codex",
                     command,
                     out var executableScopeKey,
@@ -402,15 +418,33 @@ namespace CppPilot
                     exactDetails += Environment.NewLine + Environment.NewLine
                         + "Affected files:" + Environment.NewLine + affectedFiles;
                 }
-                var decision = await permissionRequested(
+                var fileWorkingDirectory = GetWorkingDirectory(parameters, workingDirectory);
+                var fileOperationKey = CreateOperationKey("Codex:file:", parameters);
+                var fileScopeKey = fileOperationKey;
+                var fileScopeDisplay = "this exact request";
+                if (AgentPermissionScope.TryCreateProjectFileScope(
+                    "Codex", "Write",
+                    string.IsNullOrWhiteSpace(root) ? fileWorkingDirectory : root,
+                    fileWorkingDirectory,
+                    out var projectFileScopeKey, out var projectFileScopeDisplay))
+                {
+                    fileScopeKey = projectFileScopeKey;
+                    fileScopeDisplay = projectFileScopeDisplay;
+                }
+                var decision = await RequestDecisionAsync(
+                    permissionRequested,
+                    approvedForOperation,
                     new AgentPermissionRequest(
                         "Codex",
                         "change files",
                         exactDetails,
-                        CreateOperationKey("Codex:file:", parameters),
-                        GetWorkingDirectory(parameters, workingDirectory),
+                        fileOperationKey,
+                        fileWorkingDirectory,
                         GetReason(parameters),
-                        string.IsNullOrWhiteSpace(affectedFiles) ? root : affectedFiles),
+                        string.IsNullOrWhiteSpace(affectedFiles) ? root : affectedFiles,
+                        fileScopeKey,
+                        fileScopeKey,
+                        fileScopeDisplay),
                     cancellationToken);
                 response["result"] = new JObject
                 {

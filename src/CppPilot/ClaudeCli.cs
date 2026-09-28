@@ -597,16 +597,30 @@ namespace CppPilot
                 ?? exactInput;
             var persistentScopeKey = operationKey;
             var persistentScopeDisplay = "this exact request";
-            if ((string.Equals(toolName, "PowerShell", StringComparison.Ordinal)
-                    || string.Equals(toolName, "Bash", StringComparison.Ordinal))
-                && AgentPermissionScope.TryCreateExecutableScope(
+            if (AgentPermissionScope.TryCreateProjectFileScope(
                     "Claude",
-                    input.Value<string>("command") ?? string.Empty,
-                    out var executableScopeKey,
-                    out var executableDisplay))
+                    toolName!,
+                    input.Value<string>("file_path")
+                        ?? input.Value<string>("notebook_path")
+                        ?? string.Empty,
+                    workingDirectory,
+                    out var fileScopeKey,
+                    out var fileScopeDisplay))
             {
-                persistentScopeKey = executableScopeKey;
-                persistentScopeDisplay = executableDisplay;
+                persistentScopeKey = fileScopeKey;
+                persistentScopeDisplay = fileScopeDisplay;
+            }
+            else if (AgentPermissionScope.TryCreateShellToolScope(
+                "Claude", toolName!, out var shellScopeKey, out var shellScopeDisplay))
+            {
+                persistentScopeKey = shellScopeKey;
+                persistentScopeDisplay = shellScopeDisplay;
+            }
+            else if (AgentPermissionScope.TryCreateNamedToolScope(
+                "Claude", toolName!, out var toolScopeKey, out var toolScopeDisplay))
+            {
+                persistentScopeKey = toolScopeKey;
+                persistentScopeDisplay = toolScopeDisplay;
             }
             var operationScopeKey = persistentScopeKey;
             AgentPermissionDecision decision;

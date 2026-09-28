@@ -933,13 +933,13 @@ namespace CppPilot
             AgentPermissionRequest request,
             bool isGitRepositoryScope)
         {
-            if (request.HasExecutablePersistentScope)
+            if (request.HasReusablePersistentScope)
             {
                 return CppPilotLocalizer.Format(
                     isGitRepositoryScope
                         ? "Always allow {0} when working in this repository"
                         : "Always allow {0} when working in this folder",
-                    request.PersistentScopeDisplay);
+                    CppPilotLocalizer.Text(request.PersistentScopeDisplay));
             }
 
             return CppPilotLocalizer.Text(

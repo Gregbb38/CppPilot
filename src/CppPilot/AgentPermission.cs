@@ -72,10 +72,438 @@ namespace CppPilot
 
         public bool HasExecutablePersistentScope =>
             PersistentScopeKey.IndexOf(":executable:", StringComparison.Ordinal) >= 0;
+
+        public bool HasReusablePersistentScope =>
+            HasExecutablePersistentScope
+            || PersistentScopeKey.IndexOf(":shell-tool:", StringComparison.Ordinal) >= 0
+            || PersistentScopeKey.IndexOf(":named-tool:", StringComparison.Ordinal) >= 0
+            || PersistentScopeKey.IndexOf(":read-only-project", StringComparison.Ordinal) >= 0
+            || PersistentScopeKey.IndexOf(":project-files", StringComparison.Ordinal) >= 0;
     }
 
     internal static class AgentPermissionScope
     {
+        internal static bool TryCreateShellToolScope(
+            string provider,
+            string toolName,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            if (!string.Equals(toolName, "PowerShell", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(toolName, "Bash", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            var normalizedTool = toolName.ToLowerInvariant();
+            scopeKey = provider.Trim() + ":shell-tool:" + normalizedTool;
+            displayName = string.Equals(toolName, "PowerShell", StringComparison.OrdinalIgnoreCase)
+                ? "PowerShell commands"
+                : "Bash commands";
+            return true;
+        }
+
+        internal static bool TryCreateNamedToolScope(
+            string provider,
+            string toolName,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            var normalized = toolName?.Trim() ?? string.Empty;
+            if (normalized.Length == 0
+                || normalized.Length > 64
+                || IsFileChangeTool(normalized)
+                || string.Equals(normalized, "PowerShell", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(normalized, "Bash", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            for (var index = 0; index < normalized.Length; index++)
+            {
+                var character = normalized[index];
+                if (!char.IsLetterOrDigit(character)
+                    && character != '-'
+                    && character != '_')
+                {
+                    return false;
+                }
+            }
+            scopeKey = provider.Trim() + ":named-tool:" + normalized.ToLowerInvariant();
+            displayName = normalized;
+            return true;
+        }
+
+        internal static bool TryCreateReadOnlyGitScope(
+            string provider,
+            string command,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            if (string.IsNullOrWhiteSpace(command)
+                || command.IndexOf("$(", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            var sawGit = false;
+            foreach (var segment in SplitCommandSegments(command))
+            {
+                if (string.Equals(segment, "\0", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                var index = 0;
+                var target = ReadToken(segment, ref index);
+                if (target.Length == 0)
+                {
+                    continue;
+                }
+                if (string.Equals(target, "git", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(target, "git.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    var subcommand = ReadToken(segment, ref index);
+                    if (!IsReadOnlyGitSubcommand(subcommand))
+                    {
+                        return false;
+                    }
+                    var arguments = segment.Substring(index);
+                    if (arguments.IndexOf("--output", StringComparison.OrdinalIgnoreCase) >= 0
+                        || arguments.IndexOf("--ext-diff", StringComparison.OrdinalIgnoreCase) >= 0
+                        || arguments.IndexOf("--textconv", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return false;
+                    }
+                    sawGit = true;
+                    continue;
+                }
+                if (!IsSafeOutputCommand(target))
+                {
+                    return false;
+                }
+            }
+
+            if (!sawGit)
+            {
+                return false;
+            }
+            scopeKey = provider.Trim() + ":read-only-project";
+            displayName = "read-only project inspection";
+            return true;
+        }
+
+        internal static bool TryCreateReadOnlyProjectFileScope(
+            string provider,
+            string command,
+            string workingDirectory,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            if (string.IsNullOrWhiteSpace(command)
+                || string.IsNullOrWhiteSpace(workingDirectory)
+                || command.IndexOf("$(", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            var projectPath = CppPilotPreferencesStore.ResolvePermissionProjectPath(
+                workingDirectory);
+            if (projectPath.Length == 0)
+            {
+                return false;
+            }
+            var sawFileInspection = false;
+            foreach (var segment in SplitCommandSegments(command))
+            {
+                if (string.Equals(segment, "\0", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                var index = 0;
+                var target = ReadToken(segment, ref index);
+                if (IsSafeOutputCommand(target))
+                {
+                    continue;
+                }
+                if (!string.Equals(target, "Get-ChildItem", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(target, "Get-Item", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                if (!AreSafeProjectFileArguments(
+                    segment.Substring(index), workingDirectory, projectPath))
+                {
+                    return false;
+                }
+                sawFileInspection = true;
+            }
+
+            if (!sawFileInspection)
+            {
+                return false;
+            }
+            scopeKey = provider.Trim() + ":read-only-project";
+            displayName = "read-only project inspection";
+            return true;
+        }
+
+        private static bool AreSafeProjectFileArguments(
+            string arguments,
+            string workingDirectory,
+            string projectPath)
+        {
+            var index = 0;
+            var expectNonPathValue = false;
+            var sawPath = false;
+            while (index < arguments.Length)
+            {
+                var token = ReadToken(arguments, ref index);
+                if (token.Length == 0)
+                {
+                    break;
+                }
+                if (expectNonPathValue)
+                {
+                    expectNonPathValue = false;
+                    continue;
+                }
+                if (token[0] == '-')
+                {
+                    if (!IsSafeFileInspectionOption(token, out expectNonPathValue))
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                foreach (var path in token.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (!IsPathInsideProject(path, workingDirectory, projectPath))
+                    {
+                        return false;
+                    }
+                    sawPath = true;
+                }
+            }
+            return sawPath && !expectNonPathValue;
+        }
+
+        private static bool IsSafeFileInspectionOption(
+            string option,
+            out bool expectsValue)
+        {
+            expectsValue = false;
+            switch (option.ToLowerInvariant())
+            {
+                case "-directory":
+                case "-file":
+                case "-force":
+                case "-hidden":
+                case "-name":
+                case "-readonly":
+                case "-recurse":
+                case "-system":
+                    return true;
+                case "-erroraction":
+                case "-exclude":
+                case "-filter":
+                case "-include":
+                    expectsValue = true;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsPathInsideProject(
+            string path,
+            string workingDirectory,
+            string projectPath)
+        {
+            try
+            {
+                var candidate = path.Trim();
+                if (candidate.Length == 0
+                    || candidate.IndexOf('$') >= 0
+                    || candidate.IndexOf(':') >= 0 && !Path.IsPathRooted(candidate))
+                {
+                    return false;
+                }
+                var wildcardIndex = candidate.IndexOfAny(new[] { '*', '?' });
+                if (wildcardIndex >= 0)
+                {
+                    candidate = candidate.Substring(0, wildcardIndex).TrimEnd('\\', '/');
+                    if (candidate.Length == 0)
+                    {
+                        candidate = workingDirectory;
+                    }
+                }
+                var fullPath = Path.GetFullPath(Path.IsPathRooted(candidate)
+                    ? candidate
+                    : Path.Combine(workingDirectory, candidate));
+                var normalizedProject = Path.GetFullPath(projectPath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return string.Equals(fullPath, normalizedProject, StringComparison.OrdinalIgnoreCase)
+                    || fullPath.StartsWith(
+                        normalizedProject + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is IOException
+                || exception is NotSupportedException
+                || exception is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        internal static bool TryCreateProjectFileScope(
+            string provider,
+            string toolName,
+            string filePath,
+            string workingDirectory,
+            out string scopeKey,
+            out string displayName)
+        {
+            scopeKey = string.Empty;
+            displayName = string.Empty;
+            if (!IsFileChangeTool(toolName)
+                || string.IsNullOrWhiteSpace(filePath)
+                || string.IsNullOrWhiteSpace(workingDirectory))
+            {
+                return false;
+            }
+
+            try
+            {
+                var projectPath = CppPilotPreferencesStore.ResolvePermissionProjectPath(
+                    workingDirectory);
+                if (projectPath.Length == 0)
+                {
+                    return false;
+                }
+                var candidate = Path.GetFullPath(Path.IsPathRooted(filePath)
+                    ? filePath
+                    : Path.Combine(workingDirectory, filePath));
+                var normalizedProject = Path.GetFullPath(projectPath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var projectPrefix = normalizedProject + Path.DirectorySeparatorChar;
+                if (!string.Equals(candidate, normalizedProject, StringComparison.OrdinalIgnoreCase)
+                    && !candidate.StartsWith(projectPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                scopeKey = provider.Trim() + ":project-files";
+                displayName = "file changes";
+                return true;
+            }
+            catch (Exception exception) when (
+                exception is ArgumentException
+                || exception is IOException
+                || exception is NotSupportedException
+                || exception is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private static bool IsFileChangeTool(string toolName)
+        {
+            return string.Equals(toolName, "Edit", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(toolName, "Write", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(toolName, "NotebookEdit", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsReadOnlyGitSubcommand(string value)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "diff":
+                case "log":
+                case "ls-files":
+                case "rev-parse":
+                case "show":
+                case "status":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static IEnumerable<string> SplitCommandSegments(string command)
+        {
+            var start = 0;
+            char quote = '\0';
+            for (var index = 0; index <= command.Length; index++)
+            {
+                var character = index < command.Length ? command[index] : '\0';
+                if (quote != '\0')
+                {
+                    if (character == quote)
+                    {
+                        if (quote == '\'' && index + 1 < command.Length
+                            && command[index + 1] == '\'')
+                        {
+                            index++;
+                            continue;
+                        }
+                        quote = '\0';
+                    }
+                    else if (character == '`' && quote == '"' && index + 1 < command.Length)
+                    {
+                        index++;
+                    }
+                    continue;
+                }
+                if (character == '\'' || character == '"')
+                {
+                    quote = character;
+                    continue;
+                }
+                if (character == '&'
+                    && !(index > 0 && command[index - 1] == '>'))
+                {
+                    yield return "\0";
+                    yield break;
+                }
+                if (character == '<'
+                    || (character == '>'
+                        && (index + 1 >= command.Length || command[index + 1] != '&'))
+                    || character == '{'
+                    || character == '}'
+                    || character == '('
+                    || character == ')')
+                {
+                    yield return "\0";
+                    yield break;
+                }
+                if (index == command.Length
+                    || character == ';'
+                    || character == '|'
+                    || character == '\r'
+                    || character == '\n')
+                {
+                    var segment = command.Substring(start, index - start).Trim();
+                    if (segment.Length > 0)
+                    {
+                        yield return segment;
+                    }
+                    start = index + 1;
+                }
+            }
+            if (quote != '\0')
+            {
+                yield return "\0";
+            }
+        }
+
         internal static bool TryCreateExecutableScope(
             string provider,
             string command,

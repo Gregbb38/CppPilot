@@ -14,6 +14,14 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
+## New in 1.7.4
+
+- Claude approvals can be remembered by tool and project instead of by every argument set.
+- PowerShell and Bash use separate repository-wide permissions with explicit labels.
+- Edit, Write, and NotebookEdit share one permission for files inside the project; outside-project edits remain exact.
+- Safe read-only Git and project-file inspections are grouped, and repeated Codex file changes reuse operation approval.
+- Remembered permissions remain separated by provider and project and can be revoked from AI CLI Settings.
+
 ## Fix build errors from Visual Studio
 
 - Open the same build-error page from the Error List, the latest Build output, or a CppPilot build command.
@@ -48,7 +56,9 @@ Choose Codex or Claude and keep a separate model preference for each provider. T
 
 ## Permissions inside Visual Studio
 
-When a CLI needs to run a command, change files, or request additional access, CppPilot displays a non-modal Visual Studio notification. Review the complete request—including affected paths, working directory, and reason—then allow it once, allow the same request until the operation ends, or deny it. Requests are queued, closing one denies it, and the bounded history remains in memory only.
+When a CLI needs to run a command, change files, or request additional access, CppPilot displays a non-modal Visual Studio notification. Review the complete request—including affected paths, working directory, and reason—then allow it once, allow the displayed tool or group until the operation ends, remember it for the current repository or folder, or deny it. PowerShell and Bash permissions explicitly cover every command issued through that shell in the project.
+
+Remembered permissions are manageable from **AI CLI Settings**. CppPilot stores only permission fingerprints and scopes, never raw command text. Requests are queued, closing one denies it, and the bounded decision history remains in memory only.
 
 ## Requirements
 

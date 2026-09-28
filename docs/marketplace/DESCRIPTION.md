@@ -6,6 +6,14 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
+## New in 1.7.4
+
+- Remember Claude approvals by tool and project instead of prompting again for every argument change.
+- Authorize PowerShell and Bash independently with clear repository-wide permission labels.
+- Share one project-file approval across Edit, Write, and NotebookEdit while keeping outside-project edits exact.
+- Group safe read-only Git and project-file inspections and reuse Codex file-change approvals during one operation.
+- Review or revoke every remembered permission from AI CLI Settings.
+
 ## Fix C++ build errors
 
 Turn Visual Studio build diagnostics into focused corrections:
@@ -65,9 +73,10 @@ When Codex or Claude needs to run a command, change files, or request additional
 - review the complete command, affected paths, working directory, and reason;
 - allow the action once;
 - allow the same request until the current operation ends; or
+- remember the displayed tool, tool group, executable, or exact request in the current repository or working folder; or
 - deny it.
 
-Permission requests are queued, closing a request denies it, and the bounded decision history stays in memory only. Read-only workflows continue to block file edits.
+Remembered permissions can be reviewed, revoked individually, or cleared from **AI CLI Settings**. CppPilot stores only a permission fingerprint and its scope, never the raw command text. Permission requests are queued, closing a request denies it, and the bounded decision history stays in memory only. Read-only workflows continue to block file edits.
 
 ## Safety, privacy, and control
 

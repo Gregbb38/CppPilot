@@ -97,6 +97,9 @@ namespace CppPilot.Tests
                 ClaudeChatArgumentsExposeAttachmentDirectories,
                 ClaudePermissionRequestsUseHostControl,
                 ClaudePermissionScopeIsExact,
+                ShellToolPermissionScopesAreGeneric,
+                ReadOnlyGitPermissionsAreGroupedSafely,
+                ProjectFilePermissionsAreGroupedSafely,
                 AgentPermissionChoicesAreStable,
                 PersistentAgentPermissionsAreExactAndProjectScoped,
                 ExecutablePermissionScopesIgnoreArguments,
@@ -3092,6 +3095,217 @@ namespace CppPilot.Tests
                 "Claude did not receive a deny control response.");
         }
 
+        private static void ReadOnlyGitPermissionsAreGroupedSafely()
+        {
+            var first = "git show HEAD -- Applications/SoftwareSuite/CommonTools.cpp; "
+                + "git status --porcelain --ignored=no -uall | Select-Object -First 30";
+            var second = "git diff --cached --stat; git log -1 --oneline";
+            Assert(AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", first, out var firstScope, out var displayName),
+                "A compound read-only Git inspection was not recognized.");
+            Assert(AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", second, out var secondScope, out _),
+                "A second read-only Git inspection was not recognized.");
+            AssertEqual(firstScope, secondScope,
+                "Read-only Git inspections did not share one safe permission scope.");
+            AssertEqual("read-only project inspection", displayName,
+                "The read-only Git permission has the wrong display name.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git reset --hard", out _, out _),
+                "A mutating Git command received the read-only Git scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git diff; Remove-Item source.cpp", out _, out _),
+                "A read-only Git command hid an additional mutating command.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git diff > changes.txt", out _, out _),
+                "A Git command with output redirection received the reusable scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git diff --output=changes.txt", out _, out _),
+                "A Git command writing an output file received the reusable scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git diff --ext-diff", out _, out _),
+                "A Git command capable of running an external diff received the reusable scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git status && Remove-Item source.cpp", out _, out _),
+                "A chained shell command received the read-only Git scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git branch -D feature", out _, out _),
+                "A branch deletion received the read-only Git scope.");
+            Assert(!AgentPermissionScope.TryCreateReadOnlyGitScope(
+                    "Claude", "git status; 'unterminated", out _, out _),
+                "An unterminated command received the read-only Git scope.");
+
+            CppPilotLocalizer.Configure(1033);
+            var request = new AgentPermissionRequest(
+                "Claude", "use PowerShell", first, "exact", @"C:\repo",
+                persistentScopeKey: firstScope,
+                persistentScopeDisplay: displayName);
+            AssertEqual(
+                "Always allow read-only project inspection when working in this repository",
+                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                    request, isGitRepositoryScope: true),
+                "The reusable Git permission label describes the wrong scope.");
+        }
+
+        private static void ShellToolPermissionScopesAreGeneric()
+        {
+            Assert(AgentPermissionScope.TryCreateShellToolScope(
+                    "Claude", "PowerShell", out var firstPowerShell, out var powerShellDisplay),
+                "Claude PowerShell did not receive a reusable tool scope.");
+            Assert(AgentPermissionScope.TryCreateShellToolScope(
+                    "Claude", "powershell", out var secondPowerShell, out _),
+                "PowerShell tool matching became case-sensitive.");
+            AssertEqual(firstPowerShell, secondPowerShell,
+                "PowerShell requests do not share one generic tool scope.");
+            AssertEqual("PowerShell commands", powerShellDisplay,
+                "The PowerShell permission has the wrong display name.");
+            Assert(AgentPermissionScope.TryCreateShellToolScope(
+                    "Claude", "Bash", out var bashScope, out var bashDisplay),
+                "Claude Bash did not receive a reusable tool scope.");
+            Assert(!string.Equals(firstPowerShell, bashScope, StringComparison.Ordinal),
+                "PowerShell and Bash unexpectedly share one permission.");
+            AssertEqual("Bash commands", bashDisplay,
+                "The Bash permission has the wrong display name.");
+            Assert(!AgentPermissionScope.TryCreateShellToolScope(
+                    "Claude", "Edit", out _, out _),
+                "A non-shell Claude tool received a shell permission.");
+            Assert(AgentPermissionScope.TryCreateShellToolScope(
+                    "Codex", "PowerShell", out var codexScope, out _)
+                    && !string.Equals(firstPowerShell, codexScope, StringComparison.Ordinal),
+                "Claude and Codex shared a generic shell permission.");
+            Assert(AgentPermissionScope.TryCreateNamedToolScope(
+                    "Claude", "Read", out var firstRead, out var readDisplay),
+                "Claude Read did not receive a reusable named-tool scope.");
+            Assert(AgentPermissionScope.TryCreateNamedToolScope(
+                    "Claude", "read", out var secondRead, out _),
+                "Named-tool matching became case-sensitive.");
+            AssertEqual(firstRead, secondRead,
+                "Calls to the same named tool did not share one scope.");
+            AssertEqual("Read", readDisplay,
+                "The named-tool permission has the wrong display name.");
+            Assert(AgentPermissionScope.TryCreateNamedToolScope(
+                    "Claude", "Glob", out var globScope, out _)
+                    && !string.Equals(firstRead, globScope, StringComparison.Ordinal),
+                "Different Claude tools unexpectedly share one permission.");
+            Assert(!AgentPermissionScope.TryCreateNamedToolScope(
+                    "Claude", "Edit", out _, out _)
+                    && !AgentPermissionScope.TryCreateNamedToolScope(
+                        "Claude", "PowerShell", out _, out _),
+                "A specially scoped tool fell back to the generic named-tool scope.");
+            Assert(!AgentPermissionScope.TryCreateNamedToolScope(
+                    "Claude", "unsafe tool; Remove-Item", out _, out _),
+                "An invalid tool name received a reusable permission scope.");
+
+            CppPilotLocalizer.Configure(1033);
+            var request = new AgentPermissionRequest(
+                "Claude", "use PowerShell", "Remove-Item file.txt", "exact", @"C:\repo",
+                persistentScopeKey: firstPowerShell,
+                persistentScopeDisplay: powerShellDisplay);
+            AssertEqual(
+                "Always allow PowerShell commands when working in this repository",
+                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                    request, isGitRepositoryScope: true),
+                "The generic PowerShell permission label hides its broad scope.");
+            var readRequest = new AgentPermissionRequest(
+                "Claude", "use Read", "first.cpp", "exact", @"C:\repo",
+                persistentScopeKey: firstRead,
+                persistentScopeDisplay: readDisplay);
+            AssertEqual(
+                "Always allow Read when working in this repository",
+                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                    readRequest, isGitRepositoryScope: true),
+                "The named-tool permission label describes the wrong scope.");
+        }
+
+        private static void ProjectFilePermissionsAreGroupedSafely()
+        {
+            var directory = CreateTestDirectory();
+            var repository = Path.Combine(directory, "repo");
+            var source = Path.Combine(repository, "src");
+            Directory.CreateDirectory(Path.Combine(repository, ".git"));
+            Directory.CreateDirectory(source);
+            try
+            {
+                var listingCommand = "Get-ChildItem EchoDataPatch3.diff,drawOverlay.diff,"
+                    + "patch-08.diff,patch.diff,presetConverter.diff,"
+                    + "Patches\\SetAlphaBitmapFreeze\\* | "
+                    + "Select-Object Name,Length,LastWriteTime";
+                Assert(AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                        "Claude", listingCommand, source,
+                        out var listingScope, out var listingDisplay),
+                    "The reported Get-ChildItem metadata request was not recognized.");
+                Assert(AgentPermissionScope.TryCreateReadOnlyGitScope(
+                        "Claude", "git status --short",
+                        out var gitScope, out _),
+                    "The comparison Git inspection was not recognized.");
+                AssertEqual(gitScope, listingScope,
+                    "Safe Git and project-file inspections did not share one scope.");
+                AssertEqual("read-only project inspection", listingDisplay,
+                    "The project-file inspection has the wrong display name.");
+                Assert(AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                        "Claude", "Get-ChildItem Patches -Recurse | Select-Object FullName",
+                        source, out _, out _),
+                    "A recursive listing inside the repository was not recognized.");
+                Assert(!AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                        "Claude", "Get-ChildItem ..\\..\\outside\\*",
+                        source, out _, out _),
+                    "A listing outside the repository received the reusable scope.");
+                Assert(!AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                        "Claude", "Get-ChildItem HKLM:\\Software",
+                        source, out _, out _),
+                    "A PowerShell provider listing received the project scope.");
+                Assert(!AgentPermissionScope.TryCreateReadOnlyProjectFileScope(
+                        "Claude", "Get-ChildItem .; Remove-Item first.cpp",
+                        source, out _, out _),
+                    "A mutating command was hidden behind a safe project listing.");
+
+                Assert(AgentPermissionScope.TryCreateProjectFileScope(
+                        "Claude", "Edit", Path.Combine(source, "first.cpp"), source,
+                        out var editScope, out var displayName),
+                    "A Claude edit inside the repository did not receive a project scope.");
+                Assert(AgentPermissionScope.TryCreateProjectFileScope(
+                        "Claude", "Write", Path.Combine(source, "second.cpp"), source,
+                        out var writeScope, out _),
+                    "A Claude write inside the repository did not receive a project scope.");
+                AssertEqual(editScope, writeScope,
+                    "Claude Edit and Write did not share the project file-change scope.");
+                AssertEqual("file changes", displayName,
+                    "The file-change permission has the wrong display name.");
+                Assert(!AgentPermissionScope.TryCreateProjectFileScope(
+                        "Claude", "Edit", Path.Combine(directory, "outside.cpp"), source,
+                        out _, out _),
+                    "A file edit outside the repository received the project scope.");
+                Assert(!AgentPermissionScope.TryCreateProjectFileScope(
+                        "Claude", "PowerShell", Path.Combine(source, "first.cpp"), source,
+                        out _, out _),
+                    "A command tool was mistaken for a file-change tool.");
+                Assert(!AgentPermissionScope.TryCreateProjectFileScope(
+                        "Claude", "Edit", string.Empty, source, out _, out _),
+                    "A malformed file edit received the project scope.");
+
+                var store = new CppPilotPreferencesStore(
+                    Path.Combine(directory, "preferences.json"));
+                store.RememberAgentPermission(new AgentPermissionRequest(
+                    "Claude", "use Edit", "first", "exact:first", source,
+                    persistentScopeKey: editScope,
+                    persistentScopeDisplay: displayName));
+                Assert(store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Claude", "use Write", "second", "exact:second", source,
+                        persistentScopeKey: writeScope,
+                        persistentScopeDisplay: displayName)),
+                    "A remembered project file-change permission was not reused.");
+                Assert(!store.IsAgentPermissionGranted(new AgentPermissionRequest(
+                        "Codex", "change files", "second", "exact:second", source,
+                        persistentScopeKey: "Codex:project-files",
+                        persistentScopeDisplay: displayName)),
+                    "Claude's project file permission leaked to Codex.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static void AgentPermissionChoicesAreStable()
         {
             AssertEqual(
@@ -3882,10 +4096,14 @@ namespace CppPilot.Tests
                         + "set /p CPPPILOT_INITIALIZE=\r\n"
                         + "echo {\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"cpppilot-initialize\",\"response\":{}}}\r\n"
                         + "set /p CPPPILOT_PROMPT=\r\n"
-                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-1\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect processes\",\"input\":{\"command\":\"Get-Process\"}}}\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-1\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect changes\",\"input\":{\"command\":\"git status --short\"}}}\r\n"
                         + "set /p CPPPILOT_PERMISSION=\r\n"
-                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-2\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect services\",\"input\":{\"command\":\"Get-Service\"}}}\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-2\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"PowerShell\",\"description\":\"inspect commit\",\"input\":{\"command\":\"git show --stat HEAD\"}}}\r\n"
                         + "set /p CPPPILOT_PERMISSION_SECOND=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-3\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"Read\",\"description\":\"read first\",\"input\":{\"file_path\":\"src/first.cpp\"}}}\r\n"
+                        + "set /p CPPPILOT_PERMISSION_THIRD=\r\n"
+                        + "echo {\"type\":\"control_request\",\"request_id\":\"permission-4\",\"request\":{\"subtype\":\"can_use_tool\",\"tool_name\":\"Read\",\"description\":\"read second\",\"input\":{\"file_path\":\"src/second.cpp\"}}}\r\n"
+                        + "set /p CPPPILOT_PERMISSION_FOURTH=\r\n"
                         + "echo {\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"permission round trip complete\",\"session_id\":\"permission-session\"}\r\n");
                 Environment.SetEnvironmentVariable(
                     ClaudeCli.ExecutableEnvironmentVariable,
@@ -3912,14 +4130,16 @@ namespace CppPilot.Tests
                 AssertEqual("permission round trip complete", turn.Response,
                     "Claude did not continue after the host permission response.");
                 AssertEqual("2", handlerCalls.ToString(),
-                    "Claude reused a PowerShell approval for a different exact request.");
+                    "Claude did not reuse permissions separately for PowerShell and Read.");
                 Assert(observed.Count == 2
                         && observed[0].Provider == "Claude"
-                        && observed[0].Details.Contains("Get-Process")
-                        && observed[0].Summary == "Get-Process"
+                        && observed[0].Details.Contains("git status")
+                        && observed[0].Summary == "git status --short"
                         && observed[0].WorkingDirectory == directory
-                        && observed[0].Reason == "inspect processes"
-                        && observed[1].Details.Contains("Get-Service"),
+                        && observed[0].Reason == "inspect changes"
+                        && observed[1].Action == "use Read"
+                        && observed[1].Summary == "src/first.cpp"
+                        && observed[1].Reason == "read first",
                     "Claude's host permission request lost protocol context.");
             }
             finally
@@ -4562,7 +4782,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.3", projectVersion,
+            AssertEqual("1.7.4", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

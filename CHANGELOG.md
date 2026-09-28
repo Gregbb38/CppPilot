@@ -2,6 +2,22 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.4 - 2026-09-28
+
+- Reduce repeated Claude permission prompts by remembering approvals per named
+  tool and Git repository or working folder instead of per argument payload.
+- Give PowerShell and Bash independent repository-wide permission scopes, with
+  labels that explicitly describe the broader command access being granted.
+- Group Claude Edit, Write, and NotebookEdit approvals for files inside the
+  current project while keeping edits outside the project on an exact scope.
+- Group safe Git and project-file inspection commands for Codex approvals, while
+  rejecting mutations, external diff execution, output redirection, unsafe
+  command chaining, and paths outside the project.
+- Reuse operation-level approvals for repeated Codex file changes and keep all
+  persistent permissions isolated by provider and project.
+- Expand the regression suite to 157 tests, including hosted Claude permission
+  round trips and both Visual Studio package families.
+
 ## 1.7.3 - 2026-09-27
 
 - Harden remembered executable permissions so compound PowerShell commands only

@@ -7,7 +7,7 @@
     <RootNamespace>CppPilot</RootNamespace>
     <AssemblyName>CppPilot.VS2019</AssemblyName>
     <TargetName>CppPilot.VS2019</TargetName>
-    <Version>1.7.3</Version>
+    <Version>1.7.4</Version>
     <DefineConstants>$(DefineConstants);VS2019</DefineConstants>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <CppPilotTelemetryConnectionString Condition="'$(CppPilotTelemetryConnectionString)' == ''">$(CPPPILOT_TELEMETRY_CONNECTION_STRING)</CppPilotTelemetryConnectionString>
