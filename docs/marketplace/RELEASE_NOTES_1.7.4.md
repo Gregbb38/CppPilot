@@ -13,6 +13,8 @@ approval limited to one AI provider and one Git repository or working folder.
 - Keep file edits outside the project on an exact-request permission scope.
 - Group safe read-only Git and project-file inspection commands for Codex.
 - Reuse operation-level approval across repeated Codex file changes.
+- Wait for terminated Claude command-file processes to release their working
+  directory before an operation completes.
 - Keep all remembered permissions separated by provider and project, and expose
   them in AI CLI Settings for individual or complete revocation.
 - Add regression coverage for generic tools, shell separation, unsafe paths and

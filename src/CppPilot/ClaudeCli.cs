@@ -874,9 +874,14 @@ namespace CppPilot
                             treeKill?.WaitForExit(2000);
                         }
                     }
+                    if (!process.HasExited && process.WaitForExit(2000))
+                    {
+                        return;
+                    }
                     if (!process.HasExited)
                     {
                         process.Kill();
+                        process.WaitForExit(2000);
                     }
                 }
             }

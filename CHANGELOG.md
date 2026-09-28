@@ -15,6 +15,8 @@ All notable changes to CppPilot are documented here.
   command chaining, and paths outside the project.
 - Reuse operation-level approvals for repeated Codex file changes and keep all
   persistent permissions isolated by provider and project.
+- Wait for terminated Claude command-file processes to exit completely before
+  releasing their workspace, avoiding intermittent locked-folder failures.
 - Expand the regression suite to 157 tests, including hosted Claude permission
   round trips and both Visual Studio package families.
 
