@@ -14,13 +14,13 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
-## Nouveautés de la version 1.7.4
+## Nouveautés de la version 1.7.5
 
-- Les autorisations Claude peuvent être mémorisées par outil et par projet, sans nouvelle demande pour chaque changement d’arguments.
-- PowerShell et Bash disposent d’autorisations distinctes à l’échelle du dépôt, avec des libellés explicites.
-- Edit, Write et NotebookEdit partagent une autorisation pour les fichiers internes au projet ; les modifications externes restent exactes.
-- Les inspections Git et fichiers sûres en lecture seule sont regroupées, et Codex réutilise l’autorisation des modifications pendant l’opération.
-- Les autorisations restent séparées par fournisseur et projet et peuvent être révoquées depuis les réglages du CLI IA.
+- La base des revues de branche est détectée à partir de l’historique Git et de la branche par défaut du dépôt distant suivi.
+- Un tag placé sur le véritable point de départ est choisi même après la fusion de branches de travail.
+- Une branche fusionnée puis mise à jour ne remplace plus le tag de base de la branche de livraison.
+- L’activité de Claude et de Codex affiche des détails concis sur les commandes, fichiers et recherches.
+- Les tests couvrent les renommages de références, plusieurs dépôts distants, les tags et les branches sans parent.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 

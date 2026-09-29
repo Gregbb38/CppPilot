@@ -14,13 +14,13 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.7.4
+## New in 1.7.5
 
-- Claude approvals can be remembered by tool and project instead of by every argument set.
-- PowerShell and Bash use separate repository-wide permissions with explicit labels.
-- Edit, Write, and NotebookEdit share one permission for files inside the project; outside-project edits remain exact.
-- Safe read-only Git and project-file inspections are grouped, and repeated Codex file changes reuse operation approval.
-- Remembered permissions remain separated by provider and project and can be revoked from AI CLI Settings.
+- Branch reviews detect their base from Git history and the tracked remote's default branch.
+- A tag at the actual fork commit can be selected even after topic branches have been merged.
+- Merged topic branches updated later no longer override the release branch's base tag.
+- Claude and Codex activity shows concise command, path, and search details.
+- Expanded tests cover renamed refs, multiple remotes, tags, and branches without parents.
 
 ## Fix build errors from Visual Studio
 

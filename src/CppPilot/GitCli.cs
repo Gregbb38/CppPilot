@@ -363,6 +363,81 @@ namespace CppPilot
                 }
             }
 
+            var trackingRemote = await TryRunAsync(
+                "config --get " + QuoteArgument("branch." + currentBranch + ".remote"),
+                repositoryRoot,
+                cancellationToken);
+            var remoteName = string.IsNullOrWhiteSpace(trackingRemote)
+                ? "origin"
+                : trackingRemote!.Trim();
+            var defaultBranchRef = await TryRunAsync(
+                "symbolic-ref --quiet "
+                    + QuoteArgument("refs/remotes/" + remoteName + "/HEAD"),
+                repositoryRoot,
+                cancellationToken);
+            string? baseTag = null;
+            string? tagForkCommit = null;
+            if (!string.IsNullOrWhiteSpace(defaultBranchRef))
+            {
+                var defaultBranchPrefix = "refs/remotes/" + remoteName + "/";
+                if (defaultBranchRef!.StartsWith(
+                        defaultBranchPrefix,
+                        StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(
+                        currentBranch,
+                        defaultBranchRef.Substring(defaultBranchPrefix.Length),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        "CppPilot cannot review the repository's default branch "
+                            + "against a parent branch because it has no parent.");
+                }
+
+                var forkCommit = await TryRunAsync(
+                    "merge-base HEAD " + QuoteArgument(defaultBranchRef.Trim()),
+                    repositoryRoot,
+                    cancellationToken);
+                if (!string.IsNullOrWhiteSpace(forkCommit))
+                {
+                    var tags = await TryRunAsync(
+                        "tag --points-at " + QuoteArgument(forkCommit!.Trim()),
+                        repositoryRoot,
+                        cancellationToken);
+                    baseTag = (tags ?? string.Empty)
+                        .Replace("\r\n", "\n")
+                        .Replace('\r', '\n')
+                        .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .FirstOrDefault();
+                    if (!string.IsNullOrWhiteSpace(baseTag))
+                    {
+                        tagForkCommit = forkCommit.Trim();
+                    }
+                }
+            }
+
+            HashSet<string>? firstParentCommits = null;
+            HashSet<string>? firstParentMergeCommits = null;
+            if (tagForkCommit != null)
+            {
+                var firstParentHistory = await RunRequiredAsync(
+                    "rev-list --first-parent --parents HEAD",
+                    repositoryRoot,
+                    cancellationToken);
+                firstParentCommits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                firstParentMergeCommits = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var historyLine in firstParentHistory.Split(
+                    new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var commits = historyLine.Split(new[] { ' ' },
+                        StringSplitOptions.RemoveEmptyEntries);
+                    firstParentCommits.Add(commits[0]);
+                    if (commits.Length > 2)
+                    {
+                        firstParentMergeCommits.Add(commits[0]);
+                    }
+                }
+            }
+
             var refs = await RunRequiredAsync(
                 "for-each-ref --sort=-committerdate "
                     + "--format=\"%(refname)%09%(refname:short)%09%(objectname)\" "
@@ -404,6 +479,24 @@ namespace CppPilot
                 }
 
                 var mergeBase = mergeBaseText.Trim();
+                if (firstParentCommits != null
+                    && !firstParentCommits.Contains(mergeBase))
+                {
+                    continue;
+                }
+
+                if (firstParentMergeCommits != null
+                    && firstParentMergeCommits.Contains(mergeBase)
+                    && !string.Equals(mergeBase, tagForkCommit,
+                        StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(mergeBase, tipCommit,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    // A branch advanced after being merged into this branch is
+                    // not a closer parent of a branch forked at the tag.
+                    continue;
+                }
+
                 if (!distances.TryGetValue(mergeBase, out var distance))
                 {
                     var countText = await TryRunAsync(
@@ -428,6 +521,10 @@ namespace CppPilot
                     shortName,
                     distance,
                     string.Equals(
+                        fullName,
+                        defaultBranchRef,
+                        StringComparison.OrdinalIgnoreCase),
+                    string.Equals(
                         mergeBase,
                         tipCommit,
                         StringComparison.OrdinalIgnoreCase),
@@ -437,6 +534,19 @@ namespace CppPilot
                 if (best == null || candidate.IsBetterThan(best))
                 {
                     best = candidate;
+                }
+            }
+
+            if (tagForkCommit != null)
+            {
+                var countText = await TryRunAsync(
+                    "rev-list --count " + QuoteArgument(tagForkCommit + "..HEAD"),
+                    repositoryRoot,
+                    cancellationToken);
+                if (int.TryParse(countText, out var tagDistance)
+                    && (best == null || tagDistance <= best.Distance))
+                {
+                    return new GitBranchContext(currentBranch, baseTag!.Trim());
                 }
             }
 
@@ -773,17 +883,20 @@ namespace CppPilot
             public ParentBranchCandidate(
                 string name,
                 int distance,
+                bool isDefaultBranch,
                 bool tipIsAncestor,
                 bool isRemote)
             {
                 Name = name;
                 Distance = distance;
+                IsDefaultBranch = isDefaultBranch;
                 TipIsAncestor = tipIsAncestor;
                 IsRemote = isRemote;
             }
 
             public string Name { get; }
             public int Distance { get; }
+            public bool IsDefaultBranch { get; }
             public bool TipIsAncestor { get; }
             public bool IsRemote { get; }
 
@@ -792,6 +905,11 @@ namespace CppPilot
                 if (Distance != other.Distance)
                 {
                     return Distance < other.Distance;
+                }
+
+                if (IsDefaultBranch != other.IsDefaultBranch)
+                {
+                    return IsDefaultBranch;
                 }
 
                 if (TipIsAncestor != other.TipIsAncestor)

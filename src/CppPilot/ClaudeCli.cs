@@ -808,7 +808,7 @@ namespace CppPilot
                 {
                     if (string.Equals(block.Value<string>("type"), "tool_use", StringComparison.Ordinal))
                     {
-                        progress?.Report("Claude is using " + (block.Value<string>("name") ?? "a tool") + "...");
+                        progress?.Report(DescribeToolUse(block));
                     }
                 }
                 return;
@@ -830,6 +830,91 @@ namespace CppPilot
             {
                 output.Remove(0, output.Length - MaximumOutputCharacters);
             }
+        }
+
+        internal static string DescribeToolUse(JToken block)
+        {
+            var name = NormalizeActivityDetail(block.Value<string>("name"));
+            if (name.Length == 0)
+            {
+                name = "a tool";
+            }
+            var input = block["input"] as JObject;
+            string? detail = null;
+            if (input != null)
+            {
+                if (string.Equals(name, "Bash", StringComparison.OrdinalIgnoreCase))
+                {
+                    detail = input.Value<string>("command");
+                }
+                else if (string.Equals(name, "Read", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "Write", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "Edit", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "MultiEdit", StringComparison.OrdinalIgnoreCase))
+                {
+                    detail = input.Value<string>("file_path");
+                }
+                else if (string.Equals(name, "Grep", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "Glob", StringComparison.OrdinalIgnoreCase))
+                {
+                    var pattern = input.Value<string>("pattern");
+                    var path = input.Value<string>("path");
+                    detail = string.IsNullOrWhiteSpace(pattern)
+                        ? path
+                        : string.IsNullOrWhiteSpace(path)
+                            ? pattern
+                            : pattern + " in " + path;
+                }
+                else if (string.Equals(name, "Skill", StringComparison.OrdinalIgnoreCase))
+                {
+                    detail = input.Value<string>("skill");
+                }
+                else
+                {
+                    detail = input.Value<string>("description")
+                        ?? input.Value<string>("file_path");
+                }
+            }
+
+            var summary = NormalizeActivityDetail(detail);
+            return summary.Length == 0
+                ? "Claude is using " + name + "..."
+                : "Claude is using " + name + ": " + summary;
+        }
+
+        private static string NormalizeActivityDetail(string? detail)
+        {
+            if (string.IsNullOrWhiteSpace(detail))
+            {
+                return string.Empty;
+            }
+
+            const int maximumLength = 180;
+            var normalized = new StringBuilder(Math.Min(detail!.Length, maximumLength));
+            var previousWasSpace = false;
+            foreach (var character in detail)
+            {
+                if (char.IsWhiteSpace(character) || char.IsControl(character))
+                {
+                    if (!previousWasSpace && normalized.Length > 0)
+                    {
+                        normalized.Append(' ');
+                    }
+                    previousWasSpace = true;
+                }
+                else
+                {
+                    normalized.Append(character);
+                    previousWasSpace = false;
+                }
+
+                if (normalized.Length >= maximumLength)
+                {
+                    return normalized.ToString().TrimEnd() + "...";
+                }
+            }
+
+            return normalized.ToString().TrimEnd();
         }
 
         private static bool IsExecutable(string? path)

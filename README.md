@@ -264,10 +264,14 @@ Run **Extensions > CppPilot > Review > Review Branch Changes** to review the
 current branch against its detected base branch. CppPilot checks, in order:
 
 1. the repository-specific `cpppilot.baseBranch` Git setting;
-2. all local and remote branches in the Git graph, selecting the branch whose
+2. a tag pointing exactly to the branch point shared with the tracked remote's
+   default branch, unless a closer branch exists on the current branch's
+   first-parent history;
+3. all local and remote branches in the Git graph, selecting the branch whose
    merge base is closest to `HEAD`;
-3. when candidates share the same branch point, an ancestor branch is preferred,
-   then a local branch over its remote counterpart.
+4. when candidates share the same branch point, the tracked remote's default
+   branch is preferred, then an ancestor branch, then a local branch over its
+   remote counterpart.
 
 Git does not record which branch another branch was created from, so this is a
 topological heuristic. It supports stacked branches and avoids automatically

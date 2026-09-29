@@ -572,7 +572,15 @@ namespace CppPilot
                 var item = message["params"]?["item"];
                 if (string.Equals(item?.Value<string>("type"), "commandExecution", StringComparison.Ordinal))
                 {
-                    progress?.Report("Codex is running a command...");
+                    var commandToken = item?["command"];
+                    var command = commandToken?.Type == JTokenType.String
+                        ? commandToken.Value<string>()
+                        : commandToken is JArray parts
+                            ? string.Join(" ", parts
+                                .Where(part => part.Type == JTokenType.String)
+                                .Select(part => part.Value<string>()))
+                            : string.Empty;
+                    progress?.Report(CodexCli.GetCommandActivityStatus(command ?? string.Empty));
                 }
                 if (string.Equals(item?.Value<string>("type"), "fileChange", StringComparison.Ordinal))
                 {

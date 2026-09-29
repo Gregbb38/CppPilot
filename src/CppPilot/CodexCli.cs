@@ -1136,7 +1136,8 @@ namespace CppPilot
                             progress,
                             reportedActivities,
                             GetCommandActivityStatus(
-                                item.Value<string>("command") ?? string.Empty));
+                                item.Value<string>("command") ?? string.Empty),
+                            item.Value<string>("id"));
                     }
                     else
                     {
@@ -1194,12 +1195,16 @@ namespace CppPilot
         private static void ReportDetailedActivity(
             IProgress<string>? progress,
             ISet<string> reportedActivities,
-            string activity)
+            string activity,
+            string? itemId = null)
         {
             lock (reportedActivities)
             {
                 if (reportedActivities.Count >= MaximumDetailedActivities
-                    || !reportedActivities.Add(activity))
+                    || !reportedActivities.Add(
+                        string.IsNullOrWhiteSpace(itemId)
+                            ? activity
+                            : "item:" + itemId))
                 {
                     return;
                 }
@@ -1284,10 +1289,12 @@ namespace CppPilot
             return summary;
         }
 
-        private static string GetCommandActivityStatus(string command)
+        internal static string GetCommandActivityStatus(string command)
         {
+            var commandSummary = SummarizeCommand(command);
             var fileNames = GetCommandFileNames(command);
             var fileLabel = FormatFileNames(fileNames);
+            string status;
             if (ContainsAny(
                 command,
                 "git diff",
@@ -1297,12 +1304,11 @@ namespace CppPilot
                 "git merge-base",
                 "git rev-list"))
             {
-                return fileLabel == null
+                status = fileLabel == null
                     ? "Codex is examining Git history and branch changes..."
                     : "Codex is checking Git changes for " + fileLabel + "...";
             }
-
-            if (ContainsAny(
+            else if (ContainsAny(
                 command,
                 "msbuild",
                 "dotnet build",
@@ -1313,40 +1319,78 @@ namespace CppPilot
                 "pytest",
                 "npm test"))
             {
-                return fileLabel == null
+                status = fileLabel == null
                     ? "Codex is running a targeted validation..."
                     : "Codex is validating " + fileLabel + "...";
             }
-
-            if (ContainsAny(
+            else if (ContainsAny(
                 command,
                 "get-content",
                 "select-string",
                 "findstr",
                 "readfile"))
             {
-                return fileLabel == null
+                status = fileLabel == null
                     ? "Codex is reading relevant code..."
                     : "Codex is inspecting " + fileLabel + "...";
             }
-
-            if (ContainsAny(command, "rg --files", "get-childitem", "dir "))
+            else if (ContainsAny(command, "rg --files", "get-childitem", "dir "))
             {
-                return fileLabel == null
+                status = fileLabel == null
                     ? "Codex is locating relevant files..."
                     : "Codex is locating " + fileLabel + "...";
             }
-
-            if (ContainsAny(command, "rg ", "findstr", "select-string"))
+            else if (ContainsAny(command, "rg ", "findstr", "select-string"))
             {
-                return fileLabel == null
+                status = fileLabel == null
                     ? "Codex is searching for relevant symbols and references..."
                     : "Codex is searching references in " + fileLabel + "...";
             }
+            else
+            {
+                status = fileLabel == null
+                    ? "Codex is inspecting workspace context..."
+                    : "Codex is working with " + fileLabel + "...";
+            }
 
-            return fileLabel == null
-                ? "Codex is inspecting workspace context..."
-                : "Codex is working with " + fileLabel + "...";
+            return commandSummary.Length == 0
+                ? status
+                : status.TrimEnd('.') + ": " + commandSummary;
+        }
+
+        private static string SummarizeCommand(string? command)
+        {
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                return string.Empty;
+            }
+
+            const int maximumLength = 180;
+            var summary = new StringBuilder(Math.Min(command!.Length, maximumLength));
+            var previousWasSpace = false;
+            foreach (var character in command)
+            {
+                if (char.IsWhiteSpace(character) || char.IsControl(character))
+                {
+                    if (!previousWasSpace && summary.Length > 0)
+                    {
+                        summary.Append(' ');
+                    }
+                    previousWasSpace = true;
+                }
+                else
+                {
+                    summary.Append(character);
+                    previousWasSpace = false;
+                }
+
+                if (summary.Length >= maximumLength)
+                {
+                    return summary.ToString().TrimEnd() + "...";
+                }
+            }
+
+            return summary.ToString().TrimEnd();
         }
 
         private static string GetFileChangeActivityStatus(

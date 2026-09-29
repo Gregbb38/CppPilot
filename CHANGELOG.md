@@ -2,6 +2,19 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.5 - 2026-09-29
+
+- Detect branch review bases from the Git graph and the tracked remote's default
+  branch, without relying on branch or tag names.
+- Use a tag at the actual fork commit as the review base when a release branch
+  has merged topic branches, including topics updated after their merge.
+- Refuse to assign a parent to the repository's default branch; preserve explicit
+  `cpppilot.baseBranch` overrides and prefer genuinely closer stacked branches.
+- Show concise command, path, and search details in Claude and Codex activity
+  logs so long-running repository inspections are easier to follow.
+- Add a branch-parent diagnostic command and expand the regression suite to 163
+  tests, including ref renames, multiple remotes, tags, and missing-parent cases.
+
 ## 1.7.4 - 2026-09-28
 
 - Reduce repeated Claude permission prompts by remembering approvals per named

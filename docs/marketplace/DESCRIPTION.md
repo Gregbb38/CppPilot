@@ -6,13 +6,13 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.7.4
+## New in 1.7.5
 
-- Remember Claude approvals by tool and project instead of prompting again for every argument change.
-- Authorize PowerShell and Bash independently with clear repository-wide permission labels.
-- Share one project-file approval across Edit, Write, and NotebookEdit while keeping outside-project edits exact.
-- Group safe read-only Git and project-file inspections and reuse Codex file-change approvals during one operation.
-- Review or revoke every remembered permission from AI CLI Settings.
+- Detect branch review parents from Git history, including a tag at the actual fork commit.
+- Avoid choosing merged topic branches as the base of a release branch review.
+- Identify the tracked remote's default branch without relying on branch names.
+- Show concise command, path, and search details while Claude or Codex is working.
+- Verify branch-parent detection with expanded automated tests.
 
 ## Fix C++ build errors
 
