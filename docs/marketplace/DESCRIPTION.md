@@ -6,13 +6,11 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.7.6
+## New in 1.7.7
 
-- Recognize the default branch by its commit after a local rename.
-- Keep a different branch with the same name eligible for review.
-- Recover the fork tag when a remote has no default marker or a branch was merged.
-- Stop and show the competing refs when Git history cannot establish one parent.
-- Resolve an ambiguous case with a repository-specific base setting.
+- Choose the review's parent branch or tag in Visual Studio when Git history is ambiguous.
+- Select a suggested ref or enter another valid Git reference.
+- Apply the choice only to the current review, without changing Git configuration.
 
 ## Fix C++ build errors
 

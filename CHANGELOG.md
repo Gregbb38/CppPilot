@@ -2,6 +2,16 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.7 - 2026-09-29
+
+- Offer a parent branch or tag picker in Visual Studio when Git history cannot
+  establish a unique branch review base. The picker lists plausible refs and
+  accepts another Git reference without changing repository configuration.
+- Validate the selected base before starting the review, reject missing refs
+  and bases that already contain the current branch tip, and keep the choice
+  scoped to the current review.
+- Cover ambiguous candidate lists and selected review patches in Git tests.
+
 ## 1.7.6 - 2026-09-29
 
 - Reject a renamed default branch by comparing Git commits, while allowing a

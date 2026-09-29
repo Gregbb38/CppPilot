@@ -1210,10 +1210,12 @@ namespace CppPilot.Tests
                         .GetAwaiter()
                         .GetResult();
                 }
-                catch (InvalidOperationException exception)
+                catch (GitParentSelectionRequiredException exception)
                 {
-                    missingRemoteHeadRejected = exception.Message.Contains(
-                        "multiple remote branches");
+                    missingRemoteHeadRejected = exception.CurrentBranch == "trunk"
+                        && exception.Message.Contains("multiple remote branches")
+                        && exception.Candidates.Contains("upstream/trunk")
+                        && exception.Candidates.Contains("upstream/other");
                 }
                 Assert(missingRemoteHeadRejected,
                     "Several remote branches without a HEAD produced a guessed parent.");
@@ -1396,12 +1398,54 @@ namespace CppPilot.Tests
                         .GetAwaiter()
                         .GetResult();
                 }
-                catch (InvalidOperationException exception)
+                catch (GitParentSelectionRequiredException exception)
                 {
-                    ambiguityRejected = exception.Message.Contains("unambiguously");
+                    ambiguityRejected = exception.CurrentBranch == "maintenance"
+                        && exception.Message.Contains("unambiguously")
+                        && exception.Candidates.Contains("4.10.1_(R1)")
+                        && exception.Candidates.Contains("second-topic");
                 }
                 Assert(ambiguityRejected,
                     "A tag was selected where an advanced parent branch also fits the graph.");
+                git.ValidateBranchReviewBaseAsync(
+                        "4.10.1_(R1)", directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var selectedPatch = git.GetBranchDiffAsync(
+                        "4.10.1_(R1)", directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(selectedPatch.Contains("first.cpp")
+                    && selectedPatch.Contains("second.cpp"),
+                    "Selecting the starting tag did not review the full branch diff.");
+                var invalidSelectionRejected = false;
+                try
+                {
+                    git.ValidateBranchReviewBaseAsync(
+                            "unknown-review-base", directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    invalidSelectionRejected = true;
+                }
+                Assert(invalidSelectionRejected,
+                    "An unresolvable parent selection was accepted.");
+                invalidSelectionRejected = false;
+                try
+                {
+                    git.ValidateBranchReviewBaseAsync(
+                            "maintenance", directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    invalidSelectionRejected = true;
+                }
+                Assert(invalidSelectionRejected,
+                    "The current branch was accepted as its own review parent.");
                 RunGit(directory, "config cpppilot.baseBranch \"4.10.1_(R1)\"");
                 context = git.DetectBranchContextAsync(directory, CancellationToken.None)
                     .GetAwaiter()
@@ -5336,7 +5380,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.6", projectVersion,
+            AssertEqual("1.7.7", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

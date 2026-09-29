@@ -277,11 +277,13 @@ Git does not record which branch another branch was created from, so this is a
 topological heuristic. It supports stacked branches and avoids automatically
 falling back to `master` when an intermediate parent branch is present.
 If the remote has no `HEAD` reference, CppPilot uses its sole remote branch when
-there is exactly one; with several remote branches it asks for an explicit base.
+there is exactly one; with several remote branches it asks you to choose a base.
 If the current branch has already been merged into the default branch, CppPilot
 looks for a tag at their earlier first-parent fork. A later merge can make a
-tagged fork and another branch equally plausible; CppPilot stops the review
-instead of claiming that either is certainly the parent.
+tagged fork and another branch equally plausible. In these uncertain cases,
+CppPilot opens a dialog with the candidate branches and tags. You can select a
+candidate or enter another Git reference. Git validates the choice before the
+review starts, and the choice applies only to that review.
 The review window displays both resolved names as
 `Current: <branch> | Parent: <branch>`.
 

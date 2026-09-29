@@ -3352,11 +3352,50 @@ namespace CppPilot
                 if (!uncommitted)
                 {
                     view.ShowReviewing("Detecting the closest parent branch...");
-                    var branchContext = await gitCli.DetectBranchContextAsync(
-                        workingDirectory,
-                        CurrentOperationToken);
-                    currentBranch = branchContext.CurrentBranch;
-                    baseBranch = branchContext.BaseBranch;
+                    try
+                    {
+                        var branchContext = await gitCli.DetectBranchContextAsync(
+                            workingDirectory,
+                            CurrentOperationToken);
+                        currentBranch = branchContext.CurrentBranch;
+                        baseBranch = branchContext.BaseBranch;
+                    }
+                    catch (GitParentSelectionRequiredException selection)
+                    {
+                        currentBranch = selection.CurrentBranch;
+                        var reason = selection.Message;
+                        string? previousSelection = null;
+                        while (true)
+                        {
+                            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                                CurrentOperationToken);
+                            var dialog = new BranchParentSelectionDialog(
+                                currentBranch,
+                                reason,
+                                selection.Candidates,
+                                previousSelection);
+                            if (dialog.ShowDialog() != true)
+                            {
+                                view.ShowCancelled();
+                                return;
+                            }
+
+                            previousSelection = dialog.SelectedParent;
+                            try
+                            {
+                                await gitCli.ValidateBranchReviewBaseAsync(
+                                    previousSelection,
+                                    workingDirectory,
+                                    CurrentOperationToken);
+                                baseBranch = previousSelection;
+                                break;
+                            }
+                            catch (InvalidOperationException invalidSelection)
+                            {
+                                reason = invalidSelection.Message;
+                            }
+                        }
+                    }
                 }
 
                 var reviewTitle = uncommitted

@@ -393,12 +393,13 @@ namespace CppPilot
                 }
                 else if (remoteBranches.Length > 1)
                 {
-                    throw new InvalidOperationException(
+                    throw new GitParentSelectionRequiredException(
                         "CppPilot cannot identify the tracked remote's default "
                             + "branch because its HEAD reference is missing and "
-                            + "multiple remote branches exist. Configure the "
-                            + "review base explicitly with: "
-                            + "git config cpppilot.baseBranch <branch-or-tag>");
+                            + "multiple remote branches exist.",
+                        currentBranch,
+                        remoteBranches.Select(reference => reference.Substring(
+                            "refs/remotes/".Length)).ToArray());
                 }
             }
             string? baseTag = null;
@@ -516,6 +517,8 @@ namespace CppPilot
             ParentBranchCandidate? best = null;
             int? ambiguousDistance = null;
             string? ambiguousBranch = null;
+            var ambiguousBranches = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
             foreach (var line in refs
                 .Replace("\r\n", "\n")
                 .Replace('\r', '\n')
@@ -587,6 +590,7 @@ namespace CppPilot
                         ambiguousDistance = distance;
                         ambiguousBranch = shortName;
                     }
+                    ambiguousBranches.Add(shortName);
                     continue;
                 }
 
@@ -615,12 +619,16 @@ namespace CppPilot
                     || !best.TipIsAncestor
                     || best.Distance >= ambiguousDistance.Value))
             {
-                throw new InvalidOperationException(
+                throw new GitParentSelectionRequiredException(
                     "CppPilot cannot unambiguously detect a parent branch from "
                     + "this Git graph. Tag '" + baseTag + "' and branch '"
-                        + ambiguousBranch + "' at a later merge both fit. "
-                        + "Configure the review base explicitly "
-                        + "with: git config cpppilot.baseBranch <branch-or-tag>");
+                        + ambiguousBranch + "' at a later merge both fit.",
+                    currentBranch,
+                    new[] { baseTag! }
+                        .Concat(ambiguousBranches)
+                        .Concat(best == null ? Array.Empty<string>() : new[] { best.Name })
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray());
             }
 
             if (tagForkCommit != null)
@@ -637,10 +645,63 @@ namespace CppPilot
                 return new GitBranchContext(currentBranch, best.Name);
             }
 
-            throw new InvalidOperationException(
+            throw new GitParentSelectionRequiredException(
                 "CppPilot could not detect a parent branch from the Git graph. "
-                + "Configure it explicitly for this repository with: "
-                + "git config cpppilot.baseBranch <branch>");
+                + "Choose a branch or tag for this review.",
+                currentBranch,
+                Array.Empty<string>());
+        }
+
+        public async Task ValidateBranchReviewBaseAsync(
+            string baseBranch,
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(baseBranch)
+                || baseBranch.Length > 256
+                || baseBranch.IndexOfAny(new[] { '\r', '\n' }) >= 0)
+            {
+                throw new InvalidOperationException(
+                    "Enter a branch, tag, or commit for the review base.");
+            }
+
+            var repositoryRoot = await RunRequiredAsync(
+                "rev-parse --show-toplevel",
+                workingDirectory,
+                cancellationToken);
+            var baseCommit = await TryRunAsync(
+                "rev-parse --verify --quiet "
+                    + QuoteArgument(baseBranch.Trim() + "^{commit}"),
+                repositoryRoot,
+                cancellationToken);
+            if (string.IsNullOrWhiteSpace(baseCommit))
+            {
+                throw new InvalidOperationException(
+                    "Git cannot resolve '" + baseBranch.Trim()
+                        + "' to a branch, tag, or commit.");
+            }
+
+            var commonCommit = await TryRunAsync(
+                "merge-base HEAD " + QuoteArgument(baseCommit!.Trim()),
+                repositoryRoot,
+                cancellationToken);
+            if (string.IsNullOrWhiteSpace(commonCommit))
+            {
+                throw new InvalidOperationException(
+                    "The selected review base has no shared Git history with the current branch.");
+            }
+
+            var currentCommit = await RunRequiredAsync(
+                "rev-parse HEAD",
+                repositoryRoot,
+                cancellationToken);
+            if (string.Equals(commonCommit!.Trim(), currentCommit.Trim(),
+                StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "The selected review base contains the current branch tip. "
+                        + "Choose an earlier branch or tag.");
+            }
         }
 
         public async Task<string> GetBranchDiffAsync(
@@ -1014,6 +1075,22 @@ namespace CppPilot
 
         public string CurrentBranch { get; }
         public string BaseBranch { get; }
+    }
+
+    internal sealed class GitParentSelectionRequiredException : InvalidOperationException
+    {
+        public GitParentSelectionRequiredException(
+            string message,
+            string currentBranch,
+            IReadOnlyList<string> candidates)
+            : base(message)
+        {
+            CurrentBranch = currentBranch;
+            Candidates = candidates;
+        }
+
+        public string CurrentBranch { get; }
+        public IReadOnlyList<string> Candidates { get; }
     }
 
     internal sealed class GitFileReviewContext
