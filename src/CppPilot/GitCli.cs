@@ -375,17 +375,46 @@ namespace CppPilot
                     + QuoteArgument("refs/remotes/" + remoteName + "/HEAD"),
                 repositoryRoot,
                 cancellationToken);
+            if (string.IsNullOrWhiteSpace(defaultBranchRef))
+            {
+                var remoteRefs = await RunRequiredAsync(
+                    "for-each-ref --format=\"%(refname)\" "
+                        + QuoteArgument("refs/remotes/" + remoteName + "/"),
+                    repositoryRoot,
+                    cancellationToken);
+                var remoteBranches = remoteRefs.Split(
+                        new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(reference => !reference.EndsWith(
+                        "/HEAD", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (remoteBranches.Length == 1)
+                {
+                    defaultBranchRef = remoteBranches[0];
+                }
+                else if (remoteBranches.Length > 1)
+                {
+                    throw new InvalidOperationException(
+                        "CppPilot cannot identify the tracked remote's default "
+                            + "branch because its HEAD reference is missing and "
+                            + "multiple remote branches exist. Configure the "
+                            + "review base explicitly with: "
+                            + "git config cpppilot.baseBranch <branch-or-tag>");
+                }
+            }
             string? baseTag = null;
             string? tagForkCommit = null;
             if (!string.IsNullOrWhiteSpace(defaultBranchRef))
             {
-                var defaultBranchPrefix = "refs/remotes/" + remoteName + "/";
-                if (defaultBranchRef!.StartsWith(
-                        defaultBranchPrefix,
-                        StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(
-                        currentBranch,
-                        defaultBranchRef.Substring(defaultBranchPrefix.Length),
+                var currentCommit = await RunRequiredAsync(
+                    "rev-parse HEAD",
+                    repositoryRoot,
+                    cancellationToken);
+                var defaultCommit = await TryRunAsync(
+                    "rev-parse --verify --quiet "
+                        + QuoteArgument(defaultBranchRef!.Trim() + "^{commit}"),
+                    repositoryRoot,
+                    cancellationToken);
+                if (string.Equals(currentCommit.Trim(), defaultCommit?.Trim(),
                         StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(
@@ -397,6 +426,31 @@ namespace CppPilot
                     "merge-base HEAD " + QuoteArgument(defaultBranchRef.Trim()),
                     repositoryRoot,
                     cancellationToken);
+                if (string.Equals(forkCommit?.Trim(), currentCommit.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    var defaultOnlyHistory = await RunRequiredAsync(
+                        "rev-list --first-parent "
+                            + QuoteArgument(defaultBranchRef.Trim())
+                            + " --not HEAD",
+                        repositoryRoot,
+                        cancellationToken);
+                    var oldestDefaultCommit = defaultOnlyHistory.Split(
+                            new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                        .LastOrDefault();
+                    if (!string.IsNullOrWhiteSpace(oldestDefaultCommit))
+                    {
+                        var firstParentBeforeMerge = await TryRunAsync(
+                            "rev-parse --verify --quiet "
+                                + QuoteArgument(oldestDefaultCommit + "^1"),
+                            repositoryRoot,
+                            cancellationToken);
+                        if (!string.IsNullOrWhiteSpace(firstParentBeforeMerge))
+                        {
+                            forkCommit = firstParentBeforeMerge;
+                        }
+                    }
+                }
                 if (!string.IsNullOrWhiteSpace(forkCommit))
                 {
                     var tags = await TryRunAsync(
@@ -438,6 +492,19 @@ namespace CppPilot
                 }
             }
 
+            int? tagDistance = null;
+            if (tagForkCommit != null)
+            {
+                var countText = await TryRunAsync(
+                    "rev-list --count " + QuoteArgument(tagForkCommit + "..HEAD"),
+                    repositoryRoot,
+                    cancellationToken);
+                if (int.TryParse(countText, out var distance))
+                {
+                    tagDistance = distance;
+                }
+            }
+
             var refs = await RunRequiredAsync(
                 "for-each-ref --sort=-committerdate "
                     + "--format=\"%(refname)%09%(refname:short)%09%(objectname)\" "
@@ -447,6 +514,8 @@ namespace CppPilot
             var distances = new Dictionary<string, int>(
                 StringComparer.OrdinalIgnoreCase);
             ParentBranchCandidate? best = null;
+            int? ambiguousDistance = null;
+            string? ambiguousBranch = null;
             foreach (var line in refs
                 .Replace("\r\n", "\n")
                 .Replace('\r', '\n')
@@ -464,7 +533,9 @@ namespace CppPilot
                 if (shortName.Length == 0
                     || tipCommit.Length == 0
                     || fullName.EndsWith("/HEAD", StringComparison.OrdinalIgnoreCase)
-                    || IsCurrentBranchRef(fullName, shortName, currentBranch))
+                    || (IsCurrentBranchRef(fullName, shortName, currentBranch)
+                        && !string.Equals(fullName, defaultBranchRef,
+                            StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }
@@ -482,18 +553,6 @@ namespace CppPilot
                 if (firstParentCommits != null
                     && !firstParentCommits.Contains(mergeBase))
                 {
-                    continue;
-                }
-
-                if (firstParentMergeCommits != null
-                    && firstParentMergeCommits.Contains(mergeBase)
-                    && !string.Equals(mergeBase, tagForkCommit,
-                        StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(mergeBase, tipCommit,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    // A branch advanced after being merged into this branch is
-                    // not a closer parent of a branch forked at the tag.
                     continue;
                 }
 
@@ -517,6 +576,20 @@ namespace CppPilot
                     continue;
                 }
 
+                if (tagDistance.HasValue
+                    && distance < tagDistance.Value
+                    && firstParentMergeCommits != null
+                    && firstParentMergeCommits.Contains(mergeBase))
+                {
+                    if (!ambiguousDistance.HasValue
+                        || distance < ambiguousDistance.Value)
+                    {
+                        ambiguousDistance = distance;
+                        ambiguousBranch = shortName;
+                    }
+                    continue;
+                }
+
                 var candidate = new ParentBranchCandidate(
                     shortName,
                     distance,
@@ -537,14 +610,23 @@ namespace CppPilot
                 }
             }
 
+            if (ambiguousDistance.HasValue
+                && (best == null
+                    || !best.TipIsAncestor
+                    || best.Distance >= ambiguousDistance.Value))
+            {
+                throw new InvalidOperationException(
+                    "CppPilot cannot unambiguously detect a parent branch from "
+                    + "this Git graph. Tag '" + baseTag + "' and branch '"
+                        + ambiguousBranch + "' at a later merge both fit. "
+                        + "Configure the review base explicitly "
+                        + "with: git config cpppilot.baseBranch <branch-or-tag>");
+            }
+
             if (tagForkCommit != null)
             {
-                var countText = await TryRunAsync(
-                    "rev-list --count " + QuoteArgument(tagForkCommit + "..HEAD"),
-                    repositoryRoot,
-                    cancellationToken);
-                if (int.TryParse(countText, out var tagDistance)
-                    && (best == null || tagDistance <= best.Distance))
+                if (tagDistance.HasValue
+                    && (best == null || tagDistance.Value <= best.Distance))
                 {
                     return new GitBranchContext(currentBranch, baseTag!.Trim());
                 }

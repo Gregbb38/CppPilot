@@ -265,8 +265,8 @@ current branch against its detected base branch. CppPilot checks, in order:
 
 1. the repository-specific `cpppilot.baseBranch` Git setting;
 2. a tag pointing exactly to the branch point shared with the tracked remote's
-   default branch, unless a closer branch exists on the current branch's
-   first-parent history;
+   default branch, unless a closer unambiguous branch exists on the current
+   branch's first-parent history;
 3. all local and remote branches in the Git graph, selecting the branch whose
    merge base is closest to `HEAD`;
 4. when candidates share the same branch point, the tracked remote's default
@@ -276,6 +276,12 @@ current branch against its detected base branch. CppPilot checks, in order:
 Git does not record which branch another branch was created from, so this is a
 topological heuristic. It supports stacked branches and avoids automatically
 falling back to `master` when an intermediate parent branch is present.
+If the remote has no `HEAD` reference, CppPilot uses its sole remote branch when
+there is exactly one; with several remote branches it asks for an explicit base.
+If the current branch has already been merged into the default branch, CppPilot
+looks for a tag at their earlier first-parent fork. A later merge can make a
+tagged fork and another branch equally plausible; CppPilot stops the review
+instead of claiming that either is certainly the parent.
 The review window displays both resolved names as
 `Current: <branch> | Parent: <branch>`.
 

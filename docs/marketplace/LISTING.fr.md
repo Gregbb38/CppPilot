@@ -14,13 +14,13 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
-## Nouveautés de la version 1.7.5
+## Nouveautés de la version 1.7.6
 
-- La base des revues de branche est détectée à partir de l’historique Git et de la branche par défaut du dépôt distant suivi.
-- Un tag placé sur le véritable point de départ est choisi même après la fusion de branches de travail.
-- Une branche fusionnée puis mise à jour ne remplace plus le tag de base de la branche de livraison.
-- L’activité de Claude et de Codex affiche des détails concis sur les commandes, fichiers et recherches.
-- Les tests couvrent les renommages de références, plusieurs dépôts distants, les tags et les branches sans parent.
+- Une branche par défaut renommée est reconnue par son commit, sans déduction à partir de son nom.
+- Le tag du point de départ reste disponible après la fusion de la branche de livraison.
+- Un dépôt distant avec une seule branche permet de retrouver le point de départ sans référence HEAD.
+- Si un tag et une branche peuvent tous deux être parents, la revue s’arrête et affiche les deux candidats.
+- Une base configurée pour le dépôt permet de résoudre explicitement cette ambiguïté.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 

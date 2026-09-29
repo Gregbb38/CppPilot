@@ -14,13 +14,13 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.7.5
+## New in 1.7.6
 
-- Branch reviews detect their base from Git history and the tracked remote's default branch.
-- A tag at the actual fork commit can be selected even after topic branches have been merged.
-- Merged topic branches updated later no longer override the release branch's base tag.
-- Claude and Codex activity shows concise command, path, and search details.
-- Expanded tests cover renamed refs, multiple remotes, tags, and branches without parents.
+- Renamed default branches are recognized by commit, without relying on their names.
+- A fork tag remains available when a release branch has already been merged.
+- A remote with one branch can provide the fork point even without a default HEAD marker.
+- Ambiguous tag and branch ancestry now stops the review and shows both candidates.
+- A repository-specific base setting can resolve an ambiguous graph explicitly.
 
 ## Fix build errors from Visual Studio
 

@@ -6,13 +6,13 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.7.5
+## New in 1.7.6
 
-- Detect branch review parents from Git history, including a tag at the actual fork commit.
-- Avoid choosing merged topic branches as the base of a release branch review.
-- Identify the tracked remote's default branch without relying on branch names.
-- Show concise command, path, and search details while Claude or Codex is working.
-- Verify branch-parent detection with expanded automated tests.
+- Recognize the default branch by its commit after a local rename.
+- Keep a different branch with the same name eligible for review.
+- Recover the fork tag when a remote has no default marker or a branch was merged.
+- Stop and show the competing refs when Git history cannot establish one parent.
+- Resolve an ambiguous case with a repository-specific base setting.
 
 ## Fix C++ build errors
 

@@ -2,6 +2,18 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.6 - 2026-09-29
+
+- Reject a renamed default branch by comparing Git commits, while allowing a
+  separate branch that happens to share the default branch's name.
+- Detect a tagged fork when the tracked remote has only one branch but no
+  remote `HEAD` reference, and recover the fork tag after a release branch has
+  already been merged into the default branch.
+- Stop branch reviews when several remote branches have no default marker, or
+  when a tag and a branch at a later merge are indistinguishable from the Git
+  graph. The error names the competing refs and explains the explicit override.
+- Cover these cases in the 164-test regression suite.
+
 ## 1.7.5 - 2026-09-29
 
 - Detect branch review bases from the Git graph and the tracked remote's default

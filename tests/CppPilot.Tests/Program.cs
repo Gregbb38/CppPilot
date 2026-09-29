@@ -205,6 +205,7 @@ namespace CppPilot.Tests
                 BranchReviewPrefersTrackedDefaultAfterSiblingMerge,
                 ParentDetectionUsesTrackedRemoteWithoutNameHints,
                 ParentDetectionRejectsMissingParentAndDetachedHead,
+                ParentDetectionRejectsRenamedDefaultAtSameCommit,
                 TaggedForkOutranksMergedTopicRegardlessOfNames,
                 CodexReviewPatchExcludesPreExistingChanges,
                 CodexCreatedFileUndoIsGuarded
@@ -1190,15 +1191,32 @@ namespace CppPilot.Tests
                     && context.BaseBranch == "upstream/trunk",
                     "The tracked remote's default branch did not win over an unrelated remote or tag.");
 
-                RunGit(directory, "branch -m decoy trunk");
-                RunGit(directory, "branch -m opaque-work unrelated-name");
-                RunGit(directory, "config branch.unrelated-name.remote upstream");
+                RunGit(directory, "branch -m decoy unrelated-topic");
+                RunGit(directory, "branch -m opaque-work trunk");
+                RunGit(directory, "config branch.trunk.remote upstream");
                 context = git.DetectBranchContextAsync(directory, CancellationToken.None)
                     .GetAwaiter()
                     .GetResult();
-                Assert(context.CurrentBranch == "unrelated-name"
+                Assert(context.CurrentBranch == "trunk"
                     && context.BaseBranch == "upstream/trunk",
-                    "Renaming branches without changing the graph changed the detected parent.");
+                    "A branch sharing the default branch's name lost its graph-based parent.");
+                RunGit(directory,
+                    "update-ref refs/remotes/upstream/other refs/remotes/origin/main");
+                RunGit(directory, "symbolic-ref --delete refs/remotes/upstream/HEAD");
+                var missingRemoteHeadRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    missingRemoteHeadRejected = exception.Message.Contains(
+                        "multiple remote branches");
+                }
+                Assert(missingRemoteHeadRejected,
+                    "Several remote branches without a HEAD produced a guessed parent.");
             }
             finally
             {
@@ -1262,6 +1280,56 @@ namespace CppPilot.Tests
             "Usage",
             "VSTHRD002:Avoid problematic synchronous waits",
             Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionRejectsRenamedDefaultAtSameCommit()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M trunk");
+                RunGit(directory, "branch sibling");
+                File.WriteAllText(Path.Combine(directory, "trunk.cpp"), "int trunk = 2;\n");
+                RunGit(directory, "add trunk.cpp");
+                RunGit(directory, "commit -m trunk-work");
+                RunGit(directory, "update-ref refs/remotes/origin/trunk HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk");
+                RunGit(directory, "checkout sibling");
+                File.WriteAllText(Path.Combine(directory, "sibling.cpp"), "int sibling = 3;\n");
+                RunGit(directory, "add sibling.cpp");
+                RunGit(directory, "commit -m sibling-work");
+                RunGit(directory, "checkout trunk");
+                RunGit(directory, "branch -m trunk renamed-default");
+
+                var rejected = false;
+                try
+                {
+                    new GitCli().DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    rejected = exception.Message.Contains("no parent");
+                }
+                Assert(rejected,
+                    "Renaming the default branch let a sibling branch become its parent.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
         private static void TaggedForkOutranksMergedTopicRegardlessOfNames()
         {
             var directory = CreateTestDirectory();
@@ -1289,12 +1357,6 @@ namespace CppPilot.Tests
                 RunGit(directory, "commit -m second-topic");
                 RunGit(directory, "checkout maintenance");
                 RunGit(directory, "merge --no-ff second-topic -m merge-second");
-                RunGit(directory, "checkout second-topic");
-                RunGit(directory, "merge maintenance");
-                File.WriteAllText(Path.Combine(directory, "topic-followup.cpp"), "int followup = 3;\n");
-                RunGit(directory, "add topic-followup.cpp");
-                RunGit(directory, "commit -m topic-followup");
-                RunGit(directory, "checkout maintenance");
                 File.WriteAllText(Path.Combine(directory, "release-followup.cpp"), "int release = 4;\n");
                 RunGit(directory, "add release-followup.cpp");
                 RunGit(directory, "commit -m release-followup");
@@ -1321,6 +1383,56 @@ namespace CppPilot.Tests
                     .GetResult();
                 Assert(patch.Contains("first.cpp") && patch.Contains("second.cpp"),
                     "The release review omitted changes made since the starting tag.");
+                RunGit(directory, "checkout second-topic");
+                RunGit(directory, "merge --ff-only maintenance~1");
+                File.WriteAllText(Path.Combine(directory, "topic-followup.cpp"), "int followup = 3;\n");
+                RunGit(directory, "add topic-followup.cpp");
+                RunGit(directory, "commit -m topic-followup");
+                RunGit(directory, "checkout maintenance");
+                var ambiguityRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    ambiguityRejected = exception.Message.Contains("unambiguously");
+                }
+                Assert(ambiguityRejected,
+                    "A tag was selected where an advanced parent branch also fits the graph.");
+                RunGit(directory, "config cpppilot.baseBranch \"4.10.1_(R1)\"");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "An explicit base did not resolve an ambiguous Git graph.");
+                RunGit(directory, "config --unset cpppilot.baseBranch");
+                RunGit(directory, "branch -D second-topic");
+                RunGit(directory, "branch stopped-at-merge maintenance~1");
+                ambiguityRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    ambiguityRejected = exception.Message.Contains("unambiguously");
+                }
+                Assert(ambiguityRejected,
+                    "A branch stopped at a later merge was accepted as a certain parent.");
+                RunGit(directory, "branch -D stopped-at-merge");
+                RunGit(directory, "symbolic-ref --delete refs/remotes/origin/HEAD");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "A missing remote HEAD made a merged topic replace the fork tag.");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master");
                 RunGit(directory, "branch -m maintenance \"4.10.1_(R2)/release\"");
                 context = git.DetectBranchContextAsync(directory, CancellationToken.None)
                     .GetAwaiter()
@@ -1345,6 +1457,15 @@ namespace CppPilot.Tests
                     .GetResult();
                 Assert(context.BaseBranch == "opaque-release",
                     "A branch stacked on the tagged release selected the older tag.");
+                RunGit(directory, "checkout master");
+                RunGit(directory, "merge --no-ff opaque-release -m merge-release");
+                RunGit(directory, "update-ref refs/remotes/origin/master HEAD");
+                RunGit(directory, "checkout opaque-release");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "arbitrary-start",
+                    "A release already merged into the default branch selected a merged topic.");
                 RunGit(directory, "checkout master");
                 var defaultBranchWasRejected = false;
                 try
@@ -5215,7 +5336,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.5", projectVersion,
+            AssertEqual("1.7.6", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
