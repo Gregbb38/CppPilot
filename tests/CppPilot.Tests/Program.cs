@@ -170,6 +170,7 @@ namespace CppPilot.Tests
                 SharedVisualStylesRemainPackaged,
                 SecondaryButtonStatesRemainVisuallyDistinct,
                 PersistentHomeNavigationRemainsAvailable,
+                ChatNavigationRemainsVisibleWhileScrolling,
                 ResponsiveActionLayoutRemainsCompact,
                 PageScrollingUsesOneVerticalViewport,
                 ChatAutoScrollRespectsReaderPosition,
@@ -182,6 +183,7 @@ namespace CppPilot.Tests
                 GitChangesWindowReviewUsesExistingWorkflow,
                 GitChangesButtonInjectionIsIdempotent,
                 GitChangesButtonSkipsUnsupportedLayouts,
+                CommitMessageContextMatchesStaging,
                 GitChangesInitialDiscoveryIsTimeSliced,
                 ReviewOutputFollowsUiLanguage,
                 LocalizedUncommittedReviewKeepsNativeScope,
@@ -206,6 +208,7 @@ namespace CppPilot.Tests
                 ParentDetectionUsesTrackedRemoteWithoutNameHints,
                 ParentDetectionRejectsMissingParentAndDetachedHead,
                 ParentDetectionRejectsRenamedDefaultAtSameCommit,
+                ParentDetectionUsesTrackedRemoteAtExactFork,
                 TaggedForkOutranksMergedTopicRegardlessOfNames,
                 CodexReviewPatchExcludesPreExistingChanges,
                 CodexCreatedFileUndoIsGuarded
@@ -1332,6 +1335,78 @@ namespace CppPilot.Tests
             "Usage",
             "VSTHRD002:Avoid problematic synchronous waits",
             Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionUsesTrackedRemoteAtExactFork()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M trunk");
+                RunGit(directory, "tag start-tag");
+                RunGit(directory,
+                    "config remote.origin.url https://example.invalid/repo.git");
+                RunGit(directory,
+                    "config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*");
+                RunGit(directory, "update-ref refs/remotes/origin/trunk HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk");
+                RunGit(directory, "checkout -b staging");
+                RunGit(directory, "checkout -b topic");
+                File.WriteAllText(Path.Combine(directory, "topic.cpp"), "int topic = 2;\n");
+                RunGit(directory, "add topic.cpp");
+                RunGit(directory, "commit -m topic");
+                RunGit(directory, "checkout staging");
+                RunGit(directory, "merge --no-ff topic -m merge-topic");
+                RunGit(directory, "update-ref refs/remotes/origin/staging HEAD");
+                RunGit(directory, "branch --set-upstream-to=origin/staging staging");
+                RunGit(directory, "checkout -b work");
+                File.WriteAllText(Path.Combine(directory, "work.cpp"), "int work = 3;\n");
+                RunGit(directory, "add work.cpp");
+                RunGit(directory, "commit -m work");
+                RunGit(directory, "checkout staging");
+                File.WriteAllText(Path.Combine(directory, "followup.cpp"),
+                    "int followup = 4;\n");
+                RunGit(directory, "add followup.cpp");
+                RunGit(directory, "commit -m followup");
+                RunGit(directory, "update-ref refs/remotes/origin/staging HEAD");
+                RunGit(directory, "checkout work");
+                RunGit(directory, "branch -f staging staging~1");
+                Assert(RunGit(directory,
+                    "for-each-ref --format=\"%(upstream)\" refs/heads/staging")
+                        .Trim() == "refs/remotes/origin/staging",
+                    "The test release branch does not track its remote counterpart.");
+
+                var git = new GitCli();
+                var context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "work"
+                    && context.BaseBranch == "origin/staging",
+                    "A tracked remote that advanced after the exact local fork was treated as ambiguous with an older tag.");
+                var patch = git.GetBranchDiffAsync(
+                        context.BaseBranch, directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(patch.Contains("work.cpp")
+                    && !patch.Contains("topic.cpp")
+                    && !patch.Contains("followup.cpp"),
+                    "The detected tracked remote produced an incorrect branch patch.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
         private static void TaggedForkOutranksMergedTopicRegardlessOfNames()
         {
             var directory = CreateTestDirectory();
@@ -1650,7 +1725,7 @@ namespace CppPilot.Tests
             }
         }
 
-        private static void RunGit(string workingDirectory, string arguments)
+        private static string RunGit(string workingDirectory, string arguments)
         {
             var startInfo = new System.Diagnostics.ProcessStartInfo
             {
@@ -1673,6 +1748,8 @@ namespace CppPilot.Tests
                     throw new InvalidOperationException(
                         "git " + arguments + " failed: " + error + output);
                 }
+
+                return output;
             }
         }
 
@@ -5380,7 +5457,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.7.7", projectVersion,
+            AssertEqual("1.7.8", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 
@@ -5492,9 +5569,17 @@ namespace CppPilot.Tests
                         "The injected Git commit layout is invalid.");
                     Assert(ReferenceEquals(layout!.Children[0], originalEditor),
                         "The existing Git commit editor was replaced.");
-                    var button = layout.Children
-                        .OfType<System.Windows.Controls.Button>()
+                    var actions = layout.Children
+                        .OfType<System.Windows.Controls.WrapPanel>()
                         .Single();
+                    var buttons = actions.Children
+                        .OfType<System.Windows.Controls.Button>()
+                        .ToDictionary(button => button.Name);
+                    Assert(buttons.Count == 2
+                        && buttons.ContainsKey(GitChangesReviewButton.ReviewButtonName)
+                        && buttons.ContainsKey(GitChangesReviewButton.GenerateButtonName),
+                        "The Git commit area does not contain both adjacent CppPilot actions.");
+                    var button = buttons[GitChangesReviewButton.ReviewButtonName];
                     var chrome = button.Content as System.Windows.Controls.Border;
                     var buttonContent = chrome?.Child as System.Windows.Controls.StackPanel;
                     var label = buttonContent?.Children
@@ -5516,6 +5601,21 @@ namespace CppPilot.Tests
                                 .OfType<System.Windows.Controls.Border>()
                                 .Any() == true,
                         "The Git review action is no longer a compact themed secondary button.");
+                    var generate = buttons[GitChangesReviewButton.GenerateButtonName];
+                    var generateLabel = ((System.Windows.Controls.StackPanel)
+                            ((System.Windows.Controls.Border)generate.Content).Child)
+                        .Children.OfType<System.Windows.Controls.TextBlock>().Single();
+                    AssertEqual("Générer le message", generateLabel.Text,
+                        "The commit-message action is not localized in French.");
+                    Assert(GitChangesReviewButton.TryApplyGeneratedMessage(
+                            originalEditor, string.Empty, "Corriger le démarrage")
+                        && originalEditor.Text == "Corriger le démarrage",
+                        "A generated commit message was not inserted in the existing editor.");
+                    originalEditor.Text = "Mon message";
+                    Assert(!GitChangesReviewButton.TryApplyGeneratedMessage(
+                            originalEditor, "Ancien message", "Écraser")
+                        && originalEditor.Text == "Mon message",
+                        "A generated message overwrote a draft edited during generation.");
                 }
                 finally
                 {
@@ -5544,6 +5644,75 @@ namespace CppPilot.Tests
                 arguments.Contains("developer_instructions=")
                 && arguments.Contains(french),
                 "The native uncommitted review lost its localized developer instruction.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CommitMessageContextMatchesStaging()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                var tracked = Path.Combine(directory, "tracked.cpp");
+                var untracked = Path.Combine(directory, "new.cpp");
+                File.WriteAllText(tracked, "int value = 1;\n");
+                RunGit(directory, "add tracked.cpp");
+                RunGit(directory, "commit -m baseline");
+                File.WriteAllText(tracked, "int stagedValue = 2;\n");
+                RunGit(directory, "add tracked.cpp");
+                File.AppendAllText(tracked, "int unstagedValue = 3;\n");
+                File.WriteAllText(untracked, "int untrackedValue = 4;\n");
+
+                var git = new GitCli();
+                var context = git.GetCommitMessageContextAsync(
+                        directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.Contains("Staged changes:")
+                    && context.Contains("stagedValue")
+                    && !context.Contains("unstagedValue")
+                    && !context.Contains("untrackedValue"),
+                    "The commit message included changes outside the staged set.");
+
+                RunGit(directory, "reset HEAD -- tracked.cpp");
+                context = git.GetCommitMessageContextAsync(
+                        directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.Contains("Current unstaged and untracked changes:")
+                    && context.Contains("unstagedValue")
+                    && context.Contains("untrackedValue"),
+                    "The commit message omitted unstaged or new files when nothing was staged.");
+
+                RunGit(directory, "reset --hard HEAD");
+                File.Delete(untracked);
+                var emptyRejected = false;
+                try
+                {
+                    git.GetCommitMessageContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    emptyRejected = true;
+                }
+                Assert(emptyRejected,
+                    "Commit message generation accepted a repository with no changes.");
+
+                AssertEqual("Fix registration loop",
+                    CodexCli.NormalizeCommitMessage("```text\nFix registration loop\n```"),
+                    "The generated message kept a Markdown code fence.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
         }
 
         private static void GitChangesButtonSkipsUnsupportedLayouts()
@@ -5804,6 +5973,52 @@ namespace CppPilot.Tests
                 "ExplainBuildErrorsCommand.cs"));
             Assert(orchestration.Contains("HomeRequested = OpenHomeAsync"),
                 "The persistent Home action is not connected to the package orchestration.");
+        }
+
+        private static void ChatNavigationRemainsVisibleWhileScrolling()
+        {
+            var root = FindRepositoryRoot();
+            var xaml = XDocument.Load(Path.Combine(
+                root, "src", "CppPilot", "CppPilotToolWindowControl.xaml"));
+            XElement Find(string name) => xaml.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name" && attribute.Value == name));
+
+            var toolbar = Find("ChatHistoryPanel");
+            var viewport = Find("PageScrollViewer");
+            var actionBar = Find("ActionBar");
+            Assert(!toolbar.Ancestors().Contains(viewport),
+                "Chat navigation scrolls away with the transcript.");
+            Assert(ReferenceEquals(toolbar.Parent, viewport.Parent)
+                    && ReferenceEquals(toolbar.Parent, actionBar.Parent),
+                "Chat navigation and the action bar should frame the scroll viewport.");
+            AssertEqual("0", toolbar.Attribute("Grid.Row")?.Value ?? string.Empty,
+                "Chat navigation is no longer above the scroll viewport.");
+            AssertEqual("1", viewport.Attribute("Grid.Row")?.Value ?? string.Empty,
+                "The chat viewport is no longer between the fixed bars.");
+            AssertEqual("2", actionBar.Attribute("Grid.Row")?.Value ?? string.Empty,
+                "The action bar is no longer below the scroll viewport.");
+            foreach (var name in new[]
+            {
+                "ChatHomeButton", "NewChatButton", "DeleteChatButton", "ChatHistoryCombo"
+            })
+            {
+                Assert(Find(name).Ancestors().Contains(toolbar),
+                    name + " is no longer in the fixed chat toolbar.");
+            }
+
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                var conversation = new ChatConversation();
+                control.ShowChat(conversation, new[] { conversation });
+                AssertEqual(System.Windows.Visibility.Visible.ToString(),
+                    control.ChatHistoryPanel.Visibility.ToString(),
+                    "The fixed chat toolbar is hidden while chatting.");
+                AssertEqual(System.Windows.Visibility.Collapsed.ToString(),
+                    control.OperationHomeButton.Visibility.ToString(),
+                    "Chat displays a duplicate Home button in the scrolling header.");
+            });
         }
 
         private static void ResponsiveActionLayoutRemainsCompact()

@@ -2,6 +2,21 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.7.8 - 2026-10-01
+
+- Use a tracked remote release branch as the review base when the reviewed
+  branch starts at the exact tip of its local counterpart and the remote has
+  advanced since then. Keep the ambiguity prompt for branches without that
+  explicit Git tracking relationship.
+- Attach the branch-parent selection dialog to Visual Studio so it remains
+  visible and accessible when the IDE regains focus.
+- Add a Generate commit message button beside Review with CppPilot in Git
+  Changes. It drafts from staged changes, or current changes when none are
+  staged, preserves edits made while generation is running, and supports
+  cancellation from the same button.
+- Keep Home, New chat, Delete, and the conversation picker visible above the
+  scrolling chat transcript.
+
 ## 1.7.7 - 2026-09-29
 
 - Offer a parent branch or tag picker in Visual Studio when Git history cannot

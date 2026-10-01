@@ -259,6 +259,10 @@ Codex review response without removing findings by source location.
 Run **Extensions > CppPilot > Review > Review Current Changes** to review staged,
 unstaged, and untracked changes in the current Git repository. The same review is
 available from **Review with CppPilot** in Visual Studio's Git Changes commit area.
+The adjacent **Generate commit message** button drafts a message in the commit
+field without committing. It describes staged changes when present; otherwise
+it describes current tracked and untracked changes. You can edit the result
+before committing, or click the button again while it is running to cancel.
 
 Run **Extensions > CppPilot > Review > Review Branch Changes** to review the
 current branch against its detected base branch. CppPilot checks, in order:
@@ -284,6 +288,8 @@ tagged fork and another branch equally plausible. In these uncertain cases,
 CppPilot opens a dialog with the candidate branches and tags. You can select a
 candidate or enter another Git reference. Git validates the choice before the
 review starts, and the choice applies only to that review.
+When the current branch starts at the exact tip of a local branch that tracks
+an advanced remote counterpart, CppPilot uses that tracked remote as the base.
 The review window displays both resolved names as
 `Current: <branch> | Parent: <branch>`.
 

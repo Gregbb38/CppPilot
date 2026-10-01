@@ -15,6 +15,7 @@ namespace CppPilot
         private const int MaximumGitOutputCharacters = 8 * 1024 * 1024;
         private const int MaximumGitErrorCharacters = 256 * 1024;
         private const long MaximumUntrackedSourceBytes = 4 * 1024 * 1024;
+        private const int MaximumCommitMessageContextCharacters = 200_000;
         private readonly string undoRoot;
 
         public GitCli()
@@ -258,6 +259,85 @@ namespace CppPilot
             }
 
             return builder.ToString().Trim();
+        }
+
+        public async Task<string> GetCommitMessageContextAsync(
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            var repositoryRoot = await RunRequiredAsync(
+                "rev-parse --show-toplevel",
+                workingDirectory,
+                cancellationToken);
+            var stagedPatch = await RunRequiredAsync(
+                "-c core.quotePath=false diff --cached --no-ext-diff "
+                    + "--find-renames --unified=2 HEAD --",
+                repositoryRoot,
+                cancellationToken);
+            if (!string.IsNullOrWhiteSpace(stagedPatch))
+            {
+                return LimitCommitMessageContext("Staged changes:\n" + stagedPatch);
+            }
+
+            var trackedPatch = await RunRequiredAsync(
+                "-c core.quotePath=false diff --no-ext-diff "
+                    + "--find-renames --unified=2 HEAD --",
+                repositoryRoot,
+                cancellationToken);
+            var untrackedPaths = await RunRawRequiredAsync(
+                "-c core.quotePath=false ls-files --others --exclude-standard -z",
+                repositoryRoot,
+                cancellationToken);
+            var context = new StringBuilder("Current unstaged and untracked changes:\n");
+            context.Append(trackedPatch);
+            foreach (var path in untrackedPaths.Split(
+                new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var fullPath = GetRepositoryFilePath(repositoryRoot, path);
+                if (!File.Exists(fullPath))
+                {
+                    continue;
+                }
+
+                context.Append("\n\nUntracked file: ").AppendLine(path);
+                var file = new FileInfo(fullPath);
+                if (file.Length > 32_000)
+                {
+                    context.AppendLine("[File content omitted because it is large.]");
+                    continue;
+                }
+
+                var bytes = File.ReadAllBytes(fullPath);
+                if (Array.IndexOf(bytes, (byte)0) >= 0)
+                {
+                    context.AppendLine("[Binary file content omitted.]");
+                    continue;
+                }
+
+                context.AppendLine(File.ReadAllText(fullPath));
+            }
+
+            if (string.IsNullOrWhiteSpace(trackedPatch)
+                && context.ToString().Trim() == "Current unstaged and untracked changes:")
+            {
+                throw new InvalidOperationException(
+                    "There are no Git changes to describe in a commit message.");
+            }
+
+            return LimitCommitMessageContext(context.ToString());
+        }
+
+        private static string LimitCommitMessageContext(string context)
+        {
+            if (context.Length > MaximumCommitMessageContextCharacters)
+            {
+                throw new InvalidOperationException(
+                    "The Git changes are too large for an automatic commit message. "
+                        + "Stage a smaller set of changes and try again.");
+            }
+
+            return context.Trim();
         }
 
         private static async Task<Dictionary<string, string>> ReadWorkspaceStatesAsync(
@@ -591,7 +671,11 @@ namespace CppPilot
                         ambiguousBranch = shortName;
                     }
                     ambiguousBranches.Add(shortName);
-                    continue;
+                    if (!string.Equals(mergeBase, tipCommit,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
                 }
 
                 var candidate = new ParentBranchCandidate(
@@ -611,6 +695,43 @@ namespace CppPilot
                 if (best == null || candidate.IsBetterThan(best))
                 {
                     best = candidate;
+                }
+            }
+
+            if (ambiguousDistance.HasValue
+                && best != null
+                && !best.IsRemote
+                && best.TipIsAncestor
+                && best.Distance == ambiguousDistance.Value)
+            {
+                var upstreamRef = await TryRunAsync(
+                    "for-each-ref --format=\"%(upstream)\" "
+                        + QuoteArgument("refs/heads/" + best.Name),
+                    repositoryRoot,
+                    cancellationToken);
+                var upstream = upstreamRef?.Trim();
+                if (upstream != null
+                    && upstream.StartsWith("refs/remotes/", StringComparison.Ordinal)
+                    && ambiguousBranches.Contains(
+                        upstream.Substring("refs/remotes/".Length)))
+                {
+                    var localTip = await TryRunAsync(
+                        "rev-parse --verify --quiet "
+                            + QuoteArgument("refs/heads/" + best.Name + "^{commit}"),
+                        repositoryRoot,
+                        cancellationToken);
+                    var upstreamFork = await TryRunAsync(
+                        "merge-base HEAD " + QuoteArgument(upstream),
+                        repositoryRoot,
+                        cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(localTip)
+                        && string.Equals(localTip!.Trim(), upstreamFork?.Trim(),
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new GitBranchContext(
+                            currentBranch,
+                            upstream.Substring("refs/remotes/".Length));
+                    }
                 }
             }
 

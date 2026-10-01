@@ -309,6 +309,8 @@ namespace CppPilot
 
             GitChangesReviewButton.Initialize(
                 StartCurrentChangesReviewAsync,
+                StartCommitMessageGenerationAsync,
+                CancelCurrentOperationAsync,
                 () => HasGitWorkspace(dte) && activeOperationCancellation == null);
 
             _ = package.JoinableTaskFactory.RunAsync(ShowHomeOnFirstLaunchAsync);
@@ -318,6 +320,36 @@ namespace CppPilot
         {
             userCommandInvoked = true;
             return RunOperationAsync(ReviewCurrentChangesAsync);
+        }
+
+        private async Task<string?> StartCommitMessageGenerationAsync()
+        {
+            userCommandInvoked = true;
+            string? message = null;
+            var completed = await RunOperationAsync(async () =>
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    CurrentOperationToken);
+                var currentDte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (currentDte == null)
+                {
+                    throw new InvalidOperationException(
+                        "Visual Studio did not provide the DTE service.");
+                }
+
+                var workingDirectory = GetWorkingDirectory(currentDte);
+                var changes = await gitCli.GetCommitMessageContextAsync(
+                    workingDirectory,
+                    CurrentOperationToken);
+                message = await codexCli.GenerateCommitMessageAsync(
+                    changes,
+                    CppPilotLocalizer.Language,
+                    workingDirectory,
+                    null,
+                    CurrentOperationToken);
+                CurrentOperationToken.ThrowIfCancellationRequested();
+            });
+            return completed ? message : null;
         }
 
         private async Task ShowHomeOnFirstLaunchAsync()
@@ -3374,6 +3406,19 @@ namespace CppPilot
                                 reason,
                                 selection.Candidates,
                                 previousSelection);
+#if VS2019
+                            var ownerHandle = new IntPtr(dte.MainWindow.HWnd);
+#else
+                            var ownerHandle = dte.MainWindow.HWnd;
+#endif
+                            if (ownerHandle == IntPtr.Zero)
+                            {
+                                throw new InvalidOperationException(
+                                    "Visual Studio did not provide a window handle for the review dialog.");
+                            }
+
+                            new System.Windows.Interop.WindowInteropHelper(dialog)
+                                .Owner = ownerHandle;
                             if (dialog.ShowDialog() != true)
                             {
                                 view.ShowCancelled();

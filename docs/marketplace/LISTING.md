@@ -14,11 +14,11 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.7.7
+## New in 1.7.8
 
-- Choose the parent branch or tag in Visual Studio when Git history is ambiguous.
-- Pick from plausible refs or enter another Git reference for the review.
-- Git checks the selected base before review; the choice applies to this review only.
+- Detect a tracked release branch as the review base when its Git fork is exact.
+- Keep the parent picker in front of Visual Studio when a choice is needed.
+- Generate a commit message from Git Changes and keep chat navigation visible while scrolling.
 
 ## Fix build errors from Visual Studio
 

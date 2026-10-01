@@ -131,12 +131,67 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <Grid x:Name="ChatHistoryPanel"
+              Grid.Row="0"
+              Margin="0,0,14,10"
+              Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ChatHomeButton"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="72"
+                    HorizontalAlignment="Left"
+                    Content="Home"
+                    ToolTip="Return to CppPilot Home"
+                    Click="OperationHomeButton_Click" />
+            <Button x:Name="NewChatButton"
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="86"
+                    Margin="8,0,0,0"
+                    Content="New chat"
+                    Click="NewChatButton_Click" />
+            <Button x:Name="DeleteChatButton"
+                    Grid.Row="0"
+                    Grid.Column="2"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="76"
+                    Margin="8,0,0,0"
+                    Content="Delete"
+                    Click="DeleteChatButton_Click" />
+            <ComboBox x:Name="ChatHistoryCombo"
+                      Grid.Row="1"
+                      Grid.ColumnSpan="3"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
+                      MinHeight="34"
+                      Margin="0,8,0,0"
+                      Padding="10,5"
+                      MaxDropDownHeight="320"
+                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
+                      ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
+                      DisplayMemberPath="DisplayTitle"
+                      SelectionChanged="ChatHistoryCombo_SelectionChanged" />
+        </Grid>
+
         <ScrollViewer x:Name="PageScrollViewer"
-                      Grid.Row="0"
+                      Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       CanContentScroll="False"
@@ -384,42 +439,6 @@
                            Text="Analysis runs through the selected AI CLI in read-only mode. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
             </StackPanel>
         </Border>
-
-        <Grid x:Name="ChatHistoryPanel"
-              Grid.Row="2"
-              Margin="0,0,0,10"
-              Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <ComboBox x:Name="ChatHistoryCombo"
-                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.ComboBoxStyleKey}}"
-                      MinHeight="34"
-                      Padding="10,5"
-                      MaxDropDownHeight="320"
-                      Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
-                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
-                      BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                      ItemContainerStyle="{StaticResource CppPilotConversationItemStyle}"
-                      DisplayMemberPath="DisplayTitle"
-                      SelectionChanged="ChatHistoryCombo_SelectionChanged" />
-            <Button x:Name="NewChatButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    Grid.Column="1"
-                    MinWidth="86"
-                    Margin="8,0,0,0"
-                    Content="New chat"
-                    Click="NewChatButton_Click" />
-            <Button x:Name="DeleteChatButton"
-                    Style="{StaticResource CppPilotButtonStyle}"
-                    Grid.Column="2"
-                    MinWidth="76"
-                    Margin="8,0,0,0"
-                    Content="Delete"
-                    Click="DeleteChatButton_Click" />
-        </Grid>
 
         <Border x:Name="ResultDocumentPanel"
                 Grid.Row="3"
@@ -718,7 +737,7 @@
         </ScrollViewer>
 
         <WrapPanel x:Name="ActionBar"
-                   Grid.Row="1"
+                   Grid.Row="2"
                    Margin="0,8,8,8"
                    Orientation="Horizontal"
                    VerticalAlignment="Center"

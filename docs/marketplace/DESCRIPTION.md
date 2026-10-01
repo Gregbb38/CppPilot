@@ -6,11 +6,11 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.7.7
+## New in 1.7.8
 
-- Choose the review's parent branch or tag in Visual Studio when Git history is ambiguous.
-- Select a suggested ref or enter another valid Git reference.
-- Apply the choice only to the current review, without changing Git configuration.
+- Detect an exact tracked release-branch fork as the review base.
+- Keep the parent picker in front of Visual Studio when Git needs your choice.
+- Generate a commit message in Git Changes and keep chat navigation visible while scrolling.
 
 ## Fix C++ build errors
 

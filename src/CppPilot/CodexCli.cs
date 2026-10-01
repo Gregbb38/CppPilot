@@ -540,6 +540,72 @@ namespace CppPilot
                 useAppServerForApprovals: true);
         }
 
+        public async Task<string> GenerateCommitMessageAsync(
+            string changes,
+            string responseLanguage,
+            string workingDirectory,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(changes))
+            {
+                throw new ArgumentException("Git changes are required.", nameof(changes));
+            }
+
+            var response = await ExecuteAsync(
+                "Write a Git commit message for the following changes. "
+                    + "Use only the supplied changes; do not inspect or modify the repository. "
+                    + "Return the commit message only, with no Markdown or explanation. "
+                    + "Write a specific imperative subject of at most 72 characters. "
+                    + "For complex changes, add a blank line and a short body. "
+                    + "Write natural language in "
+                    + CreateCommitMessageLanguage(responseLanguage)
+                    + "; keep code identifiers unchanged.\n\n"
+                    + changes,
+                "read-only",
+                string.Empty,
+                workingDirectory,
+                progress,
+                cancellationToken);
+            return NormalizeCommitMessage(response);
+        }
+
+        internal static string NormalizeCommitMessage(string response)
+        {
+            var message = (response ?? string.Empty).Trim();
+            if (message.StartsWith("```", StringComparison.Ordinal))
+            {
+                var firstLineEnd = message.IndexOf('\n');
+                var closingFence = message.LastIndexOf("```", StringComparison.Ordinal);
+                if (firstLineEnd >= 0 && closingFence > firstLineEnd)
+                {
+                    message = message.Substring(
+                        firstLineEnd + 1,
+                        closingFence - firstLineEnd - 1).Trim();
+                }
+            }
+
+            if (message.Length == 0 || message.Length > 2_000)
+            {
+                throw new InvalidOperationException(
+                    "The AI CLI did not return a usable commit message.");
+            }
+
+            return message;
+        }
+
+        private static string CreateCommitMessageLanguage(string? language)
+        {
+            switch (language)
+            {
+                case "fr": return "French";
+                case "de": return "German";
+                case "it": return "Italian";
+                case "es": return "Spanish";
+                default: return "English";
+            }
+        }
+
         internal static string CreateUncommittedReviewArguments(string? responseLanguage)
         {
             // Codex rejects a positional prompt (including stdin via "-") when

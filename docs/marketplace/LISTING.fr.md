@@ -14,11 +14,11 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
-## Nouveautés de la version 1.7.7
+## Nouveautés de la version 1.7.8
 
-- En cas d'ambiguïté dans l'historique Git, choisissez la branche ou le tag parent dans Visual Studio.
-- Sélectionnez une référence proposée ou saisissez une autre référence Git.
-- Git vérifie la base choisie avant la revue ; ce choix ne vaut que pour cette revue.
+- Détection de la branche suivie comme base de revue lorsque le point de départ Git est exact.
+- Fenêtre de choix du parent maintenue devant Visual Studio lorsque votre choix est nécessaire.
+- Génération d'un message de commit dans Git Changes et commandes du chat toujours visibles pendant le défilement.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 

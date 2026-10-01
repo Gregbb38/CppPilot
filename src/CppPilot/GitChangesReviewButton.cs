@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -17,9 +18,12 @@ namespace CppPilot
             "Microsoft.TeamFoundation.Git.Provider.PendingChanges.GitPendingChangesPageView";
         internal const string CommitAreaName = "commentAreaBorder";
         internal const string ReviewButtonName = "CppPilotReviewCurrentChangesButton";
+        internal const string GenerateButtonName = "CppPilotGenerateCommitMessageButton";
         internal const int VisualTreeNodesPerIdlePass = 64;
 
         private static Func<Task>? reviewRequested;
+        private static Func<System.Threading.Tasks.Task<string?>>? generateRequested;
+        private static Func<Task>? cancelGenerationRequested;
         private static Func<bool>? reviewAvailable;
         private static bool initialized;
         private static readonly DependencyProperty ReviewButtonInstalledProperty =
@@ -28,14 +32,26 @@ namespace CppPilot
                 typeof(bool),
                 typeof(GitChangesReviewButton),
                 new PropertyMetadata(false));
+        private static readonly DependencyProperty GenerationRunningProperty =
+            DependencyProperty.RegisterAttached(
+                "GenerationRunning",
+                typeof(bool),
+                typeof(GitChangesReviewButton),
+                new PropertyMetadata(false));
 
         internal static void Initialize(
             Func<Task> onReviewRequested,
+            Func<System.Threading.Tasks.Task<string?>> onGenerateRequested,
+            Func<Task> onCancelGenerationRequested,
             Func<bool> isReviewAvailable)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             reviewRequested = onReviewRequested
                 ?? throw new ArgumentNullException(nameof(onReviewRequested));
+            generateRequested = onGenerateRequested
+                ?? throw new ArgumentNullException(nameof(onGenerateRequested));
+            cancelGenerationRequested = onCancelGenerationRequested
+                ?? throw new ArgumentNullException(nameof(onCancelGenerationRequested));
             reviewAvailable = isReviewAvailable
                 ?? throw new ArgumentNullException(nameof(isReviewAvailable));
 
@@ -186,17 +202,37 @@ namespace CppPilot
             Grid.SetRow(existingContent, 0);
             layout.Children.Add(existingContent);
 
-            var button = CreateButton();
-            Grid.SetRow(button, 1);
-            layout.Children.Add(button);
+            var actions = new WrapPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            actions.Children.Add(CreateButton(
+                GenerateButtonName,
+                "Generate commit message",
+                "Generate a commit message from staged changes, or current changes if none are staged.",
+                OnGenerateButtonClick,
+                commitArea));
+            actions.Children.Add(CreateButton(
+                ReviewButtonName,
+                "Review with CppPilot",
+                "Review staged, unstaged, and untracked Git changes with repository context.",
+                OnReviewButtonClick,
+                commitArea));
+            Grid.SetRow(actions, 1);
+            layout.Children.Add(actions);
             commitArea.Child = layout;
             commitArea.SetValue(ReviewButtonInstalledProperty, true);
             return true;
         }
 
-        private static Button CreateButton()
+        private static Button CreateButton(
+            string name,
+            string labelKey,
+            string tooltipKey,
+            RoutedEventHandler clicked,
+            Border commitArea)
         {
-            var label = CppPilotLocalizer.Text("Review with CppPilot");
+            var label = CppPilotLocalizer.Text(labelKey);
             var labelText = new TextBlock
             {
                 Text = label,
@@ -228,18 +264,18 @@ namespace CppPilot
             };
             var button = new Button
             {
-                Name = ReviewButtonName,
+                Name = name,
                 Content = chrome,
-                ToolTip = CppPilotLocalizer.Text(
-                    "Review staged, unstaged, and untracked Git changes with repository context."),
+                ToolTip = CppPilotLocalizer.Text(tooltipKey),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 7, 0, 2),
+                Margin = new Thickness(7, 7, 0, 2),
                 MinHeight = 28,
                 Padding = new Thickness(0),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Cursor = System.Windows.Input.Cursors.Hand,
-                IsEnabled = IsReviewAvailable()
+                IsEnabled = IsReviewAvailable(),
+                Tag = commitArea
             };
             AutomationProperties.SetName(button, label);
             ApplyButtonVisualState(button, chrome, isPressed: false);
@@ -253,12 +289,13 @@ namespace CppPilot
                 ApplyButtonVisualState(button, chrome, isPressed: false);
             button.IsEnabledChanged += (_, __) =>
                 ApplyButtonVisualState(button, chrome, isPressed: false);
-            button.Click += OnReviewButtonClick;
+            button.Click += clicked;
             button.IsVisibleChanged += (_, __) =>
             {
                 if (button.IsVisible)
                 {
-                    button.IsEnabled = IsReviewAvailable();
+                    button.IsEnabled = (bool)button.GetValue(GenerationRunningProperty)
+                        || IsReviewAvailable();
                 }
             };
             return button;
@@ -336,6 +373,144 @@ namespace CppPilot
             {
                 button.IsEnabled = IsReviewAvailable();
             }
+        }
+
+        private static async void OnGenerateButtonClick(
+            object sender,
+            RoutedEventArgs eventArgs)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (!(sender is Button button)
+                || !(button.Tag is Border commitArea))
+            {
+                return;
+            }
+
+            if ((bool)button.GetValue(GenerationRunningProperty))
+            {
+                if (cancelGenerationRequested != null)
+                {
+                    await cancelGenerationRequested();
+                }
+
+                return;
+            }
+
+            if (generateRequested == null || !IsReviewAvailable())
+            {
+                return;
+            }
+
+            var editor = FindCommitEditor(commitArea.Child);
+            if (editor == null)
+            {
+                MessageBox.Show(
+                    Window.GetWindow(button),
+                    CppPilotLocalizer.Text("CppPilot could not find the commit message field."),
+                    "CppPilot",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            var originalText = editor.Text;
+            var label = ((button.Content as Border)?.Child as StackPanel)?
+                .Children.OfType<TextBlock>().FirstOrDefault();
+            var originalLabel = label?.Text;
+            if (label != null)
+            {
+                label.Text = CppPilotLocalizer.Text("Cancel generation");
+            }
+            AutomationProperties.SetName(button,
+                CppPilotLocalizer.Text("Cancel generation"));
+            button.SetValue(GenerationRunningProperty, true);
+            try
+            {
+                var message = await generateRequested();
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (!string.IsNullOrWhiteSpace(message)
+                    && !TryApplyGeneratedMessage(editor, originalText, message!))
+                {
+                    MessageBox.Show(
+                        Window.GetWindow(button),
+                        CppPilotLocalizer.Text(
+                            "The commit message changed during generation. Your edits were preserved."),
+                        "CppPilot",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                }
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("Commit message generation failed.", exception);
+            }
+            finally
+            {
+                button.SetValue(GenerationRunningProperty, false);
+                if (label != null)
+                {
+                    label.Text = originalLabel ?? string.Empty;
+                }
+                AutomationProperties.SetName(button,
+                    CppPilotLocalizer.Text("Generate commit message"));
+                button.IsEnabled = IsReviewAvailable();
+            }
+        }
+
+        internal static bool TryApplyGeneratedMessage(
+            TextBox editor,
+            string originalText,
+            string message)
+        {
+            editor.Dispatcher.VerifyAccess();
+            if (!string.Equals(editor.Text, originalText, StringComparison.Ordinal)
+                || string.IsNullOrWhiteSpace(message))
+            {
+                return false;
+            }
+
+            editor.SetCurrentValue(TextBox.TextProperty, message);
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            editor.CaretIndex = editor.Text.Length;
+            editor.Focus();
+            return true;
+        }
+
+        private static TextBox? FindCommitEditor(DependencyObject? root)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            var pending = new Queue<DependencyObject>();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+            {
+                var current = pending.Dequeue();
+                if (current is TextBox editor && !editor.IsReadOnly)
+                {
+                    return editor;
+                }
+
+                try
+                {
+                    for (var index = 0;
+                        index < VisualTreeHelper.GetChildrenCount(current);
+                        index++)
+                    {
+                        pending.Enqueue(VisualTreeHelper.GetChild(current, index));
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            return null;
         }
 #pragma warning restore VSTHRD100
 

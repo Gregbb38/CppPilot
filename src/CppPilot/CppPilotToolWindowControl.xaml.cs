@@ -220,6 +220,7 @@ namespace CppPilot
             ClearLocalDataMenuItem.IsEnabled = !active;
             TelemetrySettingsMenuItem.IsEnabled = !active;
             OperationHomeButton.IsEnabled = !active;
+            ChatHomeButton.IsEnabled = !active;
             ErrorSelectionPanel.IsEnabled = !active;
             FixAllErrorsButton.IsEnabled = !active
                 && FixAllErrorsButton.Visibility == Visibility.Visible;
@@ -632,6 +633,7 @@ namespace CppPilot
             OperationStatusPanel.Visibility = Visibility.Visible;
             ClearDiagnostics();
             chatMode = true;
+            OperationHomeButton.Visibility = Visibility.Collapsed;
             chatBusy = false;
             activeChatConversationId = activeConversation.Id;
             chatMessages.Clear();
@@ -908,6 +910,7 @@ namespace CppPilot
             Grid.SetRow(ResultDocumentPanel, 3);
             Grid.SetRow(ErrorSelectionPanel, 4);
             OperationStatusPanel.Visibility = Visibility.Visible;
+            OperationHomeButton.Visibility = Visibility.Visible;
             OperationTitleText.Text = localizedStatus.TrimEnd('.', ' ');
             if (isBusy)
             {
