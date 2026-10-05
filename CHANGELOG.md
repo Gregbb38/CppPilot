@@ -2,6 +2,17 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Translate the Claude default model label and the Home message explaining that
+  Claude Code manages its own usage limits, which were shown in English in every
+  interface language.
+- Remove 34 obsolete Codex-specific and superseded interface strings from the
+  French, German, Italian, and Spanish translations.
+- Update the README, Marketplace overview, known issues, support, privacy, and
+  release-validation documents to describe Claude Code alongside Codex, including
+  AI CLI settings, permissions, and provider-specific behavior.
+
 ## 1.7.8 - 2026-10-01
 
 - Use a tracked remote release branch as the review base when the reviewed

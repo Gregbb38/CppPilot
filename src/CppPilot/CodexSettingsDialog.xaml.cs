@@ -27,7 +27,7 @@ namespace CppPilot
         private bool settingsInitialized;
 
         private string DefaultModelLabel => SelectedProvider == AgentCliProvider.Claude
-            ? "Claude default"
+            ? CppPilotLocalizer.Text("Claude default")
             : CppPilotLocalizer.Text("Codex default");
 
         public CodexSettingsDialog(

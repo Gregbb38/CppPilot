@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: August 25, 2026
+Last updated: October 5, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user.
@@ -23,7 +23,7 @@ When enabled, CppPilot sends small custom events to Microsoft Application Insigh
 
 CppPilot does not attach a stable user or device identifier. It does not send
 prompts, AI CLI responses, source code, diffs, build output, file paths, branch,
-project or solution names, images, call stacks, variables, model names, Codex
+project or solution names, images, call stacks, variables, model names, AI CLI
 installation paths, account details, email addresses, organizations, credentials,
 or tokens. Standard network metadata such as IP address may be processed by
 Microsoft while delivering telemetry, subject to Microsoft Azure's terms.
@@ -55,12 +55,16 @@ CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 - up to 50 chat conversation records in `chat-history.json`, including local paths
   of explicitly attached files, with an atomic backup;
 - bitmap images pasted into chat in the `chat-images` directory;
-- a small `preferences.json` file containing local telemetry consent and Home display state;
+- a small `preferences.json` file containing local telemetry consent, Home display
+  state, the selected AI CLI provider and models, the interface language, the
+  crash-notification setting, and remembered permissions (provider, project
+  folder, a short action label, and a hash of the approved request, without the
+  raw command text);
 - diagnostic logs in the `logs` directory, retained for up to 14 days.
 
 Logs may contain exception messages, stack traces, versions, and local file paths.
 They do not intentionally record submitted prompts, source files, complete build
-output, or Codex command output. Unreferenced pasted images are deleted after a
+output, or AI CLI command output. Unreferenced pasted images are deleted after a
 minimum 24-hour safety period. Users can remove all locally stored CppPilot data
 with **Clear local data** in the CppPilot tool window. They can also close Visual
 Studio and delete `%LocalAppData%\CppPilot` manually.

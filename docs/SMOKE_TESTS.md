@@ -5,8 +5,12 @@ Studio 2022-or-later instance before publishing a stable release.
 
 - Install the matching VSIX and verify all CppPilot submenus are enabled in an
   open C++ solution.
-- Open **Codex CLI Settings**, rescan, test authentication, and verify an
-  incompatible or incomplete CLI produces an actionable message.
+- Open **AI CLI Settings** with Codex selected, rescan, test authentication, and
+  verify an incompatible or incomplete CLI produces an actionable message. Repeat
+  with Claude selected, then switch back and confirm each provider keeps its model.
+- Run at least one build analysis, one review, and one chat turn with each
+  provider. Answer a permission request with **Allow once**, remember one approval,
+  and revoke it from **AI CLI Settings**.
 - Analyze the last successful build, a compiler error, a linker error, and a
   compiler warning; open each source location and apply one targeted fix.
 - Build only a selected `.vcxproj` and confirm the solution build is not run.
@@ -16,7 +20,9 @@ Studio 2022-or-later instance before publishing a stable release.
   conversations, close the tool window, and reopen it.
 - Break on a user breakpoint and verify no crash invitation appears. Then break
   on a native exception or assertion, analyze it, and apply a crash fix.
-- Cancel a running Codex operation and a running build analysis.
+- Cancel a running AI CLI operation and a running build analysis.
+- In Git Changes, generate a commit message, then cancel a second generation
+  from the same button.
 - Exercise **Copy diagnostics**, **Clear local data**, **Send feedback**, and
   **Report issue**.
 - Leave Visual Studio running through several analyses and confirm memory stays

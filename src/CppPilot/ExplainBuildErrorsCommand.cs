@@ -588,7 +588,7 @@ namespace CppPilot
                 .ConfigureAwait(false);
             if (provider == AgentCliProvider.Claude)
             {
-                return "Usage is managed by Claude CLI.";
+                return CppPilotLocalizer.Text("Usage is managed by Claude CLI.");
             }
 
             var installation = await CodexCli.FindInstallationAsync(

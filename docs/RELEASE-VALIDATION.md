@@ -21,6 +21,7 @@ request.
 | 1.4 | MSVC/MSBuild parsing, Error List normalization, deduplication, project scoping, fix-all batching, state tracking, and verification isolation |
 | 1.5 | Visual Studio locale selection, manual override, English fallback, all supported language choices, and representative translations in French, German, Italian, and Spanish |
 | 1.6 | Git Changes button recognition, real WPF injection, idempotence, preservation of the commit editor, localized review prompts, native uncommitted scope, crash preference migration, and notification action routing |
+| 1.7 | Claude Code discovery and capability checks, provider selection and isolation of sessions and models, Claude and Codex command profiles, hosted Claude permission round trips, Codex app-server approvals, remembered permission scopes and revocation, process cleanup, bounded CLI output, branch review base detection and parent selection, and commit-message context |
 
 The VSIX package tests additionally verify stable identities, version synchronization,
 Visual Studio edition/range declarations, amd64 requirements for VS2022+, the
@@ -36,7 +37,8 @@ Studio family that is available:
 1. Install the VSIX and verify that **CppPilot Home** opens.
 2. Open **Git Changes**, confirm **Review with CppPilot** is visible, and start a review.
 3. Produce one C++ build error, open the Error List, and verify **Fix with CppPilot**.
-4. Open Codex Settings and verify model, language, and crash-notification persistence.
+4. Open AI CLI Settings and verify provider, model, language, and crash-notification
+   persistence with both Codex and Claude.
 5. Trigger a native exception or `__debugbreak()`, then test **Analyze crash** and
    **Don't show again**.
 6. Send two chat messages while scrolled upward and verify that the reader position

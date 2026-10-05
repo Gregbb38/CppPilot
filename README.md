@@ -1,10 +1,13 @@
 # CppPilot
 
 CppPilot is a Visual Studio extension that assists C++ development with a locally
-installed Codex CLI or Claude Code CLI.
+installed AI CLI: OpenAI's Codex CLI or Anthropic's Claude Code CLI. It provides
+build diagnostics and fixes, Git reviews, commit-message drafts, crash analysis,
+and a persistent AI chat inside Visual Studio.
 
-> **1.0 stable:** CppPilot provides stabilized build diagnostics, Git reviews,
-> crash analysis, and Codex Chat workflows for Visual Studio C++ development.
+Choose the provider under **Extensions > CppPilot > AI CLI Settings...**. Every
+CppPilot feature works with either provider; this document says "AI CLI" when a
+behavior applies to both, and names Codex or Claude only where they differ.
 
 If the selected CLI is missing, CppPilot offers its provider's official installation
 guide or lets the user select an existing executable. CppPilot never downloads or
@@ -14,11 +17,14 @@ selections are stored in `CPPPILOT_CLAUDE_PATH`.
 Before every Codex operation, CppPilot runs `codex login status`. It reports
 missing and incomplete installations separately. If credentials are missing, the
 user can confirm **Sign In** to start the official `codex login` browser flow;
-CppPilot verifies authentication again before continuing.
+CppPilot verifies authentication again before continuing. Claude Code
+authentication is managed by Claude Code itself: when it reports that it is not
+signed in, CppPilot asks you to run `claude` in a terminal, complete sign-in, and
+retry.
 
 Long-running builds, Git inspections, reviews, fixes, chat turns, setup, and
 sign-in operations display a **Cancel** button. Cancellation terminates the active
-Codex or Git process, stops waiting work, and also requests **Build.Cancel** when
+AI CLI or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
 
 ## Release validation
@@ -27,7 +33,7 @@ Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-Release.ps
 to restore locked dependencies, build both the Visual Studio 2022+ and Visual
 Studio 2019 VSIX packages, run the regression suite, and inspect both generated
 packages. See [the release validation matrix](docs/RELEASE-VALIDATION.md) for the
-1.1-1.6 coverage and the small set of Visual Studio smoke tests that cannot be
+coverage added by each release and the small set of Visual Studio smoke tests that cannot be
 replaced by headless automation.
 
 ## Interface languages
@@ -36,17 +42,19 @@ CppPilot follows the interface language configured in Visual Studio. The
 extension UI is available in English, French, German, Italian, and Spanish. If
 Visual Studio uses another language, CppPilot remains in English. Changing the
 Visual Studio language takes effect the next time the extension package loads.
-Under **Codex Settings**, **Interface language** can override this behavior with
+Under **AI CLI Settings**, **Interface language** can override this behavior with
 one of the five supported languages. **Automatic (Visual Studio)** remains the
 default. Restart Visual Studio after changing this setting.
 
 ## CppPilot Home
 
 Run **Extensions > CppPilot > Home** to open a themed starting page. Home shows
-the active solution, current Git branch, Codex CLI readiness, and available Codex
-usage without displaying account details or the configured executable path. It provides direct shortcuts
-to check the latest build, review current or branch changes, open Codex Chat, and
-build the selected C++ project.
+the active solution, current Git branch, and the selected AI CLI's readiness
+without displaying account details or the configured executable path. With Codex,
+Home also shows the remaining Codex usage limits; Claude Code usage remains
+managed by Claude Code. Home provides direct shortcuts to check the latest build,
+review current or branch changes, open the AI chat, and build the selected C++
+project.
 
 Home is offered once for each installed CppPilot version when the package first
 loads with a solution open and Visual Studio is not debugging. It remains
@@ -58,12 +66,14 @@ local Home display state.
 
 ## Chat history
 
-Codex Chat conversations are persisted per user in
+AI chat conversations are persisted per user in
 `%LocalAppData%\CppPilot\chat-history.json`. The chat history selector shows
 conversations for the current workspace at the top of the chat, ordered by recent
-activity. Chat works for solutions outside Git; Git context is used when available.
-Selecting a conversation restores its displayed messages and resumes its Codex
-thread. **New Chat** starts a separate thread, while **Delete** removes the selected
+activity, and stays visible above the scrolling transcript together with **Home**,
+**New chat**, and **Delete**. Chat works for solutions outside Git; Git context is
+used when available. Selecting a conversation restores its displayed messages and
+resumes its session with the provider that started it, so a Codex conversation is
+never resumed through Claude and vice versa. **New Chat** starts a separate thread, while **Delete** removes the selected
 entry after confirmation. CppPilot keeps at most 50 conversations. For attached
 image, text, and code files, only their original local paths are stored. Images pasted as bitmap
 content are copied to `%LocalAppData%\CppPilot\chat-images` and removed after they
@@ -73,27 +83,31 @@ Use **Clear local data** in the CppPilot tool window to delete every saved
 conversation, pasted image, preference, and CppPilot diagnostic log after confirmation.
 
 Conversation titles update immediately from the first user message. Chat messages
-use distinct user and Codex blocks for easier scanning. Press **Enter** to send and
+use distinct user and AI blocks for easier scanning. Press **Enter** to send and
 **Shift+Enter** to insert a new line. Images and text, code, configuration, or log
 files can be selected with **Attach files**, dragged directly onto the chat composer,
 or pasted from the clipboard with **Ctrl+V**. Pasting also supports bitmap content
 such as screenshots. Text attachments are limited to 512 KB each, 1 MB in total,
 and 10 files per message; binary files are rejected. The transcript automatically follows the latest
 message. Closing the tool window does not end the conversation; use
-**Extensions > CppPilot > Codex Chat...** to reopen it, including while Codex is
-still working. The composer uses a full-width editor with compact attachment and
+**Extensions > CppPilot > AI Chat...** to reopen it, including while the AI CLI
+is still working. The composer uses a full-width editor with compact attachment and
 conversation actions; primary actions use a consistent Visual Studio-friendly
 button style.
 
-CppPilot uses Codex's `workspace-write` sandbox with the `on-request` approval
-policy. Explicit CppPilot actions proceed without an additional workspace-access
-dialog, while access beyond the workspace boundary can still require approval.
+With Codex, chat uses the `workspace-write` sandbox with the `on-request`
+approval policy. Explicit CppPilot actions proceed without an additional
+workspace-access dialog, while access beyond the workspace boundary can still
+require approval. With Claude, chat may edit files and run commands; requests
+that need approval are shown in Visual Studio as described under
+[Permissions](#permissions).
 Exploratory commands that return a non-zero exit code are summarized once as an
-inconclusive check while Codex continues; only a failed Codex operation is shown
+inconclusive check while the AI CLI continues; only a failed operation is shown
 as an error.
-Progress messages include concise filenames and activity types when Codex
-provides structured details, without displaying raw commands or the submitted
-prompt. Detailed activities are capped per turn to keep the transcript readable.
+Progress messages include concise filenames, command summaries, paths, searches,
+and activity types when the CLI provides structured details, without displaying the
+submitted prompt. Detailed activities are capped per turn to keep the transcript
+readable.
 
 ## Crash analysis
 
@@ -104,14 +118,14 @@ a non-modal InfoBar at the top of Visual Studio, with an **Analyze Crash** actio
 and a close button. The action captures the active source
 location, up to 12 call-stack frames, 20 arguments, and 40 local variables from
 the current frame. Names, types, and values are truncated before being sent to
-Codex. Step operations and manual debugger pauses do not trigger the notification.
+the AI CLI. Step operations and manual debugger pauses do not trigger the notification.
 Breakpoints explicitly configured by the developer in Visual Studio do not
 trigger crash analysis.
 
-Crash analysis is read-only: Codex explains the likely root cause and suggests a
+Crash analysis is read-only: the AI CLI explains the likely root cause and suggests a
 minimal fix without modifying files. Locations returned in the analysis remain
 clickable in the CppPilot result window. After a successful analysis, **Fix Crash**
-asks for confirmation and lets Codex apply a minimal workspace-scoped correction
+asks for confirmation and lets the AI CLI apply a minimal workspace-scoped correction
 using both the debugger snapshot and the analysis. CppPilot does not resume the
 debugger or run a build afterward; the developer rebuilds and restarts the affected
 target to verify the correction.
@@ -141,19 +155,19 @@ to verify an error fix. A clean result is shown only when the latest Build outpu
 contains neither errors nor supported warnings.
 
 CppPilot keeps MSVC errors (`Cxxxx`, `LNKxxxx`, and `MSBxxxx`) with a few context
-lines, then asks Codex to identify the root error and suggest a fix.
-The tool window streams structured Codex output while it works and replaces that
+lines, then asks the AI CLI to identify the root error and suggest a fix.
+The tool window streams structured AI CLI output while it works and replaces that
 live log with the final explanation or fix summary when the operation completes.
 The activity log is intentionally compact: prompts, diagnostics, complete
 commands, command output, detailed reasoning, and intermediate model messages are
 not displayed. CppPilot shows short high-level updates such as planning, reading
 relevant code, examining Git changes, running targeted validation, applying
 changes, and preparing the result, plus useful errors. It can also show up to
-three short, single-line contextual summaries emitted by the Codex CLI for the
+three short, single-line contextual summaries emitted by the AI CLI for the
 current operation.
 
 Navigable MSVC locations are inserted directly into the matching points of the
-Codex summary. Select a linked `file (line,column)` reference to open the source at
+AI summary. Select a linked `file (line,column)` reference to open the source at
 that position. Diagnostics not mentioned in the summary are appended as clickable
 bullets, while linker errors without a source location remain text-only.
 
@@ -165,7 +179,7 @@ button beside each one, so no prior Error List selection is required. The comman
 is also available from the Error List context menu, but is intentionally omitted
 from the Extensions menu. After you choose an error, CppPilot captures its
 description and source location together with the owning project and active build
-configuration, then immediately asks Codex to apply a minimal scoped correction.
+configuration, then immediately asks the AI CLI to apply a minimal scoped correction.
 
 The same error page is used after **Build Solution and Check Errors**, **Build
 Selected Project and Check Errors**, and **Check Last Build Errors**. Every route
@@ -194,7 +208,7 @@ a fix is running; the error list does not introduce a disabled nested scrollbar.
 A dedicated right gutter keeps card and panel borders clear of Visual Studio's
 overlay scrollbar.
 On build-error pages, the actionable error cards are placed before the detailed
-Codex analysis so row fixes remain available without scrolling through the report.
+AI analysis so row fixes remain available without scrolling through the report.
 
 Before starting a row fix or **Fix all errors**, CppPilot verifies that the Error
 List, active build configuration, and source-file timestamps still match the page.
@@ -216,29 +230,32 @@ groups warnings by root cause and risk, and inserts clickable source locations i
 the summary.
 
 Select a warning location to enable **Fix CODE** for that specific warning. After
-confirmation, Codex applies a minimal correction in `workspace-write` mode. The
+confirmation, the AI CLI applies a minimal correction with file edits enabled. The
 warning prompt explicitly forbids global `/wd` options, `#pragma warning(disable)`,
 and casts whose only purpose is to silence the diagnostic. Rebuild the same target
 manually to verify the correction.
 
-## Codex Chat
+## AI Chat
 
-Run **Extensions > CppPilot > Codex Chat...** for free-form development work.
+Run **Extensions > CppPilot > AI Chat...** for free-form development work.
 CppPilot opens a persistent conversation backed by `codex exec` and
-`codex exec resume`. After confirmation, Codex can inspect the repository, run
-commands, and modify files inside its `workspace-write` sandbox. Use **New Chat**
-to discard the current conversation context and start another session. Use
-**Attach files** to send PNG, JPEG, WebP, GIF, or BMP images, or to include the
-contents of text, code, configuration, and log files with the next message.
-Attachments also work on resumed sessions. Codex CLI provides native image input;
-CppPilot adds text-file contents to the prompt sent through standard input.
+`codex exec resume` with Codex, or by Claude Code's print mode with `--resume`
+with Claude. The AI CLI can inspect the repository, run commands, and modify
+files; with Codex this happens inside its `workspace-write` sandbox. Use
+**New Chat** to discard the current conversation context and start another
+session. Use **Attach files** to send PNG, JPEG, WebP, GIF, or BMP images, or to
+include the contents of text, code, configuration, and log files with the next
+message. Attachments also work on resumed sessions. Codex CLI provides native
+image input; with Claude, CppPilot grants access to the attachment folders so
+Claude can open the images. CppPilot adds text-file contents to the prompt sent
+through standard input.
 
 After a chat turn or fix action changes repository files, CppPilot offers
-**Review Codex Changes**. Files that were clean before the action are reviewed as
-an isolated patch. If Codex also touched files that already had local changes,
-CppPilot identifies those files as mixed and excludes them from the isolated
-review so user work is not attributed to Codex.
-Use **Undo Codex Changes** to restore the isolated files. CppPilot first verifies
+**Review AI changes**. Files that were clean before the action are reviewed as
+an isolated patch. If the AI CLI also touched files that already had local
+changes, CppPilot identifies those files as mixed and excludes them from the
+isolated review so user work is not attributed to the AI.
+Use **Undo AI changes** to restore the isolated files. CppPilot first verifies
 that none of them changed again, never touches mixed files, and moves new files
 to a recoverable backup under the local CppPilot data directory instead of
 deleting them permanently.
@@ -246,15 +263,15 @@ deleting them permanently.
 ## Git review
 
 Run **Extensions > CppPilot > Review > Review Entire Current File** to audit the
-saved active file as a whole. Codex may inspect related repository context, but
-the complete Codex review response is displayed without post-filtering. This mode
+saved active file as a whole. The AI CLI may inspect related repository context, but
+the complete review response is displayed without post-filtering. This mode
 can report pre-existing correctness, safety, lifetime, concurrency, resource,
 portability, API-contract, and MSVC build issues.
 
 Run **Extensions > CppPilot > Review > Review Changes in Current File** to review
-only the active file's staged, unstaged, or untracked Git changes. Codex may read
+only the active file's staged, unstaged, or untracked Git changes. The AI CLI may read
 the complete file and related code for context. CppPilot displays the complete
-Codex review response without removing findings by source location.
+review response without removing findings by source location.
 
 Run **Extensions > CppPilot > Review > Review Current Changes** to review staged,
 unstaged, and untracked changes in the current Git repository. The same review is
@@ -299,33 +316,35 @@ Override an incorrect detection with:
 git config cpppilot.baseBranch <branch>
 ```
 
-Current-change reviews use the native `codex exec review --json` workflow.
+With Codex, current-change reviews use the native `codex exec review --json`
+workflow; Claude receives the equivalent review instructions.
 For branch reviews, CppPilot generates a zero-context `<base>...HEAD` patch and
-passes it to Codex's native custom-review mode. Codex may inspect related files,
+passes it to the AI CLI (Codex's native custom-review mode, or a review prompt
+for Claude). The AI CLI may inspect related files,
 declarations, and call sites to understand the change, but every final finding
 must be caused by that patch. CppPilot does not post-filter branch-review
-findings by their displayed source location, so Codex may point to an affected
+findings by their displayed source location, so the AI CLI may point to an affected
 unchanged line when it better explains the defect.
 Reviews run in read-only mode, and file-and-line references are clickable.
 
 CppPilot does not post-filter findings returned by any review mode. Review scope
-is controlled by the instructions sent to Codex rather than by removing parts of
+is controlled by the instructions sent to the AI CLI rather than by removing parts of
 its response afterward.
 
 The tool-window tab reflects the active feature: **CppPilot Review**,
 **CppPilot Chat**, **CppPilot Crash Analysis**, or **CppPilot Build Check**.
 
 When validated review findings are present, the result window displays
-**Fix Review Findings**. After confirmation, Codex applies only the corrections
-required by the displayed findings in `workspace-write` mode. CppPilot does not
+**Fix Review Findings**. After confirmation, the AI CLI applies only the corrections
+required by the displayed findings, with file edits enabled. CppPilot does not
 run a build afterward; run the same review again to verify the updated diff.
 
 CppPilot intentionally reads only the **Build** output pane. It does not inspect or
 explain IntelliSense diagnostics.
 
 When build errors are found, the result window displays a **Fix Build Errors**
-button below the explanation. After explicit confirmation, Codex can modify files
-inside the solution workspace, using a `workspace-write` sandbox. After a
+button below the explanation. After explicit confirmation, the AI CLI can modify files
+inside the solution workspace (with Codex, in a `workspace-write` sandbox). After a
 CppPilot-initiated solution build, CppPilot rebuilds the solution and hides the
 button when no MSVC build errors remain. If errors remain, the button stays
 available for another attempt.
@@ -343,8 +362,10 @@ manually, then run **Check Last Build Errors** again.
 - `codex.exe`, `claude.exe`, or `claude.cmd` available in `PATH`.
 
 CppPilot checks the CLI features it uses at runtime rather than requiring an
-undocumented minimum version. If JSON events, sandbox selection, image input,
-Git review, or chat resume are unavailable, update Codex CLI and retry.
+undocumented minimum version. If a required capability is unavailable (for Codex:
+JSON events, sandbox selection, image input, Git review, chat resume, or the
+app-server approval protocol; for Claude: the features listed below), update the
+selected CLI and retry.
 
 CppPilot is distributed as two separate packages:
 
@@ -354,44 +375,60 @@ CppPilot is distributed as two separate packages:
 Both packages share the same feature code. Their VSIX identities are deliberately
 different so each version can be published and updated independently.
 
+## AI CLI settings
+
+**Extensions > CppPilot > AI CLI Settings...** selects the provider (Codex or
+Claude), shows the selected installation's path, source, version, and sign-in
+status, and lets you test, rescan, or change it. The same dialog holds the model
+choice, the interface language, the crash-notification setting, and the
+remembered permissions. Codex and Claude model choices are stored separately, so
+switching providers restores each one's last model.
+
+When only one supported CLI is installed, CppPilot selects it automatically. Once
+you have chosen a provider, CppPilot keeps that choice even if the CLI is
+temporarily unavailable.
+
+### Codex CLI
+
 CppPilot searches for Codex in `CPPPILOT_CODEX_PATH`, the process/user/machine
 `PATH`, the native Windows installer, WinGet and npm locations, and the official
 OpenAI extension bundles installed in VS Code, VS Code Insiders, or Cursor. Invalid
 saved paths are ignored, and a complete installation is preferred automatically.
-Use **Extensions > CppPilot > Codex CLI Settings...**
-to view the selected path, source, version, sandbox-helper availability, and sign-in
-status, or to test, rescan, and change the installation. The same dialog lets you
-choose a model advertised by the signed-in Codex account or enter an exact model
-ID. The choice is stored locally and applies to every CppPilot operation, including
-resumed chats. Select **Codex default** to follow the normal local Codex
-configuration again.
+The settings dialog also reports sandbox-helper availability. You can choose a
+model advertised by the signed-in Codex account or enter an exact model ID; the
+choice applies to every CppPilot operation, including resumed chats. Select
+**Codex default** to follow the normal local Codex configuration again.
 Fix and review actions require a complete Windows Codex bundle containing
 `codex-windows-sandbox-setup.exe`; CppPilot selects such a bundle and prepends its
 directory to the child process `PATH`.
 
-Choose **Claude** in **Extensions > CppPilot > AI CLI Settings...** to use Claude
-Code for all CppPilot operations. CppPilot searches `CPPPILOT_CLAUDE_PATH`, `PATH`,
-and the per-user npm executable directory. Claude model choices are stored
-separately from Codex choices. Read-only operations deny file-editing tools and
-only pre-authorize read tools plus read-only Git inspection commands; fix and chat
-operations can request edits through CppPilot's Visual Studio approval UI.
-Authentication and usage limits remain managed by Claude Code.
+### Claude Code CLI
+
+CppPilot searches for `claude.exe` or `claude.cmd` in `CPPPILOT_CLAUDE_PATH`,
+`PATH`, the native Windows and WinGet installation locations, and the per-user npm
+executable directory. Select **Claude default** to use Claude Code's own model
+configuration, or enter a model ID. Authentication and usage limits remain
+managed by Claude Code.
+
+Before sending a request, CppPilot checks that Claude supports the
+non-interactive print mode, streamed JSON, session resume, model selection,
+permission modes, and tool allow/deny lists used by the integration. Read-only
+operations deny file-editing tools and only pre-authorize read tools plus
+read-only Git inspection commands (`git diff`, `git status`, `git ls-files`).
+Fix and chat operations request any other command or edit through CppPilot's
+approval UI.
+
+### Permissions
 
 When a Claude or Codex operation needs a command, file change, or additional
-permission, CppPilot displays the approval directly in Visual Studio. You can allow
-it once, for the current request, or remember a safe executable or exact request in
-the current repository or working folder. Remembered approvals can be revoked from
-**AI CLI Settings**.
-
-When only one supported CLI is installed, CppPilot selects it automatically. If
-both Codex and Claude are available, CppPilot keeps the provider selected in
-settings.
-
-Before sending a request, CppPilot checks that Claude supports the non-interactive
-print mode, streamed JSON, session resume, model selection, permission modes, and
-tool allow/deny lists used by the integration. Read-only Git commands are
-pre-authorized for analysis and fix workflows; arbitrary shell commands remain
-subject to Claude's permission policy.
+permission, CppPilot displays the request in a non-modal Visual Studio InfoBar,
+with the complete details available in a separate window. You can allow it once,
+for the current operation, or remember it for the current repository or working
+folder. Depending on the request, a remembered approval covers one safe
+executable, a group of safe inspection commands, file edits inside the current
+project, or only that exact request. Approvals are kept separate per provider and
+project, and no raw command text is stored. Review and revoke remembered
+approvals in **AI CLI Settings**. Denying or cancelling a request fails closed.
 
 ## Development
 
@@ -417,30 +454,41 @@ than `dotnet build`:
 MSBuild.exe src\CppPilot.VS2019\CppPilot.VS2019.csproj /t:Build /p:Configuration=Release
 ```
 
-The check actions invoke Codex with an ephemeral session and a read-only sandbox:
+With Codex, the check actions run an ephemeral session in a read-only sandbox:
 
 ```text
-codex exec --ephemeral --sandbox read-only --skip-git-repo-check --color never -
+codex exec --ephemeral -c approval_policy="on-request" --sandbox read-only --skip-git-repo-check --color never --json -
 ```
 
-The build diagnostics are sent to Codex. This workflow does not modify any files.
-The fix button uses `--sandbox workspace-write` only after confirmation.
+With Claude, they run a non-persistent print-mode session that denies file edits:
+
+```text
+claude -p --output-format stream-json --verbose --permission-mode dontAsk --allowedTools Read Glob Grep ... --disallowedTools Edit Write NotebookEdit --no-session-persistence
+```
+
+The build diagnostics are sent to the selected AI CLI. This workflow does not
+modify any files. Fix actions enable file edits (`--sandbox workspace-write` for
+Codex, approved edits for Claude) only after confirmation. Operations that can
+request approval use Codex's `app-server` protocol or Claude's `stream-json`
+permission protocol instead of the plain commands above.
 
 ## Privacy
 
 CppPilot offers optional anonymous telemetry, disabled by default and enabled only
 after explicit consent. It reports only coarse feature usage, completion outcome,
 duration range, sanitized technical failures, extension version, Visual Studio
-family (`vs2019`, `vs2022`, `vs2026`, or `unknown`), and Codex CLI
-installation/authentication/compatibility status. It never includes code, prompts,
-responses, paths, build output, Git data, images, debugger data, account identifiers,
-or tokens. The choice can be changed under **More > Anonymous telemetry...** and is
-removed by **Clear local data**. Builds without a configured Application Insights
-endpoint cannot send telemetry. CppPilot starts the locally installed Codex CLI under the user's
-own authentication and configuration. Prompts, build diagnostics, Git changes,
-source context, debugger variables, call stacks, and explicitly attached images or files
-may therefore be transmitted by Codex CLI to OpenAI to perform the requested
-operation.
+family (`vs2019`, `vs2022`, `vs2026`, or `unknown`), and the selected AI CLI
+provider with its installation/authentication/compatibility status. It never
+includes code, prompts, responses, paths, build output, Git data, images, debugger
+data, account identifiers, or tokens. The choice can be changed under
+**More > Anonymous telemetry...** and is removed by **Clear local data**. Builds
+without a configured Application Insights endpoint cannot send telemetry.
+
+CppPilot starts the locally installed AI CLI under the user's own authentication
+and configuration. Prompts, build diagnostics, Git changes, source context,
+debugger variables, call stacks, and explicitly attached images or files may
+therefore be transmitted by Codex CLI to OpenAI, or by Claude Code to Anthropic,
+to perform the requested operation.
 
 Conversation history, pasted chat images, local preferences, and diagnostic logs are stored locally
 under `%LocalAppData%\CppPilot`. **Copy diagnostics** copies environment details

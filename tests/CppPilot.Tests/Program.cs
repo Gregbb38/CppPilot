@@ -619,14 +619,10 @@ namespace CppPilot.Tests
                             != "Review Current Changes"
                         && CppPilotLocalizer.Text("Allow until this request ends")
                             != "Allow until this request ends"
-                        && CppPilotLocalizer.Text("Always allow for this project")
-                            != "Always allow for this project"
-                        && CppPilotLocalizer.Text("Always allow {0} for this project")
-                            != "Always allow {0} for this project"
-                        && CppPilotLocalizer.Text("Always allow {0} for this repository")
-                            != "Always allow {0} for this repository"
-                        && CppPilotLocalizer.Text("Always allow {0} for this folder")
-                            != "Always allow {0} for this folder"
+                        && CppPilotLocalizer.Text("Always allowed for this project")
+                            != "Always allowed for this project"
+                        && CppPilotLocalizer.Text("Always allow {0} when working in this repository")
+                            != "Always allow {0} when working in this repository"
                         && CppPilotLocalizer.Text("Always allow {0} when working in this folder")
                             != "Always allow {0} when working in this folder"
                         && CppPilotLocalizer.Text("Remember this exact request in this working folder")
@@ -635,6 +631,9 @@ namespace CppPilot.Tests
                             != "this exact request"
                         && CppPilotLocalizer.Text("Persistent permissions")
                             != "Persistent permissions"
+                        && CppPilotLocalizer.Text("Claude default") != "Claude default"
+                        && CppPilotLocalizer.Text("Usage is managed by Claude CLI.")
+                            != "Usage is managed by Claude CLI."
                         && CppPilotLocalizer.Text("View details") != "View details"
                         && CppPilotLocalizer.Text("Exact request") != "Exact request",
                         "The release 1.5 translation surface is incomplete for "
