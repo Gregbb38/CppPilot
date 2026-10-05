@@ -192,6 +192,8 @@ namespace CppPilot.Tests
                 CodexUsageGracefullyRejectsUnsupportedResponses,
                 TelemetryConnectionStringIsValidated,
                 TelemetryClassificationIsCoarse,
+                EveryOperationHasStableTelemetryCategory,
+                CommandPartialsAreCompiledByBothPackages,
                 VisualStudioTelemetryIsCoarse,
                 TelemetryPayloadContainsOnlyProvidedProperties,
                 TelemetryBuildContractIsConsistent,
@@ -398,11 +400,7 @@ namespace CppPilot.Tests
                 });
 
                 var root = FindRepositoryRoot();
-                var commandSource = File.ReadAllText(Path.Combine(
-                    root,
-                    "src",
-                    "CppPilot",
-                    "ExplainBuildErrorsCommand.cs"));
+                var commandSource = ReadCommandSource(root);
                 Assert(commandSource.Contains(
                         "preferencesStore.GetCrashNotificationsEnabled()")
                         && commandSource.Contains("ShouldOfferCrashNotification("),
@@ -2709,11 +2707,7 @@ namespace CppPilot.Tests
                     && (element.Attribute("id")?.Value ?? string.Empty)
                         == "BuildCheckCommandsGroup")),
                 "Fix with CppPilot leaked back into the Extensions menu.");
-            var orchestration = File.ReadAllText(Path.Combine(
-                root,
-                "src",
-                "CppPilot",
-                "ExplainBuildErrorsCommand.cs"));
+            var orchestration = ReadCommandSource(root);
             Assert(orchestration.Contains(
                     "RunOperationAsync(OpenErrorFixPickerAsync)"),
                 "The Error List action no longer opens the error picker.");
@@ -5206,11 +5200,7 @@ namespace CppPilot.Tests
 
         private static void RestoredToolWindowIsHydratedOnStartup()
         {
-            var source = File.ReadAllText(Path.Combine(
-                FindRepositoryRoot(),
-                "src",
-                "CppPilot",
-                "ExplainBuildErrorsCommand.cs"));
+            var source = ReadCommandSource(FindRepositoryRoot());
             Assert(!source.Contains("FindExistingToolWindow()?.Control.IsVisible"),
                 "Startup hydration still depends on unreliable WPF visibility state.");
             Assert(source.Contains("ConfigureToolWindow(restoredWindow)")
@@ -5296,6 +5286,131 @@ namespace CppPilot.Tests
                 "A crash operation was classified incorrectly.");
             AssertEqual("5_to_30s", CppPilotTelemetry.BucketDuration(TimeSpan.FromSeconds(12)),
                 "A telemetry duration was not bucketed.");
+        }
+
+        private static void EveryOperationHasStableTelemetryCategory()
+        {
+            // Operation names drive logs, telemetry categories, and the consent invitation.
+            // A new or renamed operation must be added here with its intended category.
+            var expected = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["AnalyzeCurrentCrashAsync"] = "crash",
+                ["FixCrashAsync"] = "crash",
+                ["CheckBuildAsync"] = "build",
+                ["CheckLastBuildAsync"] = "build",
+                ["CheckLastBuildWarningsAsync"] = "build",
+                ["CheckSelectedProjectAsync"] = "build",
+                ["OpenErrorFixPickerAsync"] = "build",
+                ["FixBuildAsync"] = "build",
+                ["FixSelectedWarningAsync"] = "build",
+                ["FixSelectedDiagnosticAsync"] = "build",
+                ["RebuildAndRefreshAsync"] = "build",
+                ["ReviewCurrentChangesAsync"] = "review",
+                ["ReviewBranchChangesAsync"] = "review",
+                ["ReviewCurrentFileChangesAsync"] = "review",
+                ["ReviewEntireCurrentFileAsync"] = "review",
+                ["FixReviewFindingsAsync"] = "review",
+                ["ReviewLatestCodexChangesAsync"] = "review",
+                ["UndoLatestCodexChangesAsync"] = "settings",
+                ["StartCommitMessageGenerationAsync"] = "settings",
+                ["OpenCodexChatAsync"] = "chat",
+                ["SendCodexChatPromptAsync"] = "chat",
+                ["ConfigureCodexCliAsync"] = "settings"
+            };
+            var source = ReadCommandSource(FindRepositoryRoot());
+            var found = new HashSet<string>(StringComparer.Ordinal);
+            const string call = "RunOperationAsync(";
+            for (var index = source.IndexOf(call, StringComparison.Ordinal);
+                index >= 0;
+                index = source.IndexOf(call, index + call.Length, StringComparison.Ordinal))
+            {
+                if (source.Substring(Math.Max(0, index - 11), 11) == "Task<bool> ")
+                {
+                    continue;
+                }
+
+                var start = index + call.Length;
+                var end = start;
+                for (var depth = 1; depth > 0; end++)
+                {
+                    depth += source[end] == '(' ? 1 : source[end] == ')' ? -1 : 0;
+                }
+
+                var arguments = source.Substring(start, end - start - 1).Trim();
+                var methodGroup = new string(arguments
+                    .TakeWhile(character => char.IsLetterOrDigit(character) || character == '_')
+                    .ToArray());
+                var rest = arguments.Substring(methodGroup.Length).TrimStart();
+                string name;
+                if (methodGroup.Length > 0 && (rest.Length == 0 || rest[0] == ','))
+                {
+                    name = methodGroup;
+                }
+                else
+                {
+                    const string explicitName = "operationName: nameof(";
+                    var nameIndex = arguments.IndexOf(explicitName, StringComparison.Ordinal);
+                    Assert(nameIndex >= 0,
+                        "An operation lambda does not pass an explicit operationName: "
+                            + arguments.Substring(0, Math.Min(80, arguments.Length)));
+                    var nameStart = nameIndex + explicitName.Length;
+                    name = arguments.Substring(
+                        nameStart,
+                        arguments.IndexOf(')', nameStart) - nameStart);
+                }
+
+                found.Add(name);
+            }
+
+            var commandType = typeof(ExplainBuildErrorsCommand);
+            foreach (var name in found)
+            {
+                Assert(expected.ContainsKey(name),
+                    "Operation " + name + " has no expected telemetry category.");
+                Assert(commandType.GetMethod(
+                        name,
+                        BindingFlags.Instance | BindingFlags.NonPublic) != null,
+                    "Operation " + name + " does not name a command method.");
+                AssertEqual(expected[name], CppPilotTelemetry.ClassifyOperation(name),
+                    "Operation " + name + " has an unexpected telemetry category.");
+            }
+
+            foreach (var name in expected.Keys)
+            {
+                Assert(found.Contains(name),
+                    "Expected operation " + name + " is no longer started by CppPilot.");
+            }
+        }
+
+        private static void CommandPartialsAreCompiledByBothPackages()
+        {
+            var root = FindRepositoryRoot();
+            var directory = Path.Combine(root, "src", "CppPilot");
+            var separator = Path.DirectorySeparatorChar;
+            var partials = Directory
+                .GetFiles(directory, "ExplainBuildErrorsCommand*.cs", SearchOption.AllDirectories)
+                .Where(path => path.IndexOf(separator + "bin" + separator, StringComparison.OrdinalIgnoreCase) < 0
+                    && path.IndexOf(separator + "obj" + separator, StringComparison.OrdinalIgnoreCase) < 0)
+                .ToArray();
+            Assert(partials.Length > 1, "The command partial files were not found.");
+            foreach (var path in partials)
+            {
+                // The VS2019 project only compiles top-level files from the shared folder.
+                AssertEqual(directory, Path.GetDirectoryName(path) ?? string.Empty,
+                    "A command partial file is outside the folder compiled by the VS2019 package.");
+                var text = File.ReadAllText(path);
+                Assert(text.Contains("namespace CppPilot"),
+                    Path.GetFileName(path) + " is outside the CppPilot namespace.");
+                var declaration = "internal sealed partial class ExplainBuildErrorsCommand";
+                var first = text.IndexOf(declaration, StringComparison.Ordinal);
+                Assert(first >= 0 && text.IndexOf(declaration, first + 1, StringComparison.Ordinal) < 0,
+                    Path.GetFileName(path) + " must declare the command class exactly once.");
+            }
+
+            var vs2019Project = File.ReadAllText(Path.Combine(
+                root, "src", "CppPilot.VS2019", "CppPilot.VS2019.csproj"));
+            Assert(vs2019Project.Contains(@"<Compile Include=""..\CppPilot\*.cs"""),
+                "The VS2019 package no longer compiles every shared source file.");
         }
 
         private static void TelemetryPayloadContainsOnlyProvidedProperties()
@@ -5472,11 +5587,7 @@ namespace CppPilot.Tests
                 "The review button would be injected outside the commit page.");
 
             var root = FindRepositoryRoot();
-            var commandSource = File.ReadAllText(Path.Combine(
-                root,
-                "src",
-                "CppPilot",
-                "ExplainBuildErrorsCommand.cs"));
+            var commandSource = ReadCommandSource(root);
             Assert(
                 commandSource.Contains("GitChangesReviewButton.Initialize(")
                 && commandSource.Contains("StartCurrentChangesReviewAsync,")
@@ -5965,11 +6076,7 @@ namespace CppPilot.Tests
             Assert(namedElements.Contains("HomeVersionText"),
                 "CppPilot Home no longer displays the installed version.");
 
-            var orchestration = File.ReadAllText(Path.Combine(
-                root,
-                "src",
-                "CppPilot",
-                "ExplainBuildErrorsCommand.cs"));
+            var orchestration = ReadCommandSource(root);
             Assert(orchestration.Contains("HomeRequested = OpenHomeAsync"),
                 "The persistent Home action is not connected to the package orchestration.");
         }
@@ -6263,6 +6370,15 @@ namespace CppPilot.Tests
                     "The WPF chat rendering test failed.",
                     failure);
             }
+        }
+
+        private static string ReadCommandSource(string root)
+        {
+            var directory = Path.Combine(root, "src", "CppPilot");
+            return string.Concat(Directory
+                .GetFiles(directory, "ExplainBuildErrorsCommand*.cs")
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .Select(File.ReadAllText));
         }
 
         private static string FindRepositoryRoot()

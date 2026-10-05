@@ -12,6 +12,12 @@ All notable changes to CppPilot are documented here.
 - Update the README, Marketplace overview, known issues, support, privacy, and
   release-validation documents to describe Claude Code alongside Codex, including
   AI CLI settings, permissions, and provider-specific behavior.
+- Report fixes started from the error and warning pages, selected-project build
+  checks, and the error-fix picker under the build telemetry category instead of
+  settings, and log readable names for every operation.
+- Split the Visual Studio command orchestrator into feature-focused partial files
+  without changing its compiled behavior, and cover operation naming and the
+  shared-source layout of both packages with regression tests.
 
 ## 1.7.8 - 2026-10-01
 

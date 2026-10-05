@@ -1,0 +1,347 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using EnvDTE;
+using Microsoft.VisualStudio.Shell;
+using Task = System.Threading.Tasks.Task;
+
+namespace CppPilot
+{
+    internal sealed partial class ExplainBuildErrorsCommand
+    {
+        private async Task ShowHomeOnFirstLaunchAsync()
+        {
+            try
+            {
+                for (var attempt = 0; attempt < 30; attempt++)
+                {
+                    await Task.Delay(
+                        attempt == 0
+                            ? TimeSpan.FromSeconds(2)
+                            : TimeSpan.FromSeconds(1),
+                        package.DisposalToken);
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                        package.DisposalToken);
+                    var version = GetExtensionVersion();
+                    var restoredWindow = package is CppPilotPackage cppPilotPackage
+                        ? cppPilotPackage.FindExistingToolWindow()
+                        : null;
+                    if (ShouldOpenHomeOnStartup(
+                            userCommandInvoked,
+                            activeOperationCancellation != null,
+                            preferencesStore.ShouldShowHome(version),
+                            restoredWindow != null,
+                            HasOpenSolution(dte),
+                            dte.Debugger.CurrentMode == dbgDebugMode.dbgDesignMode))
+                    {
+                        if (restoredWindow != null)
+                        {
+                            currentToolWindowCaption = CppPilotLocalizer.Text("CppPilot Home");
+                            restoredWindow.Caption = currentToolWindowCaption;
+                            var view = ConfigureToolWindow(restoredWindow);
+                            await PopulateHomeAsync(view, markHomeSeen: true);
+                        }
+                        else
+                        {
+                            await OpenHomeAsync();
+                        }
+
+                        return;
+                    }
+
+                    if (userCommandInvoked || activeOperationCancellation != null)
+                    {
+                        return;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not show its welcome page.", exception);
+            }
+        }
+
+        internal static bool ShouldOpenHomeOnStartup(
+            bool commandInvoked,
+            bool operationActive,
+            bool offerForVersion,
+            bool restoredToolWindowExists,
+            bool hasOpenSolution,
+            bool isDesignMode)
+        {
+            return !commandInvoked
+                && !operationActive
+                && (restoredToolWindowExists
+                    || (offerForVersion && hasOpenSolution && isDesignMode));
+        }
+
+        private void OnSolutionOpened()
+        {
+            _ = package.JoinableTaskFactory.RunAsync(RefreshRestoredHomeAsync);
+        }
+
+        private async Task RefreshRestoredHomeAsync()
+        {
+            try
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                if (userCommandInvoked
+                    || activeOperationCancellation != null
+                    || !(package is CppPilotPackage cppPilotPackage))
+                {
+                    return;
+                }
+
+                var restoredWindow = cppPilotPackage.FindExistingToolWindow();
+                if (restoredWindow == null)
+                {
+                    return;
+                }
+
+                currentToolWindowCaption = CppPilotLocalizer.Text("CppPilot Home");
+                restoredWindow.Caption = currentToolWindowCaption;
+                var view = ConfigureToolWindow(restoredWindow);
+                await PopulateHomeAsync(view, markHomeSeen: true);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error(
+                    "CppPilot could not refresh Home after opening the solution.",
+                    exception);
+            }
+        }
+
+        private async Task OpenHomeSafelyAsync()
+        {
+            try
+            {
+                await OpenHomeAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                await ShowExceptionAsync(exception);
+            }
+        }
+
+        private async Task OpenHomeAsync()
+        {
+            var view = await ShowToolWindowAsync("CppPilot Home");
+            await PopulateHomeAsync(view, markHomeSeen: true);
+        }
+
+        private async Task PopulateHomeAsync(
+            CppPilotToolWindowControl view,
+            bool markHomeSeen)
+        {
+            var populateStopwatch = Stopwatch.StartNew();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            var uiSnapshotStopwatch = Stopwatch.StartNew();
+            var hasSolution = HasOpenSolution(dte);
+            var hasGitWorkspace = HasGitWorkspace(dte);
+            var hasSelectedProject = TryGetSelectedProject(dte, out var project)
+                && IsCppProject(project);
+            var solution = hasSolution
+                ? Path.GetFileNameWithoutExtension(dte.Solution.FullName)
+                : "No solution open";
+            if (string.IsNullOrWhiteSpace(solution))
+            {
+                solution = "Unsaved solution";
+            }
+
+            var branch = hasGitWorkspace ? "Detecting..." : "Not a Git workspace";
+            view.ShowHome(
+                solution,
+                branch,
+                hasSolution,
+                hasGitWorkspace,
+                hasSelectedProject);
+            var workingDirectory = GetWorkingDirectory(dte);
+            uiSnapshotStopwatch.Stop();
+            var providerTask = Task.Run(
+                preferencesStore.GetAgentProvider,
+                package.DisposalToken);
+            if (markHomeSeen)
+            {
+                var extensionVersion = GetExtensionVersion();
+                await Task.Run(
+                    () => preferencesStore.MarkHomeSeen(extensionVersion),
+                    package.DisposalToken).ConfigureAwait(false);
+            }
+
+            if (hasGitWorkspace)
+            {
+                try
+                {
+                    branch = await gitCli.GetCurrentBranchAsync(
+                        workingDirectory,
+                        package.DisposalToken);
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    branch = "Unavailable";
+                    CppPilotLog.Info("CppPilot Home could not read the current Git branch.");
+                }
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                    package.DisposalToken);
+                view.ShowHome(
+                    solution,
+                    branch,
+                    hasSolution,
+                    hasGitWorkspace,
+                    hasSelectedProject);
+            }
+
+            var provider = await providerTask.ConfigureAwait(false);
+            var statusTask = ReadHomeCodexStatusAsync(
+                package.DisposalToken,
+                provider);
+            var usageTask = ReadHomeCodexUsageAsync(
+                forceRefresh: false,
+                package.DisposalToken,
+                provider);
+            await Task.WhenAll(statusTask, usageTask);
+            var codexStatus = await statusTask;
+            var codexUsage = await usageTask;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                package.DisposalToken);
+            view.SetAgentProvider(provider);
+            view.UpdateHomeCodexStatus(codexStatus);
+            view.UpdateHomeCodexUsage(codexUsage);
+            populateStopwatch.Stop();
+            if (populateStopwatch.ElapsedMilliseconds >= 1000
+                || uiSnapshotStopwatch.ElapsedMilliseconds >= 250)
+            {
+                var totalMilliseconds = populateStopwatch.ElapsedMilliseconds;
+                var uiMilliseconds = uiSnapshotStopwatch.ElapsedMilliseconds;
+                _ = Task.Run(() => CppPilotLog.Info(
+                    "CppPilot Home population took "
+                        + totalMilliseconds
+                        + " ms total; UI context snapshot took "
+                        + uiMilliseconds
+                        + " ms."));
+            }
+        }
+
+        private async Task<string> ReadHomeCodexUsageAsync(
+            bool forceRefresh,
+            CancellationToken cancellationToken,
+            string? providerOverride = null)
+        {
+            var provider = providerOverride ?? await Task.Run(
+                    preferencesStore.GetAgentProvider,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (provider == AgentCliProvider.Claude)
+            {
+                return CppPilotLocalizer.Text("Usage is managed by Claude CLI.");
+            }
+
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh: false,
+                cancellationToken);
+            if (installation == null)
+            {
+                return "Unavailable because Codex CLI was not found.";
+            }
+
+            try
+            {
+                var snapshot = await CodexUsageReader.ReadAsync(
+                    installation.Executable,
+                    forceRefresh,
+                    cancellationToken);
+                return snapshot?.Format(DateTimeOffset.Now)
+                    ?? "Unavailable for this Codex CLI version or authentication mode.";
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info("CppPilot Home could not read Codex usage.");
+                return "Usage information is temporarily unavailable.";
+            }
+        }
+
+        private async Task<string> ReadHomeCodexStatusAsync(
+            CancellationToken cancellationToken,
+            string? providerOverride = null)
+        {
+            var provider = providerOverride ?? await Task.Run(
+                    preferencesStore.GetAgentProvider,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (provider == AgentCliProvider.Claude)
+            {
+                var executable = ClaudeCli.FindInstalledExecutable();
+                if (executable == null)
+                {
+                    return "Claude CLI not found. Open Settings to select it.";
+                }
+
+                try
+                {
+                    var version = await ClaudeCli.ReadVersionAsync(executable, cancellationToken);
+                    var compatibility = await ClaudeCli.CheckCompatibilityAsync(
+                        executable,
+                        cancellationToken);
+                    return "Claude CLI "
+                        + (compatibility.IsSupported ? "ready" : "update required")
+                        + (version.Length == 0 ? string.Empty : "  ·  " + version);
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    CppPilotLog.Info("CppPilot Home could not verify Claude CLI.");
+                    return "Claude CLI found, but the readiness check failed. Open Settings for details.";
+                }
+            }
+
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh: false,
+                cancellationToken);
+            if (installation == null)
+            {
+                return "Not found. Open Settings to select or install Codex CLI.";
+            }
+
+            try
+            {
+                var compatibility = await CodexCli.CheckCompatibilityAsync(
+                    installation.Executable,
+                    cancellationToken);
+                var authenticated = await CodexCli.CheckAuthenticationAsync(
+                    installation.Executable,
+                    cancellationToken);
+                return (authenticated ? "Signed in" : "Sign-in required")
+                    + "  ·  "
+                    + (compatibility.IsSupported ? "Compatible" : "Update required")
+                    + "  ·  Sandbox helper "
+                    + (installation.HasSandboxHelper ? "available" : "missing");
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                CppPilotLog.Info("CppPilot Home could not verify Codex CLI.");
+                return "Installed, but the readiness check failed. Open Settings for details.";
+            }
+        }
+
+        private static string GetExtensionVersion()
+        {
+            return typeof(ExplainBuildErrorsCommand).Assembly.GetName().Version?.ToString(3)
+                ?? "unknown";
+        }
+    }
+}

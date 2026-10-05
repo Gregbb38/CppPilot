@@ -80,7 +80,9 @@ namespace CppPilot
             if (operationName.IndexOf("Chat", StringComparison.OrdinalIgnoreCase) >= 0) return "chat";
             if (operationName.IndexOf("Build", StringComparison.OrdinalIgnoreCase) >= 0
                 || operationName.IndexOf("Warning", StringComparison.OrdinalIgnoreCase) >= 0
-                || operationName.IndexOf("Diagnostic", StringComparison.OrdinalIgnoreCase) >= 0) return "build";
+                || operationName.IndexOf("Diagnostic", StringComparison.OrdinalIgnoreCase) >= 0
+                || operationName.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0
+                || operationName.IndexOf("SelectedProject", StringComparison.OrdinalIgnoreCase) >= 0) return "build";
             return "settings";
         }
 
