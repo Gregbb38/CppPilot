@@ -383,7 +383,7 @@ namespace CppPilot.Tests
 
                     Assert(error != null
                             && error.Contains("not compatible")
-                            && error.Contains("ephemeral tasks"),
+                            && error.Contains("interactive approval protocol"),
                         "An incompatible Codex CLI was not reported with its missing capability: " + error);
                     AssertEqual("0", readCalls().Count.ToString(),
                         "A request was sent to an incompatible Codex CLI.");
@@ -398,6 +398,66 @@ namespace CppPilot.Tests
                         "The Claude request did not reach Claude.");
                     AssertEqual("claude/found/unknown/supported/not_required", statuses.Last(),
                         "The Claude CLI status was not reported to telemetry.");
+                }
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliUsesAppServerWithoutPermissionHandler()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                // Without a Visual Studio handler, Codex still runs through app-server and any
+                // approval request is denied, as an unattended session cannot answer it.
+                cli.PermissionRequestedHandler = null;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                var none = CancellationToken.None;
+                AssertEqual("codex response",
+                    cli.ReviewEntireFileAsync("src/unattended.cpp", "en", work, null, none)
+                        .GetAwaiter().GetResult(),
+                    "An unattended Codex review did not complete.");
+                var review = readCalls().Single();
+                Assert(review.Arguments.StartsWith("app-server thread/start sandbox=read-only ", StringComparison.Ordinal),
+                    "An unattended Codex review did not use app-server: " + review.Arguments);
+                var chat = cli.ChatAsync("CHAT-UNATTENDED", "session-2", Array.Empty<string>(), work, null, none)
+                    .GetAwaiter().GetResult();
+                Assert(readCalls().Single().Arguments.StartsWith("app-server thread/resume ", StringComparison.Ordinal)
+                        && chat.SessionId == "session-2",
+                    "An unattended Codex chat did not resume its app-server thread.");
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliExplainsOutdatedCodexProtocol()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                using (new FakeCliMode(FakeAgentCli.OutdatedProtocolMode))
+                {
+                    string? error = null;
+                    try
+                    {
+                        cli.ExplainAsync("DIAG-OUTDATED", work, null, CancellationToken.None)
+                            .GetAwaiter().GetResult();
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        error = exception.Message;
+                    }
+
+                    Assert(error != null
+                            && error.Contains("Update Codex CLI")
+                            && error.Contains("approvalsReviewer"),
+                        "A Codex version that rejects CppPilot's request was not explained: " + error);
+                    AssertEqual("0", readCalls().Count.ToString(),
+                        "A prompt was sent after Codex rejected the thread request.");
                 }
             });
         }

@@ -361,10 +361,11 @@ manually, then run **Check Last Build Errors** again.
 - `codex.exe`, `claude.exe`, or `claude.cmd` available in `PATH`.
 
 CppPilot checks the CLI features it uses at runtime rather than requiring an
-undocumented minimum version. If a required capability is unavailable (for Codex:
-JSON events, sandbox selection, image input, Git review, chat resume, or the
-app-server approval protocol; for Claude: the features listed below), update the
-selected CLI and retry.
+undocumented minimum version. For Codex, that is the app-server WebSocket
+transport (`codex app-server --listen`); if Codex later rejects a request as an
+unknown method or parameter, CppPilot reports that the installed version is too
+old. For Claude, it is the set of features listed below. In both cases, update
+the selected CLI and retry.
 
 CppPilot is distributed as two separate packages:
 

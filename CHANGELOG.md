@@ -35,6 +35,18 @@ All notable changes to CppPilot are documented here.
   requested only when needed and a declined sign-in sends nothing, an
   incompatible Codex CLI is rejected before any request without blocking Claude,
   and both providers report their status to optional telemetry.
+- Remove the `codex exec` request path, which Visual Studio never used because
+  every operation runs through Codex app-server with a permission handler. Without
+  a handler, Codex now also uses app-server and denies approval requests. This
+  removes about 600 lines from `CodexCli` and the nine tests that only covered
+  that path.
+- Check only the Codex capability CppPilot uses, the app-server WebSocket
+  transport, instead of eight `codex exec` options it no longer uses. Codex
+  versions that drop or rename those options keep working, and the first request
+  starts one help process instead of four.
+- Explain an app-server "method not found" or "invalid params" error as an
+  outdated Codex CLI that needs updating, while reporting other request errors
+  as returned.
 
 ## 1.7.9 - 2026-10-06
 

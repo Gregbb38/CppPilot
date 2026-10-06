@@ -21,6 +21,7 @@ namespace CppPilot.Tests
         internal const string ModeVariable = "CPPPILOT_FAKE_CLI_MODE";
         internal const string SignedOutMode = "signed-out";
         internal const string IncompatibleMode = "incompatible";
+        internal const string OutdatedProtocolMode = "outdated-protocol";
         private const string WebSocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         internal static int Run(string cli)
@@ -51,19 +52,9 @@ namespace CppPilot.Tests
                         && !File.Exists(Environment.GetEnvironmentVariable(LogVariable) + ".signed-in")
                         ? 1
                         : 0;
-                case "exec --help":
-                    Console.WriteLine(mode == IncompatibleMode
-                        ? "--json --sandbox --skip-git-repo-check --image -i,"
-                        : "--json --sandbox --skip-git-repo-check --ephemeral --image -i,");
-                    return 0;
-                case "exec review --help":
-                    Console.WriteLine("--uncommitted");
-                    return 0;
-                case "exec resume --help":
-                    Console.WriteLine("--json --image -i,");
-                    return 0;
                 case "app-server --help":
-                    Console.WriteLine("--listen");
+                    // This stand-in has no codex exec at all: CppPilot must not depend on it.
+                    Console.WriteLine(mode == IncompatibleMode ? "serve over stdio" : "--listen");
                     return 0;
             }
 
@@ -110,6 +101,7 @@ namespace CppPilot.Tests
 
         private static void ServeAppServer(Stream stream, string arguments)
         {
+            var mode = Environment.GetEnvironmentVariable(ModeVariable) ?? string.Empty;
             string? thread = null;
             while (true)
             {
@@ -127,6 +119,17 @@ namespace CppPilot.Tests
                 {
                     case "initialize":
                         Send(stream, new JObject { ["id"] = id, ["result"] = new JObject() });
+                        break;
+                    case "thread/start" when mode == OutdatedProtocolMode:
+                        Send(stream, new JObject
+                        {
+                            ["id"] = id,
+                            ["error"] = new JObject
+                            {
+                                ["code"] = -32602,
+                                ["message"] = "unknown field `approvalsReviewer`"
+                            }
+                        });
                         break;
                     case "thread/start":
                     case "thread/resume":

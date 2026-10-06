@@ -274,6 +274,22 @@ namespace CppPilot
             };
         }
 
+        // "Method not found" and "invalid params" mean this Codex version predates a request
+        // CppPilot sends. Other errors, such as an unknown thread, are reported as returned.
+        internal static InvalidOperationException CreateRequestException(JToken? error)
+        {
+            var details = (error as JObject)?.Value<string>("message")
+                ?? "Codex app-server request failed.";
+            var code = (error as JObject)?["code"]?.Type == JTokenType.Integer
+                ? error!["code"]!.Value<long>()
+                : 0;
+            return code == -32601 || code == -32602
+                ? new InvalidOperationException(
+                    "This Codex CLI version does not support a request CppPilot uses. "
+                        + "Update Codex CLI and try again. Details: " + details)
+                : new InvalidOperationException(details);
+        }
+
         private static async Task<JObject> ReceiveResponseAsync(
             ClientWebSocket socket,
             long expectedId,
@@ -310,9 +326,7 @@ namespace CppPilot
                 {
                     if (message["error"] != null)
                     {
-                        throw new InvalidOperationException(
-                            message["error"]?.Value<string>("message")
-                                ?? "Codex app-server request failed.");
+                        throw CreateRequestException(message["error"]);
                     }
                     return message;
                 }

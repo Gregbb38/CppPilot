@@ -196,9 +196,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: CodexCli.CreateReviewArguments(),
-                requireCommandSandboxHelper: true,
-                useAppServerForApprovals: true);
+                requireCommandSandboxHelper: true);
         }
 
         public async Task<string> ReviewFileChangesAsync(
@@ -216,9 +214,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: CodexCli.CreateReviewArguments(),
-                requireCommandSandboxHelper: true,
-                useAppServerForApprovals: true);
+                requireCommandSandboxHelper: true);
         }
 
         public async Task<string> ReviewAgentChangesAsync(
@@ -235,9 +231,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: CodexCli.CreateReviewArguments(),
-                requireCommandSandboxHelper: true,
-                useAppServerForApprovals: true);
+                requireCommandSandboxHelper: true);
         }
 
         public async Task<ChatTurnResult> ChatAsync(
@@ -365,9 +359,7 @@ namespace CppPilot
                     workingDirectory,
                     progress,
                     cancellationToken,
-                    argumentsOverride: CodexCli.CreateReviewArguments(),
-                    requireCommandSandboxHelper: true,
-                    useAppServerForApprovals: true);
+                    requireCommandSandboxHelper: true);
                 return review;
             }
 
@@ -394,9 +386,7 @@ namespace CppPilot
                 workingDirectory,
                 progress,
                 cancellationToken,
-                argumentsOverride: CodexCli.CreateUncommittedReviewArguments(responseLanguage),
-                requireCommandSandboxHelper: true,
-                useAppServerForApprovals: true);
+                requireCommandSandboxHelper: true);
         }
 
         public async Task<string> GenerateCommitMessageAsync(
@@ -460,13 +450,11 @@ namespace CppPilot
             string workingDirectory,
             IProgress<string>? progress,
             CancellationToken cancellationToken,
-            string? argumentsOverride = null,
             bool requireCommandSandboxHelper = false,
             Action<string>? threadStarted = null,
             string? appServerSessionId = null,
             IReadOnlyList<string>? appServerImagePaths = null,
             bool persistAppServerSession = false,
-            bool useAppServerForApprovals = false,
             string? explicitModelOverride = null,
             string? explicitProviderOverride = null)
         {
@@ -631,8 +619,6 @@ namespace CppPilot
             ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
             var modelOverride = (explicitModelOverride ?? ModelOverrideProvider?.Invoke())?.Trim();
-            var arguments = argumentsOverride ?? CodexCli.CreateExecArguments(sandbox);
-            arguments = CodexCli.ApplyModelOverride(arguments, modelOverride);
             CodexCli.ReportProgress(
                 progress,
                 "Codex model: " + (string.IsNullOrWhiteSpace(modelOverride)
@@ -640,36 +626,30 @@ namespace CppPilot
                     : modelOverride!) + ".");
             CodexCli.ReportProgress(progress, "Starting Codex...");
 
-            if (PermissionRequestedHandler != null
-                && (argumentsOverride == null || useAppServerForApprovals))
-            {
-                var appServerResult = await CodexAppServerClient.ExecuteAsync(
-                    executable,
-                    prompt,
-                    sandbox,
-                    workingDirectory,
-                    modelOverride,
-                    appServerSessionId,
-                    appServerImagePaths ?? Array.Empty<string>(),
-                    persistAppServerSession,
-                    PermissionRequestedHandler,
-                    progress,
-                    cancellationToken);
-                threadStarted?.Invoke(appServerResult.ThreadId);
-                return string.IsNullOrWhiteSpace(appServerResult.Response)
-                    ? emptyOutputMessage
-                    : appServerResult.Response;
-            }
-
-            return await CodexCli.RunExecAsync(
+            var appServerResult = await CodexAppServerClient.ExecuteAsync(
                 executable,
-                arguments,
                 prompt,
-                emptyOutputMessage,
+                sandbox,
                 workingDirectory,
+                modelOverride,
+                appServerSessionId,
+                appServerImagePaths ?? Array.Empty<string>(),
+                persistAppServerSession,
+                PermissionRequestedHandler ?? DenyPermissionAsync,
                 progress,
-                threadStarted,
                 cancellationToken);
+            threadStarted?.Invoke(appServerResult.ThreadId);
+            return string.IsNullOrWhiteSpace(appServerResult.Response)
+                ? emptyOutputMessage
+                : appServerResult.Response;
+        }
+
+        // An unattended session has nobody to answer an approval request.
+        private static Task<AgentPermissionDecision> DenyPermissionAsync(
+            AgentPermissionRequest request,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult(AgentPermissionDecision.Deny);
         }
 
         private bool UsesClaude(string? providerOverride = null)

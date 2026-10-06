@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace CppPilot
 {
@@ -29,43 +28,13 @@ namespace CppPilot
 
     internal static class CodexCompatibility
     {
-        public static CodexCompatibilityResult Evaluate(
-            string execHelp,
-            string reviewHelp,
-            string resumeHelp,
-            string appServerHelp)
+        // CppPilot runs every Codex request through app-server over WebSocket, so this is the
+        // only command-line capability it needs. Protocol support is checked per request.
+        public static CodexCompatibilityResult Evaluate(string appServerHelp)
         {
             var missing = new List<string>();
-            Require(execHelp, "--json", "JSON event output", missing);
-            Require(execHelp, "--sandbox", "sandbox selection", missing);
-            Require(execHelp, "--skip-git-repo-check", "non-Git workspaces", missing);
-            Require(execHelp, "--ephemeral", "ephemeral tasks", missing);
-            RequireAny(execHelp, new[] { "--image", "-i," }, "image attachments", missing);
-            Require(reviewHelp, "--uncommitted", "Git review", missing);
-            Require(resumeHelp, "--json", "chat resume JSON output", missing);
-            RequireAny(
-                resumeHelp,
-                new[] { "--image", "-i," },
-                "images in resumed chats",
-                missing);
             Require(appServerHelp, "--listen", "interactive approval protocol", missing);
-
             return new CodexCompatibilityResult(missing);
-        }
-
-        private static void RequireAny(
-            string help,
-            IEnumerable<string> markers,
-            string capability,
-            ICollection<string> missing)
-        {
-            if (string.IsNullOrWhiteSpace(help)
-                || !markers.Any(marker => help.IndexOf(
-                    marker,
-                    StringComparison.OrdinalIgnoreCase) >= 0))
-            {
-                missing.Add(capability);
-            }
         }
 
         private static void Require(

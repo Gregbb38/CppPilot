@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Threading;
 
 namespace CppPilot.Tests
@@ -110,15 +108,8 @@ namespace CppPilot.Tests
         {
             return new Action[]
             {
-                MalformedJsonIsIgnored,
-                UnknownEventIsIgnored,
-                CompletedAgentMessageProducesOutput,
-                ErrorEventProducesErrorText,
-                ThreadStartedEventCapturesSession,
-                EmptyThreadIdIsIgnored,
                 InvalidWindowsPathCharactersDoNotThrow,
                 CommandEventWithShellCharactersDoesNotThrow,
-                RepeatedCodexCommandsRemainVisible,
                 ChatHistoryRecoversFromBackup,
                 ChatHistoryIsBounded,
                 CppSourcePathRecognitionIsConservative,
@@ -138,11 +129,8 @@ namespace CppPilot.Tests
                 CompleteCodexBundleIsPreferred,
                 KnownCodexWindowsInstallationsAreDetected,
                 CompatibleCodexHelpIsAccepted,
-                CodexCompatibilityAcceptsCapabilityEquivalentVersions,
-                ShortImageOptionIsAccepted,
                 MissingCodexCapabilityIsReported,
-                ResumedChatImagesAreRequired,
-                EveryMissingCapabilityIsReportedOnce,
+                CodexProtocolErrorsAreExplained,
                 NavigableMsvcWarningIsParsed,
                 LatestBuildSectionIsPreferred,
                 NonNavigableBuildErrorsRemainFixable,
@@ -183,7 +171,6 @@ namespace CppPilot.Tests
                 CompatibleClaudeHelpIsAccepted,
                 ClaudeCompatibilityAcceptsCapabilityEquivalentVersions,
                 MissingClaudeCapabilitiesAreReported,
-                CodexCommandProfilesCoverEveryRequestMode,
                 ClaudeCommandProfilesCoverEveryRequestMode,
                 ClaudeArgumentsEnforceReadOnlyAnalysis,
                 ClaudeArgumentsEnableEditsAndResume,
@@ -221,7 +208,6 @@ namespace CppPilot.Tests
                 ClaudeOutputIsBounded,
                 ClaudeErrorOutputIsBounded,
                 ChatHistoryPreservesClaudeProvider,
-                CodexModelOverrideIsAppliedToEveryExecShape,
                 CodexModelCatalogIsParsedSafely,
                 CodexModelCatalogDeduplicatesVisibleModels,
                 CodexSettingsExposeModelSelection,
@@ -251,7 +237,7 @@ namespace CppPilot.Tests
                 CommitMessageContextMatchesStaging,
                 GitChangesInitialDiscoveryIsTimeSliced,
                 ReviewOutputFollowsUiLanguage,
-                LocalizedUncommittedReviewKeepsNativeScope,
+                LocalizedReviewKeepsTechnicalTokens,
                 ReleaseWorkflowValidatesBothVisualStudioFamilies,
                 CodexUsageWindowsAreParsedAndFormatted,
                 CodexUsageGracefullyRejectsUnsupportedResponses,
@@ -287,7 +273,9 @@ namespace CppPilot.Tests
                 AgentCliOperationsKeepTheirAccessLevel,
                 AgentCliChatStaysWithItsProvider,
                 AgentCliSignsInToCodexOnlyWhenNeeded,
-                AgentCliRejectsIncompatibleCodexBeforeSending
+                AgentCliRejectsIncompatibleCodexBeforeSending,
+                AgentCliUsesAppServerWithoutPermissionHandler,
+                AgentCliExplainsOutdatedCodexProtocol
             };
         }
 
@@ -403,25 +391,6 @@ namespace CppPilot.Tests
             Directory.Delete(directory, recursive: true);
         }
 
-        private static ParserResult Process(
-            string json,
-            Action<string>? threadStarted = null)
-        {
-            var output = new StringBuilder();
-            var errors = new StringBuilder();
-            var progress = new List<string>();
-            CodexCli.ProcessJsonEvent(
-                json,
-                output,
-                errors,
-                new ImmediateProgress<string>(progress.Add),
-                threadStarted ?? (_ => { }),
-                new HashSet<string>(StringComparer.Ordinal),
-                new HashSet<string>(StringComparer.Ordinal),
-                new HashSet<string>(StringComparer.Ordinal));
-            return new ParserResult(output.ToString(), errors.ToString(), progress);
-        }
-
         private static void Assert(bool condition, string message)
         {
             if (!condition)
@@ -454,18 +423,5 @@ namespace CppPilot.Tests
             }
         }
 
-        private sealed class ParserResult
-        {
-            public ParserResult(string output, string errors, List<string> progress)
-            {
-                Output = output;
-                Errors = errors;
-                Progress = progress;
-            }
-
-            public string Output { get; }
-            public string Errors { get; }
-            public List<string> Progress { get; }
-        }
     }
 }

@@ -1005,26 +1005,14 @@ namespace CppPilot.Tests
             });
         }
 
-        private static void LocalizedUncommittedReviewKeepsNativeScope()
+        private static void LocalizedReviewKeepsTechnicalTokens()
         {
-            var arguments = CodexCli.CreateUncommittedReviewArguments("fr");
-            Assert(
-                arguments.Contains("review --ephemeral --json")
-                && arguments.EndsWith("--uncommitted", StringComparison.Ordinal)
-                && !arguments.EndsWith(" -", StringComparison.Ordinal)
-                && !arguments.Contains("--uncommitted -"),
-                "The native uncommitted review still receives an incompatible positional prompt.");
-
             var french = AgentPrompts.CreateReviewLanguageInstruction("fr");
             Assert(
                 french.Contains("French")
                 && french.Contains("identifiers")
                 && french.Contains("compiler diagnostics"),
                 "The French review instruction could alter technical tokens.");
-            Assert(
-                arguments.Contains("developer_instructions=")
-                && arguments.Contains(french),
-                "The native uncommitted review lost its localized developer instruction.");
         }
 
         [SuppressMessage(

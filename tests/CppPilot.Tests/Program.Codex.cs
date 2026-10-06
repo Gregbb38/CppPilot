@@ -11,57 +11,6 @@ namespace CppPilot.Tests
 {
     internal static partial class Program
     {
-        private static void MalformedJsonIsIgnored()
-        {
-            var result = Process("not-json");
-            AssertEqual(string.Empty, result.Output, "Malformed JSON produced output.");
-            AssertEqual(string.Empty, result.Errors, "Malformed JSON produced an error.");
-        }
-
-        private static void UnknownEventIsIgnored()
-        {
-            var result = Process(@"{""type"":""future.event"",""value"":42}");
-            AssertEqual(string.Empty, result.Output, "Unknown event produced output.");
-            AssertEqual(string.Empty, result.Errors, "Unknown event produced an error.");
-        }
-
-        private static void CompletedAgentMessageProducesOutput()
-        {
-            var result = Process(
-                @"{""type"":""item.completed"",""item"":{""type"":""agent_message"",""text"":""Done""}}");
-            AssertEqual("Done", result.Output, "Agent output was not captured.");
-        }
-
-        private static void ErrorEventProducesErrorText()
-        {
-            var result = Process(@"{""type"":""error"",""message"":""CLI failed""}");
-            Assert(
-                result.Errors.Contains("CLI failed"),
-                "Error event text was not captured.");
-        }
-
-        private static void ThreadStartedEventCapturesSession()
-        {
-            string? sessionId = null;
-            var result = Process(
-                @"{""type"":""thread.started"",""thread_id"":""session-123""}",
-                id => sessionId = id);
-            AssertEqual("session-123", sessionId ?? string.Empty,
-                "The Codex session identifier was not captured.");
-            AssertEqual(string.Empty, result.Output,
-                "A thread-start event leaked into the displayed response.");
-        }
-
-        private static void EmptyThreadIdIsIgnored()
-        {
-            var callbackCount = 0;
-            Process(
-                @"{""type"":""thread.started"",""thread_id"":""   ""}",
-                _ => callbackCount++);
-            AssertEqual("0", callbackCount.ToString(),
-                "An empty Codex session identifier was accepted.");
-        }
-
         private static void InvalidWindowsPathCharactersDoNotThrow()
         {
             var files = CodexCli.GetCommandFileNames(
@@ -73,41 +22,15 @@ namespace CppPilot.Tests
 
         private static void CommandEventWithShellCharactersDoesNotThrow()
         {
-            var result = Process(
-                @"{""type"":""item.started"",""item"":{""type"":""command_execution"",""command"":""powershell -Command \""Get-Content 'C:\\src\\bad<name>.cpp' | Select-Object -First 5\""""}}");
-            Assert(result.Progress.Any(line => line.Contains("Get-Content")
-                && line.Contains("bad<name>.cpp")),
-                "Codex CLI activity did not include the command.");
+            // Codex app-server reports each command through this summary.
+            var activity = CodexCli.GetCommandActivityStatus(
+                "powershell -Command \"Get-Content 'C:\\src\\bad<name>.cpp' | Select-Object -First 5\"");
+            Assert(activity.Contains("Get-Content") && activity.Contains("bad<name>.cpp"),
+                "Codex CLI activity did not include the command: " + activity);
             var longActivity = CodexCli.GetCommandActivityStatus(
                 "git status\n" + new string('x', 300));
             Assert(longActivity.Length < 270 && longActivity.EndsWith("..."),
                 "Codex CLI command activity was not bounded to one short line.");
-        }
-
-        private static void RepeatedCodexCommandsRemainVisible()
-        {
-            var progress = new List<string>();
-            var activities = new HashSet<string>(StringComparer.Ordinal);
-            var output = new StringBuilder();
-            var errors = new StringBuilder();
-            var statuses = new HashSet<string>(StringComparer.Ordinal);
-            var context = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var itemId in new[] { "command-1", "command-1", "command-2" })
-            {
-                CodexCli.ProcessJsonEvent(
-                    "{\"type\":\"item.started\",\"item\":{\"type\":\"command_execution\","
-                        + "\"id\":\"" + itemId + "\",\"command\":\"git status --short\"}}",
-                    output,
-                    errors,
-                    new ImmediateProgress<string>(progress.Add),
-                    null,
-                    statuses,
-                    context,
-                    activities);
-            }
-
-            Assert(progress.Count(line => line.Contains("git status --short")) == 2,
-                "Separate Codex executions of the same command were collapsed.");
         }
 
         private static void CompleteCodexBundleIsPreferred()
@@ -180,165 +103,52 @@ namespace CppPilot.Tests
 
         private static void CompatibleCodexHelpIsAccepted()
         {
-            var result = CodexCompatibility.Evaluate(
-                "--json --sandbox --skip-git-repo-check --ephemeral --image",
-                "--uncommitted",
-                "--json --image",
-                "--listen");
-            Assert(result.IsSupported, "A compatible Codex CLI was rejected.");
-        }
-
-        private static void CodexCompatibilityAcceptsCapabilityEquivalentVersions()
-        {
-            foreach (var helpSuffix in new[]
+            foreach (var help in new[]
             {
-                string.Empty,
-                " --future-option --experimental-feature",
-                "\r\nCodex CLI next release"
+                "--listen",
+                "Usage: codex app-server [OPTIONS]\r\n  --listen <URL>  Serve over WebSocket",
+                "--listen --future-option --experimental-feature\r\nCodex CLI next release"
             })
             {
-                var result = CodexCompatibility.Evaluate(
-                    "--json --sandbox --skip-git-repo-check --ephemeral --image" + helpSuffix,
-                    "--uncommitted" + helpSuffix,
-                    "--json --image" + helpSuffix,
-                    "--listen" + helpSuffix);
-                Assert(result.IsSupported,
-                    "A capability-equivalent Codex CLI version was rejected.");
+                Assert(CodexCompatibility.Evaluate(help).IsSupported,
+                    "A Codex CLI with the app-server WebSocket transport was rejected: " + help);
             }
-
-            Assert(!CodexCompatibility.Evaluate(
-                    "--json --sandbox --skip-git-repo-check --ephemeral --image",
-                    "--uncommitted",
-                    "--json --image",
-                    "serve over stdio")
-                .IsSupported,
-                "A Codex version without the WebSocket approval transport was accepted.");
-        }
-
-        private static void ShortImageOptionIsAccepted()
-        {
-            var result = CodexCompatibility.Evaluate(
-                "--json --sandbox --skip-git-repo-check --ephemeral -i,",
-                "--uncommitted",
-                "--json -i,",
-                "--listen");
-            Assert(result.IsSupported,
-                "A Codex CLI exposing the supported short image option was rejected.");
         }
 
         private static void MissingCodexCapabilityIsReported()
         {
-            var result = CodexCompatibility.Evaluate(
-                "--json --sandbox --skip-git-repo-check --ephemeral",
-                "--uncommitted",
-                "--json --image",
-                "--listen");
-            Assert(!result.IsSupported, "A Codex CLI without images was accepted.");
-            Assert(
-                result.GetErrorMessage().Contains("image attachments"),
-                "The missing Codex capability was not identified.");
-        }
-
-        private static void ResumedChatImagesAreRequired()
-        {
-            var result = CodexCompatibility.Evaluate(
-                "--json --sandbox --skip-git-repo-check --ephemeral --image",
-                "--uncommitted",
-                "--json",
-                "--listen");
-            Assert(!result.IsSupported,
-                "A Codex CLI without resumed-chat images was accepted.");
-            Assert(
-                result.GetErrorMessage().Contains("images in resumed chats"),
-                "The missing resumed-chat image capability was not identified.");
-        }
-
-        private static void EveryMissingCapabilityIsReportedOnce()
-        {
-            var result = CodexCompatibility.Evaluate(
-                string.Empty,
-                string.Empty,
-                string.Empty,
-                string.Empty);
-            AssertEqual("9", result.MissingCapabilities.Count.ToString(),
-                "The complete Codex compatibility contract is not covered.");
-            AssertEqual(
-                result.MissingCapabilities.Count.ToString(),
-                result.MissingCapabilities.Distinct(StringComparer.Ordinal).Count().ToString(),
-                "A missing Codex capability was reported more than once.");
-            foreach (var capability in new[]
+            foreach (var help in new[] { string.Empty, "serve over stdio" })
             {
-                "JSON event output",
-                "sandbox selection",
-                "non-Git workspaces",
-                "ephemeral tasks",
-                "image attachments",
-                "Git review",
-                "chat resume JSON output",
-                "images in resumed chats",
-                "interactive approval protocol"
-            })
-            {
-                Assert(result.MissingCapabilities.Contains(capability),
-                    "The missing capability was not reported: " + capability);
+                var result = CodexCompatibility.Evaluate(help);
+                Assert(!result.IsSupported,
+                    "A Codex version without the WebSocket approval transport was accepted.");
+                AssertEqual("1", result.MissingCapabilities.Count.ToString(),
+                    "Codex compatibility no longer checks only the transport CppPilot uses.");
+                Assert(result.GetErrorMessage().Contains("interactive approval protocol")
+                        && result.GetErrorMessage().Contains("Update Codex CLI"),
+                    "The missing Codex capability was not explained.");
             }
         }
 
-        private static void CodexCommandProfilesCoverEveryRequestMode()
+        private static void CodexProtocolErrorsAreExplained()
         {
-            var analysis = CodexCli.CreateExecArguments("read-only");
-            Assert(analysis.StartsWith("exec --ephemeral ", StringComparison.Ordinal)
-                    && analysis.Contains("--sandbox read-only")
-                    && analysis.Contains("approval_policy=\"on-request\"")
-                    && analysis.Contains("--skip-git-repo-check")
-                    && analysis.EndsWith("--json -", StringComparison.Ordinal),
-                "Codex analysis, explanation, warning, or crash requests lost their read-only profile.");
-
-            var fix = CodexCli.CreateExecArguments("workspace-write");
-            Assert(fix.Contains("--sandbox workspace-write")
-                    && fix.Contains("--ephemeral")
-                    && fix.EndsWith("--json -", StringComparison.Ordinal),
-                "Codex fix requests lost their ephemeral workspace-write profile.");
-
-            var review = CodexCli.CreateReviewArguments();
-            Assert(review.Contains(" review --ephemeral --json -")
-                    && !review.Contains("--sandbox workspace-write"),
-                "Codex file and branch reviews no longer use the native ephemeral review command.");
-
-            var uncommittedReview = CodexCli.CreateUncommittedReviewArguments("en");
-            Assert(uncommittedReview.Contains(" review --ephemeral --json --uncommitted")
-                    && !uncommittedReview.EndsWith(" -", StringComparison.Ordinal),
-                "Codex uncommitted review no longer uses its prompt-free native scope.");
-
-            var directory = CreateTestDirectory();
-            try
+            foreach (var code in new[] { -32601, -32602 })
             {
-                var firstImage = Path.Combine(directory, "first screenshot.png");
-                var followUpImage = Path.Combine(directory, "follow-up.png");
-                File.WriteAllBytes(firstImage, new byte[] { 1 });
-                File.WriteAllBytes(followUpImage, new byte[] { 2 });
-
-                var newChat = CodexCli.CreateChatArguments(null, new[] { firstImage });
-                Assert(newChat.StartsWith("exec ", StringComparison.Ordinal)
-                        && !newChat.StartsWith("exec resume ", StringComparison.Ordinal)
-                        && newChat.Contains("--sandbox workspace-write")
-                        && newChat.Contains("-i \"" + firstImage + "\"")
-                        && newChat.EndsWith(" -", StringComparison.Ordinal),
-                    "A new Codex chat lost its writable mode, image, or stdin prompt.");
-
-                var resumedChat = CodexCli.CreateChatArguments(
-                    "session-123",
-                    new[] { followUpImage });
-                Assert(resumedChat.StartsWith("exec resume ", StringComparison.Ordinal)
-                        && resumedChat.Contains("\"session-123\"")
-                        && resumedChat.Contains("-i \"" + followUpImage + "\"")
-                        && resumedChat.EndsWith(" -", StringComparison.Ordinal),
-                    "A resumed Codex chat lost its session, image, or stdin prompt.");
+                var error = Newtonsoft.Json.Linq.JObject.Parse(
+                    "{\"code\":" + code + ",\"message\":\"unknown field `approvalsReviewer`\"}");
+                var message = CodexAppServerClient.CreateRequestException(error).Message;
+                Assert(message.Contains("Update Codex CLI")
+                        && message.Contains("unknown field `approvalsReviewer`"),
+                    "An outdated Codex protocol error was not explained: " + message);
             }
-            finally
-            {
-                DeleteTestDirectory(directory);
-            }
+
+            AssertEqual("thread not found",
+                CodexAppServerClient.CreateRequestException(Newtonsoft.Json.Linq.JObject.Parse(
+                    "{\"code\":-32600,\"message\":\"thread not found\"}")).Message,
+                "An ordinary Codex request error was reported as an outdated version.");
+            AssertEqual("Codex app-server request failed.",
+                CodexAppServerClient.CreateRequestException(new Newtonsoft.Json.Linq.JValue("bad")).Message,
+                "A malformed Codex error was not handled.");
         }
 
         private static void CodexAppServerPermissionDecisionsMatchProtocol()
@@ -569,32 +379,6 @@ namespace CppPilot.Tests
                     && observed.Summary.Contains("src/b.h")
                     && observed.Details.Contains("Affected files:"),
                 "Codex file approval did not expose the affected paths.");
-        }
-
-        private static void CodexModelOverrideIsAppliedToEveryExecShape()
-        {
-            AssertEqual(
-                "exec --model \"gpt-5.3-codex\" --ephemeral --json -",
-                CodexCli.ApplyModelOverride(
-                    "exec --ephemeral --json -",
-                    "gpt-5.3-codex"),
-                "The model was not added to a new Codex operation.");
-            AssertEqual(
-                "exec --model \"gpt-5.3-codex\" resume --json session-id -",
-                CodexCli.ApplyModelOverride(
-                    "exec resume --json session-id -",
-                    "gpt-5.3-codex"),
-                "The model was not added to a resumed Codex chat.");
-            AssertEqual(
-                "exec --model \"gpt-5.3-codex\" review --uncommitted",
-                CodexCli.ApplyModelOverride(
-                    "exec review --uncommitted",
-                    "gpt-5.3-codex"),
-                "The model was not added to a Codex review.");
-            AssertEqual(
-                "exec review --uncommitted",
-                CodexCli.ApplyModelOverride("exec review --uncommitted", string.Empty),
-                "The default Codex model unexpectedly changed command arguments.");
         }
 
         private static void CodexModelCatalogIsParsedSafely()
