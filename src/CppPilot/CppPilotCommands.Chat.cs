@@ -121,7 +121,7 @@ namespace CppPilot
                 var chatModel = await Task.Run(
                     () => preferencesStore.GetAgentModel(conversation.Provider),
                     CurrentOperationToken).ConfigureAwait(false);
-                var turn = await codexCli.ChatAsync(
+                var turn = await agentCli.ChatAsync(
                     chatPrompt,
                     chatSessionId,
                     imagePaths,

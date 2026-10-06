@@ -1,9 +1,7 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Imaging;
@@ -242,7 +240,7 @@ namespace CppPilot
                 latestCrashContext = crashContext;
                 latestCrashWorkingDirectory = workingDirectory;
                 var progress = CreateOperationProgress(view);
-                var analysis = await codexCli.AnalyzeCrashAsync(
+                var analysis = await agentCli.AnalyzeCrashAsync(
                     crashContext,
                     workingDirectory,
                     progress,
@@ -282,7 +280,7 @@ namespace CppPilot
                 view.ShowFixingCrash();
                 var progress = CreateOperationProgress(view);
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory!);
-                var fixSummary = await codexCli.FixCrashAsync(
+                var fixSummary = await agentCli.FixCrashAsync(
                     crashContext!,
                     crashAnalysis!,
                     workingDirectory!,

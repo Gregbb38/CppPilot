@@ -285,7 +285,9 @@ namespace CppPilot.Tests
                 EveryTestMethodIsRegistered,
                 AgentCliRequestsMatchRecordedContract,
                 AgentCliOperationsKeepTheirAccessLevel,
-                AgentCliChatStaysWithItsProvider
+                AgentCliChatStaysWithItsProvider,
+                AgentCliSignsInToCodexOnlyWhenNeeded,
+                AgentCliRejectsIncompatibleCodexBeforeSending
             };
         }
 

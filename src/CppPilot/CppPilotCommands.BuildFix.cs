@@ -35,7 +35,7 @@ namespace CppPilot
             view.ShowDiagnostics(BuildDiagnostics.ParseNavigableWarnings(buildOutput));
             view.ShowAnalyzingWarnings();
             var progress = CreateOperationProgress(view);
-            var explanation = await codexCli.ExplainWarningsAsync(
+            var explanation = await agentCli.ExplainWarningsAsync(
                 warnings,
                 latestWarningWorkingDirectory,
                 progress,
@@ -144,7 +144,7 @@ namespace CppPilot
             snapshotStopwatch.Stop();
             LogFixPhase("capture Git state", snapshotStopwatch.Elapsed);
             var aiStopwatch = Stopwatch.StartNew();
-            var fixSummary = await codexCli.FixVisualStudioDiagnosticAsync(
+            var fixSummary = await agentCli.FixVisualStudioDiagnosticAsync(
                 latestDiagnostics ?? selectedDiagnostic.RawLine,
                 workingDirectory,
                 progress,
@@ -266,7 +266,7 @@ namespace CppPilot
                         + (attemptedChoices.Count == 1 ? "." : "s."),
                     latestRebuildScope);
                 var progress = CreateOperationProgress(view);
-                var fixSummary = await codexCli.FixAsync(
+                var fixSummary = await agentCli.FixAsync(
                     CreateFixPrompt(dte, attemptedChoices),
                     workingDirectory,
                     progress,
@@ -541,7 +541,7 @@ namespace CppPilot
                 view.ShowFixingWarning(warning);
                 var progress = CreateOperationProgress(view);
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
-                var fixSummary = await codexCli.FixWarningAsync(
+                var fixSummary = await agentCli.FixWarningAsync(
                     warning,
                     workingDirectory,
                     progress,

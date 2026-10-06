@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.Design;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,7 +43,7 @@ namespace CppPilot
 
         private readonly AsyncPackage package;
         private readonly DTE2 dte;
-        private readonly CodexCli codexCli;
+        private readonly AgentCli agentCli;
         private readonly GitCli gitCli = new GitCli();
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
         private readonly BackgroundPersistenceQueue chatHistoryPersistence =
@@ -122,7 +121,7 @@ namespace CppPilot
                 CppPilotTelemetry.SetVisualStudioVersion(null);
                 CppPilotLog.Error("CppPilot could not identify the Visual Studio family.", exception);
             }
-            codexCli = new CodexCli
+            agentCli = new AgentCli
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,
                 MissingClaudeExecutableHandler = EnsureClaudeCliAsync,
@@ -337,7 +336,7 @@ namespace CppPilot
                 var changes = await gitCli.GetCommitMessageContextAsync(
                     workingDirectory,
                     CurrentOperationToken);
-                message = await codexCli.GenerateCommitMessageAsync(
+                message = await agentCli.GenerateCommitMessageAsync(
                     changes,
                     CppPilotLocalizer.Language,
                     workingDirectory,

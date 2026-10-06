@@ -94,11 +94,11 @@ namespace CppPilot.Tests
                     "Selecting Claude overwrote the Codex model.");
                 AssertEqual("sonnet", store.GetAgentModel(AgentCliProvider.Claude),
                     "Switching back to Codex hid the saved Claude model.");
-                Assert(CodexCli.UsesClaudeProvider(
+                Assert(AgentCli.UsesClaudeProvider(
                         AgentCliProvider.Claude,
                         AgentCliProvider.Codex),
                     "An active Claude chat did not override the newly configured provider.");
-                Assert(!CodexCli.UsesClaudeProvider(
+                Assert(!AgentCli.UsesClaudeProvider(
                         AgentCliProvider.Codex,
                         AgentCliProvider.Claude),
                     "An active Codex chat was rerouted through Claude.");

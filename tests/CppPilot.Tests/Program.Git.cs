@@ -900,7 +900,7 @@ namespace CppPilot.Tests
             };
             foreach (var expected in expectedLanguages)
             {
-                var instruction = CodexCli.CreateReviewLanguageInstruction(expected.Key);
+                var instruction = AgentPrompts.CreateReviewLanguageInstruction(expected.Key);
                 Assert(
                     instruction.Contains("in " + expected.Value)
                     && instruction.Contains("file paths")
@@ -1015,7 +1015,7 @@ namespace CppPilot.Tests
                 && !arguments.Contains("--uncommitted -"),
                 "The native uncommitted review still receives an incompatible positional prompt.");
 
-            var french = CodexCli.CreateReviewLanguageInstruction("fr");
+            var french = AgentPrompts.CreateReviewLanguageInstruction("fr");
             Assert(
                 french.Contains("French")
                 && french.Contains("identifiers")
@@ -1087,7 +1087,7 @@ namespace CppPilot.Tests
                     "Commit message generation accepted a repository with no changes.");
 
                 AssertEqual("Fix registration loop",
-                    CodexCli.NormalizeCommitMessage("```text\nFix registration loop\n```"),
+                    AgentCli.NormalizeCommitMessage("```text\nFix registration loop\n```"),
                     "The generated message kept a Markdown code fence.");
             }
             finally

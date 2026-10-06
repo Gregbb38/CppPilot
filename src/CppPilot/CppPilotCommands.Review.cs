@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
@@ -70,14 +68,14 @@ namespace CppPilot
 
                 var progress = CreateOperationProgress(view);
                 var review = changesOnly
-                    ? await codexCli.ReviewFileChangesAsync(
+                    ? await agentCli.ReviewFileChangesAsync(
                         context.RelativePath,
                         context.Patch,
                         CppPilotLocalizer.Language,
                         context.RepositoryRoot,
                         progress,
                         CurrentOperationToken)
-                    : await codexCli.ReviewEntireFileAsync(
+                    : await agentCli.ReviewEntireFileAsync(
                         context.RelativePath,
                         CppPilotLocalizer.Language,
                         context.RepositoryRoot,
@@ -218,7 +216,7 @@ namespace CppPilot
                 }
 
                 var progress = CreateOperationProgress(view);
-                var review = await codexCli.ReviewAsync(
+                var review = await agentCli.ReviewAsync(
                     uncommitted,
                     baseBranch,
                     branchDiff,
@@ -277,7 +275,7 @@ namespace CppPilot
                 view.ShowFixingReview();
                 var progress = CreateOperationProgress(view);
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
-                var fixSummary = await codexCli.FixReviewAsync(
+                var fixSummary = await agentCli.FixReviewAsync(
                     findings,
                     latestReviewedPatch,
                     reviewScope,

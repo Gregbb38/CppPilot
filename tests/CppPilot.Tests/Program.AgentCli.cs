@@ -27,7 +27,7 @@ namespace CppPilot.Tests
                 string name,
                 AgentAccess access,
                 string marker,
-                Func<CodexCli, string, Task<string>> run)
+                Func<AgentCli, string, Task<string>> run)
             {
                 Name = name;
                 Access = access;
@@ -41,7 +41,7 @@ namespace CppPilot.Tests
 
             public string Marker { get; }
 
-            public Func<CodexCli, string, Task<string>> Run { get; }
+            public Func<AgentCli, string, Task<string>> Run { get; }
         }
 
         private sealed class AgentCall
@@ -300,6 +300,135 @@ namespace CppPilot.Tests
             });
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliSignsInToCodexOnlyWhenNeeded()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                var marker = Path.Combine(FakeCliDirectory(), "calls.log.signed-in");
+                var statuses = new List<string>();
+                var prompts = 0;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                cli.StatusObserved = status => statuses.Add(DescribeStatus(status));
+                cli.AuthenticationRequiredHandler = (executable, _) =>
+                {
+                    prompts++;
+                    Assert(executable.EndsWith("codex.cmd", StringComparison.OrdinalIgnoreCase),
+                        "The sign-in prompt did not receive the Codex executable: " + executable);
+                    File.WriteAllText(marker, string.Empty);
+                    return Task.FromResult(true);
+                };
+                using (new FakeCliMode(FakeAgentCli.SignedOutMode))
+                {
+                    AssertEqual("codex response",
+                        cli.ExplainAsync("DIAG-SIGNIN", work, null, none).GetAwaiter().GetResult(),
+                        "A Codex request did not continue after sign-in.");
+                    AssertEqual("1", prompts.ToString(), "Codex sign-in was not requested exactly once.");
+                    Assert(readCalls().Single().Prompt.Contains("DIAG-SIGNIN"),
+                        "The request was not sent after sign-in.");
+                    Assert(statuses.Contains("codex/found/sign_in_required/supported/available")
+                            && statuses.Last() == "codex/found/signed_in/supported/available",
+                        "Codex sign-in states were not reported: " + string.Join(" | ", statuses));
+
+                    cli.ExplainAsync("DIAG-SIGNED-IN", work, null, none).GetAwaiter().GetResult();
+                    AssertEqual("1", prompts.ToString(), "A signed-in Codex CLI asked to sign in again.");
+                    readCalls();
+
+                    File.Delete(marker);
+                    cli.AuthenticationRequiredHandler = (_, __) => Task.FromResult(false);
+                    var declined = false;
+                    try
+                    {
+                        cli.ExplainAsync("DIAG-DECLINED", work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        declined = true;
+                    }
+
+                    Assert(declined, "Declining Codex sign-in did not cancel the operation.");
+                    AssertEqual("0", readCalls().Count.ToString(),
+                        "A request was sent to Codex after sign-in was declined.");
+                }
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliRejectsIncompatibleCodexBeforeSending()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                var statuses = new List<string>();
+                cli.StatusObserved = status => statuses.Add(DescribeStatus(status));
+                using (new FakeCliMode(FakeAgentCli.IncompatibleMode))
+                {
+                    cli.ProviderProvider = () => AgentCliProvider.Codex;
+                    string? error = null;
+                    try
+                    {
+                        cli.FixAsync("DIAG-INCOMPATIBLE", work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        error = exception.Message;
+                    }
+
+                    Assert(error != null
+                            && error.Contains("not compatible")
+                            && error.Contains("ephemeral tasks"),
+                        "An incompatible Codex CLI was not reported with its missing capability: " + error);
+                    AssertEqual("0", readCalls().Count.ToString(),
+                        "A request was sent to an incompatible Codex CLI.");
+                    AssertEqual("codex/found/unknown/unsupported/available", statuses.LastOrDefault() ?? "(none)",
+                        "The incompatible Codex CLI was not reported to telemetry.");
+
+                    cli.ProviderProvider = () => AgentCliProvider.Claude;
+                    AssertEqual("claude response",
+                        cli.FixAsync("DIAG-CLAUDE", work, null, none).GetAwaiter().GetResult(),
+                        "An incompatible Codex CLI blocked a Claude request.");
+                    AssertEqual("claude", readCalls().Single().Cli,
+                        "The Claude request did not reach Claude.");
+                    AssertEqual("claude/found/unknown/supported/not_required", statuses.Last(),
+                        "The Claude CLI status was not reported to telemetry.");
+                }
+            });
+        }
+
+        private static string DescribeStatus(AgentCliTelemetryStatus status)
+        {
+            return status.Provider + "/" + status.Installation + "/" + status.Authentication + "/"
+                + status.Compatibility + "/" + status.SandboxHelper;
+        }
+
+        private static string FakeCliDirectory()
+        {
+            return Path.GetDirectoryName(Environment.GetEnvironmentVariable("CPPPILOT_CODEX_PATH"))!;
+        }
+
+        // Selects a fake CLI behavior for the processes started while it is in scope.
+        private sealed class FakeCliMode : IDisposable
+        {
+            public FakeCliMode(string mode)
+            {
+                Environment.SetEnvironmentVariable(FakeAgentCli.ModeVariable, mode, EnvironmentVariableTarget.Process);
+                CodexCli.ClearInstallationCache();
+            }
+
+            public void Dispose()
+            {
+                Environment.SetEnvironmentVariable(FakeAgentCli.ModeVariable, null, EnvironmentVariableTarget.Process);
+                CodexCli.ClearInstallationCache();
+            }
+        }
+
         private static void AssertCodexAccess(AgentAccess access, string arguments, string label)
         {
             switch (access)
@@ -356,7 +485,7 @@ namespace CppPilot.Tests
         // Runs the facade against codex.cmd and claude.cmd wrappers around FakeAgentCli, which
         // answers the capability checks, records each request, and returns fixed output.
         private static void UsingFakeAgentClis(
-            Action<CodexCli, string, string, Func<IReadOnlyList<AgentCall>>> body)
+            Action<AgentCli, string, string, Func<IReadOnlyList<AgentCall>>> body)
         {
             var root = CreateTestDirectory();
             var work = Path.Combine(root, "work space");
@@ -411,7 +540,7 @@ namespace CppPilot.Tests
                 }
 
                 var permissionRequests = 0;
-                var cli = new CodexCli
+                var cli = new AgentCli
                 {
                     // Visual Studio always attaches a handler, which selects the interactive
                     // protocols (Codex app-server, Claude stream-json) exercised here.

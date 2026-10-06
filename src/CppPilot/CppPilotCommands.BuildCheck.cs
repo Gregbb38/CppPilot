@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
@@ -324,7 +323,7 @@ namespace CppPilot
             view.ShowAnalyzing();
             var progress = CreateOperationProgress(view);
 
-            var explanation = await codexCli.ExplainAsync(
+            var explanation = await agentCli.ExplainAsync(
                 diagnostics,
                 latestWorkingDirectory,
                 progress,

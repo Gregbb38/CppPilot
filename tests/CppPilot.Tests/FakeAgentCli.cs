@@ -18,6 +18,9 @@ namespace CppPilot.Tests
     internal static class FakeAgentCli
     {
         internal const string LogVariable = "CPPPILOT_FAKE_CLI_LOG";
+        internal const string ModeVariable = "CPPPILOT_FAKE_CLI_MODE";
+        internal const string SignedOutMode = "signed-out";
+        internal const string IncompatibleMode = "incompatible";
         private const string WebSocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         internal static int Run(string cli)
@@ -39,12 +42,19 @@ namespace CppPilot.Tests
 
         private static int RunCodex(string arguments)
         {
+            var mode = Environment.GetEnvironmentVariable(ModeVariable) ?? string.Empty;
             switch (arguments)
             {
                 case "login status":
-                    return 0;
+                    // Signed out until the test's sign-in handler creates the marker file.
+                    return mode == SignedOutMode
+                        && !File.Exists(Environment.GetEnvironmentVariable(LogVariable) + ".signed-in")
+                        ? 1
+                        : 0;
                 case "exec --help":
-                    Console.WriteLine("--json --sandbox --skip-git-repo-check --ephemeral --image -i,");
+                    Console.WriteLine(mode == IncompatibleMode
+                        ? "--json --sandbox --skip-git-repo-check --image -i,"
+                        : "--json --sandbox --skip-git-repo-check --ephemeral --image -i,");
                     return 0;
                 case "exec review --help":
                     Console.WriteLine("--uncommitted");

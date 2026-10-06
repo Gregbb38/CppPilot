@@ -28,6 +28,13 @@ All notable changes to CppPilot are documented here.
   levels, session ownership, and model selection independently of that record.
 - Correct the README, which described Codex reviews and chat as `codex exec`
   commands although every operation runs through Codex app-server.
+- Split `CodexCli` into `AgentCli`, the provider-neutral entry point for every AI
+  operation, `AgentPrompts`, the shared instructions, and a static `CodexCli`
+  limited to Codex. The recorded AI CLI requests are unchanged.
+- Cover the provider orchestration with process-level tests: Codex sign-in is
+  requested only when needed and a declined sign-in sends nothing, an
+  incompatible Codex CLI is rejected before any request without blocking Claude,
+  and both providers report their status to optional telemetry.
 
 ## 1.7.9 - 2026-10-06
 

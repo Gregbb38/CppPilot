@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.Shell;
@@ -127,7 +126,7 @@ namespace CppPilot
                 return;
             }
 
-            var review = await codexCli.ReviewAgentChangesAsync(
+            var review = await agentCli.ReviewAgentChangesAsync(
                 patch,
                 CppPilotLocalizer.Language,
                 changes.RepositoryRoot,
