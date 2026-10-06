@@ -238,9 +238,9 @@ manually to verify the correction.
 ## AI Chat
 
 Run **Extensions > CppPilot > AI Chat...** for free-form development work.
-CppPilot opens a persistent conversation backed by `codex exec` and
-`codex exec resume` with Codex, or by Claude Code's print mode with `--resume`
-with Claude. The AI CLI can inspect the repository, run commands, and modify
+CppPilot opens a persistent conversation backed by a Codex app-server thread
+that is resumed for each message, or by a Claude Code session resumed with
+`--resume`. The AI CLI can inspect the repository, run commands, and modify
 files; with Codex this happens inside its `workspace-write` sandbox. Use
 **New Chat** to discard the current conversation context and start another
 session. Use **Attach files** to send PNG, JPEG, WebP, GIF, or BMP images, or to
@@ -316,11 +316,10 @@ Override an incorrect detection with:
 git config cpppilot.baseBranch <branch>
 ```
 
-With Codex, current-change reviews use the native `codex exec review --json`
-workflow; Claude receives the equivalent review instructions.
+Current-change reviews ask the AI CLI to review the repository's staged,
+unstaged, and untracked changes in a read-only session.
 For branch reviews, CppPilot generates a zero-context `<base>...HEAD` patch and
-passes it to the AI CLI (Codex's native custom-review mode, or a review prompt
-for Claude). The AI CLI may inspect related files,
+includes it in the review instructions. The AI CLI may inspect related files,
 declarations, and call sites to understand the change, but every final finding
 must be caused by that patch. CppPilot does not post-filter branch-review
 findings by their displayed source location, so the AI CLI may point to an affected
@@ -454,23 +453,25 @@ than `dotnet build`:
 MSBuild.exe src\CppPilot.VS2019\CppPilot.VS2019.csproj /t:Build /p:Configuration=Release
 ```
 
-With Codex, the check actions run an ephemeral session in a read-only sandbox:
+Every operation goes through the selected CLI's interactive approval protocol, so
+command and file-change requests reach Visual Studio:
 
-```text
-codex exec --ephemeral -c approval_policy="on-request" --sandbox read-only --skip-git-repo-check --color never --json -
-```
+- with Codex, CppPilot starts `codex app-server --listen ws://127.0.0.1:<port>`
+  and opens an ephemeral thread (`approvalPolicy: on-request`) in the `read-only`
+  sandbox for checks, explanations, crash analysis, reviews, and commit messages,
+  or in the `workspace-write` sandbox for fixes. Chat threads use
+  `workspace-write`, persist, and are resumed with `thread/resume`;
+- with Claude, CppPilot runs
+  `claude -p --input-format stream-json --output-format stream-json --permission-prompt-tool stdio --permission-mode manual`
+  with read tools and read-only Git commands pre-authorized. Read-only operations
+  add `--disallowedTools Edit Write NotebookEdit`; every operation except chat adds
+  `--no-session-persistence`, and chat resumes with `--resume`.
 
-With Claude, they run a non-persistent print-mode session that denies file edits:
-
-```text
-claude -p --output-format stream-json --verbose --permission-mode dontAsk --allowedTools Read Glob Grep ... --disallowedTools Edit Write NotebookEdit --no-session-persistence
-```
-
-The build diagnostics are sent to the selected AI CLI. This workflow does not
-modify any files. Fix actions enable file edits (`--sandbox workspace-write` for
-Codex, approved edits for Claude) only after confirmation. Operations that can
-request approval use Codex's `app-server` protocol or Claude's `stream-json`
-permission protocol instead of the plain commands above.
+The request that each operation sends to each CLI is recorded in
+`tests/CppPilot.Tests/Golden/agent-cli-requests.txt` and checked by the
+regression suite against recording stand-ins for both CLIs. After an
+intentional change, run the suite with `CPPPILOT_UPDATE_GOLDEN=1` and review the
+diff of that file.
 
 ## Privacy
 

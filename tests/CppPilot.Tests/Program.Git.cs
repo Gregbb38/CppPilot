@@ -1,0 +1,1153 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace CppPilot.Tests
+{
+    internal static partial class Program
+    {
+        private static void CodexActionChangesPreservePreExistingOwnership()
+        {
+            var snapshot = new GitWorkspaceSnapshot(
+                "C:\\repo",
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dirty.cpp"] = " M:before",
+                    ["untouched.cpp"] = " M:same"
+                });
+            var changes = GitCli.CompareWorkspaceStates(
+                snapshot,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dirty.cpp"] = " M:after",
+                    ["untouched.cpp"] = " M:same",
+                    ["new.cpp"] = "??:created"
+                });
+
+            Assert(changes.ExclusiveFiles.SequenceEqual(new[] { "new.cpp" }),
+                "A newly changed file was not attributed to the Codex action.");
+            Assert(changes.MixedFiles.SequenceEqual(new[] { "dirty.cpp" }),
+                "A file with pre-existing changes was not kept in the mixed set.");
+        }
+
+        private static void CodexChangeActionsAreDescribedAccurately()
+        {
+            var mixedOnly = CppPilotCommands.CreateAgentChangesActivity(
+                isolatedFileCount: 0,
+                mixedFileCount: 1);
+            Assert(mixedOnly.IndexOf("undo", StringComparison.OrdinalIgnoreCase) < 0,
+                "CppPilot announced Undo when no isolated file can be restored.");
+            Assert(mixedOnly.Contains("Inspect mixed changes"),
+                "CppPilot did not announce the only action available for mixed changes.");
+
+            var isolated = CppPilotCommands.CreateAgentChangesActivity(
+                isolatedFileCount: 1,
+                mixedFileCount: 0);
+            Assert(isolated.Contains("Review and undo actions"),
+                "CppPilot did not announce Review and Undo for an isolated Codex change.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void GitSnapshotsRecognizeUnstagedAndNewFiles()
+        {
+            var directory = CreateTestDirectory();
+            var undoDirectory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 1;\n");
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 1;\n");
+                RunGit(directory, "add dirty.cpp clean.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 2;\n");
+                var git = new GitCli(undoDirectory);
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                File.WriteAllText(Path.Combine(directory, "dirty.cpp"), "int value = 3;\n");
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 2;\n");
+                File.WriteAllText(Path.Combine(directory, "new.cpp"), "int added = 1;\n");
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                Assert(changes.ExclusiveFiles.SequenceEqual(new[] { "clean.cpp", "new.cpp" }),
+                    "The Git snapshot did not recognize isolated changed files.");
+                Assert(changes.MixedFiles.SequenceEqual(new[] { "dirty.cpp" }),
+                    "The Git snapshot lost ownership of an unstaged pre-existing change.");
+
+                var restored = git.RestoreActionChangesAsync(changes, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                AssertEqual(
+                    "int clean = 1;\n",
+                    File.ReadAllText(Path.Combine(directory, "clean.cpp"))
+                        .Replace("\r\n", "\n"),
+                    "Undo did not restore a tracked file to its clean baseline.");
+                AssertEqual(
+                    "int value = 3;\n",
+                    File.ReadAllText(Path.Combine(directory, "dirty.cpp"))
+                        .Replace("\r\n", "\n"),
+                    "Undo overwrote a file that had pre-existing changes.");
+                Assert(!File.Exists(Path.Combine(directory, "new.cpp")),
+                    "Undo left a Codex-created file in the repository.");
+                Assert(restored.BackupDirectory != null
+                        && File.Exists(Path.Combine(restored.BackupDirectory, "new.cpp")),
+                    "Undo did not preserve a recoverable copy of a new file.");
+
+                var guardedSnapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 4;\n");
+                var guardedChanges = git.FindChangesSinceAsync(
+                        guardedSnapshot,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "clean.cpp"), "int clean = 5;\n");
+                var refused = false;
+                try
+                {
+                    git.RestoreActionChangesAsync(guardedChanges, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    refused = true;
+                }
+
+                Assert(refused,
+                    "Undo did not stop after an attributed file was modified again.");
+                Assert(
+                    File.ReadAllText(Path.Combine(directory, "clean.cpp")).Contains("5"),
+                    "A refused undo still overwrote the newer user edit.");
+            }
+            finally
+            {
+                foreach (var file in Directory.EnumerateFiles(
+                    directory,
+                    "*",
+                    SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                Directory.Delete(directory, true);
+                Directory.Delete(undoDirectory, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void BranchReviewPrefersTrackedDefaultAfterSiblingMerge()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "code.cpp"), "int value = 1;\n");
+                RunGit(directory, "add code.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M master");
+                RunGit(directory, "checkout -b feature");
+                File.WriteAllText(Path.Combine(directory, "code.cpp"), "int value = 2;\n");
+                RunGit(directory, "commit -am feature");
+                RunGit(directory, "checkout -b sibling master");
+                File.WriteAllText(Path.Combine(directory, "sonar.cpp"), "int sonar = 1;\n");
+                RunGit(directory, "add sonar.cpp");
+                RunGit(directory, "commit -m sonar");
+                RunGit(directory, "checkout -b integrated-master master");
+                RunGit(directory, "merge --no-ff sibling -m merge-sonar");
+                RunGit(directory, "update-ref refs/remotes/origin/master HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master");
+                RunGit(directory, "checkout feature");
+                RunGit(directory, "branch -D integrated-master");
+                RunGit(directory, "config branch.feature.remote origin");
+
+                var git = new GitCli();
+                var context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "feature", "The current branch was not detected.");
+                Assert(context.BaseBranch == "origin/master",
+                    "The review chose a sibling branch over the tracked default branch.");
+                var selectedPatch = git.GetBranchDiffAsync(
+                        context.BaseBranch, directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(selectedPatch.Contains("int value = 2;"),
+                    "The detected default branch did not produce the feature patch.");
+
+                RunGit(directory, "branch -m feature opaque-work");
+                RunGit(directory, "branch -m sibling opaque-sibling");
+                RunGit(directory,
+                    "update-ref refs/remotes/origin/arbitrary-base refs/remotes/origin/master");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/arbitrary-base");
+                RunGit(directory, "update-ref -d refs/remotes/origin/master");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "opaque-work"
+                    && context.BaseBranch == "origin/arbitrary-base",
+                    "Renaming refs without changing commits changed the selected branch parent.");
+
+                RunGit(directory, "config cpppilot.baseBranch opaque-sibling");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "opaque-sibling",
+                    "An explicitly configured base branch was not honored.");
+                RunGit(directory, "config --unset cpppilot.baseBranch");
+                RunGit(directory, "branch stacked-parent");
+                File.WriteAllText(Path.Combine(directory, "code.cpp"), "int value = 3;\n");
+                RunGit(directory, "commit -am more-feature");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "stacked-parent",
+                    "A genuinely closer stacked branch did not take precedence.");
+                RunGit(directory, "branch -m stacked-parent opaque-ancestor");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "opaque-ancestor",
+                    "Renaming a stacked parent changed its graph-based priority.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionUsesTrackedRemoteWithoutNameHints()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M arbitrary-mainline");
+                RunGit(directory, "branch decoy");
+                RunGit(directory, "checkout -b opaque-work");
+                File.WriteAllText(Path.Combine(directory, "work.cpp"), "int work = 2;\n");
+                RunGit(directory, "add work.cpp");
+                RunGit(directory, "commit -m work");
+                RunGit(directory, "checkout arbitrary-mainline");
+                File.WriteAllText(Path.Combine(directory, "mainline.cpp"), "int mainline = 3;\n");
+                RunGit(directory, "add mainline.cpp");
+                RunGit(directory, "commit -m mainline");
+                RunGit(directory, "update-ref refs/remotes/upstream/trunk HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/upstream/HEAD refs/remotes/upstream/trunk");
+                RunGit(directory, "checkout decoy");
+                File.WriteAllText(Path.Combine(directory, "decoy.cpp"), "int decoy = 4;\n");
+                RunGit(directory, "add decoy.cpp");
+                RunGit(directory, "commit -m decoy");
+                RunGit(directory, "tag misleading-tag");
+                RunGit(directory, "update-ref refs/remotes/origin/main HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main");
+                RunGit(directory, "checkout opaque-work");
+                RunGit(directory, "config branch.opaque-work.remote upstream");
+
+                var git = new GitCli();
+                var context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "opaque-work"
+                    && context.BaseBranch == "upstream/trunk",
+                    "The tracked remote's default branch did not win over an unrelated remote or tag.");
+
+                RunGit(directory, "branch -m decoy unrelated-topic");
+                RunGit(directory, "branch -m opaque-work trunk");
+                RunGit(directory, "config branch.trunk.remote upstream");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "trunk"
+                    && context.BaseBranch == "upstream/trunk",
+                    "A branch sharing the default branch's name lost its graph-based parent.");
+                RunGit(directory,
+                    "update-ref refs/remotes/upstream/other refs/remotes/origin/main");
+                RunGit(directory, "symbolic-ref --delete refs/remotes/upstream/HEAD");
+                var missingRemoteHeadRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (GitParentSelectionRequiredException exception)
+                {
+                    missingRemoteHeadRejected = exception.CurrentBranch == "trunk"
+                        && exception.Message.Contains("multiple remote branches")
+                        && exception.Candidates.Contains("upstream/trunk")
+                        && exception.Candidates.Contains("upstream/other");
+                }
+                Assert(missingRemoteHeadRejected,
+                    "Several remote branches without a HEAD produced a guessed parent.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionRejectsMissingParentAndDetachedHead()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                var git = new GitCli();
+                var missingParentRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    missingParentRejected = exception.Message.Contains("could not detect a parent");
+                }
+                Assert(missingParentRejected,
+                    "A repository with only one branch was assigned an invented parent.");
+
+                RunGit(directory, "checkout --detach");
+                var detachedHeadRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    detachedHeadRejected = exception.Message.Contains("detached HEAD");
+                }
+                Assert(detachedHeadRejected,
+                    "Detached HEAD was treated as a branch with a parent.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionRejectsRenamedDefaultAtSameCommit()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M trunk");
+                RunGit(directory, "branch sibling");
+                File.WriteAllText(Path.Combine(directory, "trunk.cpp"), "int trunk = 2;\n");
+                RunGit(directory, "add trunk.cpp");
+                RunGit(directory, "commit -m trunk-work");
+                RunGit(directory, "update-ref refs/remotes/origin/trunk HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk");
+                RunGit(directory, "checkout sibling");
+                File.WriteAllText(Path.Combine(directory, "sibling.cpp"), "int sibling = 3;\n");
+                RunGit(directory, "add sibling.cpp");
+                RunGit(directory, "commit -m sibling-work");
+                RunGit(directory, "checkout trunk");
+                RunGit(directory, "branch -m trunk renamed-default");
+
+                var rejected = false;
+                try
+                {
+                    new GitCli().DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    rejected = exception.Message.Contains("no parent");
+                }
+                Assert(rejected,
+                    "Renaming the default branch let a sibling branch become its parent.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void ParentDetectionUsesTrackedRemoteAtExactFork()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "base.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add base.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M trunk");
+                RunGit(directory, "tag start-tag");
+                RunGit(directory,
+                    "config remote.origin.url https://example.invalid/repo.git");
+                RunGit(directory,
+                    "config remote.origin.fetch +refs/heads/*:refs/remotes/origin/*");
+                RunGit(directory, "update-ref refs/remotes/origin/trunk HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk");
+                RunGit(directory, "checkout -b staging");
+                RunGit(directory, "checkout -b topic");
+                File.WriteAllText(Path.Combine(directory, "topic.cpp"), "int topic = 2;\n");
+                RunGit(directory, "add topic.cpp");
+                RunGit(directory, "commit -m topic");
+                RunGit(directory, "checkout staging");
+                RunGit(directory, "merge --no-ff topic -m merge-topic");
+                RunGit(directory, "update-ref refs/remotes/origin/staging HEAD");
+                RunGit(directory, "branch --set-upstream-to=origin/staging staging");
+                RunGit(directory, "checkout -b work");
+                File.WriteAllText(Path.Combine(directory, "work.cpp"), "int work = 3;\n");
+                RunGit(directory, "add work.cpp");
+                RunGit(directory, "commit -m work");
+                RunGit(directory, "checkout staging");
+                File.WriteAllText(Path.Combine(directory, "followup.cpp"),
+                    "int followup = 4;\n");
+                RunGit(directory, "add followup.cpp");
+                RunGit(directory, "commit -m followup");
+                RunGit(directory, "update-ref refs/remotes/origin/staging HEAD");
+                RunGit(directory, "checkout work");
+                RunGit(directory, "branch -f staging staging~1");
+                Assert(RunGit(directory,
+                    "for-each-ref --format=\"%(upstream)\" refs/heads/staging")
+                        .Trim() == "refs/remotes/origin/staging",
+                    "The test release branch does not track its remote counterpart.");
+
+                var git = new GitCli();
+                var context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "work"
+                    && context.BaseBranch == "origin/staging",
+                    "A tracked remote that advanced after the exact local fork was treated as ambiguous with an older tag.");
+                var patch = git.GetBranchDiffAsync(
+                        context.BaseBranch, directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(patch.Contains("work.cpp")
+                    && !patch.Contains("topic.cpp")
+                    && !patch.Contains("followup.cpp"),
+                    "The detected tracked remote produced an incorrect branch patch.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void TaggedForkOutranksMergedTopicRegardlessOfNames()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "baseline.cpp"), "int baseValue = 1;\n");
+                RunGit(directory, "add baseline.cpp");
+                RunGit(directory, "commit -m baseline");
+                RunGit(directory, "branch -M master");
+                RunGit(directory, "tag \"4.10.1_(R1)\"");
+                RunGit(directory, "checkout -b maintenance");
+                RunGit(directory, "checkout -b first-topic");
+                File.WriteAllText(Path.Combine(directory, "first.cpp"), "int first = 1;\n");
+                RunGit(directory, "add first.cpp");
+                RunGit(directory, "commit -m first-topic");
+                RunGit(directory, "checkout maintenance");
+                RunGit(directory, "merge --no-ff first-topic -m merge-first");
+                RunGit(directory, "tag \"4.10.1_(R2)\"");
+                RunGit(directory, "checkout -b second-topic");
+                File.WriteAllText(Path.Combine(directory, "second.cpp"), "int second = 2;\n");
+                RunGit(directory, "add second.cpp");
+                RunGit(directory, "commit -m second-topic");
+                RunGit(directory, "checkout maintenance");
+                RunGit(directory, "merge --no-ff second-topic -m merge-second");
+                File.WriteAllText(Path.Combine(directory, "release-followup.cpp"), "int release = 4;\n");
+                RunGit(directory, "add release-followup.cpp");
+                RunGit(directory, "commit -m release-followup");
+                RunGit(directory, "checkout master");
+                File.WriteAllText(Path.Combine(directory, "main.cpp"), "int mainValue = 3;\n");
+                RunGit(directory, "add main.cpp");
+                RunGit(directory, "commit -m mainline");
+                RunGit(directory, "update-ref refs/remotes/origin/master HEAD");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master");
+                RunGit(directory, "checkout maintenance");
+
+                var git = new GitCli();
+                var context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "maintenance",
+                    "The test did not exercise a branch with a name unrelated to its tag.");
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "The release review selected a merged topic or newer tag instead of its starting tag.");
+                var patch = git.GetBranchDiffAsync(
+                        context.BaseBranch, directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(patch.Contains("first.cpp") && patch.Contains("second.cpp"),
+                    "The release review omitted changes made since the starting tag.");
+                RunGit(directory, "checkout second-topic");
+                RunGit(directory, "merge --ff-only maintenance~1");
+                File.WriteAllText(Path.Combine(directory, "topic-followup.cpp"), "int followup = 3;\n");
+                RunGit(directory, "add topic-followup.cpp");
+                RunGit(directory, "commit -m topic-followup");
+                RunGit(directory, "checkout maintenance");
+                var ambiguityRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (GitParentSelectionRequiredException exception)
+                {
+                    ambiguityRejected = exception.CurrentBranch == "maintenance"
+                        && exception.Message.Contains("unambiguously")
+                        && exception.Candidates.Contains("4.10.1_(R1)")
+                        && exception.Candidates.Contains("second-topic");
+                }
+                Assert(ambiguityRejected,
+                    "A tag was selected where an advanced parent branch also fits the graph.");
+                git.ValidateBranchReviewBaseAsync(
+                        "4.10.1_(R1)", directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var selectedPatch = git.GetBranchDiffAsync(
+                        "4.10.1_(R1)", directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(selectedPatch.Contains("first.cpp")
+                    && selectedPatch.Contains("second.cpp"),
+                    "Selecting the starting tag did not review the full branch diff.");
+                var invalidSelectionRejected = false;
+                try
+                {
+                    git.ValidateBranchReviewBaseAsync(
+                            "unknown-review-base", directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    invalidSelectionRejected = true;
+                }
+                Assert(invalidSelectionRejected,
+                    "An unresolvable parent selection was accepted.");
+                invalidSelectionRejected = false;
+                try
+                {
+                    git.ValidateBranchReviewBaseAsync(
+                            "maintenance", directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    invalidSelectionRejected = true;
+                }
+                Assert(invalidSelectionRejected,
+                    "The current branch was accepted as its own review parent.");
+                RunGit(directory, "config cpppilot.baseBranch \"4.10.1_(R1)\"");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "An explicit base did not resolve an ambiguous Git graph.");
+                RunGit(directory, "config --unset cpppilot.baseBranch");
+                RunGit(directory, "branch -D second-topic");
+                RunGit(directory, "branch stopped-at-merge maintenance~1");
+                ambiguityRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    ambiguityRejected = exception.Message.Contains("unambiguously");
+                }
+                Assert(ambiguityRejected,
+                    "A branch stopped at a later merge was accepted as a certain parent.");
+                RunGit(directory, "branch -D stopped-at-merge");
+                RunGit(directory, "symbolic-ref --delete refs/remotes/origin/HEAD");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "A missing remote HEAD made a merged topic replace the fork tag.");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master");
+                RunGit(directory, "branch -m maintenance \"4.10.1_(R2)/release\"");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "4.10.1_(R1)",
+                    "A branch name matching a newer tag overrode the actual fork point.");
+                RunGit(directory, "branch -m \"4.10.1_(R2)/release\" opaque-release");
+                RunGit(directory, "tag arbitrary-start \"4.10.1_(R1)\"");
+                RunGit(directory, "tag -d \"4.10.1_(R1)\"");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.CurrentBranch == "opaque-release"
+                    && context.BaseBranch == "arbitrary-start",
+                    "Renaming the branch and its fork tag changed the detected commit.");
+                RunGit(directory, "checkout -b feature-from-maintenance");
+                File.WriteAllText(Path.Combine(directory, "feature.cpp"), "int feature = 4;\n");
+                RunGit(directory, "add feature.cpp");
+                RunGit(directory, "commit -m feature");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "opaque-release",
+                    "A branch stacked on the tagged release selected the older tag.");
+                RunGit(directory, "checkout master");
+                RunGit(directory, "merge --no-ff opaque-release -m merge-release");
+                RunGit(directory, "update-ref refs/remotes/origin/master HEAD");
+                RunGit(directory, "checkout opaque-release");
+                context = git.DetectBranchContextAsync(directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.BaseBranch == "arbitrary-start",
+                    "A release already merged into the default branch selected a merged topic.");
+                RunGit(directory, "checkout master");
+                var defaultBranchWasRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    defaultBranchWasRejected = exception.Message.Contains("no parent");
+                }
+                Assert(defaultBranchWasRejected,
+                    "The repository default branch was assigned a parent.");
+                RunGit(directory, "branch -m master opaque-mainline");
+                RunGit(directory,
+                    "update-ref refs/remotes/origin/opaque-mainline refs/remotes/origin/master");
+                RunGit(directory,
+                    "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/opaque-mainline");
+                RunGit(directory, "update-ref -d refs/remotes/origin/master");
+                defaultBranchWasRejected = false;
+                try
+                {
+                    git.DetectBranchContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    defaultBranchWasRejected = exception.Message.Contains("no parent");
+                }
+                Assert(defaultBranchWasRejected,
+                    "Renaming the default branch caused it to acquire a parent.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CodexReviewPatchExcludesPreExistingChanges()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "owned.cpp"), "int owned = 1;\n");
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 1;\n");
+                RunGit(directory, "add owned.cpp mixed.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 2;\n");
+                var git = new GitCli();
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(Path.Combine(directory, "owned.cpp"), "int owned = 2;\n");
+                File.WriteAllText(Path.Combine(directory, "mixed.cpp"), "int mixed = 3;\n");
+
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var patch = git.GetChangesPatchAsync(changes, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+
+                Assert(patch.Contains("owned.cpp"),
+                    "The isolated Codex review omitted an attributed file.");
+                Assert(!patch.Contains("mixed.cpp") && !patch.Contains("mixed = 3"),
+                    "The isolated Codex review leaked a pre-existing user change.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CodexCreatedFileUndoIsGuarded()
+        {
+            var directory = CreateTestDirectory();
+            var undoDirectory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                File.WriteAllText(Path.Combine(directory, "baseline.cpp"), "int baseline = 1;\n");
+                RunGit(directory, "add baseline.cpp");
+                RunGit(directory, "commit -m baseline");
+
+                var git = new GitCli(undoDirectory);
+                var snapshot = git.CaptureWorkspaceSnapshotAsync(
+                        directory,
+                        CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                var createdPath = Path.Combine(directory, "created.cpp");
+                File.WriteAllText(createdPath, "int generated = 1;\n");
+                var changes = git.FindChangesSinceAsync(snapshot, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                File.WriteAllText(createdPath, "int userEdit = 2;\n");
+
+                var refused = false;
+                try
+                {
+                    git.RestoreActionChangesAsync(changes, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    refused = true;
+                }
+
+                Assert(refused,
+                    "Undo removed a Codex-created file after the user edited it.");
+                Assert(File.Exists(createdPath)
+                        && File.ReadAllText(createdPath).Contains("userEdit"),
+                    "A refused undo did not preserve the user's newer file contents.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+                DeleteTestDirectory(undoDirectory);
+            }
+        }
+
+        private static string RunGit(string workingDirectory, string arguments)
+        {
+            var startInfo = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "git.exe",
+                Arguments = arguments,
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using (var process = System.Diagnostics.Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Git could not be started for the test."))
+            {
+                var output = process.StandardOutput.ReadToEnd();
+                var error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                {
+                    throw new InvalidOperationException(
+                        "git " + arguments + " failed: " + error + output);
+                }
+
+                return output;
+            }
+        }
+
+        private static void GitChangesWindowReviewUsesExistingWorkflow()
+        {
+            Assert(
+                GitChangesReviewButton.IsPendingChangesViewType(
+                    GitChangesReviewButton.PendingChangesViewTypeName),
+                "The Visual Studio Git Changes view is not recognized.");
+            Assert(
+                !GitChangesReviewButton.IsPendingChangesViewType(
+                    "Microsoft.TeamFoundation.Git.Provider.GitWindow.GitWindowView"),
+                "The review button would be injected outside the commit page.");
+
+            var root = FindRepositoryRoot();
+            var commandSource = ReadCommandSource(root);
+            Assert(
+                commandSource.Contains("GitChangesReviewButton.Initialize(")
+                && commandSource.Contains("StartCurrentChangesReviewAsync,")
+                && commandSource.Contains(
+                    "return RunOperationAsync(ReviewCurrentChangesAsync);"),
+                "The Git Changes button no longer reuses the current-changes review workflow.");
+
+            try
+            {
+                CppPilotLocalizer.Configure(1036);
+                AssertEqual("Revoir avec CppPilot", CppPilotLocalizer.Text("Review with CppPilot"),
+                    "The Git Changes action is not localized in French.");
+                CppPilotLocalizer.Configure(1031);
+                AssertEqual("Mit CppPilot prüfen", CppPilotLocalizer.Text("Review with CppPilot"),
+                    "The Git Changes action is not localized in German.");
+                CppPilotLocalizer.Configure(1040);
+                AssertEqual("Rivedi con CppPilot", CppPilotLocalizer.Text("Review with CppPilot"),
+                    "The Git Changes action is not localized in Italian.");
+                CppPilotLocalizer.Configure(3082);
+                AssertEqual("Revisar con CppPilot", CppPilotLocalizer.Text("Review with CppPilot"),
+                    "The Git Changes action is not localized in Spanish.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void ReviewOutputFollowsUiLanguage()
+        {
+            var expectedLanguages = new Dictionary<string, string>
+            {
+                ["en"] = "English",
+                ["fr"] = "French",
+                ["de"] = "German",
+                ["it"] = "Italian",
+                ["es"] = "Spanish",
+                ["unsupported"] = "English"
+            };
+            foreach (var expected in expectedLanguages)
+            {
+                var instruction = CodexCli.CreateReviewLanguageInstruction(expected.Key);
+                Assert(
+                    instruction.Contains("in " + expected.Value)
+                    && instruction.Contains("file paths")
+                    && instruction.Contains("[P0]"),
+                    "The review-language instruction is incomplete for " + expected.Key + ".");
+            }
+
+            try
+            {
+                CppPilotLocalizer.Configure(1036);
+                AssertEqual(
+                    "Revue des modifications actuelles",
+                    CppPilotLocalizer.Text("Current changes review"),
+                    "The current-changes review title is not localized.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+        }
+
+        private static void GitChangesButtonInjectionIsIdempotent()
+        {
+            RunOnStaThread(() =>
+            {
+                try
+                {
+                    CppPilotLocalizer.Configure(1036);
+                    var view = new System.Windows.Controls.UserControl();
+                    var names = new System.Windows.NameScope();
+                    System.Windows.NameScope.SetNameScope(view, names);
+                    var originalEditor = new System.Windows.Controls.TextBox();
+                    var commitArea = new System.Windows.Controls.Border
+                    {
+                        Child = originalEditor
+                    };
+                    view.Content = commitArea;
+                    names.RegisterName(GitChangesReviewButton.CommitAreaName, commitArea);
+
+                    Assert(GitChangesReviewButton.TryInstall(view),
+                        "The review button was not injected into the Git commit area.");
+                    Assert(!GitChangesReviewButton.TryInstall(view),
+                        "The review button was injected more than once.");
+
+                    var layout = commitArea.Child as System.Windows.Controls.Grid;
+                    Assert(layout != null && layout.RowDefinitions.Count == 2,
+                        "The injected Git commit layout is invalid.");
+                    Assert(ReferenceEquals(layout!.Children[0], originalEditor),
+                        "The existing Git commit editor was replaced.");
+                    var actions = layout.Children
+                        .OfType<System.Windows.Controls.WrapPanel>()
+                        .Single();
+                    var buttons = actions.Children
+                        .OfType<System.Windows.Controls.Button>()
+                        .ToDictionary(button => button.Name);
+                    Assert(buttons.Count == 2
+                        && buttons.ContainsKey(GitChangesReviewButton.ReviewButtonName)
+                        && buttons.ContainsKey(GitChangesReviewButton.GenerateButtonName),
+                        "The Git commit area does not contain both adjacent CppPilot actions.");
+                    var button = buttons[GitChangesReviewButton.ReviewButtonName];
+                    var chrome = button.Content as System.Windows.Controls.Border;
+                    var buttonContent = chrome?.Child as System.Windows.Controls.StackPanel;
+                    var label = buttonContent?.Children
+                        .OfType<System.Windows.Controls.TextBlock>()
+                        .SingleOrDefault();
+                    AssertEqual(
+                        "Revoir avec CppPilot",
+                        label?.Text ?? string.Empty,
+                        "The injected Git review button does not use the selected language.");
+                    AssertEqual(
+                        GitChangesReviewButton.ReviewButtonName,
+                        button.Name,
+                        "The injected Git review action lost its stable UI identity.");
+                    Assert(button.HorizontalAlignment == System.Windows.HorizontalAlignment.Right
+                            && button.BorderThickness == new System.Windows.Thickness(0)
+                            && chrome != null
+                            && chrome.CornerRadius.TopLeft > 0
+                            && buttonContent?.Children
+                                .OfType<System.Windows.Controls.Border>()
+                                .Any() == true,
+                        "The Git review action is no longer a compact themed secondary button.");
+                    var generate = buttons[GitChangesReviewButton.GenerateButtonName];
+                    var generateLabel = ((System.Windows.Controls.StackPanel)
+                            ((System.Windows.Controls.Border)generate.Content).Child)
+                        .Children.OfType<System.Windows.Controls.TextBlock>().Single();
+                    AssertEqual("Générer le message", generateLabel.Text,
+                        "The commit-message action is not localized in French.");
+                    Assert(GitChangesReviewButton.TryApplyGeneratedMessage(
+                            originalEditor, string.Empty, "Corriger le démarrage")
+                        && originalEditor.Text == "Corriger le démarrage",
+                        "A generated commit message was not inserted in the existing editor.");
+                    originalEditor.Text = "Mon message";
+                    Assert(!GitChangesReviewButton.TryApplyGeneratedMessage(
+                            originalEditor, "Ancien message", "Écraser")
+                        && originalEditor.Text == "Mon message",
+                        "A generated message overwrote a draft edited during generation.");
+                }
+                finally
+                {
+                    CppPilotLocalizer.Configure(1033);
+                }
+            });
+        }
+
+        private static void LocalizedUncommittedReviewKeepsNativeScope()
+        {
+            var arguments = CodexCli.CreateUncommittedReviewArguments("fr");
+            Assert(
+                arguments.Contains("review --ephemeral --json")
+                && arguments.EndsWith("--uncommitted", StringComparison.Ordinal)
+                && !arguments.EndsWith(" -", StringComparison.Ordinal)
+                && !arguments.Contains("--uncommitted -"),
+                "The native uncommitted review still receives an incompatible positional prompt.");
+
+            var french = CodexCli.CreateReviewLanguageInstruction("fr");
+            Assert(
+                french.Contains("French")
+                && french.Contains("identifiers")
+                && french.Contains("compiler diagnostics"),
+                "The French review instruction could alter technical tokens.");
+            Assert(
+                arguments.Contains("developer_instructions=")
+                && arguments.Contains(french),
+                "The native uncommitted review lost its localized developer instruction.");
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console test runner is synchronous and has no synchronization context.")]
+        private static void CommitMessageContextMatchesStaging()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                RunGit(directory, "init");
+                RunGit(directory, "config user.email cpppilot-tests@example.invalid");
+                RunGit(directory, "config user.name CppPilot.Tests");
+                var tracked = Path.Combine(directory, "tracked.cpp");
+                var untracked = Path.Combine(directory, "new.cpp");
+                File.WriteAllText(tracked, "int value = 1;\n");
+                RunGit(directory, "add tracked.cpp");
+                RunGit(directory, "commit -m baseline");
+                File.WriteAllText(tracked, "int stagedValue = 2;\n");
+                RunGit(directory, "add tracked.cpp");
+                File.AppendAllText(tracked, "int unstagedValue = 3;\n");
+                File.WriteAllText(untracked, "int untrackedValue = 4;\n");
+
+                var git = new GitCli();
+                var context = git.GetCommitMessageContextAsync(
+                        directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.Contains("Staged changes:")
+                    && context.Contains("stagedValue")
+                    && !context.Contains("unstagedValue")
+                    && !context.Contains("untrackedValue"),
+                    "The commit message included changes outside the staged set.");
+
+                RunGit(directory, "reset HEAD -- tracked.cpp");
+                context = git.GetCommitMessageContextAsync(
+                        directory, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                Assert(context.Contains("Current unstaged and untracked changes:")
+                    && context.Contains("unstagedValue")
+                    && context.Contains("untrackedValue"),
+                    "The commit message omitted unstaged or new files when nothing was staged.");
+
+                RunGit(directory, "reset --hard HEAD");
+                File.Delete(untracked);
+                var emptyRejected = false;
+                try
+                {
+                    git.GetCommitMessageContextAsync(directory, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch (InvalidOperationException)
+                {
+                    emptyRejected = true;
+                }
+                Assert(emptyRejected,
+                    "Commit message generation accepted a repository with no changes.");
+
+                AssertEqual("Fix registration loop",
+                    CodexCli.NormalizeCommitMessage("```text\nFix registration loop\n```"),
+                    "The generated message kept a Markdown code fence.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void GitChangesButtonSkipsUnsupportedLayouts()
+        {
+            RunOnStaThread(() =>
+            {
+                var viewWithoutCommitArea = new System.Windows.Controls.UserControl
+                {
+                    Content = new System.Windows.Controls.Grid()
+                };
+                Assert(!GitChangesReviewButton.TryInstall(viewWithoutCommitArea),
+                    "The Git integration modified an unrelated Visual Studio view.");
+
+                var viewWithEmptyCommitArea = new System.Windows.Controls.UserControl();
+                var names = new System.Windows.NameScope();
+                System.Windows.NameScope.SetNameScope(viewWithEmptyCommitArea, names);
+                var emptyCommitArea = new System.Windows.Controls.Border();
+                viewWithEmptyCommitArea.Content = emptyCommitArea;
+                names.RegisterName(GitChangesReviewButton.CommitAreaName, emptyCommitArea);
+                Assert(!GitChangesReviewButton.TryInstall(viewWithEmptyCommitArea),
+                    "The Git integration accepted a commit area without an editor.");
+                Assert(emptyCommitArea.Child == null,
+                    "The unsupported Git commit layout was unexpectedly changed.");
+            });
+        }
+
+        private static void GitChangesInitialDiscoveryIsTimeSliced()
+        {
+            RunOnStaThread(() =>
+            {
+                var root = new System.Windows.Controls.Grid();
+                for (var index = 0; index < 200; index++)
+                {
+                    root.Children.Add(new System.Windows.Controls.Border
+                    {
+                        Child = new System.Windows.Controls.TextBlock
+                        {
+                            Text = index.ToString()
+                        }
+                    });
+                }
+
+                var pending = new Queue<System.Windows.DependencyObject>();
+                pending.Enqueue(root);
+                var hasMore = GitChangesReviewButton.ProcessVisualTreeBatch(
+                    pending,
+                    GitChangesReviewButton.VisualTreeNodesPerIdlePass,
+                    out var installed);
+
+                Assert(hasMore && pending.Count > 0 && !installed,
+                    "Initial Git Changes discovery traversed the complete Visual Studio tree in one UI pass.");
+                Assert(GitChangesReviewButton.VisualTreeNodesPerIdlePass <= 64,
+                    "The Git Changes discovery slice can monopolize the Visual Studio UI thread.");
+            });
+        }
+    }
+}

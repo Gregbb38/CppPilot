@@ -19,6 +19,15 @@ All notable changes to CppPilot are documented here.
   command orchestrator (`CppPilotCommands`), the AI CLI settings dialog, Home
   usage and status controls, chat operations, and AI change actions. Compiled
   behavior, command IDs, saved preferences, and telemetry values are unchanged.
+- Split the regression suite into domain files (Codex, Claude, permissions,
+  settings, chat, build, localization, crash, telemetry, tool window, Git, and
+  packaging) and fail when a test method is not registered with the runner.
+- Record, for every AI operation and both providers, the request CppPilot sends
+  through the production approval protocols (Codex app-server and Claude
+  stream-json) against recording stand-ins for both CLIs, and check access
+  levels, session ownership, and model selection independently of that record.
+- Correct the README, which described Codex reviews and chat as `codex exec`
+  commands although every operation runs through Codex app-server.
 
 ## 1.7.9 - 2026-10-06
 
