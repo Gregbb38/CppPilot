@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.7.9 - 2026-10-06
 
 - Translate the Claude default model label and the Home message explaining that
   Claude Code manages its own usage limits, which were shown in English in every

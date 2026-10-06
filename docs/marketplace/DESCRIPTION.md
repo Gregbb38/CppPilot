@@ -6,11 +6,11 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.7.8
+## New in 1.7.9
 
-- Detect an exact tracked release-branch fork as the review base.
-- Keep the parent picker in front of Visual Studio when Git needs your choice.
-- Generate a commit message in Git Changes and keep chat navigation visible while scrolling.
+- Show the Claude default model and Claude usage message in your interface language.
+- Documentation now covers Claude Code alongside Codex, including settings and permissions.
+- Fixes from error and warning pages are reported accurately in optional telemetry.
 
 ## Fix C++ build errors
 

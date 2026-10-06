@@ -14,11 +14,11 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.7.8
+## New in 1.7.9
 
-- Detect a tracked release branch as the review base when its Git fork is exact.
-- Keep the parent picker in front of Visual Studio when a choice is needed.
-- Generate a commit message from Git Changes and keep chat navigation visible while scrolling.
+- Show the Claude default model and Claude usage message in your interface language.
+- Documentation now covers Claude Code alongside Codex, including settings and permissions.
+- Fixes from error and warning pages are reported accurately in optional telemetry.
 
 ## Fix build errors from Visual Studio
 

@@ -34,7 +34,7 @@ try {
     & "$repositoryRoot/tests/Test-VsixPackages.ps1"
     if ($LASTEXITCODE -ne 0) { throw "VSIX package tests failed." }
 
-    Write-Host "CppPilot 1.7.8 release validation passed."
+    Write-Host "CppPilot 1.7.9 release validation passed."
 }
 finally {
     Pop-Location
