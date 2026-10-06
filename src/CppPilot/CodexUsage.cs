@@ -79,15 +79,46 @@ namespace CppPilot
 
         internal string Format(DateTimeOffset now)
         {
+            var culture = CppPilotLocalizer.Culture;
             return string.Join("  ·  ", Windows.Select(window =>
             {
                 var available = Math.Max(0, Math.Min(100, 100 - window.UsedPercent));
-                var percentage = available.ToString("0.#", CultureInfo.InvariantCulture);
+                var percentage = available.ToString("0.#", culture);
                 var reset = window.ResetsAt.HasValue
-                    ? " · resets " + FormatReset(window.ResetsAt.Value.ToLocalTime(), now.ToLocalTime())
+                    ? " · " + CppPilotLocalizer.Format(
+                        "resets {0}",
+                        FormatReset(window.ResetsAt.Value.ToLocalTime(), now.ToLocalTime(), culture))
                     : string.Empty;
-                return percentage + "% available (" + window.Name + ")" + reset;
+                return CppPilotLocalizer.Format(
+                        "{0}% available ({1})",
+                        percentage,
+                        LocalizeWindowName(window))
+                    + reset;
             }));
+        }
+
+        private static string LocalizeWindowName(CodexUsageWindow window)
+        {
+            var minutes = window.WindowDurationMinutes;
+            if (minutes == 7 * 24 * 60)
+            {
+                return CppPilotLocalizer.Text("weekly limit");
+            }
+
+            if (minutes % (24 * 60) == 0)
+            {
+                return CppPilotLocalizer.Format("{0}-day limit", minutes / (24 * 60));
+            }
+
+            if (minutes % 60 == 0)
+            {
+                return CppPilotLocalizer.Format("{0}-hour limit", minutes / 60);
+            }
+
+            // A server-supplied limit name has no translation and is shown as provided.
+            return window.Name.Length > 0
+                ? window.Name
+                : CppPilotLocalizer.Format("{0}-minute limit", minutes);
         }
 
         private static void AddLimitWindows(
@@ -140,55 +171,40 @@ namespace CppPilot
             var suppliedName = limit.Value<string>("limitName");
             windows.Add(new CodexUsageWindow
             {
-                Name = GetWindowName(duration, suppliedName, fallbackName),
+                Name = GetWindowName(suppliedName, fallbackName),
                 UsedPercent = value.Value<double?>("usedPercent") ?? 0,
                 WindowDurationMinutes = duration,
                 ResetsAt = resetsAt
             });
         }
 
-        private static string GetWindowName(
-            int durationMinutes,
-            string? suppliedName,
-            string fallbackName)
+        // Hour, day, and week windows are named from their duration when displayed. Other
+        // windows keep the server-supplied name, or an empty name for a generic minute label.
+        private static string GetWindowName(string? suppliedName, string fallbackName)
         {
-            if (durationMinutes == 5 * 60)
-            {
-                return "5-hour limit";
-            }
-
-            if (durationMinutes == 7 * 24 * 60)
-            {
-                return "weekly limit";
-            }
-
-            if (durationMinutes % (24 * 60) == 0)
-            {
-                return (durationMinutes / (24 * 60)).ToString(CultureInfo.InvariantCulture)
-                    + "-day limit";
-            }
-
-            if (durationMinutes % 60 == 0)
-            {
-                return (durationMinutes / 60).ToString(CultureInfo.InvariantCulture)
-                    + "-hour limit";
-            }
-
             if (!string.IsNullOrWhiteSpace(suppliedName))
             {
                 return suppliedName!;
             }
 
             return string.Equals(fallbackName, "codex", StringComparison.OrdinalIgnoreCase)
-                ? durationMinutes.ToString(CultureInfo.InvariantCulture) + "-minute limit"
+                ? string.Empty
                 : fallbackName;
         }
 
-        private static string FormatReset(DateTimeOffset reset, DateTimeOffset now)
+        private static string FormatReset(
+            DateTimeOffset reset,
+            DateTimeOffset now,
+            CultureInfo culture)
         {
-            return reset.Date == now.Date
-                ? reset.ToString("HH:mm", CultureInfo.CurrentCulture)
-                : reset.ToString("MMM d, HH:mm", CultureInfo.CurrentCulture);
+            if (reset.Date == now.Date)
+            {
+                return reset.ToString("HH:mm", culture);
+            }
+
+            return reset.ToString(
+                culture.TwoLetterISOLanguageName == "en" ? "MMM d, HH:mm" : "d MMM HH:mm",
+                culture);
         }
     }
 

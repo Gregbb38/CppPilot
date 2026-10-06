@@ -2,6 +2,20 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Show Codex usage limits on Home in the selected interface language, with
+  localized limit names, numbers, and reset dates, and translate the messages
+  shown when usage is unavailable.
+- Translate 36 interface texts that were shown in English in every language,
+  including the AI CLI settings title, provider usage, AI change actions, chat
+  hints, and More actions tooltips, and complete the German, Italian, and Spanish
+  translations of 7 texts that only existed in French.
+- Add regression tests that require identical translation coverage in every
+  language and a translation for every interface text in XAML and code.
+- Let the regression test runner list tests and run a filtered subset with
+  `--list` and `--only`.
+
 ## 1.7.9 - 2026-10-06
 
 - Translate the Claude default model label and the Home message explaining that

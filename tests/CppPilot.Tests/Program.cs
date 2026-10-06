@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Documents;
@@ -36,10 +37,25 @@ namespace CppPilot.Tests
                 }
             }
 
-            if (args.Length != 0)
+            string[]? filters = null;
+            var listOnly = args.Length == 1
+                && string.Equals(args[0], "--list", StringComparison.Ordinal);
+            if (args.Length == 2 && string.Equals(args[0], "--only", StringComparison.Ordinal))
+            {
+                filters = args[1]
+                    .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(filter => filter.Trim())
+                    .Where(filter => filter.Length > 0)
+                    .ToArray();
+            }
+
+            if (args.Length != 0 && !listOnly && (filters == null || filters.Length == 0))
             {
                 Console.Error.WriteLine(
-                    "Usage: CppPilot.Tests.exe [--detect-branch <repository-path>]");
+                    "Usage: CppPilot.Tests.exe [--list | --only <name>[,<name>...] "
+                        + "| --detect-branch <repository-path>]");
+                Console.Error.WriteLine(
+                    "--only runs the tests whose name contains any of the given texts, ignoring case.");
                 return 2;
             }
 
@@ -190,6 +206,9 @@ namespace CppPilot.Tests
                 ReleaseWorkflowValidatesBothVisualStudioFamilies,
                 CodexUsageWindowsAreParsedAndFormatted,
                 CodexUsageGracefullyRejectsUnsupportedResponses,
+                CodexUsageFollowsInterfaceLanguage,
+                EveryLanguageTranslatesTheSameTexts,
+                InterfaceTextsHaveTranslations,
                 TelemetryConnectionStringIsValidated,
                 TelemetryClassificationIsCoarse,
                 EveryOperationHasStableTelemetryCategory,
@@ -216,8 +235,31 @@ namespace CppPilot.Tests
                 CodexCreatedFileUndoIsGuarded
             };
 
+            if (listOnly)
+            {
+                foreach (var test in tests)
+                {
+                    Console.WriteLine(test.Method.Name);
+                }
+
+                return 0;
+            }
+
+            var selected = filters == null
+                ? tests
+                : tests.Where(test => filters.Any(filter =>
+                        test.Method.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
+                    .ToArray();
+            if (selected.Length == 0)
+            {
+                // Never report success for a filter that ran nothing.
+                Console.Error.WriteLine(
+                    "No CppPilot regression test matches: " + string.Join(", ", filters));
+                return 2;
+            }
+
             var failures = 0;
-            foreach (var test in tests)
+            foreach (var test in selected)
             {
                 try
                 {
@@ -232,7 +274,9 @@ namespace CppPilot.Tests
             }
 
             Console.WriteLine(
-                (tests.Length - failures) + "/" + tests.Length + " CppPilot regression tests passed.");
+                (selected.Length - failures) + "/" + selected.Length
+                    + " CppPilot regression tests passed"
+                    + (filters == null ? "." : " (selected from " + tests.Length + ")."));
             return failures == 0 ? 0 : 1;
         }
 
@@ -6260,6 +6304,133 @@ namespace CppPilot.Tests
                         && control.HomeCodexUsageRefreshButton.IsEnabled,
                     "CppPilot Home did not restore context-aware actions after completion.");
             });
+        }
+
+        private static void CodexUsageFollowsInterfaceLanguage()
+        {
+            const string response = @"{""id"":2,""result"":{""rateLimitsByLimitId"":{""codex"":{""limitId"":""codex"",""primary"":{""usedPercent"":12.5,""windowDurationMins"":300,""resetsAt"":1788202800},""secondary"":{""usedPercent"":60,""windowDurationMins"":10080,""resetsAt"":1788807600}},""burst"":{""limitId"":""burst"",""primary"":{""usedPercent"":10,""windowDurationMins"":90}},""named"":{""limitId"":""named"",""limitName"":""Team pool"",""primary"":{""usedPercent"":20,""windowDurationMins"":45}}}}}";
+            var snapshot = CodexUsageSnapshot.ParseResponse(response);
+            Assert(snapshot != null, "A multi-limit Codex usage response was rejected.");
+            var now = DateTimeOffset.FromUnixTimeSeconds(1788199200);
+            try
+            {
+                CppPilotLocalizer.Configure(1033);
+                var english = snapshot!.Format(now);
+                Assert(english.Contains("87.5% available (5-hour limit)")
+                        && english.Contains("40% available (weekly limit)")
+                        && english.Contains("90% available (burst)")
+                        && english.Contains("80% available (Team pool)")
+                        && english.Contains(" · resets "),
+                    "English Codex usage text changed: " + english);
+
+                CppPilotLocalizer.Configure(1036);
+                var french = snapshot.Format(now);
+                Assert(french.Contains("87,5 % disponible (limite de 5 h)")
+                        && french.Contains("40 % disponible (limite hebdomadaire)")
+                        && french.Contains("80 % disponible (Team pool)")
+                        && french.Contains("réinitialisation : ")
+                        && french.Contains("sept."),
+                    "Codex usage was not formatted in French: " + french);
+                Assert(!french.Contains("available") && !french.Contains("resets"),
+                    "French Codex usage still contains English words: " + french);
+
+                CppPilotLocalizer.Configure(1031);
+                Assert(snapshot.Format(now).Contains("40 % verfügbar (Wochenlimit)"),
+                    "Codex usage was not formatted in German.");
+                CppPilotLocalizer.Configure(1040);
+                Assert(snapshot.Format(now).Contains("40% disponibile (limite settimanale)"),
+                    "Codex usage was not formatted in Italian.");
+                CppPilotLocalizer.Configure(3082);
+                Assert(snapshot.Format(now).Contains("40 % disponible (límite semanal)"),
+                    "Codex usage was not formatted in Spanish.");
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(1033);
+            }
+
+            var minuteOnly = CodexUsageSnapshot.ParseResponse(
+                @"{""id"":2,""result"":{""rateLimits"":{""limitId"":""codex"",""primary"":{""usedPercent"":0,""windowDurationMins"":90}}}}");
+            Assert(minuteOnly != null
+                    && minuteOnly.Format(now) == "100% available (90-minute limit)",
+                "An unnamed Codex limit lost its generic minute label.");
+        }
+
+        private static void EveryLanguageTranslatesTheSameTexts()
+        {
+            var english = CppPilotLocalizer.Translations
+                .SelectMany(language => language.Value.Keys)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            foreach (var language in CppPilotLocalizer.Translations)
+            {
+                var missing = english.Where(key => !language.Value.ContainsKey(key)).ToArray();
+                Assert(missing.Length == 0,
+                    "The " + language.Key + " translation is missing: "
+                        + string.Join(" | ", missing.Take(5)));
+                var untranslated = language.Value
+                    .Where(pair => string.IsNullOrWhiteSpace(pair.Value))
+                    .Select(pair => pair.Key)
+                    .ToArray();
+                Assert(untranslated.Length == 0,
+                    "The " + language.Key + " translation is empty for: "
+                        + string.Join(" | ", untranslated.Take(5)));
+            }
+        }
+
+        private static void InterfaceTextsHaveTranslations()
+        {
+            // Any literal shown by XAML or passed to the localizer must exist in the dictionaries;
+            // otherwise it silently stays in English in every other language.
+            var directory = Path.Combine(FindRepositoryRoot(), "src", "CppPilot");
+            var french = CppPilotLocalizer.Translations["fr"];
+            var neverTranslated = new HashSet<string>(StringComparer.Ordinal) { "CppPilot" };
+            var missing = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var path in Directory.GetFiles(directory, "*.xaml"))
+            {
+                var document = XDocument.Load(path);
+                foreach (var attribute in document.Descendants().Attributes())
+                {
+                    var name = attribute.Name.LocalName;
+                    var value = attribute.Value;
+                    if ((name == "Text" || name == "Content" || name == "ToolTip"
+                            || name == "Title" || name == "Header")
+                        && !value.StartsWith("{", StringComparison.Ordinal)
+                        && value.Any(char.IsLetter)
+                        && !value.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                        && !neverTranslated.Contains(value)
+                        && !french.ContainsKey(value))
+                    {
+                        missing.Add(Path.GetFileName(path) + ": " + value);
+                    }
+                }
+            }
+
+            var literal = new Regex(
+                @"CppPilotLocalizer\.(?:Text|Format)\(\s*((?:""(?:[^""\\]|\\.)*""\s*\+?\s*)+)");
+            var part = new Regex(@"""((?:[^""\\]|\\.)*)""");
+            foreach (var path in Directory.GetFiles(directory, "*.cs"))
+            {
+                if (Path.GetFileName(path) == "CppPilotLocalizer.cs")
+                {
+                    continue;
+                }
+
+                foreach (Match match in literal.Matches(File.ReadAllText(path)))
+                {
+                    var text = Regex.Unescape(string.Concat(part.Matches(match.Groups[1].Value)
+                        .Cast<Match>()
+                        .Select(piece => piece.Groups[1].Value)));
+                    if (!french.ContainsKey(text))
+                    {
+                        missing.Add(Path.GetFileName(path) + ": " + text);
+                    }
+                }
+            }
+
+            Assert(missing.Count == 0,
+                missing.Count + " interface texts have no translation: "
+                    + string.Join(" | ", missing.Take(5)));
         }
 
         private static void CodexUsageGracefullyRejectsUnsupportedResponses()

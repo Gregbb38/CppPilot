@@ -256,7 +256,7 @@ namespace CppPilot
                 cancellationToken);
             if (installation == null)
             {
-                return "Unavailable because Codex CLI was not found.";
+                return CppPilotLocalizer.Text("Unavailable because Codex CLI was not found.");
             }
 
             try
@@ -266,12 +266,13 @@ namespace CppPilot
                     forceRefresh,
                     cancellationToken);
                 return snapshot?.Format(DateTimeOffset.Now)
-                    ?? "Unavailable for this Codex CLI version or authentication mode.";
+                    ?? CppPilotLocalizer.Text(
+                        "Unavailable for this Codex CLI version or authentication mode.");
             }
             catch (Exception exception) when (!(exception is OperationCanceledException))
             {
                 CppPilotLog.Info("CppPilot Home could not read Codex usage.");
-                return "Usage information is temporarily unavailable.";
+                return CppPilotLocalizer.Text("Usage information is temporarily unavailable.");
             }
         }
 

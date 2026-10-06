@@ -11,6 +11,17 @@ both VSIX variants, runs the regression suite, and validates the contents of bot
 packages. GitHub Actions runs the same package checks for every branch and pull
 request.
 
+While developing, run only the regression tests whose names contain a given text
+(case-insensitive, comma-separated), or list every test name:
+
+```powershell
+dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release -- --only Usage,Telemetry
+dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release -- --list
+```
+
+A filter that matches no test fails instead of reporting success. Always run the
+complete validation before a release.
+
 ## Automated coverage by release
 
 | Release | Automatically checked |
