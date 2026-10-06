@@ -259,7 +259,7 @@ namespace CppPilot
             }
         }
 
-        internal static async Task<CodexChatTurnResult> ExecuteAsync(
+        internal static async Task<ChatTurnResult> ExecuteAsync(
             string prompt,
             bool allowEdits,
             string emptyOutputMessage,
@@ -404,7 +404,7 @@ namespace CppPilot
                     }
 
                     var response = output.ToString().Trim();
-                    return new CodexChatTurnResult(
+                    return new ChatTurnResult(
                         response.Length == 0 ? emptyOutputMessage : response,
                         startedSessionId ?? string.Empty);
                 }

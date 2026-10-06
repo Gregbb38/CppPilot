@@ -15,6 +15,10 @@ All notable changes to CppPilot are documented here.
   language and a translation for every interface text in XAML and code.
 - Let the regression test runner list tests and run a filtered subset with
   `--list` and `--only`.
+- Rename provider-neutral code that still carried Codex names, including the
+  command orchestrator (`CppPilotCommands`), the AI CLI settings dialog, Home
+  usage and status controls, chat operations, and AI change actions. Compiled
+  behavior, command IDs, saved preferences, and telemetry values are unchanged.
 
 ## 1.7.9 - 2026-10-06
 

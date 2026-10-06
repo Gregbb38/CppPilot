@@ -9,7 +9,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task ShowHomeOnFirstLaunchAsync()
         {
@@ -206,21 +206,21 @@ namespace CppPilot
             }
 
             var provider = await providerTask.ConfigureAwait(false);
-            var statusTask = ReadHomeCodexStatusAsync(
+            var statusTask = ReadHomeAgentCliStatusAsync(
                 package.DisposalToken,
                 provider);
-            var usageTask = ReadHomeCodexUsageAsync(
+            var usageTask = ReadHomeProviderUsageAsync(
                 forceRefresh: false,
                 package.DisposalToken,
                 provider);
             await Task.WhenAll(statusTask, usageTask);
-            var codexStatus = await statusTask;
-            var codexUsage = await usageTask;
+            var agentCliStatus = await statusTask;
+            var providerUsage = await usageTask;
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
             view.SetAgentProvider(provider);
-            view.UpdateHomeCodexStatus(codexStatus);
-            view.UpdateHomeCodexUsage(codexUsage);
+            view.UpdateHomeAgentCliStatus(agentCliStatus);
+            view.UpdateHomeProviderUsage(providerUsage);
             populateStopwatch.Stop();
             if (populateStopwatch.ElapsedMilliseconds >= 1000
                 || uiSnapshotStopwatch.ElapsedMilliseconds >= 250)
@@ -236,7 +236,7 @@ namespace CppPilot
             }
         }
 
-        private async Task<string> ReadHomeCodexUsageAsync(
+        private async Task<string> ReadHomeProviderUsageAsync(
             bool forceRefresh,
             CancellationToken cancellationToken,
             string? providerOverride = null)
@@ -276,7 +276,7 @@ namespace CppPilot
             }
         }
 
-        private async Task<string> ReadHomeCodexStatusAsync(
+        private async Task<string> ReadHomeAgentCliStatusAsync(
             CancellationToken cancellationToken,
             string? providerOverride = null)
         {
@@ -341,7 +341,7 @@ namespace CppPilot
 
         private static string GetExtensionVersion()
         {
-            return typeof(ExplainBuildErrorsCommand).Assembly.GetName().Version?.ToString(3)
+            return typeof(CppPilotCommands).Assembly.GetName().Version?.ToString(3)
                 ?? "unknown";
         }
     }

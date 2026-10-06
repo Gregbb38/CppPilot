@@ -98,8 +98,8 @@ namespace CppPilot
 
         public Func<Task>? FixRequested { get; set; }
         public Func<Task>? FixReviewRequested { get; set; }
-        public Func<Task>? ReviewCodexChangesRequested { get; set; }
-        public Func<Task>? UndoCodexChangesRequested { get; set; }
+        public Func<Task>? ReviewAgentChangesRequested { get; set; }
+        public Func<Task>? UndoAgentChangesRequested { get; set; }
         public Func<Task>? FixCrashRequested { get; set; }
         public Func<
             string,
@@ -122,8 +122,8 @@ namespace CppPilot
         public Func<Task>? HomeChatRequested { get; set; }
         public Func<Task>? HomeBuildProjectRequested { get; set; }
         public Func<Task>? HomeReviewBranchRequested { get; set; }
-        public Func<Task>? HomeCodexSettingsRequested { get; set; }
-        public Func<Task>? HomeCodexUsageRefreshRequested { get; set; }
+        public Func<Task>? HomeAgentCliSettingsRequested { get; set; }
+        public Func<Task>? HomeProviderUsageRefreshRequested { get; set; }
         public Func<Task>? HomeRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
 
@@ -147,8 +147,8 @@ namespace CppPilot
             CopyButton.Visibility = Visibility.Collapsed;
             FixSelectedWarningButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
-            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
-            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
+            ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
+            UndoAgentChangesButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
             FixAllErrorsButton.Visibility = Visibility.Collapsed;
@@ -157,23 +157,23 @@ namespace CppPilot
             HomePanel.Visibility = Visibility.Visible;
             HomeSolutionText.Text = solution;
             HomeBranchText.Text = branch;
-            HomeCodexStatusText.Text = CppPilotLocalizer.Text(
+            HomeAgentCliStatusText.Text = CppPilotLocalizer.Text(
                 "Checking installation and authentication...");
-            HomeCodexUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
-            HomeCodexUsageRefreshButton.IsEnabled = false;
+            HomeProviderUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
+            HomeProviderUsageRefreshButton.IsEnabled = false;
             ActivityIndicator.Visibility = Visibility.Visible;
             UpdateHomeActionAvailability(operationActive);
         }
 
-        public void UpdateHomeCodexStatus(string status)
+        public void UpdateHomeAgentCliStatus(string status)
         {
-            HomeCodexStatusText.Text = CppPilotLocalizer.Text(status);
+            HomeAgentCliStatusText.Text = CppPilotLocalizer.Text(status);
         }
 
-        public void UpdateHomeCodexUsage(string usage)
+        public void UpdateHomeProviderUsage(string usage)
         {
-            HomeCodexUsageText.Text = usage;
-            HomeCodexUsageRefreshButton.IsEnabled = !operationActive;
+            HomeProviderUsageText.Text = usage;
+            HomeProviderUsageRefreshButton.IsEnabled = !operationActive;
             ActivityIndicator.Visibility = Visibility.Collapsed;
         }
 
@@ -225,14 +225,14 @@ namespace CppPilot
             FixAllErrorsButton.IsEnabled = !active
                 && FixAllErrorsButton.Visibility == Visibility.Visible;
             RebuildAgainButton.IsEnabled = !active;
-            if (ReviewCodexChangesButton.Visibility == Visibility.Visible)
+            if (ReviewAgentChangesButton.Visibility == Visibility.Visible)
             {
-                ReviewCodexChangesButton.IsEnabled = !active;
+                ReviewAgentChangesButton.IsEnabled = !active;
             }
 
-            if (UndoCodexChangesButton.Visibility == Visibility.Visible)
+            if (UndoAgentChangesButton.Visibility == Visibility.Visible)
             {
-                UndoCodexChangesButton.IsEnabled = !active;
+                UndoAgentChangesButton.IsEnabled = !active;
             }
             UpdateHomeActionAvailability(active);
             UpdateOperationMetadata();
@@ -262,9 +262,9 @@ namespace CppPilot
             HomeChatButton.IsEnabled = !active && homeHasSolution;
             HomeBuildProjectButton.IsEnabled = !active && homeHasSelectedProject;
             HomeReviewBranchButton.IsEnabled = !active && homeHasGitWorkspace;
-            HomeCodexSettingsButton.IsEnabled = !active;
-            HomeCodexUsageRefreshButton.IsEnabled = !active
-                && HomeCodexUsageText.Text != CppPilotLocalizer.Text(
+            HomeAgentCliSettingsButton.IsEnabled = !active;
+            HomeProviderUsageRefreshButton.IsEnabled = !active
+                && HomeProviderUsageText.Text != CppPilotLocalizer.Text(
                     "Checking available usage...");
         }
 
@@ -649,7 +649,7 @@ namespace CppPilot
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixSelectedWarningButton.Visibility = Visibility.Collapsed;
-            HideCodexChangesReview();
+            HideAgentChangesReview();
             ChatHistoryPanel.Visibility = Visibility.Visible;
             ChatComposerPanel.Visibility = Visibility.Visible;
             ChatInput.IsEnabled = true;
@@ -687,7 +687,7 @@ namespace CppPilot
             FixReviewFindingsButton.IsEnabled = canFix;
         }
 
-        public void ShowUndoingCodexChanges()
+        public void ShowUndoingAgentChanges()
         {
             ShowState(
                 "Undoing AI changes...",
@@ -696,39 +696,39 @@ namespace CppPilot
                 canFix: false);
         }
 
-        public void ShowCodexChangesUndone(string details)
+        public void ShowAgentChangesUndone(string details)
         {
             ShowState("AI changes undone", details, isBusy: false, canFix: false);
         }
 
-        public void OfferCodexChangesReview(int isolatedFileCount, int mixedFileCount)
+        public void OfferAgentChangesReview(int isolatedFileCount, int mixedFileCount)
         {
-            ReviewCodexChangesButton.Visibility = Visibility.Visible;
-            ReviewCodexChangesButton.IsEnabled = !operationActive
+            ReviewAgentChangesButton.Visibility = Visibility.Visible;
+            ReviewAgentChangesButton.IsEnabled = !operationActive
                 && (isolatedFileCount > 0 || mixedFileCount > 0);
-            ReviewCodexChangesButton.Content = isolatedFileCount == 0
+            ReviewAgentChangesButton.Content = isolatedFileCount == 0
                 ? "Inspect mixed changes"
                 : isolatedFileCount == 1
                     ? "Review 1 AI-changed file"
                     : "Review " + isolatedFileCount + " AI-changed files";
-            ReviewCodexChangesButton.ToolTip = mixedFileCount == 0
+            ReviewAgentChangesButton.ToolTip = mixedFileCount == 0
                 ? "Review files changed by the latest AI action"
                 : mixedFileCount + " additional file(s) had pre-existing changes and are excluded";
-            UndoCodexChangesButton.Visibility = isolatedFileCount > 0
+            UndoAgentChangesButton.Visibility = isolatedFileCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-            UndoCodexChangesButton.IsEnabled = !operationActive && isolatedFileCount > 0;
-            UndoCodexChangesButton.ToolTip = mixedFileCount == 0
+            UndoAgentChangesButton.IsEnabled = !operationActive && isolatedFileCount > 0;
+            UndoAgentChangesButton.ToolTip = mixedFileCount == 0
                 ? "Restore files that were clean before the latest AI action"
                 : "Restore only isolated files; mixed files are never overwritten";
         }
 
-        public void HideCodexChangesReview()
+        public void HideAgentChangesReview()
         {
-            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
-            ReviewCodexChangesButton.IsEnabled = false;
-            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
-            UndoCodexChangesButton.IsEnabled = false;
+            ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
+            ReviewAgentChangesButton.IsEnabled = false;
+            UndoAgentChangesButton.Visibility = Visibility.Collapsed;
+            UndoAgentChangesButton.IsEnabled = false;
         }
 
         public void ShowFixingReview()
@@ -932,8 +932,8 @@ namespace CppPilot
             RenderDocument(localizedStatus, localizedResult, includeLocations: !isBusy);
             ActivityIndicator.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
-            ReviewCodexChangesButton.Visibility = Visibility.Collapsed;
-            UndoCodexChangesButton.Visibility = Visibility.Collapsed;
+            ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
+            UndoAgentChangesButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.IsEnabled = false;
             FixCrashButton.Visibility = Visibility.Collapsed;
             FixCrashButton.IsEnabled = false;
@@ -1903,11 +1903,11 @@ namespace CppPilot
             "Usage",
             "VSTHRD100:Avoid async void methods",
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
-        private async void ReviewCodexChangesButton_Click(object sender, RoutedEventArgs e)
+        private async void ReviewAgentChangesButton_Click(object sender, RoutedEventArgs e)
         {
             MoreActionsPopup.IsOpen = false;
-            var handler = ReviewCodexChangesRequested;
-            if (handler == null || !ReviewCodexChangesButton.IsEnabled)
+            var handler = ReviewAgentChangesRequested;
+            if (handler == null || !ReviewAgentChangesButton.IsEnabled)
             {
                 return;
             }
@@ -1919,11 +1919,11 @@ namespace CppPilot
             "Usage",
             "VSTHRD100:Avoid async void methods",
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
-        private async void UndoCodexChangesButton_Click(object sender, RoutedEventArgs e)
+        private async void UndoAgentChangesButton_Click(object sender, RoutedEventArgs e)
         {
             MoreActionsPopup.IsOpen = false;
-            var handler = UndoCodexChangesRequested;
-            if (handler == null || !UndoCodexChangesButton.IsEnabled)
+            var handler = UndoAgentChangesRequested;
+            if (handler == null || !UndoAgentChangesButton.IsEnabled)
             {
                 return;
             }
@@ -2236,24 +2236,24 @@ namespace CppPilot
             RunHomeAction("Review branch", HomeReviewBranchRequested);
         }
 
-        private void HomeCodexSettingsButton_Click(object sender, RoutedEventArgs e)
+        private void HomeAgentCliSettingsButton_Click(object sender, RoutedEventArgs e)
         {
-            RunHomeAction("Open AI CLI settings", HomeCodexSettingsRequested);
+            RunHomeAction("Open AI CLI settings", HomeAgentCliSettingsRequested);
         }
 
-        private void HomeCodexUsageRefreshButton_Click(object sender, RoutedEventArgs e)
+        private void HomeProviderUsageRefreshButton_Click(object sender, RoutedEventArgs e)
         {
-            if (HomeCodexUsageRefreshRequested == null || operationActive)
+            if (HomeProviderUsageRefreshRequested == null || operationActive)
             {
                 return;
             }
 
-            HomeCodexUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
-            HomeCodexUsageRefreshButton.IsEnabled = false;
+            HomeProviderUsageText.Text = CppPilotLocalizer.Text("Checking available usage...");
+            HomeProviderUsageRefreshButton.IsEnabled = false;
             ActivityIndicator.Visibility = Visibility.Visible;
             _ = RunUiActionAsync(
                 "Refresh Codex usage",
-                HomeCodexUsageRefreshRequested);
+                HomeProviderUsageRefreshRequested);
         }
 
         private void RunHomeAction(string action, Func<Task>? callback)

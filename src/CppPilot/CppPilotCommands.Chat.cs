@@ -13,9 +13,9 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
-        private async Task OpenCodexChatAsync()
+        private async Task OpenChatAsync()
         {
             try
             {
@@ -51,7 +51,7 @@ namespace CppPilot
                     CurrentOperationToken);
                 var resumesExistingSession = activeChatConversation != null
                     && string.Equals(
-                        codexChatWorkingDirectory,
+                        chatWorkingDirectory,
                         chatWorkspace,
                         StringComparison.OrdinalIgnoreCase)
                     && string.Equals(
@@ -72,8 +72,8 @@ namespace CppPilot
                         .OrderByDescending(conversation => conversation.UpdatedUtc)
                         .FirstOrDefault()
                         ?? CreateChatConversation(chatWorkspace, selectedProvider);
-                    codexChatSessionId = activeChatConversation.SessionId;
-                    codexChatWorkingDirectory = activeChatConversation.WorkingDirectory;
+                    chatSessionId = activeChatConversation.SessionId;
+                    chatWorkingDirectory = activeChatConversation.WorkingDirectory;
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
@@ -90,14 +90,14 @@ namespace CppPilot
             }
         }
 
-        private async Task<string> SendCodexChatPromptAsync(
+        private async Task<string> SendChatMessageAsync(
             string prompt,
             IReadOnlyList<string> imagePaths,
             IReadOnlyList<string> filePaths)
         {
             try
             {
-                var workingDirectory = codexChatWorkingDirectory;
+                var workingDirectory = chatWorkingDirectory;
                 var conversation = activeChatConversation;
                 if (workingDirectory == null
                     || workingDirectory.Length == 0
@@ -109,10 +109,10 @@ namespace CppPilot
                 var view = await ShowToolWindowAsync("CppPilot Chat");
                 view.SetAgentProvider(conversation.Provider);
                 var progress = CreateOperationProgress(view);
-                latestCodexChanges = null;
-                view.HideCodexChangesReview();
+                latestAgentChanges = null;
+                view.HideAgentChangesReview();
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
-                var codexPrompt = await Task.Run(
+                var chatPrompt = await Task.Run(
                     () => ChatFileAttachments.AddToPrompt(
                         prompt,
                         filePaths,
@@ -122,21 +122,21 @@ namespace CppPilot
                     () => preferencesStore.GetAgentModel(conversation.Provider),
                     CurrentOperationToken).ConfigureAwait(false);
                 var turn = await codexCli.ChatAsync(
-                    codexPrompt,
-                    codexChatSessionId,
+                    chatPrompt,
+                    chatSessionId,
                     imagePaths,
                     workingDirectory,
                     progress,
                     CurrentOperationToken,
                     conversation.Provider,
                     chatModel);
-                codexChatSessionId = turn.SessionId;
+                chatSessionId = turn.SessionId;
                 if (activeChatConversation != null)
                 {
                     activeChatConversation.SessionId = turn.SessionId;
                 }
 
-                await RememberCodexChangesAsync(snapshot, view);
+                await RememberAgentChangesAsync(snapshot, view);
 
                 return turn.Response;
             }
@@ -150,10 +150,10 @@ namespace CppPilot
             }
         }
 
-        private async Task StartNewCodexChatAsync()
+        private async Task StartNewChatAsync()
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            var workingDirectory = codexChatWorkingDirectory;
+            var workingDirectory = chatWorkingDirectory;
             if (string.IsNullOrWhiteSpace(workingDirectory))
             {
                 return;
@@ -167,7 +167,7 @@ namespace CppPilot
             activeChatConversation = CreateChatConversation(
                 workingDirectory!,
                 selectedProvider);
-            codexChatSessionId = null;
+            chatSessionId = null;
             toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
             await SaveChatHistoryAsync();
         }
@@ -184,7 +184,7 @@ namespace CppPilot
             }
 
             conversation.Messages = messages.Select(CloneChatMessage).ToList();
-            conversation.SessionId = codexChatSessionId;
+            conversation.SessionId = chatSessionId;
             conversation.UpdatedUtc = DateTime.UtcNow;
             var firstPrompt = conversation.Messages.FirstOrDefault(
                 message => string.Equals(
@@ -211,7 +211,7 @@ namespace CppPilot
             if (conversation == null
                 || !string.Equals(
                     conversation.WorkingDirectory,
-                    codexChatWorkingDirectory,
+                    chatWorkingDirectory,
                     StringComparison.OrdinalIgnoreCase)
                 || (activeChatConversation != null
                     && !string.Equals(
@@ -223,8 +223,8 @@ namespace CppPilot
             }
 
             activeChatConversation = conversation;
-            codexChatSessionId = conversation.SessionId;
-            codexChatWorkingDirectory = conversation.WorkingDirectory;
+            chatSessionId = conversation.SessionId;
+            chatWorkingDirectory = conversation.WorkingDirectory;
             latestWorkingDirectory = conversation.WorkingDirectory;
             toolWindowControl?.ShowChat(conversation, GetCurrentChatHistory());
         }
@@ -257,13 +257,13 @@ namespace CppPilot
             if (replacement == null)
             {
                 replacement = CreateChatConversation(
-                    codexChatWorkingDirectory ?? conversation.WorkingDirectory,
+                    chatWorkingDirectory ?? conversation.WorkingDirectory,
                     conversation.Provider);
             }
 
             activeChatConversation = replacement;
-            codexChatSessionId = replacement.SessionId;
-            codexChatWorkingDirectory = replacement.WorkingDirectory;
+            chatSessionId = replacement.SessionId;
+            chatWorkingDirectory = replacement.WorkingDirectory;
             toolWindowControl?.ShowChat(replacement, GetCurrentChatHistory());
             await SaveChatHistoryAsync();
         }
@@ -304,7 +304,7 @@ namespace CppPilot
 
         private IReadOnlyList<ChatConversation> GetCurrentChatHistory()
         {
-            var workingDirectory = codexChatWorkingDirectory
+            var workingDirectory = chatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory;
             var provider = activeChatConversation?.Provider
                 ?? preferencesStore.GetConfiguredAgentProvider();

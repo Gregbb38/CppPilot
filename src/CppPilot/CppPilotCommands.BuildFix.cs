@@ -11,7 +11,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task<bool> AnalyzeWarningsAsync(
             DTE2 dte,
@@ -166,7 +166,7 @@ namespace CppPilot
                         + "CppPilot could not identify a build scope. Rebuild manually to verify the change.",
                     context: null,
                     rebuildScope: null);
-                await RememberCodexChangesAsync(snapshot, view);
+                await RememberAgentChangesAsync(snapshot, view);
                 return;
             }
 
@@ -216,7 +216,7 @@ namespace CppPilot
                 rebuildScope: latestRebuildScope,
                 canRebuildAgain: verification.Choices.Count > 0);
             var changesStopwatch = Stopwatch.StartNew();
-            await RememberCodexChangesAsync(snapshot, view);
+            await RememberAgentChangesAsync(snapshot, view);
             changesStopwatch.Stop();
             LogFixPhase("compare Git state", changesStopwatch.Elapsed);
         }
@@ -287,7 +287,7 @@ namespace CppPilot
                             + "CppPilot could not identify a build scope. Rebuild manually to verify the changes.",
                         context: null,
                         rebuildScope: null);
-                    await RememberCodexChangesAsync(snapshot, view);
+                    await RememberAgentChangesAsync(snapshot, view);
                     return;
                 }
 
@@ -368,7 +368,7 @@ namespace CppPilot
                 context: null,
                 rebuildScope: latestRebuildScope,
                 canRebuildAgain: remainingCount > 0);
-            await RememberCodexChangesAsync(snapshot, view);
+            await RememberAgentChangesAsync(snapshot, view);
         }
 
         private static IReadOnlyList<VisualStudioDiagnosticChoice> SetAttemptedState(
@@ -546,12 +546,12 @@ namespace CppPilot
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
-                var changes = await FindCodexChangesAsync(snapshot);
+                var changes = await FindAgentChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 latestWarningWorkingDirectory = null;
                 view.ShowWarningFixApplied(fixSummary);
-                OfferCodexChangesReview(view, changes);
+                OfferAgentChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {

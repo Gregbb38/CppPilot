@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace CppPilot
 {
-    internal enum CodexSettingsChoice
+    internal enum AgentCliSettingsChoice
     {
         Close,
         Test,
@@ -17,7 +17,7 @@ namespace CppPilot
         ClearPermissions
     }
 
-    public partial class CodexSettingsDialog : Window
+    public partial class AgentCliSettingsDialog : Window
     {
         private readonly bool codexInstalled;
         private readonly bool claudeInstalled;
@@ -30,7 +30,7 @@ namespace CppPilot
             ? CppPilotLocalizer.Text("Claude default")
             : CppPilotLocalizer.Text("Codex default");
 
-        public CodexSettingsDialog(
+        public AgentCliSettingsDialog(
             string status,
             string selectedModel,
             IEnumerable<string> availableModels,
@@ -86,16 +86,16 @@ namespace CppPilot
             settingsInitialized = true;
         }
 
-        internal CodexSettingsChoice Choice { get; private set; }
+        internal AgentCliSettingsChoice Choice { get; private set; }
         internal string SelectedModel { get; private set; } = string.Empty;
         internal string SelectedUiLanguage { get; private set; } = string.Empty;
         internal bool CrashNotificationsEnabled { get; private set; } = true;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
-        internal Task<CodexSettingsChoice> ShowModelessAsync(Window? owner)
+        internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner)
         {
-            var completion = new TaskCompletionSource<CodexSettingsChoice>();
+            var completion = new TaskCompletionSource<AgentCliSettingsChoice>();
             if (owner != null)
             {
                 Owner = owner;
@@ -111,7 +111,7 @@ namespace CppPilot
         private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.SaveSettings);
+            CloseWithChoice(AgentCliSettingsChoice.SaveSettings);
         }
 
         private void CaptureSettings()
@@ -206,7 +206,7 @@ namespace CppPilot
         private void InstallButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.Install);
+            CloseWithChoice(AgentCliSettingsChoice.Install);
         }
 
         public sealed class UiLanguageOption
@@ -224,24 +224,24 @@ namespace CppPilot
         private void TestButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.Test);
+            CloseWithChoice(AgentCliSettingsChoice.Test);
         }
 
         private void RescanButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.Rescan);
+            CloseWithChoice(AgentCliSettingsChoice.Rescan);
         }
 
         private void ChangeButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.Change);
+            CloseWithChoice(AgentCliSettingsChoice.Change);
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
-            Choice = CodexSettingsChoice.Close;
+            Choice = AgentCliSettingsChoice.Close;
             Close();
         }
 
@@ -252,17 +252,17 @@ namespace CppPilot
             if (SelectedPersistentPermission != null)
             {
                 CaptureSettings();
-                CloseWithChoice(CodexSettingsChoice.RevokePermission);
+                CloseWithChoice(AgentCliSettingsChoice.RevokePermission);
             }
         }
 
         private void ClearPermissionsButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            CloseWithChoice(CodexSettingsChoice.ClearPermissions);
+            CloseWithChoice(AgentCliSettingsChoice.ClearPermissions);
         }
 
-        private void CloseWithChoice(CodexSettingsChoice choice)
+        private void CloseWithChoice(AgentCliSettingsChoice choice)
         {
             Choice = choice;
             Close();

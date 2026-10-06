@@ -11,7 +11,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task CheckBuildAsync()
         {

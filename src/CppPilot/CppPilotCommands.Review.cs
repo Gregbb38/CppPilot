@@ -8,7 +8,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task ReviewCurrentChangesAsync()
         {
@@ -285,12 +285,12 @@ namespace CppPilot
                     workingDirectory,
                     progress,
                     CurrentOperationToken);
-                var changes = await FindCodexChangesAsync(snapshot);
+                var changes = await FindAgentChangesAsync(snapshot);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 ClearFixState();
                 view.ShowReviewFixApplied(fixSummary);
-                OfferCodexChangesReview(view, changes);
+                OfferAgentChangesReview(view, changes);
             }
             catch (OperationCanceledException)
             {

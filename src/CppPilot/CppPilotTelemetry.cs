@@ -44,7 +44,7 @@ namespace CppPilot
         }
     }
 
-    internal sealed class CodexTelemetryStatus
+    internal sealed class AgentCliTelemetryStatus
     {
         public string Provider { get; set; } = "codex";
         public string Installation { get; set; } = "missing";
@@ -60,7 +60,7 @@ namespace CppPilot
             Timeout = TimeSpan.FromSeconds(5)
         };
         private static readonly object StatusLock = new object();
-        private static string? lastCodexStatus;
+        private static string? lastAgentCliStatus;
         private static string visualStudioFamily = "unknown";
         private static readonly CppPilotTelemetryConfiguration? Configuration =
             CppPilotTelemetryConfiguration.TryParse(ReadConnectionString());
@@ -141,16 +141,16 @@ namespace CppPilot
             });
         }
 
-        public static void TrackCodexStatus(CppPilotPreferencesStore preferences,
-            CodexTelemetryStatus status)
+        public static void TrackAgentCliStatus(CppPilotPreferencesStore preferences,
+            AgentCliTelemetryStatus status)
         {
             if (!IsEnabled(preferences)) return;
             var key = status.Provider + "|" + status.Installation + "|" + status.Authentication + "|"
                 + status.Compatibility + "|" + status.SandboxHelper;
             lock (StatusLock)
             {
-                if (key == lastCodexStatus) return;
-                lastCodexStatus = key;
+                if (key == lastAgentCliStatus) return;
+                lastAgentCliStatus = key;
             }
 
             Track(preferences, "CppPilot.AgentCliStatus", new Dictionary<string, string>

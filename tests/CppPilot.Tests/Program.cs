@@ -393,13 +393,13 @@ namespace CppPilot.Tests
                 CppPilotLocalizer.Configure(1036);
                 RunOnStaThread(() =>
                 {
-                    var dialog = new CodexSettingsDialog(
+                    var dialog = new AgentCliSettingsDialog(
                         "Signed in",
                         string.Empty,
                         Array.Empty<string>(),
                         "es");
                     var options = dialog.LanguageComboBox.Items
-                        .Cast<CodexSettingsDialog.UiLanguageOption>()
+                        .Cast<AgentCliSettingsDialog.UiLanguageOption>()
                         .ToArray();
                     Assert(options.Select(option => option.Code).SequenceEqual(
                             new[] { string.Empty, "en", "fr", "de", "it", "es" }),
@@ -433,7 +433,7 @@ namespace CppPilot.Tests
 
                 RunOnStaThread(() =>
                 {
-                    var dialog = new CodexSettingsDialog(
+                    var dialog = new AgentCliSettingsDialog(
                         "Signed in",
                         string.Empty,
                         Array.Empty<string>(),
@@ -491,7 +491,7 @@ namespace CppPilot.Tests
                     || reason == unhandled;
                 AssertEqual(
                     supported.ToString(),
-                    ExplainBuildErrorsCommand.ShouldOfferCrashNotification(
+                    CppPilotCommands.ShouldOfferCrashNotification(
                         notificationsEnabled: true,
                         reason,
                         isCppDocument: true,
@@ -501,16 +501,16 @@ namespace CppPilot.Tests
                         + ".");
             }
 
-            Assert(!ExplainBuildErrorsCommand.ShouldOfferCrashNotification(
+            Assert(!CppPilotCommands.ShouldOfferCrashNotification(
                     true, breakpoint, true, isConfiguredUserBreakpoint: true),
                 "A configured user breakpoint was mistaken for a crash.");
-            Assert(ExplainBuildErrorsCommand.ShouldOfferCrashNotification(
+            Assert(CppPilotCommands.ShouldOfferCrashNotification(
                     true, thrown, true, isConfiguredUserBreakpoint: true),
                 "An exception was suppressed merely because a user breakpoint also exists.");
-            Assert(!ExplainBuildErrorsCommand.ShouldOfferCrashNotification(
+            Assert(!CppPilotCommands.ShouldOfferCrashNotification(
                     false, unhandled, true, isConfiguredUserBreakpoint: false),
                 "The disabled crash preference was ignored.");
-            Assert(!ExplainBuildErrorsCommand.ShouldOfferCrashNotification(
+            Assert(!CppPilotCommands.ShouldOfferCrashNotification(
                     true, unhandled, false, isConfiguredUserBreakpoint: false),
                 "A crash notification was offered outside a C++ document.");
         }
@@ -554,37 +554,37 @@ namespace CppPilot.Tests
         private static void DebuggerValuesAreNormalizedAndBounded()
         {
             AssertEqual(string.Empty,
-                ExplainBuildErrorsCommand.TruncateDebuggerValue(null, 20),
+                CppPilotCommands.TruncateDebuggerValue(null, 20),
                 "A null debugger value was not normalized.");
             AssertEqual("first second third fourth",
-                ExplainBuildErrorsCommand.TruncateDebuggerValue(
+                CppPilotCommands.TruncateDebuggerValue(
                     "first\r\nsecond\rthird\nfourth", 100),
                 "Multiline debugger data could escape its snapshot line.");
             AssertEqual("12345",
-                ExplainBuildErrorsCommand.TruncateDebuggerValue("12345", 5),
+                CppPilotCommands.TruncateDebuggerValue("12345", 5),
                 "A debugger value at the exact limit was truncated.");
             AssertEqual("12345...",
-                ExplainBuildErrorsCommand.TruncateDebuggerValue("12345 67890", 6),
+                CppPilotCommands.TruncateDebuggerValue("12345 67890", 6),
                 "An oversized debugger value was not trimmed and marked.");
             AssertEqual("...",
-                ExplainBuildErrorsCommand.TruncateDebuggerValue("secret", 0),
+                CppPilotCommands.TruncateDebuggerValue("secret", 0),
                 "A zero debugger-value budget exposed data or threw.");
         }
 
         private static void DebuggerSnapshotLimitsRemainBounded()
         {
-            Assert(ExplainBuildErrorsCommand.MaximumCrashStackFrames > 0
-                    && ExplainBuildErrorsCommand.MaximumCrashStackFrames <= 20,
+            Assert(CppPilotCommands.MaximumCrashStackFrames > 0
+                    && CppPilotCommands.MaximumCrashStackFrames <= 20,
                 "The crash call-stack capture is unbounded or too large.");
-            Assert(ExplainBuildErrorsCommand.MaximumCrashArguments > 0
-                    && ExplainBuildErrorsCommand.MaximumCrashArguments <= 25,
+            Assert(CppPilotCommands.MaximumCrashArguments > 0
+                    && CppPilotCommands.MaximumCrashArguments <= 25,
                 "The crash argument capture is unbounded or too large.");
-            Assert(ExplainBuildErrorsCommand.MaximumCrashLocals > 0
-                    && ExplainBuildErrorsCommand.MaximumCrashLocals <= 50,
+            Assert(CppPilotCommands.MaximumCrashLocals > 0
+                    && CppPilotCommands.MaximumCrashLocals <= 50,
                 "The crash local-variable capture is unbounded or too large.");
-            Assert(ExplainBuildErrorsCommand.MaximumCrashExpressionNameLength <= 200
-                    && ExplainBuildErrorsCommand.MaximumCrashExpressionTypeLength <= 200
-                    && ExplainBuildErrorsCommand.MaximumCrashExpressionValueLength <= 500,
+            Assert(CppPilotCommands.MaximumCrashExpressionNameLength <= 200
+                    && CppPilotCommands.MaximumCrashExpressionTypeLength <= 200
+                    && CppPilotCommands.MaximumCrashExpressionValueLength <= 500,
                 "A debugger expression can make the crash prompt unexpectedly large.");
         }
 
@@ -983,7 +983,7 @@ namespace CppPilot.Tests
 
         private static void CodexChangeActionsAreDescribedAccurately()
         {
-            var mixedOnly = ExplainBuildErrorsCommand.CreateCodexChangesActivity(
+            var mixedOnly = CppPilotCommands.CreateAgentChangesActivity(
                 isolatedFileCount: 0,
                 mixedFileCount: 1);
             Assert(mixedOnly.IndexOf("undo", StringComparison.OrdinalIgnoreCase) < 0,
@@ -991,7 +991,7 @@ namespace CppPilot.Tests
             Assert(mixedOnly.Contains("Inspect mixed changes"),
                 "CppPilot did not announce the only action available for mixed changes.");
 
-            var isolated = ExplainBuildErrorsCommand.CreateCodexChangesActivity(
+            var isolated = CppPilotCommands.CreateAgentChangesActivity(
                 isolatedFileCount: 1,
                 mixedFileCount: 0);
             Assert(isolated.Contains("Review and undo actions"),
@@ -2872,7 +2872,7 @@ namespace CppPilot.Tests
                     "new raw line"),
                 "FirstProject");
 
-            var states = ExplainBuildErrorsCommand.ApplyVerificationStates(
+            var states = CppPilotCommands.ApplyVerificationStates(
                 new[] { resolved, secondary },
                 new[] { secondary, newError },
                 new[] { resolved });
@@ -2887,7 +2887,7 @@ namespace CppPilot.Tests
                     == DiagnosticFixState.New,
                 "A diagnostic introduced after the fix is not identified as new.");
 
-            var stillPresent = ExplainBuildErrorsCommand.ApplyVerificationStates(
+            var stillPresent = CppPilotCommands.ApplyVerificationStates(
                 new[] { resolved },
                 new[] { resolved },
                 new[] { resolved });
@@ -2902,14 +2902,14 @@ namespace CppPilot.Tests
                     "root failure",
                     "another occurrence"),
                 "FirstProject");
-            Assert(!ExplainBuildErrorsCommand.IsSameDiagnosticOccurrence(
+            Assert(!CppPilotCommands.IsSameDiagnosticOccurrence(
                     resolved.Diagnostic,
                     sameCodeAtAnotherLine.Diagnostic),
                 "Two occurrences of the same compiler code in one file share an unsafe identity.");
             AssertEqual(
-                ExplainBuildErrorsCommand.CreateDiagnosticSignature(
+                CppPilotCommands.CreateDiagnosticSignature(
                     new[] { resolved, secondary }),
-                ExplainBuildErrorsCommand.CreateDiagnosticSignature(
+                CppPilotCommands.CreateDiagnosticSignature(
                     new[] { secondary, resolved }),
                 "Diagnostic progress detection depends on Error List ordering.");
         }
@@ -2962,7 +2962,7 @@ namespace CppPilot.Tests
                     "link raw line"),
                 "SecondProject");
 
-            var choices = ExplainBuildErrorsCommand.DeduplicateAndClassifyErrors(
+            var choices = CppPilotCommands.DeduplicateAndClassifyErrors(
                 new[] { first, duplicate, secondary, anotherFile, otherProject });
 
             AssertEqual("4", choices.Count.ToString(),
@@ -2976,7 +2976,7 @@ namespace CppPilot.Tests
             Assert(choices[3].IsLikelyRootCause,
                 "The first error in another project is not treated independently.");
 
-            var batch = ExplainBuildErrorsCommand.SelectFixAllBatch(choices, 2);
+            var batch = CppPilotCommands.SelectFixAllBatch(choices, 2);
             AssertEqual("2", batch.Count.ToString(),
                 "Fix all does not respect its diagnostic batch size.");
             Assert(batch.Select(choice => choice.Diagnostic.FilePath)
@@ -3004,7 +3004,7 @@ namespace CppPilot.Tests
                 "Technical",
                 isLikelyRootCause: false);
 
-            var batch = ExplainBuildErrorsCommand.SelectFixAllBatch(
+            var batch = CppPilotCommands.SelectFixAllBatch(
                 new[] { resolvedRoot, fixingRoot, actionableSecondary },
                 maximumBatchSize: 8);
 
@@ -3012,7 +3012,7 @@ namespace CppPilot.Tests
                 "Fix all included completed or already-running diagnostics.");
             Assert(ReferenceEquals(actionableSecondary, batch[0]),
                 "Fix all did not fall back to an actionable secondary diagnostic.");
-            AssertEqual("0", ExplainBuildErrorsCommand.SelectFixAllBatch(
+            AssertEqual("0", CppPilotCommands.SelectFixAllBatch(
                     new[] { actionableSecondary }, maximumBatchSize: 0).Count.ToString(),
                 "Fix all ignored a zero batch limit.");
         }
@@ -3026,7 +3026,7 @@ namespace CppPilot.Tests
                 diagnostic,
                 "SecondProject");
 
-            var states = ExplainBuildErrorsCommand.ApplyVerificationStates(
+            var states = CppPilotCommands.ApplyVerificationStates(
                 new[] { firstProject },
                 new[] { sameOccurrenceOtherProject },
                 new[] { firstProject });
@@ -3833,7 +3833,7 @@ namespace CppPilot.Tests
                 persistentScopeDisplay: displayName);
             AssertEqual(
                 "Always allow read-only project inspection when working in this repository",
-                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                CppPilotCommands.CreatePersistentPermissionLabel(
                     request, isGitRepositoryScope: true),
                 "The reusable Git permission label describes the wrong scope.");
         }
@@ -3894,7 +3894,7 @@ namespace CppPilot.Tests
                 persistentScopeDisplay: powerShellDisplay);
             AssertEqual(
                 "Always allow PowerShell commands when working in this repository",
-                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                CppPilotCommands.CreatePersistentPermissionLabel(
                     request, isGitRepositoryScope: true),
                 "The generic PowerShell permission label hides its broad scope.");
             var readRequest = new AgentPermissionRequest(
@@ -3903,7 +3903,7 @@ namespace CppPilot.Tests
                 persistentScopeDisplay: readDisplay);
             AssertEqual(
                 "Always allow Read when working in this repository",
-                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                CppPilotCommands.CreatePersistentPermissionLabel(
                     readRequest, isGitRepositoryScope: true),
                 "The named-tool permission label describes the wrong scope.");
         }
@@ -4219,7 +4219,7 @@ namespace CppPilot.Tests
                 persistentScopeDisplay: displayName);
             AssertEqual(
                 "Always allow cdb.exe when working in this folder",
-                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                CppPilotCommands.CreatePersistentPermissionLabel(
                     executableRequest,
                     isGitRepositoryScope: false),
                 "The executable-wide permission label describes the wrong scope.");
@@ -4227,7 +4227,7 @@ namespace CppPilot.Tests
                 "Claude", "use PowerShell", "details", "exact", @"C:\dumps");
             AssertEqual(
                 "Remember this exact request in this working folder",
-                ExplainBuildErrorsCommand.CreatePersistentPermissionLabel(
+                CppPilotCommands.CreatePersistentPermissionLabel(
                     exactRequest,
                     isGitRepositoryScope: false),
                 "The exact-request fallback is presented as executable-wide permission.");
@@ -5066,7 +5066,7 @@ namespace CppPilot.Tests
                 root,
                 "src",
                 "CppPilot",
-                "CodexSettingsDialog.xaml"));
+                "AgentCliSettingsDialog.xaml"));
             var selector = document.Descendants().Single(element =>
                 element.Attributes().Any(attribute =>
                     attribute.Name.LocalName == "Name"
@@ -5101,7 +5101,7 @@ namespace CppPilot.Tests
         {
             RunOnStaThread(() =>
             {
-                var dialog = new CodexSettingsDialog(
+                var dialog = new AgentCliSettingsDialog(
                     "Signed in",
                     "team/custom-codex",
                     new[] { "gpt-5.3-codex", "GPT-5.3-CODEX" });
@@ -5123,7 +5123,7 @@ namespace CppPilot.Tests
         {
             RunOnStaThread(() =>
             {
-                var dialog = new CodexSettingsDialog(
+                var dialog = new AgentCliSettingsDialog(
                     "Ready",
                     "sonnet-custom",
                     new[] { "gpt-current" },
@@ -5173,7 +5173,7 @@ namespace CppPilot.Tests
             RunOnStaThread(() =>
             {
                 var owner = new System.Windows.Window();
-                var dialog = new CodexSettingsDialog(
+                var dialog = new AgentCliSettingsDialog(
                     "Ready",
                     string.Empty,
                     Array.Empty<string>());
@@ -5187,7 +5187,7 @@ namespace CppPilot.Tests
                         "AI CLI settings was not shown as an owned modeless window.");
                     dialog.Close();
                     AssertEqual(
-                        CodexSettingsChoice.Close.ToString(),
+                        AgentCliSettingsChoice.Close.ToString(),
                         completion.GetAwaiter().GetResult().ToString(),
                         "Closing modeless AI CLI settings returned the wrong action.");
                 }
@@ -5252,7 +5252,7 @@ namespace CppPilot.Tests
                 "A restored tool window is not configured and populated directly.");
 
             Assert(
-                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: false,
@@ -5261,7 +5261,7 @@ namespace CppPilot.Tests
                     isDesignMode: true),
                 "A visible restored tool window was not scheduled for Home hydration.");
             Assert(
-                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                !CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: false,
@@ -5270,7 +5270,7 @@ namespace CppPilot.Tests
                     isDesignMode: true),
                 "CppPilot would reopen a closed Home window on every startup.");
             Assert(
-                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: false,
@@ -5279,7 +5279,7 @@ namespace CppPilot.Tests
                     isDesignMode: true),
                 "A restored Home window was left with placeholder data while the solution was still loading.");
             Assert(
-                ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: false,
@@ -5288,7 +5288,7 @@ namespace CppPilot.Tests
                     isDesignMode: false),
                 "A restored Home window was not hydrated while a dump was open in the debugger.");
             Assert(
-                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                !CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: true,
@@ -5297,7 +5297,7 @@ namespace CppPilot.Tests
                     isDesignMode: false),
                 "CppPilot would open a new Home window automatically while debugging.");
             Assert(
-                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                !CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: false,
                     operationActive: false,
                     offerForVersion: true,
@@ -5306,7 +5306,7 @@ namespace CppPilot.Tests
                     isDesignMode: true),
                 "CppPilot would open a new Home window before a solution was available.");
             Assert(
-                !ExplainBuildErrorsCommand.ShouldOpenHomeOnStartup(
+                !CppPilotCommands.ShouldOpenHomeOnStartup(
                     commandInvoked: true,
                     operationActive: false,
                     offerForVersion: true,
@@ -5324,7 +5324,7 @@ namespace CppPilot.Tests
                 "A Visual Studio diagnostic operation was classified incorrectly.");
             AssertEqual("review", CppPilotTelemetry.ClassifyOperation("ReviewBranchChangesAsync"),
                 "A review operation was classified incorrectly.");
-            AssertEqual("chat", CppPilotTelemetry.ClassifyOperation("SendCodexChatPromptAsync"),
+            AssertEqual("chat", CppPilotTelemetry.ClassifyOperation("SendChatMessageAsync"),
                 "A chat operation was classified incorrectly.");
             AssertEqual("crash", CppPilotTelemetry.ClassifyOperation("AnalyzeCurrentCrashAsync"),
                 "A crash operation was classified incorrectly.");
@@ -5354,12 +5354,12 @@ namespace CppPilot.Tests
                 ["ReviewCurrentFileChangesAsync"] = "review",
                 ["ReviewEntireCurrentFileAsync"] = "review",
                 ["FixReviewFindingsAsync"] = "review",
-                ["ReviewLatestCodexChangesAsync"] = "review",
-                ["UndoLatestCodexChangesAsync"] = "settings",
+                ["ReviewLatestAgentChangesAsync"] = "review",
+                ["UndoLatestAgentChangesAsync"] = "settings",
                 ["StartCommitMessageGenerationAsync"] = "settings",
-                ["OpenCodexChatAsync"] = "chat",
-                ["SendCodexChatPromptAsync"] = "chat",
-                ["ConfigureCodexCliAsync"] = "settings"
+                ["OpenChatAsync"] = "chat",
+                ["SendChatMessageAsync"] = "chat",
+                ["ConfigureAgentCliAsync"] = "settings"
             };
             var source = ReadCommandSource(FindRepositoryRoot());
             var found = new HashSet<string>(StringComparer.Ordinal);
@@ -5406,7 +5406,7 @@ namespace CppPilot.Tests
                 found.Add(name);
             }
 
-            var commandType = typeof(ExplainBuildErrorsCommand);
+            var commandType = typeof(CppPilotCommands);
             foreach (var name in found)
             {
                 Assert(expected.ContainsKey(name),
@@ -5417,6 +5417,10 @@ namespace CppPilot.Tests
                     "Operation " + name + " does not name a command method.");
                 AssertEqual(expected[name], CppPilotTelemetry.ClassifyOperation(name),
                     "Operation " + name + " has an unexpected telemetry category.");
+                var opensOnly = name == "ConfigureAgentCliAsync" || name == "OpenChatAsync";
+                AssertEqual((!opensOnly).ToString(),
+                    CppPilotCommands.IsTelemetryEligibleOperation(name).ToString(),
+                    "Operation " + name + " has an unexpected telemetry invitation eligibility.");
             }
 
             foreach (var name in expected.Keys)
@@ -5432,7 +5436,7 @@ namespace CppPilot.Tests
             var directory = Path.Combine(root, "src", "CppPilot");
             var separator = Path.DirectorySeparatorChar;
             var partials = Directory
-                .GetFiles(directory, "ExplainBuildErrorsCommand*.cs", SearchOption.AllDirectories)
+                .GetFiles(directory, "CppPilotCommands*.cs", SearchOption.AllDirectories)
                 .Where(path => path.IndexOf(separator + "bin" + separator, StringComparison.OrdinalIgnoreCase) < 0
                     && path.IndexOf(separator + "obj" + separator, StringComparison.OrdinalIgnoreCase) < 0)
                 .ToArray();
@@ -5445,7 +5449,7 @@ namespace CppPilot.Tests
                 var text = File.ReadAllText(path);
                 Assert(text.Contains("namespace CppPilot"),
                     Path.GetFileName(path) + " is outside the CppPilot namespace.");
-                var declaration = "internal sealed partial class ExplainBuildErrorsCommand";
+                var declaration = "internal sealed partial class CppPilotCommands";
                 var first = text.IndexOf(declaration, StringComparison.Ordinal);
                 Assert(first >= 0 && text.IndexOf(declaration, first + 1, StringComparison.Ordinal) < 0,
                     Path.GetFileName(path) + " must declare the command class exactly once.");
@@ -5969,7 +5973,7 @@ namespace CppPilot.Tests
             var button = document.Descendants()
                 .Single(element => element.Attributes().Any(attribute =>
                     attribute.Name.LocalName == "Name"
-                    && attribute.Value == "HomeCodexSettingsButton"));
+                    && attribute.Value == "HomeAgentCliSettingsButton"));
 
             Assert(
                 (button.Attribute("Style")?.Value ?? string.Empty)
@@ -5982,7 +5986,7 @@ namespace CppPilot.Tests
             Assert(document.Descendants().Any(element =>
                     element.Attributes().Any(attribute =>
                         attribute.Name.LocalName == "Name"
-                        && attribute.Value == "HomeCodexUsageRefreshButton")),
+                        && attribute.Value == "HomeProviderUsageRefreshButton")),
                 "The Home page no longer exposes a Codex usage refresh action.");
         }
 
@@ -6026,7 +6030,7 @@ namespace CppPilot.Tests
 
             foreach (var dialog in new[]
             {
-                "CodexSettingsDialog.xaml",
+                "AgentCliSettingsDialog.xaml",
                 "CodexSetupDialog.xaml"
             })
             {
@@ -6186,8 +6190,8 @@ namespace CppPilot.Tests
             foreach (var action in new[]
             {
                 "CopyButton",
-                "ReviewCodexChangesButton",
-                "UndoCodexChangesButton"
+                "ReviewAgentChangesButton",
+                "UndoAgentChangesButton"
             })
             {
                 Assert(Find(action).Ancestors().Any(element => element.Name.LocalName == "Popup"),
@@ -6279,29 +6283,29 @@ namespace CppPilot.Tests
                     hasSolution: true,
                     hasGitWorkspace: true,
                     hasSelectedProject: true);
-                control.UpdateHomeCodexUsage("Usage available");
+                control.UpdateHomeProviderUsage("Usage available");
 
                 Assert(control.HomeCheckBuildButton.IsEnabled
                         && control.HomeReviewButton.IsEnabled
                         && control.HomeBuildProjectButton.IsEnabled
-                        && control.HomeCodexSettingsButton.IsEnabled
-                        && control.HomeCodexUsageRefreshButton.IsEnabled,
+                        && control.HomeAgentCliSettingsButton.IsEnabled
+                        && control.HomeProviderUsageRefreshButton.IsEnabled,
                     "CppPilot Home did not enable actions supported by the current context.");
 
                 control.SetOperationActive(true);
                 Assert(!control.HomeCheckBuildButton.IsEnabled
                         && !control.HomeReviewButton.IsEnabled
                         && !control.HomeBuildProjectButton.IsEnabled
-                        && !control.HomeCodexSettingsButton.IsEnabled
-                        && !control.HomeCodexUsageRefreshButton.IsEnabled,
+                        && !control.HomeAgentCliSettingsButton.IsEnabled
+                        && !control.HomeProviderUsageRefreshButton.IsEnabled,
                     "CppPilot Home left an action enabled during a running operation.");
 
                 control.SetOperationActive(false);
                 Assert(control.HomeCheckBuildButton.IsEnabled
                         && control.HomeReviewButton.IsEnabled
                         && control.HomeBuildProjectButton.IsEnabled
-                        && control.HomeCodexSettingsButton.IsEnabled
-                        && control.HomeCodexUsageRefreshButton.IsEnabled,
+                        && control.HomeAgentCliSettingsButton.IsEnabled
+                        && control.HomeProviderUsageRefreshButton.IsEnabled,
                     "CppPilot Home did not restore context-aware actions after completion.");
             });
         }
@@ -6547,7 +6551,7 @@ namespace CppPilot.Tests
         {
             var directory = Path.Combine(root, "src", "CppPilot");
             return string.Concat(Directory
-                .GetFiles(directory, "ExplainBuildErrorsCommand*.cs")
+                .GetFiles(directory, "CppPilotCommands*.cs")
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .Select(File.ReadAllText));
         }

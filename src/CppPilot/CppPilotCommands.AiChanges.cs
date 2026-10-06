@@ -8,7 +8,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task<GitWorkspaceSnapshot?> TryCaptureWorkspaceSnapshotAsync(
             string workingDirectory)
@@ -28,7 +28,7 @@ namespace CppPilot
             }
         }
 
-        private async Task<GitActionChanges?> FindCodexChangesAsync(
+        private async Task<GitActionChanges?> FindAgentChangesAsync(
             GitWorkspaceSnapshot? snapshot)
         {
             if (snapshot == null)
@@ -49,16 +49,16 @@ namespace CppPilot
             }
         }
 
-        private async Task RememberCodexChangesAsync(
+        private async Task RememberAgentChangesAsync(
             GitWorkspaceSnapshot? snapshot,
             CppPilotToolWindowControl view)
         {
-            var changes = await FindCodexChangesAsync(snapshot);
+            var changes = await FindAgentChangesAsync(snapshot);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            OfferCodexChangesReview(view, changes);
+            OfferAgentChangesReview(view, changes);
         }
 
-        private void OfferCodexChangesReview(
+        private void OfferAgentChangesReview(
             CppPilotToolWindowControl view,
             GitActionChanges? changes)
         {
@@ -68,16 +68,16 @@ namespace CppPilot
                 return;
             }
 
-            latestCodexChanges = changes;
-            view.OfferCodexChangesReview(
+            latestAgentChanges = changes;
+            view.OfferAgentChangesReview(
                 changes.ExclusiveFiles.Count,
                 changes.MixedFiles.Count);
-            view.AppendActivity(CreateCodexChangesActivity(
+            view.AppendActivity(CreateAgentChangesActivity(
                 changes.ExclusiveFiles.Count,
                 changes.MixedFiles.Count));
         }
 
-        internal static string CreateCodexChangesActivity(
+        internal static string CreateAgentChangesActivity(
             int isolatedFileCount,
             int mixedFileCount)
         {
@@ -94,9 +94,9 @@ namespace CppPilot
                 : " Inspect mixed changes is available under More actions.");
         }
 
-        private async Task ReviewLatestCodexChangesAsync()
+        private async Task ReviewLatestAgentChangesAsync()
         {
-            var changes = latestCodexChanges;
+            var changes = latestAgentChanges;
             if (changes == null || !changes.HasChanges)
             {
                 return;
@@ -127,7 +127,7 @@ namespace CppPilot
                 return;
             }
 
-            var review = await codexCli.ReviewCodexChangesAsync(
+            var review = await codexCli.ReviewAgentChangesAsync(
                 patch,
                 CppPilotLocalizer.Language,
                 changes.RepositoryRoot,
@@ -142,9 +142,9 @@ namespace CppPilot
             view.ShowReviewResult("AI changes review", review, canFix: hasFindings);
         }
 
-        private async Task UndoLatestCodexChangesAsync()
+        private async Task UndoLatestAgentChangesAsync()
         {
-            var changes = latestCodexChanges;
+            var changes = latestAgentChanges;
             if (changes == null || changes.ExclusiveFiles.Count == 0)
             {
                 return;
@@ -169,12 +169,12 @@ namespace CppPilot
             }
 
             var view = await ShowToolWindowAsync("CppPilot");
-            view.ShowUndoingCodexChanges();
+            view.ShowUndoingAgentChanges();
             var result = await gitCli.RestoreActionChangesAsync(
                 changes,
                 CurrentOperationToken);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            latestCodexChanges = null;
+            latestAgentChanges = null;
             var details = result.RestoredFiles.Count
                 + " file(s) restored."
                 + (result.BackupDirectory == null
@@ -185,7 +185,7 @@ namespace CppPilot
                     : "\n\n"
                         + changes.MixedFiles.Count
                         + " mixed file(s) were left untouched.");
-            view.ShowCodexChangesUndone(details);
+            view.ShowAgentChangesUndone(details);
         }
     }
 }

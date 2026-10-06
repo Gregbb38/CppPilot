@@ -45,7 +45,7 @@ namespace CppPilot
             try
             {
                 RegisterExceptionMonitoring();
-                await ExplainBuildErrorsCommand.InitializeAsync(this);
+                await CppPilotCommands.InitializeAsync(this);
                 await Task.Run(
                     () => CppPilotLog.Info("CppPilot package initialized."),
                     cancellationToken).ConfigureAwait(false);

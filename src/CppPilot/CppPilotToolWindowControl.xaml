@@ -325,7 +325,7 @@
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold"
                                            Text="AI CLI" />
-                                <TextBlock x:Name="HomeCodexStatusText"
+                                <TextBlock x:Name="HomeAgentCliStatusText"
                                            Margin="0,4,12,0"
                                            Opacity="0.78"
                                            Text="Checking installation and authentication..."
@@ -338,29 +338,29 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="HomeCodexUsageText"
+                                    <TextBlock x:Name="HomeProviderUsageText"
                                                VerticalAlignment="Center"
                                                Opacity="0.78"
                                                Text="Checking available usage..."
                                                TextWrapping="Wrap" />
-                                    <Button x:Name="HomeCodexUsageRefreshButton"
+                                    <Button x:Name="HomeProviderUsageRefreshButton"
                                             Grid.Column="1"
                                             Style="{StaticResource CppPilotButtonStyle}"
                                             Margin="10,0,0,0"
                                             Padding="9,3"
                                             Content="Refresh"
                                             ToolTip="Refresh provider usage information"
-                                            Click="HomeCodexUsageRefreshButton_Click" />
+                                            Click="HomeProviderUsageRefreshButton_Click" />
                                 </Grid>
                             </StackPanel>
-                            <Button x:Name="HomeCodexSettingsButton"
+                            <Button x:Name="HomeAgentCliSettingsButton"
                                     Grid.Column="1"
                                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                                     MinWidth="124"
                                     VerticalAlignment="Center"
                                     Content="AI CLI Settings"
                                     ToolTip="Choose and configure the AI CLI used by CppPilot"
-                                    Click="HomeCodexSettingsButton_Click" />
+                                    Click="HomeAgentCliSettingsButton_Click" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -777,15 +777,15 @@
                                 Content="Copy result"
                                 Click="CopyButton_Click"
                                 Visibility="Collapsed" />
-                        <Button x:Name="ReviewCodexChangesButton"
+                        <Button x:Name="ReviewAgentChangesButton"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
                                 Content="Review AI changes"
-                                Click="ReviewCodexChangesButton_Click"
+                                Click="ReviewAgentChangesButton_Click"
                                 Visibility="Collapsed" />
-                        <Button x:Name="UndoCodexChangesButton"
+                        <Button x:Name="UndoAgentChangesButton"
                                 Style="{StaticResource CppPilotMenuItemStyle}"
                                 Content="Undo AI changes"
-                                Click="UndoCodexChangesButton_Click"
+                                Click="UndoAgentChangesButton_Click"
                                 Visibility="Collapsed" />
                         <Border Height="1" Margin="0,3"
                                 Background="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />

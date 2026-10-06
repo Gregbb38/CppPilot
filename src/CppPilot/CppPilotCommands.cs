@@ -16,7 +16,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         internal const int MaximumCrashStackFrames = 12;
         internal const int MaximumCrashArguments = 20;
@@ -33,8 +33,8 @@ namespace CppPilot
         public const int ReviewBranchChangesCommandId = 0x0105;
         public const int ReviewEntireCurrentFileCommandId = 0x0106;
         public const int ReviewCurrentFileChangesCommandId = 0x0107;
-        public const int CodexChatCommandId = 0x0108;
-        public const int CodexSettingsCommandId = 0x0109;
+        public const int ChatCommandId = 0x0108;
+        public const int AgentCliSettingsCommandId = 0x0109;
         public const int HomeCommandId = 0x010A;
         public const int FixSelectedDiagnosticCommandId = 0x010B;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
@@ -63,9 +63,9 @@ namespace CppPilot
         private string? latestCrashContext;
         private string? latestCrashAnalysis;
         private string? latestCrashWorkingDirectory;
-        private GitActionChanges? latestCodexChanges;
-        private string? codexChatSessionId;
-        private string? codexChatWorkingDirectory;
+        private GitActionChanges? latestAgentChanges;
+        private string? chatSessionId;
+        private string? chatWorkingDirectory;
         private ChatConversation? activeChatConversation;
         private Func<DTE2, CancellationToken, Task>? rebuildAfterFix;
         private string latestRebuildScope = string.Empty;
@@ -92,7 +92,7 @@ namespace CppPilot
         private CancellationToken CurrentOperationToken =>
             activeOperationCancellation?.Token ?? package.DisposalToken;
 
-        private ExplainBuildErrorsCommand(
+        private CppPilotCommands(
             AsyncPackage package,
             OleMenuCommandService commandService,
             DTE2 dte,
@@ -131,7 +131,7 @@ namespace CppPilot
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 StatusObserved = status =>
-                    CppPilotTelemetry.TrackCodexStatus(preferencesStore, status)
+                    CppPilotTelemetry.TrackAgentCliStatus(preferencesStore, status)
             };
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
@@ -280,28 +280,28 @@ namespace CppPilot
                     HasActiveCppDocument(dte) && HasGitWorkspace(dte));
             commandService.AddCommand(reviewCurrentFileChangesCommand);
 
-            var codexChatCommand = new OleMenuCommand(
+            var chatCommand = new OleMenuCommand(
                 (_, __) =>
                 {
                     userCommandInvoked = true;
                     CppPilotLog.Info("Command invoked: AI Chat.");
                     _ = package.JoinableTaskFactory.RunAsync(
-                        () => RunOperationAsync(OpenCodexChatAsync));
+                        () => RunOperationAsync(OpenChatAsync));
                 },
-                new CommandID(CommandSet, CodexChatCommandId));
-            codexChatCommand.Text = CppPilotLocalizer.Text("AI Chat...");
-            commandService.AddCommand(codexChatCommand);
+                new CommandID(CommandSet, ChatCommandId));
+            chatCommand.Text = CppPilotLocalizer.Text("AI Chat...");
+            commandService.AddCommand(chatCommand);
 
-            var codexSettingsCommand = new OleMenuCommand(
+            var agentCliSettingsCommand = new OleMenuCommand(
                 (_, __) =>
                 {
                     userCommandInvoked = true;
                     _ = package.JoinableTaskFactory.RunAsync(
-                        () => RunOperationAsync(ConfigureCodexCliAsync));
+                        () => RunOperationAsync(ConfigureAgentCliAsync));
                 },
-                new CommandID(CommandSet, CodexSettingsCommandId));
-            codexSettingsCommand.Text = CppPilotLocalizer.Text("AI CLI Settings...");
-            commandService.AddCommand(codexSettingsCommand);
+                new CommandID(CommandSet, AgentCliSettingsCommandId));
+            agentCliSettingsCommand.Text = CppPilotLocalizer.Text("AI CLI Settings...");
+            commandService.AddCommand(agentCliSettingsCommand);
 
             GitChangesReviewButton.Initialize(
                 StartCurrentChangesReviewAsync,
@@ -494,14 +494,17 @@ namespace CppPilot
             }
         }
 
-        private static bool IsTelemetryEligibleOperation(string operationName)
+        // Opening settings or the chat is not a completed task worth a consent invitation.
+        internal static bool IsTelemetryEligibleOperation(string operationName)
         {
-            return operationName.IndexOf(
-                    "ConfigureCodexCli",
-                    StringComparison.Ordinal) < 0
-                && operationName.IndexOf(
-                    "OpenCodexChat",
-                    StringComparison.Ordinal) < 0;
+            return !string.Equals(
+                    operationName,
+                    nameof(ConfigureAgentCliAsync),
+                    StringComparison.Ordinal)
+                && !string.Equals(
+                    operationName,
+                    nameof(OpenChatAsync),
+                    StringComparison.Ordinal);
         }
 
         private IProgress<string> CreateOperationProgress(
@@ -531,14 +534,14 @@ namespace CppPilot
             await RunOperationAsync(
                 async () =>
                 {
-                    result = await SendCodexChatPromptAsync(
+                    result = await SendChatMessageAsync(
                         prompt,
                         imagePaths,
                         filePaths);
                 },
                 preserveChat: true,
                 providerOverride: chatProvider,
-                operationName: nameof(SendCodexChatPromptAsync));
+                operationName: nameof(SendChatMessageAsync));
             return result;
         }
 
@@ -583,7 +586,7 @@ namespace CppPilot
 
             if (commandService != null && dte != null)
             {
-                _ = new ExplainBuildErrorsCommand(
+                _ = new CppPilotCommands(
                     package,
                     commandService,
                     dte,
@@ -619,7 +622,7 @@ namespace CppPilot
                 package.DisposalToken);
             chatHistory.Clear();
             chatHistoryLoaded = true;
-            var workingDirectory = codexChatWorkingDirectory
+            var workingDirectory = chatWorkingDirectory
                 ?? activeChatConversation?.WorkingDirectory
                 ?? Environment.CurrentDirectory;
             var selectedProvider = await Task.Run(
@@ -630,8 +633,8 @@ namespace CppPilot
             activeChatConversation = CreateChatConversation(
                 workingDirectory,
                 selectedProvider);
-            codexChatSessionId = null;
-            codexChatWorkingDirectory = workingDirectory;
+            chatSessionId = null;
+            chatWorkingDirectory = workingDirectory;
             toolWindowControl?.ShowChat(activeChatConversation, GetCurrentChatHistory());
             toolWindowControl?.AppendActivity("Local CppPilot data was cleared.");
         }
@@ -685,13 +688,13 @@ namespace CppPilot
             ThreadHelper.ThrowIfNotOnUIThread();
             window.Control.FixRequested = () => RunOperationAsync(FixBuildAsync);
             window.Control.FixReviewRequested = () => RunOperationAsync(FixReviewFindingsAsync);
-            window.Control.ReviewCodexChangesRequested =
-                () => RunOperationAsync(ReviewLatestCodexChangesAsync);
-            window.Control.UndoCodexChangesRequested =
-                () => RunOperationAsync(UndoLatestCodexChangesAsync);
+            window.Control.ReviewAgentChangesRequested =
+                () => RunOperationAsync(ReviewLatestAgentChangesAsync);
+            window.Control.UndoAgentChangesRequested =
+                () => RunOperationAsync(UndoLatestAgentChangesAsync);
             window.Control.FixCrashRequested = () => RunOperationAsync(FixCrashAsync);
             window.Control.ChatPromptRequested = RunChatOperationAsync;
-            window.Control.NewChatRequested = StartNewCodexChatAsync;
+            window.Control.NewChatRequested = StartNewChatAsync;
             window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;
             window.Control.ChatHistorySelectionRequested = SelectChatConversationAsync;
             window.Control.DeleteChatHistoryRequested = DeleteChatConversationAsync;
@@ -714,24 +717,24 @@ namespace CppPilot
             window.Control.HomeReviewRequested =
                 () => RunOperationAsync(ReviewCurrentChangesAsync);
             window.Control.HomeChatRequested =
-                () => RunOperationAsync(OpenCodexChatAsync);
+                () => RunOperationAsync(OpenChatAsync);
             window.Control.HomeBuildProjectRequested =
                 () => RunOperationAsync(CheckSelectedProjectAsync);
             window.Control.HomeReviewBranchRequested =
                 () => RunOperationAsync(ReviewBranchChangesAsync);
-            window.Control.HomeCodexSettingsRequested = async () =>
+            window.Control.HomeAgentCliSettingsRequested = async () =>
             {
-                await RunOperationAsync(ConfigureCodexCliAsync);
+                await RunOperationAsync(ConfigureAgentCliAsync);
                 await OpenHomeAsync();
             };
-            window.Control.HomeCodexUsageRefreshRequested = async () =>
+            window.Control.HomeProviderUsageRefreshRequested = async () =>
             {
-                var usage = await ReadHomeCodexUsageAsync(
+                var usage = await ReadHomeProviderUsageAsync(
                     forceRefresh: true,
                     package.DisposalToken);
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     package.DisposalToken);
-                window.Control.UpdateHomeCodexUsage(usage);
+                window.Control.UpdateHomeProviderUsage(usage);
             };
             window.Control.HomeRequested = OpenHomeAsync;
             window.Control.UiExceptionRaised = ShowExceptionAsync;

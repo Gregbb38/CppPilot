@@ -54,7 +54,7 @@ namespace CppPilot
             set;
         }
 
-        public Action<CodexTelemetryStatus>? StatusObserved { get; set; }
+        public Action<AgentCliTelemetryStatus>? StatusObserved { get; set; }
 
         public Func<string?>? ModelOverrideProvider { get; set; }
 
@@ -362,7 +362,7 @@ namespace CppPilot
                 useAppServerForApprovals: true);
         }
 
-        public async Task<string> ReviewCodexChangesAsync(
+        public async Task<string> ReviewAgentChangesAsync(
             string patch,
             string responseLanguage,
             string workingDirectory,
@@ -370,7 +370,7 @@ namespace CppPilot
             CancellationToken cancellationToken)
         {
             return await ExecuteAsync(
-                CreateCodexChangesReviewPrompt(patch, responseLanguage),
+                CreateAgentChangesReviewPrompt(patch, responseLanguage),
                 "read-only",
                 "Codex returned no review findings.",
                 workingDirectory,
@@ -381,7 +381,7 @@ namespace CppPilot
                 useAppServerForApprovals: true);
         }
 
-        public async Task<CodexChatTurnResult> ChatAsync(
+        public async Task<ChatTurnResult> ChatAsync(
             string prompt,
             string? sessionId,
             IReadOnlyList<string> imagePaths,
@@ -401,7 +401,7 @@ namespace CppPilot
                         + "Image attachments available in the workspace: "
                         + string.Join(", ", imagePaths.Select(QuoteArgument))
                         + ". Inspect them with the Read tool.";
-                CodexChatTurnResult turn;
+                ChatTurnResult turn;
                 var attachmentDirectories = imagePaths
                     .Select(Path.GetDirectoryName)
                     .Where(path => !string.IsNullOrWhiteSpace(path))
@@ -482,7 +482,7 @@ namespace CppPilot
                     "Codex did not return a session identifier for the chat.");
             }
 
-            return new CodexChatTurnResult(response, startedSessionId);
+            return new ChatTurnResult(response, startedSessionId);
         }
 
         public async Task<string> ReviewAsync(
@@ -677,7 +677,7 @@ namespace CppPilot
         {
             if (UsesClaude(explicitProviderOverride))
             {
-                CodexChatTurnResult result;
+                ChatTurnResult result;
                 try
                 {
                     result = await ClaudeCli.ExecuteAsync(
@@ -752,7 +752,7 @@ namespace CppPilot
                         forceRefresh: false,
                         cancellationToken)
                     : null;
-                StatusObserved?.Invoke(new CodexTelemetryStatus
+                StatusObserved?.Invoke(new AgentCliTelemetryStatus
                 {
                     Installation = fallbackInstallation == null ? "missing" : "incomplete",
                     SandboxHelper = fallbackInstallation == null ? "unknown" : "missing"
@@ -1032,7 +1032,7 @@ namespace CppPilot
 
         private void ReportClaudeStatus(string installation, string compatibility)
         {
-            StatusObserved?.Invoke(new CodexTelemetryStatus
+            StatusObserved?.Invoke(new AgentCliTelemetryStatus
             {
                 Provider = "claude",
                 Installation = installation,
@@ -1045,7 +1045,7 @@ namespace CppPilot
         private void ReportStatus(CodexInstallationInfo? installation,
             string authentication, string compatibility, bool requiresSandboxHelper)
         {
-            StatusObserved?.Invoke(new CodexTelemetryStatus
+            StatusObserved?.Invoke(new AgentCliTelemetryStatus
             {
                 Installation = installation == null ? "missing" : "found",
                 Authentication = authentication,
@@ -2180,7 +2180,7 @@ namespace CppPilot
                 + patch;
         }
 
-        private static string CreateCodexChangesReviewPrompt(
+        private static string CreateAgentChangesReviewPrompt(
             string patch,
             string responseLanguage)
         {
@@ -2316,9 +2316,9 @@ namespace CppPilot
         }
     }
 
-    internal sealed class CodexChatTurnResult
+    internal sealed class ChatTurnResult
     {
-        public CodexChatTurnResult(string response, string sessionId)
+        public ChatTurnResult(string response, string sessionId)
         {
             Response = response;
             SessionId = sessionId;

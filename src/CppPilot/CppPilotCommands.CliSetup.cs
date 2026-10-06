@@ -14,7 +14,7 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    internal sealed partial class ExplainBuildErrorsCommand
+    internal sealed partial class CppPilotCommands
     {
         private async Task<string?> EnsureCodexCliAsync(
             bool requiresSandboxHelper,
@@ -159,7 +159,7 @@ namespace CppPilot
             return executable;
         }
 
-        private async Task ConfigureCodexCliAsync()
+        private async Task ConfigureAgentCliAsync()
         {
             var forceRefresh = false;
             while (true)
@@ -205,7 +205,7 @@ namespace CppPilot
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     CurrentOperationToken);
-                var dialog = new CodexSettingsDialog(
+                var dialog = new AgentCliSettingsDialog(
                     status,
                     settings.SelectedModel,
                     models,
@@ -220,24 +220,24 @@ namespace CppPilot
                     models);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
-                if (choice == CodexSettingsChoice.Close)
+                if (choice == AgentCliSettingsChoice.Close)
                 {
                     return;
                 }
 
-                if (choice == CodexSettingsChoice.RevokePermission)
+                if (choice == AgentCliSettingsChoice.RevokePermission)
                 {
                     preferencesStore.RevokeAgentPermission(dialog.SelectedPersistentPermission!);
                     continue;
                 }
 
-                if (choice == CodexSettingsChoice.ClearPermissions)
+                if (choice == AgentCliSettingsChoice.ClearPermissions)
                 {
                     preferencesStore.ClearAgentPermissions();
                     continue;
                 }
 
-                if (choice == CodexSettingsChoice.Rescan)
+                if (choice == AgentCliSettingsChoice.Rescan)
                 {
                     preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                     CodexCli.ClearInstallationCache();
@@ -246,14 +246,14 @@ namespace CppPilot
                     continue;
                 }
 
-                if (choice == CodexSettingsChoice.Test)
+                if (choice == AgentCliSettingsChoice.Test)
                 {
                     preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                     forceRefresh = true;
                     continue;
                 }
 
-                if (choice == CodexSettingsChoice.SaveSettings)
+                if (choice == AgentCliSettingsChoice.SaveSettings)
                 {
                     try
                     {
@@ -281,7 +281,7 @@ namespace CppPilot
                     }
                 }
 
-                if (choice == CodexSettingsChoice.Install)
+                if (choice == AgentCliSettingsChoice.Install)
                 {
                     preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                     try

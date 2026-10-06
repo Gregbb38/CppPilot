@@ -64,7 +64,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="..\CppPilot\CodexSettingsDialog.xaml" Link="CodexSettingsDialog.xaml">
+    <Page Include="..\CppPilot\AgentCliSettingsDialog.xaml" Link="AgentCliSettingsDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
