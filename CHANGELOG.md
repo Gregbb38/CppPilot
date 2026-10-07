@@ -4,6 +4,10 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Name the provider actually used when an AI CLI returns nothing. Claude users
+  previously saw messages such as "Codex returned no explanation."; these
+  messages are now also translated into every interface language.
+
 - Show Codex usage limits on Home in the selected interface language, with
   localized limit names, numbers, and reset dates, and translate the messages
   shown when usage is unavailable.

@@ -278,7 +278,8 @@ namespace CppPilot.Tests
                 AgentCliExplainsOutdatedCodexProtocol,
                 AgentCliRoutesCodexApprovalsToVisualStudio,
                 AgentCliReportsCodexTurnOutcome,
-                AgentCliCancelsCodexRequestPromptly
+                AgentCliCancelsCodexRequestPromptly,
+                AgentCliNamesTheProviderWhenNothingIsReturned
             };
         }
 

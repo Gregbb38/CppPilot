@@ -328,7 +328,18 @@ namespace CppPilot
                 { "Fix selected diagnostic", "Corriger le diagnostic sélectionné" },
                 { "Issue form unavailable", "Formulaire de signalement indisponible" },
                 { "No solution open", "Aucune solution ouverte" },
-                { "Not a Git workspace", "Pas un espace de travail Git" }
+                { "Not a Git workspace", "Pas un espace de travail Git" },
+                { "{0} returned no explanation.", "{0} n’a renvoyé aucune explication." },
+                { "{0} returned no diagnostic explanation.", "{0} n’a renvoyé aucune explication du diagnostic." },
+                { "{0} returned no fix summary.", "{0} n’a renvoyé aucun résumé de correction." },
+                { "{0} returned no diagnostic fix summary.", "{0} n’a renvoyé aucun résumé de correction du diagnostic." },
+                { "{0} returned no warning analysis.", "{0} n’a renvoyé aucune analyse des avertissements." },
+                { "{0} returned no crash analysis.", "{0} n’a renvoyé aucune analyse du crash." },
+                { "{0} completed the crash fix without a summary.", "{0} a terminé la correction du crash sans résumé." },
+                { "{0} returned no warning fix summary.", "{0} n’a renvoyé aucun résumé de correction de l’avertissement." },
+                { "{0} returned no review fix summary.", "{0} n’a renvoyé aucun résumé des corrections de la revue." },
+                { "{0} returned no review findings.", "{0} n’a signalé aucun problème dans la revue." },
+                { "{0} returned no response.", "{0} n’a renvoyé aucune réponse." }
             });
         }
 
@@ -526,7 +537,18 @@ namespace CppPilot
                 { "Fix selected diagnostic", "Ausgewählte Diagnose beheben" },
                 { "Issue form unavailable", "Problemformular nicht verfügbar" },
                 { "No solution open", "Keine Projektmappe geöffnet" },
-                { "Not a Git workspace", "Kein Git-Arbeitsbereich" }
+                { "Not a Git workspace", "Kein Git-Arbeitsbereich" },
+                { "{0} returned no explanation.", "{0} hat keine Erklärung zurückgegeben." },
+                { "{0} returned no diagnostic explanation.", "{0} hat keine Erklärung der Diagnose zurückgegeben." },
+                { "{0} returned no fix summary.", "{0} hat keine Zusammenfassung der Korrektur zurückgegeben." },
+                { "{0} returned no diagnostic fix summary.", "{0} hat keine Zusammenfassung der Diagnosekorrektur zurückgegeben." },
+                { "{0} returned no warning analysis.", "{0} hat keine Analyse der Warnungen zurückgegeben." },
+                { "{0} returned no crash analysis.", "{0} hat keine Absturzanalyse zurückgegeben." },
+                { "{0} completed the crash fix without a summary.", "{0} hat die Absturzkorrektur ohne Zusammenfassung abgeschlossen." },
+                { "{0} returned no warning fix summary.", "{0} hat keine Zusammenfassung der Warnungskorrektur zurückgegeben." },
+                { "{0} returned no review fix summary.", "{0} hat keine Zusammenfassung der Review-Korrekturen zurückgegeben." },
+                { "{0} returned no review findings.", "{0} hat keine Review-Ergebnisse zurückgegeben." },
+                { "{0} returned no response.", "{0} hat keine Antwort zurückgegeben." }
             });
         }
 
@@ -723,7 +745,18 @@ namespace CppPilot
                 { "Fix selected diagnostic", "Correggi la diagnostica selezionata" },
                 { "Issue form unavailable", "Modulo di segnalazione non disponibile" },
                 { "No solution open", "Nessuna soluzione aperta" },
-                { "Not a Git workspace", "Non è un'area di lavoro Git" }
+                { "Not a Git workspace", "Non è un'area di lavoro Git" },
+                { "{0} returned no explanation.", "{0} non ha restituito alcuna spiegazione." },
+                { "{0} returned no diagnostic explanation.", "{0} non ha restituito alcuna spiegazione della diagnostica." },
+                { "{0} returned no fix summary.", "{0} non ha restituito alcun riepilogo della correzione." },
+                { "{0} returned no diagnostic fix summary.", "{0} non ha restituito alcun riepilogo della correzione della diagnostica." },
+                { "{0} returned no warning analysis.", "{0} non ha restituito alcuna analisi degli avvisi." },
+                { "{0} returned no crash analysis.", "{0} non ha restituito alcuna analisi dell'arresto anomalo." },
+                { "{0} completed the crash fix without a summary.", "{0} ha completato la correzione dell'arresto anomalo senza riepilogo." },
+                { "{0} returned no warning fix summary.", "{0} non ha restituito alcun riepilogo della correzione dell'avviso." },
+                { "{0} returned no review fix summary.", "{0} non ha restituito alcun riepilogo delle correzioni della revisione." },
+                { "{0} returned no review findings.", "{0} non ha restituito alcun risultato della revisione." },
+                { "{0} returned no response.", "{0} non ha restituito alcuna risposta." }
             });
         }
 
@@ -921,7 +954,18 @@ namespace CppPilot
                 { "Fix selected diagnostic", "Corregir el diagnóstico seleccionado" },
                 { "Issue form unavailable", "Formulario de problemas no disponible" },
                 { "No solution open", "No hay ninguna solución abierta" },
-                { "Not a Git workspace", "No es un espacio de trabajo de Git" }
+                { "Not a Git workspace", "No es un espacio de trabajo de Git" },
+                { "{0} returned no explanation.", "{0} no devolvió ninguna explicación." },
+                { "{0} returned no diagnostic explanation.", "{0} no devolvió ninguna explicación del diagnóstico." },
+                { "{0} returned no fix summary.", "{0} no devolvió ningún resumen de la corrección." },
+                { "{0} returned no diagnostic fix summary.", "{0} no devolvió ningún resumen de la corrección del diagnóstico." },
+                { "{0} returned no warning analysis.", "{0} no devolvió ningún análisis de las advertencias." },
+                { "{0} returned no crash analysis.", "{0} no devolvió ningún análisis del bloqueo." },
+                { "{0} completed the crash fix without a summary.", "{0} completó la corrección del bloqueo sin resumen." },
+                { "{0} returned no warning fix summary.", "{0} no devolvió ningún resumen de la corrección de la advertencia." },
+                { "{0} returned no review fix summary.", "{0} no devolvió ningún resumen de las correcciones de la revisión." },
+                { "{0} returned no review findings.", "{0} no devolvió ningún hallazgo de la revisión." },
+                { "{0} returned no response.", "{0} no devolvió ninguna respuesta." }
             });
         }
 

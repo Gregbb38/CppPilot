@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -48,7 +49,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateExplainPrompt(diagnostics),
                 "read-only",
-                "Codex returned no explanation.",
+                CppPilotLocalizer.Text("{0} returned no explanation."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -63,7 +64,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateExplainVisualStudioDiagnosticPrompt(diagnosticContext),
                 "read-only",
-                "Codex returned no diagnostic explanation.",
+                CppPilotLocalizer.Text("{0} returned no diagnostic explanation."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -78,7 +79,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateFixPrompt(diagnostics),
                 "workspace-write",
-                "Codex returned no fix summary.",
+                CppPilotLocalizer.Text("{0} returned no fix summary."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -93,7 +94,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateFixVisualStudioDiagnosticPrompt(diagnosticContext),
                 "workspace-write",
-                "Codex returned no diagnostic fix summary.",
+                CppPilotLocalizer.Text("{0} returned no diagnostic fix summary."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -108,7 +109,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateExplainWarningsPrompt(warnings),
                 "read-only",
-                "Codex returned no warning analysis.",
+                CppPilotLocalizer.Text("{0} returned no warning analysis."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -123,7 +124,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateCrashAnalysisPrompt(crashContext),
                 "read-only",
-                "Codex returned no crash analysis.",
+                CppPilotLocalizer.Text("{0} returned no crash analysis."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -139,7 +140,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateCrashFixPrompt(crashContext, crashAnalysis),
                 "workspace-write",
-                "Codex completed the crash fix without a summary.",
+                CppPilotLocalizer.Text("{0} completed the crash fix without a summary."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -154,7 +155,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateFixWarningPrompt(warning),
                 "workspace-write",
-                "Codex returned no warning fix summary.",
+                CppPilotLocalizer.Text("{0} returned no warning fix summary."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -176,7 +177,7 @@ namespace CppPilot
                     reviewScope,
                     responseLanguage),
                 "workspace-write",
-                "Codex returned no review fix summary.",
+                CppPilotLocalizer.Text("{0} returned no review fix summary."),
                 workingDirectory,
                 progress,
                 cancellationToken);
@@ -192,7 +193,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateEntireFileReviewPrompt(relativePath, responseLanguage),
                 "read-only",
-                "Codex returned no review findings.",
+                CppPilotLocalizer.Text("{0} returned no review findings."),
                 workingDirectory,
                 progress,
                 cancellationToken,
@@ -210,7 +211,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateFileChangesReviewPrompt(relativePath, patch, responseLanguage),
                 "read-only",
-                "Codex returned no review findings.",
+                CppPilotLocalizer.Text("{0} returned no review findings."),
                 workingDirectory,
                 progress,
                 cancellationToken,
@@ -227,7 +228,7 @@ namespace CppPilot
             return await ExecuteAsync(
                 AgentPrompts.CreateAgentChangesReviewPrompt(patch, responseLanguage),
                 "read-only",
-                "Codex returned no review findings.",
+                CppPilotLocalizer.Text("{0} returned no review findings."),
                 workingDirectory,
                 progress,
                 cancellationToken,
@@ -266,7 +267,7 @@ namespace CppPilot
                     turn = await ClaudeCli.ExecuteAsync(
                         attachmentPrompt,
                         allowEdits: true,
-                        "Claude returned no response.",
+                        CppPilotLocalizer.Format("{0} returned no response.", AgentCliProvider.Claude),
                         workingDirectory,
                         selectedModel,
                         sessionId,
@@ -297,7 +298,7 @@ namespace CppPilot
                     turn = await ClaudeCli.ExecuteAsync(
                         attachmentPrompt,
                         allowEdits: true,
-                        "Claude returned no response.",
+                        CppPilotLocalizer.Format("{0} returned no response.", AgentCliProvider.Claude),
                         workingDirectory,
                         selectedModel,
                         sessionId,
@@ -318,7 +319,7 @@ namespace CppPilot
             var response = await ExecuteAsync(
                 prompt,
                 "workspace-write",
-                "Codex returned no response.",
+                CppPilotLocalizer.Text("{0} returned no response."),
                 workingDirectory,
                 progress,
                 cancellationToken,
@@ -355,7 +356,7 @@ namespace CppPilot
                         branchDiff ?? throw new ArgumentNullException(nameof(branchDiff)),
                         responseLanguage),
                     "read-only",
-                    "Codex returned no review findings.",
+                    CppPilotLocalizer.Text("{0} returned no review findings."),
                     workingDirectory,
                     progress,
                     cancellationToken,
@@ -370,7 +371,7 @@ namespace CppPilot
                         + "Report only actionable correctness, security, or regression findings with file and line references. "
                         + AgentPrompts.CreateReviewLanguageInstruction(responseLanguage),
                     "read-only",
-                    "Claude returned no review findings.",
+                    CppPilotLocalizer.Text("{0} returned no review findings."),
                     workingDirectory,
                     progress,
                     cancellationToken);
@@ -382,7 +383,7 @@ namespace CppPilot
                     + "with file and line references. "
                     + AgentPrompts.CreateReviewLanguageInstruction(responseLanguage),
                 "read-only",
-                "Codex returned no review findings.",
+                CppPilotLocalizer.Text("{0} returned no review findings."),
                 workingDirectory,
                 progress,
                 cancellationToken,
@@ -458,6 +459,11 @@ namespace CppPilot
             string? explicitModelOverride = null,
             string? explicitProviderOverride = null)
         {
+            // Empty-output messages are templates that name the provider actually used.
+            emptyOutputMessage = string.Format(
+                CultureInfo.CurrentCulture,
+                emptyOutputMessage,
+                UsesClaude(explicitProviderOverride) ? AgentCliProvider.Claude : AgentCliProvider.Codex);
             if (UsesClaude(explicitProviderOverride))
             {
                 ChatTurnResult result;

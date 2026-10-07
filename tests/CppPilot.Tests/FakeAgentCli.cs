@@ -26,6 +26,7 @@ namespace CppPilot.Tests
         internal const string FailedTurnMode = "failed-turn";
         internal const string InterruptedTurnMode = "interrupted-turn";
         internal const string UnresponsiveMode = "unresponsive";
+        internal const string EmptyResponseMode = "empty-response";
         private const string WebSocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         internal static int Run(string cli)
@@ -193,11 +194,14 @@ namespace CppPilot.Tests
                             reply += " (decision: " + RequestApproval(stream, cwd) + ")";
                         }
 
-                        Send(stream, new JObject
+                        if (mode != EmptyResponseMode)
                         {
-                            ["method"] = "item/agentMessage/delta",
-                            ["params"] = new JObject { ["delta"] = reply }
-                        });
+                            Send(stream, new JObject
+                            {
+                                ["method"] = "item/agentMessage/delta",
+                                ["params"] = new JObject { ["delta"] = reply }
+                            });
+                        }
                         var turn = new JObject
                         {
                             ["id"] = "turn-1",
@@ -288,8 +292,17 @@ namespace CppPilot.Tests
 
             Record("claude", arguments, prompt);
             output.WriteLine("{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"claude-session\",\"model\":\"sonnet\"}");
-            output.WriteLine("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,"
-                + "\"result\":\"claude response\",\"session_id\":\"claude-session\"}");
+            var result = Environment.GetEnvironmentVariable(ModeVariable) == EmptyResponseMode
+                ? string.Empty
+                : "claude response";
+            output.WriteLine(new JObject
+            {
+                ["type"] = "result",
+                ["subtype"] = "success",
+                ["is_error"] = false,
+                ["result"] = result,
+                ["session_id"] = "claude-session"
+            }.ToString(Formatting.None));
             return 0;
         }
 

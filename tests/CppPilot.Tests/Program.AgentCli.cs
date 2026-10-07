@@ -588,6 +588,57 @@ namespace CppPilot.Tests
             });
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliNamesTheProviderWhenNothingIsReturned()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                using (new FakeCliMode(FakeAgentCli.EmptyResponseMode))
+                {
+                    try
+                    {
+                        foreach (var provider in new[] { AgentCliProvider.Codex, AgentCliProvider.Claude })
+                        {
+                            cli.ProviderProvider = () => provider;
+                            AssertEqual(provider + " returned no explanation.",
+                                cli.ExplainAsync("DIAG-EMPTY", work, null, none).GetAwaiter().GetResult(),
+                                "An empty explanation did not name " + provider + ".");
+                            AssertEqual(provider + " completed the crash fix without a summary.",
+                                cli.FixCrashAsync("CRASH-EMPTY", "ANALYSIS", work, null, none).GetAwaiter().GetResult(),
+                                "An empty crash fix did not name " + provider + ".");
+                            AssertEqual(provider + " returned no review findings.",
+                                cli.ReviewAsync(true, null, null, "en", work, null, none).GetAwaiter().GetResult(),
+                                "An empty current-changes review did not name " + provider + ".");
+                            AssertEqual(provider + " returned no response.",
+                                cli.ChatAsync("CHAT-EMPTY", null, Array.Empty<string>(), work, null, none)
+                                    .GetAwaiter().GetResult().Response,
+                                "An empty chat answer did not name " + provider + ".");
+                        }
+
+                        readCalls();
+                        CppPilotLocalizer.Configure(1036);
+                        cli.ProviderProvider = () => AgentCliProvider.Claude;
+                        AssertEqual("Claude n’a renvoyé aucune explication.",
+                            cli.ExplainAsync("DIAG-EMPTY", work, null, none).GetAwaiter().GetResult(),
+                            "An empty explanation was not translated.");
+                        AssertEqual("Codex n’a renvoyé aucune réponse.",
+                            cli.ChatAsync("CHAT-EMPTY", "codex-thread", Array.Empty<string>(), work, null, none,
+                                    providerOverride: AgentCliProvider.Codex)
+                                .GetAwaiter().GetResult().Response,
+                            "An empty Codex chat answer did not name the conversation's provider.");
+                    }
+                    finally
+                    {
+                        CppPilotLocalizer.Configure(1033);
+                    }
+                }
+            });
+        }
+
         private static string DescribeStatus(AgentCliTelemetryStatus status)
         {
             return status.Provider + "/" + status.Installation + "/" + status.Authentication + "/"
