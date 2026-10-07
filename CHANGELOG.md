@@ -2,12 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.8.0 - 2026-10-07
 
+- Accept every Codex CLI version that provides the app-server WebSocket
+  transport, instead of also requiring eight `codex exec` options CppPilot no
+  longer uses. When Codex rejects a request as an unknown method or parameter,
+  explain that the installed version is outdated and must be updated.
 - Name the provider actually used when an AI CLI returns nothing. Claude users
   previously saw messages such as "Codex returned no explanation."; these
-  messages are now also translated into every interface language.
-
+  messages are now translated as well.
 - Show Codex usage limits on Home in the selected interface language, with
   localized limit names, numbers, and reset dates, and translate the messages
   shown when usage is unavailable.
@@ -15,46 +18,24 @@ All notable changes to CppPilot are documented here.
   including the AI CLI settings title, provider usage, AI change actions, chat
   hints, and More actions tooltips, and complete the German, Italian, and Spanish
   translations of 7 texts that only existed in French.
-- Add regression tests that require identical translation coverage in every
-  language and a translation for every interface text in XAML and code.
-- Let the regression test runner list tests and run a filtered subset with
-  `--list` and `--only`.
-- Rename provider-neutral code that still carried Codex names, including the
-  command orchestrator (`CppPilotCommands`), the AI CLI settings dialog, Home
-  usage and status controls, chat operations, and AI change actions. Compiled
-  behavior, command IDs, saved preferences, and telemetry values are unchanged.
-- Split the regression suite into domain files (Codex, Claude, permissions,
-  settings, chat, build, localization, crash, telemetry, tool window, Git, and
-  packaging) and fail when a test method is not registered with the runner.
-- Record, for every AI operation and both providers, the request CppPilot sends
-  through the production approval protocols (Codex app-server and Claude
-  stream-json) against recording stand-ins for both CLIs, and check access
-  levels, session ownership, and model selection independently of that record.
+- Remove the unused `codex exec` request path: every Codex operation already ran
+  through app-server. Without a permission handler, Codex now also uses
+  app-server and declines approval requests.
 - Correct the README, which described Codex reviews and chat as `codex exec`
-  commands although every operation runs through Codex app-server.
-- Split `CodexCli` into `AgentCli`, the provider-neutral entry point for every AI
-  operation, `AgentPrompts`, the shared instructions, and a static `CodexCli`
-  limited to Codex. The recorded AI CLI requests are unchanged.
-- Cover the provider orchestration with process-level tests: Codex sign-in is
-  requested only when needed and a declined sign-in sends nothing, an
-  incompatible Codex CLI is rejected before any request without blocking Claude,
-  and both providers report their status to optional telemetry.
-- Remove the `codex exec` request path, which Visual Studio never used because
-  every operation runs through Codex app-server with a permission handler. Without
-  a handler, Codex now also uses app-server and denies approval requests. This
-  removes about 600 lines from `CodexCli` and the nine tests that only covered
-  that path.
-- Check only the Codex capability CppPilot uses, the app-server WebSocket
-  transport, instead of eight `codex exec` options it no longer uses. Codex
-  versions that drop or rename those options keep working, and the first request
-  starts one help process instead of four.
-- Explain an app-server "method not found" or "invalid params" error as an
-  outdated Codex CLI that needs updating, while reporting other request errors
-  as returned.
-- Cover Codex app-server turns end to end: command approvals reach Visual Studio
-  with their details and return its decision, unattended sessions decline them,
-  failed and interrupted turns are reported, and cancelling an unresponsive
-  request completes within seconds.
+  commands.
+- Reorganize the extension around `AgentCli`, the provider-neutral entry point
+  for every AI operation, `AgentPrompts`, and a Codex-only `CodexCli`; split the
+  command orchestrator into feature files and rename provider-neutral code that
+  still carried Codex names. Command IDs, saved preferences, and telemetry values
+  are unchanged, and the requests sent to Codex and Claude are byte-for-byte
+  identical to 1.7.8.
+- Expand the regression suite to 172 tests. Recording stand-ins for both CLIs
+  speak the production protocols (Codex app-server and Claude stream-json) to
+  check every operation's request against a recorded contract, access levels,
+  conversation ownership, sign-in, compatibility, approvals, turn failures,
+  cancellation, and status reporting. New tests also require a translation for
+  every interface text, and the runner can list tests and run a subset with
+  `--list` and `--only`.
 
 ## 1.7.9 - 2026-10-06
 
