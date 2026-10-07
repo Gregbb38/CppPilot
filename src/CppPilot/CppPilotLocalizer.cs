@@ -339,7 +339,12 @@ namespace CppPilot
                 { "{0} returned no warning fix summary.", "{0} n’a renvoyé aucun résumé de correction de l’avertissement." },
                 { "{0} returned no review fix summary.", "{0} n’a renvoyé aucun résumé des corrections de la revue." },
                 { "{0} returned no review findings.", "{0} n’a signalé aucun problème dans la revue." },
-                { "{0} returned no response.", "{0} n’a renvoyé aucune réponse." }
+                { "{0} returned no response.", "{0} n’a renvoyé aucune réponse." },
+                { "Explain with CppPilot", "Expliquer avec CppPilot" },
+                { "Ask CppPilot...", "Demander à CppPilot..." },
+                { "About {0}, line {1}:", "À propos de {0}, ligne {1} :" },
+                { "About {0}, lines {1}-{2}:", "À propos de {0}, lignes {1} à {2} :" },
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Sélectionnez au plus {0} lignes et {1} caractères pour interroger CppPilot sur du code." }
             });
         }
 
@@ -548,7 +553,12 @@ namespace CppPilot
                 { "{0} returned no warning fix summary.", "{0} hat keine Zusammenfassung der Warnungskorrektur zurückgegeben." },
                 { "{0} returned no review fix summary.", "{0} hat keine Zusammenfassung der Review-Korrekturen zurückgegeben." },
                 { "{0} returned no review findings.", "{0} hat keine Review-Ergebnisse zurückgegeben." },
-                { "{0} returned no response.", "{0} hat keine Antwort zurückgegeben." }
+                { "{0} returned no response.", "{0} hat keine Antwort zurückgegeben." },
+                { "Explain with CppPilot", "Mit CppPilot erklären" },
+                { "Ask CppPilot...", "CppPilot fragen..." },
+                { "About {0}, line {1}:", "Zu {0}, Zeile {1}:" },
+                { "About {0}, lines {1}-{2}:", "Zu {0}, Zeilen {1}-{2}:" },
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Wählen Sie höchstens {0} Zeilen und {1} Zeichen aus, um CppPilot zu Code zu befragen." }
             });
         }
 
@@ -756,7 +766,12 @@ namespace CppPilot
                 { "{0} returned no warning fix summary.", "{0} non ha restituito alcun riepilogo della correzione dell'avviso." },
                 { "{0} returned no review fix summary.", "{0} non ha restituito alcun riepilogo delle correzioni della revisione." },
                 { "{0} returned no review findings.", "{0} non ha restituito alcun risultato della revisione." },
-                { "{0} returned no response.", "{0} non ha restituito alcuna risposta." }
+                { "{0} returned no response.", "{0} non ha restituito alcuna risposta." },
+                { "Explain with CppPilot", "Spiega con CppPilot" },
+                { "Ask CppPilot...", "Chiedi a CppPilot..." },
+                { "About {0}, line {1}:", "Riguardo a {0}, riga {1}:" },
+                { "About {0}, lines {1}-{2}:", "Riguardo a {0}, righe {1}-{2}:" },
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Seleziona al massimo {0} righe e {1} caratteri per chiedere a CppPilot del codice." }
             });
         }
 
@@ -965,7 +980,12 @@ namespace CppPilot
                 { "{0} returned no warning fix summary.", "{0} no devolvió ningún resumen de la corrección de la advertencia." },
                 { "{0} returned no review fix summary.", "{0} no devolvió ningún resumen de las correcciones de la revisión." },
                 { "{0} returned no review findings.", "{0} no devolvió ningún hallazgo de la revisión." },
-                { "{0} returned no response.", "{0} no devolvió ninguna respuesta." }
+                { "{0} returned no response.", "{0} no devolvió ninguna respuesta." },
+                { "Explain with CppPilot", "Explicar con CppPilot" },
+                { "Ask CppPilot...", "Preguntar a CppPilot..." },
+                { "About {0}, line {1}:", "Sobre {0}, línea {1}:" },
+                { "About {0}, lines {1}-{2}:", "Sobre {0}, líneas {1}-{2}:" },
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Selecciona como máximo {0} líneas y {1} caracteres para preguntar a CppPilot sobre el código." }
             });
         }
 

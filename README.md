@@ -260,6 +260,23 @@ that none of them changed again, never touches mixed files, and moves new files
 to a recoverable backup under the local CppPilot data directory instead of
 deleting them permanently.
 
+## Ask about selected code
+
+Right-click selected code in a C/C++ editor to reach two commands at the top of
+the context menu. Without a selection, they use the line under the caret.
+
+- **Explain with CppPilot** opens AI Chat and immediately asks the selected AI
+  CLI to explain the code: what it does, how it fits with the surrounding code it
+  may read in the repository, and any bugs, undefined behavior, or risky
+  constructs. The request names the file and lines, forbids file changes, and
+  asks for an answer in the interface language.
+- **Ask CppPilot...** opens AI Chat with the file, lines, and code already in the
+  message box, so you only type your question before sending it.
+
+Both commands start a new conversation for the workspace. A selection
+is limited to 400 lines and 40,000 characters; CppPilot asks you to select less
+instead of truncating the code.
+
 ## Git review
 
 Run **Extensions > CppPilot > Review > Review Entire Current File** to audit the

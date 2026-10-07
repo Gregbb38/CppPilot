@@ -36,6 +36,8 @@ namespace CppPilot
         public const int AgentCliSettingsCommandId = 0x0109;
         public const int HomeCommandId = 0x010A;
         public const int FixSelectedDiagnosticCommandId = 0x010B;
+        public const int ExplainSelectionCommandId = 0x010C;
+        public const int AskAboutSelectionCommandId = 0x010D;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
@@ -290,6 +292,32 @@ namespace CppPilot
                 new CommandID(CommandSet, ChatCommandId));
             chatCommand.Text = CppPilotLocalizer.Text("AI Chat...");
             commandService.AddCommand(chatCommand);
+
+            var explainSelectionCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    userCommandInvoked = true;
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => AskAboutSelectionAsync(explain: true));
+                },
+                new CommandID(CommandSet, ExplainSelectionCommandId));
+            explainSelectionCommand.Text = CppPilotLocalizer.Text("Explain with CppPilot");
+            explainSelectionCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(explainSelectionCommand, HasActiveCppDocument(dte));
+            commandService.AddCommand(explainSelectionCommand);
+
+            var askAboutSelectionCommand = new OleMenuCommand(
+                (_, __) =>
+                {
+                    userCommandInvoked = true;
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => AskAboutSelectionAsync(explain: false));
+                },
+                new CommandID(CommandSet, AskAboutSelectionCommandId));
+            askAboutSelectionCommand.Text = CppPilotLocalizer.Text("Ask CppPilot...");
+            askAboutSelectionCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(askAboutSelectionCommand, HasActiveCppDocument(dte));
+            commandService.AddCommand(askAboutSelectionCommand);
 
             var agentCliSettingsCommand = new OleMenuCommand(
                 (_, __) =>

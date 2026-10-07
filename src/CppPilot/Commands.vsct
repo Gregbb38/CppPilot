@@ -18,6 +18,9 @@
       <Group guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" priority="0x0100">
         <Parent guid="guidCppPilotCommandSet" id="ReviewMenu" />
       </Group>
+      <Group guid="guidCppPilotCommandSet" id="EditorSelectionGroup" priority="0x0050">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
     </Groups>
 
     <Menus>
@@ -175,6 +178,30 @@
           <ToolTipText>Review the current Git branch against its detected parent branch</ToolTipText>
         </Strings>
       </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="ExplainSelectionCommand"
+              priority="0x0100"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="EditorSelectionGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Explain with CppPilot</ButtonText>
+          <ToolTipText>Explain the selected C++ code, or the current line, in AI Chat</ToolTipText>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="AskAboutSelectionCommand"
+              priority="0x0110"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="EditorSelectionGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Ask CppPilot...</ButtonText>
+          <ToolTipText>Ask a question about the selected C++ code, or the current line, in AI Chat</ToolTipText>
+        </Strings>
+      </Button>
     </Buttons>
   </Commands>
 
@@ -195,6 +222,7 @@
       <IDSymbol name="BuildCheckCommandsGroup" value="0x1060" />
       <IDSymbol name="ReviewMenu" value="0x1070" />
       <IDSymbol name="ReviewCommandsGroup" value="0x1080" />
+      <IDSymbol name="EditorSelectionGroup" value="0x1090" />
       <IDSymbol name="ExplainBuildErrorsCommand" value="0x0100" />
       <IDSymbol name="CheckLastBuildErrorsCommand" value="0x0101" />
       <IDSymbol name="CheckSelectedProjectErrorsCommand" value="0x0102" />
@@ -207,6 +235,8 @@
       <IDSymbol name="CodexSettingsCommand" value="0x0109" />
       <IDSymbol name="HomeCommand" value="0x010A" />
       <IDSymbol name="FixSelectedDiagnosticCommand" value="0x010B" />
+      <IDSymbol name="ExplainSelectionCommand" value="0x010C" />
+      <IDSymbol name="AskAboutSelectionCommand" value="0x010D" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

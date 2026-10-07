@@ -2043,6 +2043,23 @@ namespace CppPilot
             await RunUiActionAsync("Send chat message", SendChatPromptAsync);
         }
 
+        // Sends a CppPilot-composed message exactly as if the user had typed it.
+        internal Task SendChatTextAsync(string text)
+        {
+            ChatInput.Text = text;
+            return SendChatPromptAsync();
+        }
+
+        // Leaves a message in the composer for the user to complete and send.
+        internal void DraftChatText(string text)
+        {
+            ChatInput.Text = text;
+            ChatInput.CaretIndex = text.Length;
+            ChatInput.ScrollToEnd();
+            UpdateSendChatButton();
+            ChatInput.Focus();
+        }
+
         private async Task SendChatPromptAsync()
         {
             var handler = ChatPromptRequested;

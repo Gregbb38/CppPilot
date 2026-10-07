@@ -16,6 +16,7 @@ computer.
   **Review with CppPilot** directly in the Git Changes window.
 - Generate a commit message from Git Changes.
 - Analyze debugger exceptions using a bounded call stack and local-variable snapshot.
+- Right-click C++ code to have it explained or to ask about it in AI Chat.
 - Use a persistent AI chat inside or outside Git, with image and bounded
   text/code file attachments.
 - Navigate from findings to source locations and apply fixes after confirmation.

@@ -1,3 +1,5 @@
+using System;
+
 namespace CppPilot
 {
     // Instructions sent to the AI CLI for each operation, shared by Codex and Claude Code.
@@ -273,6 +275,73 @@ namespace CppPilot
                 + languageName
                 + ". Keep source code, identifiers, file paths, compiler diagnostics, and "
                 + "priority labels such as [P0] through [P3] unchanged.";
+        }
+
+        internal static string CreateSelectionExplanationPrompt(
+            string displayPath,
+            EditorSelection selection,
+            string? language)
+        {
+            return "You are CppPilot, an assistant specializing in C++ and MSVC. "
+                + "Explain the code below from " + displayPath + " ("
+                + DescribeLines(selection) + "): what it does and how it fits with the "
+                + "surrounding code, which you may read in the repository. Point out bugs, "
+                + "undefined behavior, or risky constructs with file and line references. "
+                + "Do not modify any files. "
+                + CreateAnswerLanguageInstruction(language)
+                + "\n\n"
+                + FenceCode(selection.Text);
+        }
+
+        // The user writes the question below this draft before sending it.
+        internal static string CreateSelectionQuestionDraft(
+            string displayPath,
+            EditorSelection selection)
+        {
+            var header = selection.StartLine == selection.EndLine
+                ? CppPilotLocalizer.Format("About {0}, line {1}:", displayPath, selection.StartLine)
+                : CppPilotLocalizer.Format(
+                    "About {0}, lines {1}-{2}:",
+                    displayPath,
+                    selection.StartLine,
+                    selection.EndLine);
+            return header + "\n\n" + FenceCode(selection.Text) + "\n\n";
+        }
+
+        private static string CreateAnswerLanguageInstruction(string? language)
+        {
+            var languageName = (language ?? string.Empty).Trim().ToLowerInvariant() switch
+            {
+                "fr" => "French",
+                "de" => "German",
+                "it" => "Italian",
+                "es" => "Spanish",
+                _ => "English"
+            };
+            return "Write your answer in " + languageName
+                + ". Keep source code, identifiers, and file paths unchanged.";
+        }
+
+        private static string DescribeLines(EditorSelection selection)
+        {
+            return selection.StartLine == selection.EndLine
+                ? "line " + selection.StartLine
+                : "lines " + selection.StartLine + "-" + selection.EndLine;
+        }
+
+        // A fence longer than any backtick run in the code keeps the Markdown block intact.
+        private static string FenceCode(string code)
+        {
+            var longestRun = 0;
+            var run = 0;
+            foreach (var character in code)
+            {
+                run = character == '`' ? run + 1 : 0;
+                longestRun = Math.Max(longestRun, run);
+            }
+
+            var fence = new string('`', Math.Max(3, longestRun + 1));
+            return fence + "cpp\n" + code + "\n" + fence;
         }
     }
 }

@@ -15,7 +15,12 @@ namespace CppPilot
 {
     internal sealed partial class CppPilotCommands
     {
-        private async Task OpenChatAsync()
+        private Task OpenChatAsync()
+        {
+            return OpenChatAsync(startNewConversation: false);
+        }
+
+        private async Task OpenChatAsync(bool startNewConversation)
         {
             try
             {
@@ -58,7 +63,13 @@ namespace CppPilot
                         activeChatConversation.Provider,
                         selectedProvider,
                         StringComparison.Ordinal);
-                if (!resumesExistingSession)
+                if (startNewConversation)
+                {
+                    activeChatConversation = CreateChatConversation(chatWorkspace, selectedProvider);
+                    chatSessionId = null;
+                    chatWorkingDirectory = chatWorkspace;
+                }
+                else if (!resumesExistingSession)
                 {
                     activeChatConversation = chatHistory
                         .Where(conversation => string.Equals(
@@ -80,6 +91,12 @@ namespace CppPilot
                 ClearFixState();
                 latestWorkingDirectory = chatWorkspace;
                 view.ShowChat(activeChatConversation!, GetCurrentChatHistory());
+                if (startNewConversation)
+                {
+                    await SaveChatHistoryAsync();
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                        CurrentOperationToken);
+                }
             }
             catch (OperationCanceledException)
             {

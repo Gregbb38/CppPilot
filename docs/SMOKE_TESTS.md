@@ -16,6 +16,12 @@ Studio 2022-or-later instance before publishing a stable release.
 - Build only a selected `.vcxproj` and confirm the solution build is not run.
 - Review uncommitted changes, branch changes, the active file patch, and the
   complete active C++ file. Open a finding and apply a review fix.
+- In a C++ file, right-click a selection and choose **Explain with CppPilot**,
+  then right-click a line without selection and choose **Ask CppPilot...**;
+  verify each command starts a new conversation, keeps the previous conversation
+  in history, and includes the file, lines, and code in AI Chat. Explain sends
+  immediately; Ask leaves a draft to complete. Verify the commands are absent
+  from non-C++ files.
 - Start and resume a chat, press Enter to send, paste and drop an image, switch
   conversations, close the tool window, and reopen it.
 - Break on a user breakpoint and verify no crash invitation appears. Then break

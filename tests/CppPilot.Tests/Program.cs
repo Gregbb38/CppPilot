@@ -279,7 +279,11 @@ namespace CppPilot.Tests
                 AgentCliRoutesCodexApprovalsToVisualStudio,
                 AgentCliReportsCodexTurnOutcome,
                 AgentCliCancelsCodexRequestPromptly,
-                AgentCliNamesTheProviderWhenNothingIsReturned
+                AgentCliNamesTheProviderWhenNothingIsReturned,
+                EditorSelectionIsNormalized,
+                SelectionPromptsQuoteCodeSafely,
+                EditorSelectionCommandsArePlacedInCodeEditor,
+                ChatAcceptsComposedAndDraftedMessages
             };
         }
 

@@ -1,7 +1,15 @@
 # CppPilot 1.8.0
 
-CppPilot 1.8.0 broadens Codex CLI compatibility, completes the interface
-translations, and includes the improvements from 1.7.9.
+CppPilot 1.8.0 lets you ask about code straight from the editor, broadens Codex
+CLI compatibility, completes the interface translations, and includes the
+improvements from 1.7.9.
+
+## What's new
+
+- Right-click selected C++ code, or a line, and choose **Explain with
+  CppPilot** to get an explanation and potential bugs in AI Chat without any file
+  being changed, or **Ask CppPilot...** to write your own question about it. The
+  file and lines are included automatically.
 
 ## What's improved
 
