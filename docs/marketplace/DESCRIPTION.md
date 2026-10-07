@@ -8,7 +8,7 @@ CppPilot detects both CLIs, automatically selects the only available provider, a
 
 ## New in 1.8.0
 
-- Right-click C++ code and choose **Explain with CppPilot** or **Ask CppPilot...** to discuss it in AI Chat.
+- Right-click C++ code and choose **Explain with CppPilot** to get an explanation and potential bugs in AI Chat.
 - Works with more Codex CLI versions, and explains clearly when an installed version is too old.
 - The whole interface is translated into English, French, German, Italian, and Spanish, including Codex usage limits on Home.
 - Messages name the right provider when Claude or Codex returns no answer.
@@ -41,7 +41,7 @@ Crash analysis starts in read-only mode. You remain in control and explicitly ch
 
 ## Chat with project context
 
-Use the persistent development chat with Codex or Claude to explore code, ask technical questions, investigate logs, or implement a feature in the current workspace. Right-click selected C++ code to have it explained or to ask about it, with its file and lines included automatically. Conversation sessions remain separated by provider.
+Use the persistent development chat with Codex or Claude to explore code, ask technical questions, investigate logs, or implement a feature in the current workspace. Right-click selected C++ code to have it explained, with its file and lines included automatically. Conversation sessions remain separated by provider.
 
 - Resume conversations across Visual Studio sessions.
 - Attach source files, text files, logs, and images with the file picker.

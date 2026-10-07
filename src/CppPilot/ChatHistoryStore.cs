@@ -67,6 +67,11 @@ namespace CppPilot
         public List<ChatHistoryMessage> Messages { get; set; } =
             new List<ChatHistoryMessage>();
 
+        // Set to ExplanationOrigin for conversations started by Explain with CppPilot.
+        public string? Origin { get; set; }
+
+        internal const string ExplanationOrigin = "explanation";
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         [JsonIgnore]
@@ -76,6 +81,7 @@ namespace CppPilot
 
     internal sealed class ChatHistoryStore
     {
+        internal const int MaximumExplanations = 5;
         private const int MaximumConversations = 50;
         private const long MaximumHistoryFileBytes = 10 * 1024 * 1024;
         private const int MaximumMessagesPerConversation = 200;
@@ -102,6 +108,41 @@ namespace CppPilot
             imageDirectory = Path.Combine(
                 Path.GetDirectoryName(historyPath) ?? string.Empty,
                 "chat-images");
+        }
+
+        // Explanations are frequent and disposable, so only the most recent ones are kept and
+        // they never crowd out other conversations. An explanation the user continued with
+        // their own questions is an ordinary conversation and is never removed here.
+        internal static IReadOnlyList<ChatConversation> RemoveOldExplanations(
+            List<ChatConversation> history,
+            ChatConversation? keep)
+        {
+            var removed = history
+                .Where(conversation => !ReferenceEquals(conversation, keep)
+                    && IsUnfollowedExplanation(conversation))
+                .OrderByDescending(conversation => conversation.UpdatedUtc)
+                .Skip(keep != null && IsUnfollowedExplanation(keep)
+                    ? MaximumExplanations - 1
+                    : MaximumExplanations)
+                .ToList();
+            foreach (var conversation in removed)
+            {
+                history.Remove(conversation);
+            }
+
+            return removed;
+        }
+
+        internal static bool IsUnfollowedExplanation(ChatConversation conversation)
+        {
+            return string.Equals(
+                    conversation.Origin,
+                    ChatConversation.ExplanationOrigin,
+                    StringComparison.Ordinal)
+                && conversation.Messages.Count(message => string.Equals(
+                    message.Author,
+                    "You",
+                    StringComparison.OrdinalIgnoreCase)) <= 1;
         }
 
         public List<ChatConversation> Load()

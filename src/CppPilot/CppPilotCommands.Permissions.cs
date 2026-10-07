@@ -114,7 +114,6 @@ namespace CppPilot
                 allowOnceLabel,
                 allowOperationLabel,
                 alwaysAllowLabel,
-                denyLabel,
                 detailsLabel,
                 () => ShowAgentPermissionDetails(request));
             prompt.Attach(element);

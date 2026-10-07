@@ -251,40 +251,6 @@ namespace CppPilot
             }
         }
 
-        internal static string GetSelectedProjectName(DTE2 dte)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            try
-            {
-                var selectedItems = dte.ToolWindows.ErrorList.SelectedItems;
-                if (selectedItems is ErrorItem single)
-                {
-                    return single.Project?.Trim() ?? string.Empty;
-                }
-
-                if (!(selectedItems is IEnumerable items))
-                {
-                    return string.Empty;
-                }
-
-                foreach (var item in items)
-                {
-                    if (item is ErrorItem selected)
-                    {
-                        return selected.Project?.Trim() ?? string.Empty;
-                    }
-                }
-            }
-            catch (Exception exception) when (
-                exception is COMException
-                || exception is ArgumentException
-                || exception is NotSupportedException)
-            {
-            }
-
-            return string.Empty;
-        }
-
         internal static bool TryReadSelected(
             IServiceProvider serviceProvider,
             string workingDirectory,
@@ -456,23 +422,5 @@ namespace CppPilot
             return match ?? selected;
         }
 
-        internal static bool IsSameDiagnostic(
-            BuildDiagnostic expected,
-            BuildDiagnostic candidate)
-        {
-            var expectedFile = Path.GetFileName(expected.FilePath);
-            var candidateFile = Path.GetFileName(candidate.FilePath);
-            if (!string.Equals(expected.Code, candidate.Code, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(expectedFile, candidateFile, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            return !string.Equals(expected.Code, "VS", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(
-                    expected.Message.Trim(),
-                    candidate.Message.Trim(),
-                    StringComparison.OrdinalIgnoreCase);
-        }
     }
 }

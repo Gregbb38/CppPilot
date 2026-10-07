@@ -296,8 +296,7 @@ namespace CppPilot.Tests
                     "Allow once",
                     "Allow once",
                     "Allow for this operation",
-                    "Always allow for this project",
-                    "Deny").ToString(),
+                    "Always allow for this project").ToString(),
                 "The one-time permission action was not recognized.");
             AssertEqual(
                 AgentPermissionDecision.AllowForOperation.ToString(),
@@ -305,8 +304,7 @@ namespace CppPilot.Tests
                     "Allow for this operation",
                     "Allow once",
                     "Allow for this operation",
-                    "Always allow for this project",
-                    "Deny").ToString(),
+                    "Always allow for this project").ToString(),
                 "The operation-scoped permission action was not recognized.");
             AssertEqual(
                 AgentPermissionDecision.AlwaysAllowForProject.ToString(),
@@ -314,8 +312,7 @@ namespace CppPilot.Tests
                     "Always allow for this project",
                     "Allow once",
                     "Allow for this operation",
-                    "Always allow for this project",
-                    "Deny").ToString(),
+                    "Always allow for this project").ToString(),
                 "The persistent project permission action was not recognized.");
             AssertEqual(
                 AgentPermissionDecision.Deny.ToString(),
@@ -323,8 +320,7 @@ namespace CppPilot.Tests
                     "unexpected",
                     "Allow once",
                     "Allow for this operation",
-                    "Always allow for this project",
-                    "Deny").ToString(),
+                    "Always allow for this project").ToString(),
                 "An unknown permission action did not fail closed.");
         }
 
@@ -574,8 +570,7 @@ namespace CppPilot.Tests
                     "View details",
                     "Allow once",
                     "Allow until this request ends",
-                    "Always allow for this project",
-                    "Deny").ToString(),
+                    "Always allow for this project").ToString(),
                 "A details action could grant access if it bypassed its dedicated handler.");
         }
 

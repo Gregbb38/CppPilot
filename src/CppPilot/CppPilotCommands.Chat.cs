@@ -20,7 +20,7 @@ namespace CppPilot
             return OpenChatAsync(startNewConversation: false);
         }
 
-        private async Task OpenChatAsync(bool startNewConversation)
+        private async Task OpenChatAsync(bool startNewConversation, string? origin = null)
         {
             try
             {
@@ -66,6 +66,8 @@ namespace CppPilot
                 if (startNewConversation)
                 {
                     activeChatConversation = CreateChatConversation(chatWorkspace, selectedProvider);
+                    activeChatConversation.Origin = origin;
+                    ChatHistoryStore.RemoveOldExplanations(chatHistory, activeChatConversation);
                     chatSessionId = null;
                     chatWorkingDirectory = chatWorkspace;
                 }
@@ -210,7 +212,7 @@ namespace CppPilot
                     StringComparison.OrdinalIgnoreCase));
             if (firstPrompt != null)
             {
-                conversation.Title = CreateChatTitle(firstPrompt.Text);
+                conversation.Title = CreateChatTitle(firstPrompt.Text, conversation.Origin);
             }
 
             await SaveChatHistoryAsync();
@@ -377,6 +379,7 @@ namespace CppPilot
                 Provider = conversation.Provider,
                 WorkingDirectory = conversation.WorkingDirectory,
                 UpdatedUtc = conversation.UpdatedUtc,
+                Origin = conversation.Origin,
                 Messages = conversation.Messages.Select(CloneChatMessage).ToList()
             };
         }
@@ -403,12 +406,19 @@ namespace CppPilot
             };
         }
 
-        private static string CreateChatTitle(string prompt)
+        // An explanation is titled by its first line, which names the file and lines; the
+        // quoted code below it would make every explanation title look alike.
+        internal static string CreateChatTitle(string prompt, string? origin = null)
         {
+            var text = prompt ?? string.Empty;
+            if (string.Equals(origin, ChatConversation.ExplanationOrigin, StringComparison.Ordinal))
+            {
+                text = text.Split('\n')[0];
+            }
+
             var title = string.Join(
                 " ",
-                (prompt ?? string.Empty)
-                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             const int maximumLength = 60;
             return title.Length <= maximumLength
                 ? (title.Length == 0 ? "New conversation" : title)

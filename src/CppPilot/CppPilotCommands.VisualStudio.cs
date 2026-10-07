@@ -177,22 +177,6 @@ namespace CppPilot
                 + "CppPilot: Build Selected Project and Check Errors.");
         }
 
-        private static bool TryGetSelectedVisualStudioDiagnostic(
-            DTE2 dte,
-            string workingDirectory,
-            out BuildDiagnostic? diagnostic)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            return VisualStudioErrorListSelection.TryReadSelected(
-                    dte,
-                    workingDirectory,
-                    out diagnostic)
-                || VisualStudioErrorListSelection.TryReadSelected(
-                    ServiceProvider.GlobalProvider,
-                    workingDirectory,
-                    out diagnostic);
-        }
-
         private static Project? TryGetProjectForDiagnostic(
             DTE2 dte,
             BuildDiagnostic diagnostic,

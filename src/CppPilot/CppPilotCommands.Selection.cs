@@ -9,9 +9,9 @@ namespace CppPilot
 {
     internal sealed partial class CppPilotCommands
     {
-        // Opens a new AI Chat conversation on the code selected in the C++ editor. Explain sends a ready-made
-        // request; otherwise the code is left in the composer for the user's question.
-        private async Task AskAboutSelectionAsync(bool explain)
+        // Opens a new AI Chat conversation that explains the code selected in the C++ editor,
+        // or the caret line.
+        private async Task ExplainSelectionAsync()
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
             var selection = TryCaptureSelection(dte);
@@ -36,7 +36,9 @@ namespace CppPilot
             }
 
             if (!await RunOperationAsync(
-                    () => OpenChatAsync(startNewConversation: true),
+                    () => OpenChatAsync(
+                        startNewConversation: true,
+                        origin: ChatConversation.ExplanationOrigin),
                     operationName: nameof(OpenChatAsync))
                 || activeChatConversation == null)
             {
@@ -45,17 +47,12 @@ namespace CppPilot
 
             var view = await ShowToolWindowAsync("CppPilot Chat");
             var displayPath = selection.GetDisplayPath(chatWorkingDirectory);
-            if (explain)
-            {
-                await view.SendChatTextAsync(AgentPrompts.CreateSelectionExplanationPrompt(
+            await view.SendChatTextAsync(
+                AgentPrompts.CreateSelectionExplanationMessage(displayPath, selection),
+                AgentPrompts.CreateSelectionExplanationPrompt(
                     displayPath,
                     selection,
                     CppPilotLocalizer.Language));
-            }
-            else
-            {
-                view.DraftChatText(AgentPrompts.CreateSelectionQuestionDraft(displayPath, selection));
-            }
         }
 
         private static EditorSelection? TryCaptureSelection(DTE2 dte)

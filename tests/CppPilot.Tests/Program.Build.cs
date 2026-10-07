@@ -91,54 +91,6 @@ namespace CppPilot.Tests
                 "A non-C++ Error List item was accepted.");
         }
 
-        private static void VisualStudioErrorListMatchingIsScoped()
-        {
-            var expected = new BuildDiagnostic(
-                "C:\\src\\Widget.cpp",
-                42,
-                7,
-                "C2065",
-                "undeclared identifier",
-                "selected");
-            Assert(VisualStudioErrorListSelection.IsSameDiagnostic(
-                    expected,
-                    new BuildDiagnostic(
-                        "Widget.cpp",
-                        44,
-                        2,
-                        "C2065",
-                        "undeclared identifier",
-                        "rebuilt")),
-                "A selected diagnostic was not recognized after its line moved.");
-            Assert(!VisualStudioErrorListSelection.IsSameDiagnostic(
-                    expected,
-                    new BuildDiagnostic(
-                        "Other.cpp",
-                        42,
-                        7,
-                        "C2065",
-                        "undeclared identifier",
-                        "other")),
-                "An unrelated diagnostic was treated as the selected diagnostic.");
-            var codeLess = new BuildDiagnostic(
-                "Widget.cpp",
-                10,
-                1,
-                "VS",
-                "IntelliSense detail",
-                "selected");
-            Assert(!VisualStudioErrorListSelection.IsSameDiagnostic(
-                    codeLess,
-                    new BuildDiagnostic(
-                        "Widget.cpp",
-                        11,
-                        1,
-                        "VS",
-                        "Another detail",
-                        "other")),
-                "Two code-less Visual Studio diagnostics were conflated.");
-        }
-
         private static void ErrorListNormalizationClampsAndBoundsInput()
         {
             var longMessage = "error C2143: " + new string('x', 5_000);

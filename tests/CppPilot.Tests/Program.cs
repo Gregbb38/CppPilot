@@ -135,7 +135,6 @@ namespace CppPilot.Tests
                 LatestBuildSectionIsPreferred,
                 NonNavigableBuildErrorsRemainFixable,
                 VisualStudioErrorListDiagnosticIsNormalized,
-                VisualStudioErrorListMatchingIsScoped,
                 ErrorListNormalizationClampsAndBoundsInput,
                 ErrorListContextPreservesVisualStudioScope,
                 MsBuildDiagnosticCanBeOfferedForDirectFix,
@@ -283,7 +282,10 @@ namespace CppPilot.Tests
                 EditorSelectionIsNormalized,
                 SelectionPromptsQuoteCodeSafely,
                 EditorSelectionCommandsArePlacedInCodeEditor,
-                ChatAcceptsComposedAndDraftedMessages
+                ChatSendsComposedMessages,
+                ExplanationHistoryKeepsFiveUnfollowedExplanations,
+                ExplanationOriginSurvivesHistoryRoundTrip,
+                ChatConversationCopiesKeepEveryProperty
             };
         }
 

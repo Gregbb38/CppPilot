@@ -260,22 +260,28 @@ that none of them changed again, never touches mixed files, and moves new files
 to a recoverable backup under the local CppPilot data directory instead of
 deleting them permanently.
 
-## Ask about selected code
+## Explain selected code
 
-Right-click selected code in a C/C++ editor to reach two commands at the top of
-the context menu. Without a selection, they use the line under the caret.
+Right-click selected code in a C/C++ editor and choose **Explain with CppPilot**
+at the top of the context menu. Without a selection, CppPilot uses the line under
+the caret.
 
-- **Explain with CppPilot** opens AI Chat and immediately asks the selected AI
-  CLI to explain the code: what it does, how it fits with the surrounding code it
-  may read in the repository, and any bugs, undefined behavior, or risky
-  constructs. The request names the file and lines, forbids file changes, and
-  asks for an answer in the interface language.
-- **Ask CppPilot...** opens AI Chat with the file, lines, and code already in the
-  message box, so you only type your question before sending it.
+CppPilot starts a new AI Chat conversation for the workspace and immediately asks
+the selected AI CLI to explain the code: what it does, how it fits with the
+surrounding code it may read in the repository, and any bugs, undefined
+behavior, or risky constructs. The request names the file and lines, forbids
+file changes, and asks for an answer in the interface language. The
+conversation shows only a short message, such as "Explain src/widget.cpp, lines
+12-15", followed by the code, and uses that message as its title in the chat
+history. You can then continue the conversation with your own questions.
 
-Both commands start a new conversation for the workspace. A selection
-is limited to 400 lines and 40,000 characters; CppPilot asks you to select less
-instead of truncating the code.
+So that explanations do not crowd out other conversations, the chat history
+keeps only the five most recent explanations you did not continue. An
+explanation you continued with your own questions is kept like any other
+conversation.
+
+A selection is limited to 400 lines and 40,000 characters; CppPilot asks you to
+select less instead of truncating the code.
 
 ## Git review
 

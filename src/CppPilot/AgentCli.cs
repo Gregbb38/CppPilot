@@ -55,21 +55,6 @@ namespace CppPilot
                 cancellationToken);
         }
 
-        public async Task<string> ExplainVisualStudioDiagnosticAsync(
-            string diagnosticContext,
-            string workingDirectory,
-            IProgress<string>? progress,
-            CancellationToken cancellationToken)
-        {
-            return await ExecuteAsync(
-                AgentPrompts.CreateExplainVisualStudioDiagnosticPrompt(diagnosticContext),
-                "read-only",
-                CppPilotLocalizer.Text("{0} returned no diagnostic explanation."),
-                workingDirectory,
-                progress,
-                cancellationToken);
-        }
-
         public async Task<string> FixAsync(
             string diagnostics,
             string workingDirectory,

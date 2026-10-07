@@ -190,18 +190,6 @@
           <ToolTipText>Explain the selected C++ code, or the current line, in AI Chat</ToolTipText>
         </Strings>
       </Button>
-      <Button guid="guidCppPilotCommandSet"
-              id="AskAboutSelectionCommand"
-              priority="0x0110"
-              type="Button">
-        <Parent guid="guidCppPilotCommandSet" id="EditorSelectionGroup" />
-        <CommandFlag>DynamicVisibility</CommandFlag>
-        <CommandFlag>TextChanges</CommandFlag>
-        <Strings>
-          <ButtonText>Ask CppPilot...</ButtonText>
-          <ToolTipText>Ask a question about the selected C++ code, or the current line, in AI Chat</ToolTipText>
-        </Strings>
-      </Button>
     </Buttons>
   </Commands>
 
@@ -236,7 +224,6 @@
       <IDSymbol name="HomeCommand" value="0x010A" />
       <IDSymbol name="FixSelectedDiagnosticCommand" value="0x010B" />
       <IDSymbol name="ExplainSelectionCommand" value="0x010C" />
-      <IDSymbol name="AskAboutSelectionCommand" value="0x010D" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

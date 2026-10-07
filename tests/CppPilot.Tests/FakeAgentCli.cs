@@ -80,7 +80,7 @@ namespace CppPilot.Tests
                 using (var stream = client.GetStream())
                 {
                     AcceptWebSocket(stream);
-                    ServeAppServer(stream, arguments);
+                    ServeAppServer(stream);
                 }
             }
             finally
@@ -104,7 +104,7 @@ namespace CppPilot.Tests
             return client;
         }
 
-        private static void ServeAppServer(Stream stream, string arguments)
+        private static void ServeAppServer(Stream stream)
         {
             var mode = Environment.GetEnvironmentVariable(ModeVariable) ?? string.Empty;
             string? thread = null;

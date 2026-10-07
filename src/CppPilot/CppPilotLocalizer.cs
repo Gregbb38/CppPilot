@@ -330,7 +330,6 @@ namespace CppPilot
                 { "No solution open", "Aucune solution ouverte" },
                 { "Not a Git workspace", "Pas un espace de travail Git" },
                 { "{0} returned no explanation.", "{0} n’a renvoyé aucune explication." },
-                { "{0} returned no diagnostic explanation.", "{0} n’a renvoyé aucune explication du diagnostic." },
                 { "{0} returned no fix summary.", "{0} n’a renvoyé aucun résumé de correction." },
                 { "{0} returned no diagnostic fix summary.", "{0} n’a renvoyé aucun résumé de correction du diagnostic." },
                 { "{0} returned no warning analysis.", "{0} n’a renvoyé aucune analyse des avertissements." },
@@ -341,10 +340,9 @@ namespace CppPilot
                 { "{0} returned no review findings.", "{0} n’a signalé aucun problème dans la revue." },
                 { "{0} returned no response.", "{0} n’a renvoyé aucune réponse." },
                 { "Explain with CppPilot", "Expliquer avec CppPilot" },
-                { "Ask CppPilot...", "Demander à CppPilot..." },
-                { "About {0}, line {1}:", "À propos de {0}, ligne {1} :" },
-                { "About {0}, lines {1}-{2}:", "À propos de {0}, lignes {1} à {2} :" },
-                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Sélectionnez au plus {0} lignes et {1} caractères pour interroger CppPilot sur du code." }
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Sélectionnez au plus {0} lignes et {1} caractères pour interroger CppPilot sur du code." },
+                { "Explain {0}, line {1}", "Expliquer {0}, ligne {1}" },
+                { "Explain {0}, lines {1}-{2}", "Expliquer {0}, lignes {1} à {2}" }
             });
         }
 
@@ -544,7 +542,6 @@ namespace CppPilot
                 { "No solution open", "Keine Projektmappe geöffnet" },
                 { "Not a Git workspace", "Kein Git-Arbeitsbereich" },
                 { "{0} returned no explanation.", "{0} hat keine Erklärung zurückgegeben." },
-                { "{0} returned no diagnostic explanation.", "{0} hat keine Erklärung der Diagnose zurückgegeben." },
                 { "{0} returned no fix summary.", "{0} hat keine Zusammenfassung der Korrektur zurückgegeben." },
                 { "{0} returned no diagnostic fix summary.", "{0} hat keine Zusammenfassung der Diagnosekorrektur zurückgegeben." },
                 { "{0} returned no warning analysis.", "{0} hat keine Analyse der Warnungen zurückgegeben." },
@@ -555,10 +552,9 @@ namespace CppPilot
                 { "{0} returned no review findings.", "{0} hat keine Review-Ergebnisse zurückgegeben." },
                 { "{0} returned no response.", "{0} hat keine Antwort zurückgegeben." },
                 { "Explain with CppPilot", "Mit CppPilot erklären" },
-                { "Ask CppPilot...", "CppPilot fragen..." },
-                { "About {0}, line {1}:", "Zu {0}, Zeile {1}:" },
-                { "About {0}, lines {1}-{2}:", "Zu {0}, Zeilen {1}-{2}:" },
-                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Wählen Sie höchstens {0} Zeilen und {1} Zeichen aus, um CppPilot zu Code zu befragen." }
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Wählen Sie höchstens {0} Zeilen und {1} Zeichen aus, um CppPilot zu Code zu befragen." },
+                { "Explain {0}, line {1}", "{0} erklären, Zeile {1}" },
+                { "Explain {0}, lines {1}-{2}", "{0} erklären, Zeilen {1}-{2}" }
             });
         }
 
@@ -757,7 +753,6 @@ namespace CppPilot
                 { "No solution open", "Nessuna soluzione aperta" },
                 { "Not a Git workspace", "Non è un'area di lavoro Git" },
                 { "{0} returned no explanation.", "{0} non ha restituito alcuna spiegazione." },
-                { "{0} returned no diagnostic explanation.", "{0} non ha restituito alcuna spiegazione della diagnostica." },
                 { "{0} returned no fix summary.", "{0} non ha restituito alcun riepilogo della correzione." },
                 { "{0} returned no diagnostic fix summary.", "{0} non ha restituito alcun riepilogo della correzione della diagnostica." },
                 { "{0} returned no warning analysis.", "{0} non ha restituito alcuna analisi degli avvisi." },
@@ -768,10 +763,9 @@ namespace CppPilot
                 { "{0} returned no review findings.", "{0} non ha restituito alcun risultato della revisione." },
                 { "{0} returned no response.", "{0} non ha restituito alcuna risposta." },
                 { "Explain with CppPilot", "Spiega con CppPilot" },
-                { "Ask CppPilot...", "Chiedi a CppPilot..." },
-                { "About {0}, line {1}:", "Riguardo a {0}, riga {1}:" },
-                { "About {0}, lines {1}-{2}:", "Riguardo a {0}, righe {1}-{2}:" },
-                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Seleziona al massimo {0} righe e {1} caratteri per chiedere a CppPilot del codice." }
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Seleziona al massimo {0} righe e {1} caratteri per chiedere a CppPilot del codice." },
+                { "Explain {0}, line {1}", "Spiega {0}, riga {1}" },
+                { "Explain {0}, lines {1}-{2}", "Spiega {0}, righe {1}-{2}" }
             });
         }
 
@@ -971,7 +965,6 @@ namespace CppPilot
                 { "No solution open", "No hay ninguna solución abierta" },
                 { "Not a Git workspace", "No es un espacio de trabajo de Git" },
                 { "{0} returned no explanation.", "{0} no devolvió ninguna explicación." },
-                { "{0} returned no diagnostic explanation.", "{0} no devolvió ninguna explicación del diagnóstico." },
                 { "{0} returned no fix summary.", "{0} no devolvió ningún resumen de la corrección." },
                 { "{0} returned no diagnostic fix summary.", "{0} no devolvió ningún resumen de la corrección del diagnóstico." },
                 { "{0} returned no warning analysis.", "{0} no devolvió ningún análisis de las advertencias." },
@@ -982,10 +975,9 @@ namespace CppPilot
                 { "{0} returned no review findings.", "{0} no devolvió ningún hallazgo de la revisión." },
                 { "{0} returned no response.", "{0} no devolvió ninguna respuesta." },
                 { "Explain with CppPilot", "Explicar con CppPilot" },
-                { "Ask CppPilot...", "Preguntar a CppPilot..." },
-                { "About {0}, line {1}:", "Sobre {0}, línea {1}:" },
-                { "About {0}, lines {1}-{2}:", "Sobre {0}, líneas {1}-{2}:" },
-                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Selecciona como máximo {0} líneas y {1} caracteres para preguntar a CppPilot sobre el código." }
+                { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Selecciona como máximo {0} líneas y {1} caracteres para preguntar a CppPilot sobre el código." },
+                { "Explain {0}, line {1}", "Explicar {0}, línea {1}" },
+                { "Explain {0}, lines {1}-{2}", "Explicar {0}, líneas {1}-{2}" }
             });
         }
 

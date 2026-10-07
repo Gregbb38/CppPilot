@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -82,13 +83,21 @@ namespace CppPilot.Tests
             try
             {
                 CppPilotLocalizer.Configure(1033);
-                AssertEqual("About src/widget.cpp, lines 12-15:\n\n```cpp\nint scale(int v)\n{\n    return v * 2;\n}\n```\n\n",
-                    AgentPrompts.CreateSelectionQuestionDraft("src/widget.cpp", selection),
-                    "The question draft changed.");
+                var message = AgentPrompts.CreateSelectionExplanationMessage("src/widget.cpp", selection);
+                AssertEqual("Explain src/widget.cpp, lines 12-15\n\n```cpp\nint scale(int v)\n{\n    return v * 2;\n}\n```",
+                    message, "The explanation shown in the transcript changed.");
+                AssertEqual("Explain src/widget.cpp, lines 12-15",
+                    CppPilotCommands.CreateChatTitle(message, ChatConversation.ExplanationOrigin),
+                    "An explanation was not titled by its file and lines.");
+                Assert(CppPilotCommands.CreateChatTitle(message).Contains("int scale"),
+                    "Ordinary conversation titles changed.");
+
                 CppPilotLocalizer.Configure(1036);
-                Assert(AgentPrompts.CreateSelectionQuestionDraft("a.cpp", single)
-                        .StartsWith("À propos de a.cpp, ligne 7 :\n\n```cpp\nx();\n```", StringComparison.Ordinal),
-                    "The question draft was not localized.");
+                AssertEqual("Expliquer a.cpp, ligne 7",
+                    CppPilotCommands.CreateChatTitle(
+                        AgentPrompts.CreateSelectionExplanationMessage("a.cpp", single),
+                        ChatConversation.ExplanationOrigin),
+                    "The explanation message was not translated.");
             }
             finally
             {
@@ -108,8 +117,7 @@ namespace CppPilot.Tests
                 .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Attribute("value")!);
             foreach (var (id, value) in new[]
             {
-                ("ExplainSelectionCommand", CppPilotCommands.ExplainSelectionCommandId),
-                ("AskAboutSelectionCommand", CppPilotCommands.AskAboutSelectionCommandId)
+                ("ExplainSelectionCommand", CppPilotCommands.ExplainSelectionCommandId)
             })
             {
                 var button = table.Descendants(ns + "Button")
@@ -124,7 +132,112 @@ namespace CppPilot.Tests
             }
         }
 
-        private static void ChatAcceptsComposedAndDraftedMessages()
+        private static void ExplanationHistoryKeepsFiveUnfollowedExplanations()
+        {
+            var start = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
+            ChatConversation Create(string title, int minutes, string? origin, int userMessages)
+            {
+                return new ChatConversation
+                {
+                    Title = title,
+                    WorkingDirectory = title.StartsWith("B", StringComparison.Ordinal) ? @"C:\b" : @"C:\a",
+                    Origin = origin,
+                    UpdatedUtc = start.AddMinutes(minutes),
+                    Messages = Enumerable.Range(0, userMessages)
+                        .SelectMany(index => new[]
+                        {
+                            new ChatHistoryMessage { Author = "You", Text = "question " + index },
+                            new ChatHistoryMessage { Author = "Codex", Text = "answer " + index }
+                        })
+                        .ToList()
+                };
+            }
+
+            var history = new List<ChatConversation>
+            {
+                Create("Long design discussion", 0, null, 12),
+                Create("Explain 1", 1, ChatConversation.ExplanationOrigin, 1),
+                Create("Explain 2", 2, ChatConversation.ExplanationOrigin, 1),
+                Create("Continued explanation", 3, ChatConversation.ExplanationOrigin, 3),
+                Create("B Explain 3", 4, ChatConversation.ExplanationOrigin, 1),
+                Create("Explain 4", 5, ChatConversation.ExplanationOrigin, 1),
+                Create("Explain 5", 6, ChatConversation.ExplanationOrigin, 1),
+                Create("Explain 6", 7, ChatConversation.ExplanationOrigin, 1)
+            };
+            var opening = Create("Explain 7", 8, ChatConversation.ExplanationOrigin, 0);
+            history.Add(opening);
+
+            var removed = ChatHistoryStore.RemoveOldExplanations(history, opening);
+            AssertEqual("Explain 1, Explain 2",
+                string.Join(", ", removed.Select(conversation => conversation.Title).OrderBy(title => title)),
+                "The oldest unfollowed explanations were not the ones removed.");
+            AssertEqual("5", history.Count(ChatHistoryStore.IsUnfollowedExplanation).ToString(),
+                "More than five unfollowed explanations remain, including the one being opened.");
+            Assert(history.Contains(opening)
+                    && history.Any(conversation => conversation.Title == "Long design discussion")
+                    && history.Any(conversation => conversation.Title == "Continued explanation")
+                    && history.Any(conversation => conversation.Title == "B Explain 3"),
+                "An ordinary conversation, a continued explanation, or a recent explanation from "
+                    + "another workspace was removed.");
+            AssertEqual("0", ChatHistoryStore.RemoveOldExplanations(history, opening).Count.ToString(),
+                "Removing explanations again changed a history that was already within the limit.");
+        }
+
+        private static void ExplanationOriginSurvivesHistoryRoundTrip()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var historyPath = Path.Combine(directory, "chat-history.json");
+                new ChatHistoryStore(historyPath).Save(new[]
+                {
+                    new ChatConversation { Title = "Explanation", WorkingDirectory = directory, Origin = ChatConversation.ExplanationOrigin },
+                    new ChatConversation { Title = "Ordinary", WorkingDirectory = directory }
+                });
+                var loaded = new ChatHistoryStore(historyPath).Load();
+                AssertEqual(ChatConversation.ExplanationOrigin,
+                    loaded.Single(conversation => conversation.Title == "Explanation").Origin ?? "(none)",
+                    "An explanation lost its origin after a Visual Studio restart.");
+                Assert(loaded.Single(conversation => conversation.Title == "Ordinary").Origin == null,
+                    "An ordinary conversation gained an origin.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        private static void ChatConversationCopiesKeepEveryProperty()
+        {
+            // The history is saved from copies; a property missing from the copy is lost on disk.
+            var clone = typeof(CppPilotCommands).GetMethod(
+                "CloneChatConversation",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+            var original = new ChatConversation
+            {
+                Title = "Explain widget",
+                SessionId = "session-9",
+                Provider = AgentCliProvider.Claude,
+                WorkingDirectory = @"C:\repo",
+                UpdatedUtc = new DateTime(2026, 10, 7, 12, 0, 0, DateTimeKind.Utc),
+                Origin = ChatConversation.ExplanationOrigin,
+                Messages = new List<ChatHistoryMessage> { new ChatHistoryMessage { Author = "You", Text = "q" } }
+            };
+            var copy = (ChatConversation)clone.Invoke(null, new object[] { original })!;
+            foreach (var property in typeof(ChatConversation).GetProperties()
+                .Where(property => property.CanWrite && property.Name != nameof(ChatConversation.Messages)))
+            {
+                AssertEqual(Convert.ToString(property.GetValue(original)) ?? string.Empty,
+                    Convert.ToString(property.GetValue(copy)) ?? string.Empty,
+                    "Saving the chat history drops ChatConversation." + property.Name + ".");
+            }
+
+            Assert(!ReferenceEquals(original.Messages, copy.Messages)
+                    && copy.Messages.Single().Text == "q",
+                "The conversation copy shares or loses its messages.");
+        }
+
+        private static void ChatSendsComposedMessages()
         {
             RunOnStaThread(() =>
             {
@@ -135,22 +248,16 @@ namespace CppPilot.Tests
                     sent = prompt;
                     return Task.FromResult("Composed answer");
                 };
-                control.SendChatTextAsync("Explain this code").GetAwaiter().GetResult();
-                AssertEqual("Explain this code", sent ?? "(nothing sent)",
-                    "A composed message was not sent through the chat.");
+                control.SendChatTextAsync("Explain a.cpp, line 7", "FULL INSTRUCTIONS for a.cpp")
+                    .GetAwaiter().GetResult();
+                AssertEqual("FULL INSTRUCTIONS for a.cpp", sent ?? "(nothing sent)",
+                    "The AI CLI did not receive the complete composed prompt.");
                 var transcript = ReadDocumentText(control);
-                Assert(transcript.Contains("Explain this code") && transcript.Contains("Composed answer"),
-                    "A composed message or its answer is missing from the transcript.");
+                Assert(transcript.Contains("Explain a.cpp, line 7") && transcript.Contains("Composed answer"),
+                    "The composed message or its answer is missing from the transcript.");
+                Assert(!transcript.Contains("FULL INSTRUCTIONS"),
+                    "The transcript shows the AI CLI instructions instead of the short message.");
                 AssertEqual(string.Empty, control.ChatInput.Text, "The composer was not cleared after sending.");
-
-                sent = null;
-                const string draft = "About a.cpp, line 7:\n\n```cpp\nx();\n```\n\n";
-                control.DraftChatText(draft);
-                AssertEqual(draft, control.ChatInput.Text, "The question draft was not placed in the composer.");
-                AssertEqual(draft.Length.ToString(), control.ChatInput.CaretIndex.ToString(),
-                    "The caret was not placed after the drafted code.");
-                Assert(control.SendChatButton.IsEnabled, "A drafted question cannot be sent.");
-                Assert(sent == null, "A draft was sent before the user wrote the question.");
             });
         }
     }

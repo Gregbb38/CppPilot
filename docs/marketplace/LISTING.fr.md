@@ -16,7 +16,7 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 
 ## Nouveautés de la version 1.8.0
 
-- Clic droit sur du code C++ puis **Expliquer avec CppPilot** ou **Demander à CppPilot...** pour en discuter dans le chat IA.
+- Clic droit sur du code C++ puis **Expliquer avec CppPilot** pour obtenir une explication et les bugs potentiels dans le chat IA.
 - Compatible avec davantage de versions du Codex CLI, avec un message clair lorsqu'une version installée est trop ancienne.
 - Interface entièrement traduite en anglais, français, allemand, italien et espagnol, y compris les limites d'utilisation de Codex sur l'accueil.
 - Les messages nomment le bon fournisseur lorsque Claude ou Codex ne renvoie aucune réponse.
@@ -45,7 +45,7 @@ L’analyse commence en lecture seule. Vous décidez ensuite si le fournisseur s
 
 ## Discutez avec le contexte du projet
 
-Utilisez le chat avec Codex ou Claude pour poser des questions, explorer le code ou réaliser une modification dans l’espace de travail courant. Un clic droit sur du code C++ sélectionné permet de le faire expliquer ou de poser une question, avec le fichier et les lignes ajoutés automatiquement. Les conversations sont conservées localement, séparées par fournisseur, et acceptent des fichiers texte, du code, des journaux et des images. Les opérations longues restent annulables et leur progression est affichée de façon compacte dans la fenêtre CppPilot.
+Utilisez le chat avec Codex ou Claude pour poser des questions, explorer le code ou réaliser une modification dans l’espace de travail courant. Un clic droit sur du code C++ sélectionné permet de le faire expliquer, avec le fichier et les lignes ajoutés automatiquement. Les conversations sont conservées localement, séparées par fournisseur, et acceptent des fichiers texte, du code, des journaux et des images. Les opérations longues restent annulables et leur progression est affichée de façon compacte dans la fenêtre CppPilot.
 
 ## Votre fournisseur, votre langue et votre modèle
 

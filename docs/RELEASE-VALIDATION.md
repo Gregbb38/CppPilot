@@ -33,7 +33,7 @@ complete validation before a release.
 | 1.5 | Visual Studio locale selection, manual override, English fallback, all supported language choices, and representative translations in French, German, Italian, and Spanish |
 | 1.6 | Git Changes button recognition, real WPF injection, idempotence, preservation of the commit editor, localized review prompts, native uncommitted scope, crash preference migration, and notification action routing |
 | 1.7 | Claude Code discovery and capability checks, provider selection and isolation of sessions and models, Claude and Codex command profiles, hosted Claude permission round trips, Codex app-server approvals, remembered permission scopes and revocation, process cleanup, bounded CLI output, branch review base detection and parent selection, and commit-message context |
-| 1.8 | AI CLI request contract for every operation and both providers through the production protocols, app-server approvals, turn failures, cancellation, transport-only Codex compatibility, provider-named empty responses, translation coverage, editor selection normalization, selection prompts, code-editor command placement, and composed or drafted chat messages |
+| 1.8 | AI CLI request contract for every operation and both providers through the production protocols, app-server approvals, turn failures, cancellation, transport-only Codex compatibility, provider-named empty responses, translation coverage, editor selection normalization, selection prompts, code-editor command placement, and composed chat messages |
 
 The VSIX package tests additionally verify stable identities, version synchronization,
 Visual Studio edition/range declarations, amd64 requirements for VS2022+, the

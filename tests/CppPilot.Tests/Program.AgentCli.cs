@@ -68,8 +68,6 @@ namespace CppPilot.Tests
             {
                 new AgentScenario("Explain build errors", AgentAccess.ReadOnly, "DIAG-EXPLAIN",
                     (cli, work) => cli.ExplainAsync("DIAG-EXPLAIN", work, null, none)),
-                new AgentScenario("Explain Error List diagnostic", AgentAccess.ReadOnly, "VSDIAG-EXPLAIN",
-                    (cli, work) => cli.ExplainVisualStudioDiagnosticAsync("VSDIAG-EXPLAIN", work, null, none)),
                 new AgentScenario("Fix build errors", AgentAccess.Write, "DIAG-FIX",
                     (cli, work) => cli.FixAsync("DIAG-FIX", work, null, none)),
                 new AgentScenario("Fix Error List diagnostic", AgentAccess.Write, "VSDIAG-FIX",

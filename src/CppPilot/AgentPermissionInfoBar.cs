@@ -15,7 +15,6 @@ namespace CppPilot
         private readonly string allowOnceLabel;
         private readonly string allowOperationLabel;
         private readonly string alwaysAllowLabel;
-        private readonly string denyLabel;
         private readonly string detailsLabel;
         private readonly Action showDetails;
         private IVsInfoBarUIElement? element;
@@ -26,14 +25,12 @@ namespace CppPilot
             string allowOnceLabel,
             string allowOperationLabel,
             string alwaysAllowLabel,
-            string denyLabel,
             string detailsLabel,
             Action showDetails)
         {
             this.allowOnceLabel = allowOnceLabel;
             this.allowOperationLabel = allowOperationLabel;
             this.alwaysAllowLabel = alwaysAllowLabel;
-            this.denyLabel = denyLabel;
             this.detailsLabel = detailsLabel;
             this.showDetails = showDetails ?? throw new ArgumentNullException(nameof(showDetails));
         }
@@ -76,8 +73,7 @@ namespace CppPilot
                     actionItem.Text,
                     allowOnceLabel,
                     allowOperationLabel,
-                    alwaysAllowLabel,
-                    denyLabel),
+                    alwaysAllowLabel),
                 close: true);
         }
 
@@ -85,8 +81,7 @@ namespace CppPilot
             string? actionText,
             string allowOnceText,
             string allowOperationText,
-            string alwaysAllowText,
-            string denyText)
+            string alwaysAllowText)
         {
             if (string.Equals(actionText, allowOnceText, StringComparison.Ordinal))
             {

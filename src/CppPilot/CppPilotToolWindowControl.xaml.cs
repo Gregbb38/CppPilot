@@ -328,43 +328,6 @@ namespace CppPilot
                 canFix: false);
         }
 
-        public void ShowExplanation(string explanation)
-        {
-            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix build errors");
-            ShowState("Build errors found", explanation, isBusy: false, canFix: true);
-        }
-
-        public void ShowAnalyzingSelectedDiagnostic(
-            BuildDiagnostic diagnostic,
-            string projectName)
-        {
-            operationContext = string.IsNullOrWhiteSpace(projectName)
-                ? "Visual Studio Error List"
-                : "Project: " + projectName;
-            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
-            var diagnosticLabel = string.Equals(
-                diagnostic.Code,
-                "VS",
-                StringComparison.OrdinalIgnoreCase)
-                ? "the selected diagnostic"
-                : diagnostic.Code;
-            ShowState(
-                "Analyzing " + diagnosticLabel + " with the selected AI CLI...",
-                "CppPilot is inspecting the diagnostic selected in Visual Studio's Error List.",
-                isBusy: true,
-                canFix: false);
-        }
-
-        public void ShowSelectedDiagnosticExplanation(string explanation)
-        {
-            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
-            ShowState(
-                "Selected diagnostic explained",
-                explanation,
-                isBusy: false,
-                canFix: true);
-        }
-
         public void ShowAnalyzingWarnings()
         {
             ShowState(
@@ -433,112 +396,12 @@ namespace CppPilot
             SelectWarning(warningChoices.FirstOrDefault());
         }
 
-        public void ShowFixing()
-        {
-            ShowState(
-                "Fixing build errors with the selected AI CLI...",
-                "The selected AI CLI can modify files inside the current solution workspace.",
-                isBusy: true,
-                canFix: false);
-        }
-
-        public void ShowFixingSelectedDiagnostic(BuildDiagnostic diagnostic)
-        {
-            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix selected diagnostic");
-            var diagnosticLabel = string.Equals(
-                diagnostic.Code,
-                "VS",
-                StringComparison.OrdinalIgnoreCase)
-                ? "the selected diagnostic"
-                : diagnostic.Code;
-            ShowState(
-                "Fixing " + diagnosticLabel + " with the selected AI CLI...",
-                diagnostic.Location + Environment.NewLine + diagnostic.Message,
-                isBusy: true,
-                canFix: false);
-        }
-
         public void ShowFixingWarning(BuildDiagnostic warning)
         {
             ShowState(
                 "Fixing " + warning.Code + " with the selected AI CLI...",
                 warning.Location + Environment.NewLine + warning.Message,
                 isBusy: true,
-                canFix: false);
-        }
-
-        public void ShowRebuilding(string fixSummary)
-        {
-            ShowState(
-                "Building to verify the fix...",
-                fixSummary,
-                isBusy: true,
-                canFix: false);
-        }
-
-        public void ShowSuccess(string details)
-        {
-            ClearDiagnostics();
-            ShowState(
-                "Build succeeded",
-                details + Environment.NewLine + Environment.NewLine
-                    + "No MSVC build errors remain.",
-                isBusy: false,
-                canFix: false);
-        }
-
-        public void ShowSelectedDiagnosticResolved(string details, int otherDiagnosticCount)
-        {
-            ClearDiagnostics();
-            var remaining = otherDiagnosticCount > 0
-                ? Environment.NewLine + Environment.NewLine
-                    + "The selected diagnostic is no longer reported. The project still reports "
-                    + otherDiagnosticCount + " other diagnostic"
-                    + (otherDiagnosticCount == 1 ? "." : "s.")
-                : Environment.NewLine + Environment.NewLine
-                    + "The selected diagnostic is no longer reported by the targeted rebuild.";
-            ShowState(
-                "Selected diagnostic resolved",
-                details + remaining,
-                isBusy: false,
-                canFix: false);
-        }
-
-        public void ShowSelectedDiagnosticFixApplied(string details)
-        {
-            ClearDiagnostics();
-            ShowState(
-                "Selected diagnostic fix applied",
-                details + Environment.NewLine + Environment.NewLine
-                    + "Visual Studio could not identify an owning C++ project to rebuild. "
-                    + "Build the relevant target to verify the selected diagnostic.",
-                isBusy: false,
-                canFix: false);
-        }
-
-        public void ShowSelectedDiagnosticStillPresent(
-            string details,
-            BuildDiagnostic diagnostic)
-        {
-            ShowDiagnostics(new[] { diagnostic });
-            FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Try another fix");
-            ShowState(
-                "The selected diagnostic remains",
-                details + Environment.NewLine + Environment.NewLine
-                    + diagnostic.RawLine,
-                isBusy: false,
-                canFix: true);
-        }
-
-        public void ShowFixApplied(string details)
-        {
-            ClearDiagnostics();
-            ShowState(
-                "Fix applied",
-                details + Environment.NewLine + Environment.NewLine
-                    + "Rebuild the same project or library manually, then run "
-                    + "CppPilot: Check Last Build Errors again.",
-                isBusy: false,
                 canFix: false);
         }
 
@@ -551,19 +414,6 @@ namespace CppPilot
                     + "Rebuild the same target, then run CppPilot: Check Last Build Warnings again.",
                 isBusy: false,
                 canFix: false);
-        }
-
-        public void ShowRemainingErrors(
-            string details,
-            IReadOnlyList<BuildDiagnostic> remainingDiagnostics)
-        {
-            ShowDiagnostics(remainingDiagnostics);
-            ShowState(
-                "The build still has errors",
-                details + Environment.NewLine + Environment.NewLine
-                    + "CppPilot found MSVC errors in the rebuild. You can try another fix.",
-                isBusy: false,
-                canFix: true);
         }
 
         public void ShowNoErrors()
@@ -2043,24 +1893,20 @@ namespace CppPilot
             await RunUiActionAsync("Send chat message", SendChatPromptAsync);
         }
 
-        // Sends a CppPilot-composed message exactly as if the user had typed it.
-        internal Task SendChatTextAsync(string text)
+        // Sends a CppPilot-composed message as if the user had typed it. The transcript shows
+        // displayText; the AI CLI receives prompt, which may carry instructions not worth showing.
+        internal Task SendChatTextAsync(string displayText, string prompt)
         {
-            ChatInput.Text = text;
-            return SendChatPromptAsync();
+            ChatInput.Text = displayText;
+            return SendChatPromptAsync(prompt);
         }
 
-        // Leaves a message in the composer for the user to complete and send.
-        internal void DraftChatText(string text)
+        private Task SendChatPromptAsync()
         {
-            ChatInput.Text = text;
-            ChatInput.CaretIndex = text.Length;
-            ChatInput.ScrollToEnd();
-            UpdateSendChatButton();
-            ChatInput.Focus();
+            return SendChatPromptAsync(null);
         }
 
-        private async Task SendChatPromptAsync()
+        private async Task SendChatPromptAsync(string? promptForCli)
         {
             var handler = ChatPromptRequested;
             var prompt = ChatInput.Text.Trim();
@@ -2104,7 +1950,7 @@ namespace CppPilot
             ActivityIndicator.Visibility = Visibility.Visible;
             try
             {
-                var response = await handler(prompt, images, files);
+                var response = await handler(promptForCli ?? prompt, images, files);
                 var responseMessage = new ChatHistoryMessage
                 {
                     Author = currentAgentName,

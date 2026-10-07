@@ -4,10 +4,12 @@ All notable changes to CppPilot are documented here.
 
 ## 1.8.0 - 2026-10-07
 
-- Add **Explain with CppPilot** and **Ask CppPilot...** to the C/C++ editor
-  context menu. Explain sends the selected code, or the caret line, to AI Chat
-  with its file and lines and asks for an explanation and potential bugs without
-  changing files; Ask leaves the code in the message box for your question.
+- Add **Explain with CppPilot** to the C/C++ editor context menu. It starts a
+  new AI Chat conversation with the selected code, or the caret line, and its
+  file and lines, and asks for an explanation and potential bugs without
+  changing files. The conversation shows a short translated message with the
+  file, lines, and code, titled by the file and lines, and the chat history
+  keeps only the five most recent explanations that were not continued.
 - Accept every Codex CLI version that provides the app-server WebSocket
   transport, instead of also requiring eight `codex exec` options CppPilot no
   longer uses. When Codex rejects a request as an unknown method or parameter,
@@ -33,7 +35,10 @@ All notable changes to CppPilot are documented here.
   still carried Codex names. Command IDs, saved preferences, and telemetry values
   are unchanged, and the requests sent to Codex and Claude are byte-for-byte
   identical to 1.7.8.
-- Expand the regression suite to 176 tests. Recording stand-ins for both CLIs
+- Remove code that nothing used: twelve obsolete tool-window states, an Error
+  List explanation operation and its prompt, two Error List helpers, an unused
+  permission parameter, and unnecessary `using` directives.
+- Expand the regression suite to 178 tests. Recording stand-ins for both CLIs
   speak the production protocols (Codex app-server and Claude stream-json) to
   check every operation's request against a recorded contract, access levels,
   conversation ownership, sign-in, compatibility, approvals, turn failures,
