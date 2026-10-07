@@ -35,7 +35,9 @@ namespace CppPilot
                 return;
             }
 
-            if (!await RunOperationAsync(() => OpenChatAsync(startNewConversation: true))
+            if (!await RunOperationAsync(
+                    () => OpenChatAsync(startNewConversation: true),
+                    operationName: nameof(OpenChatAsync))
                 || activeChatConversation == null)
             {
                 return;

@@ -147,9 +147,9 @@ namespace CppPilot.Tests
             {
                 Assert(expected.ContainsKey(name),
                     "Operation " + name + " has no expected telemetry category.");
-                Assert(commandType.GetMethod(
-                        name,
-                        BindingFlags.Instance | BindingFlags.NonPublic) != null,
+                Assert(commandType
+                        .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Any(method => method.Name == name),
                     "Operation " + name + " does not name a command method.");
                 AssertEqual(expected[name], CppPilotTelemetry.ClassifyOperation(name),
                     "Operation " + name + " has an unexpected telemetry category.");
