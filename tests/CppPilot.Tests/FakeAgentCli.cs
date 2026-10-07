@@ -22,6 +22,10 @@ namespace CppPilot.Tests
         internal const string SignedOutMode = "signed-out";
         internal const string IncompatibleMode = "incompatible";
         internal const string OutdatedProtocolMode = "outdated-protocol";
+        internal const string ApprovalMode = "approval";
+        internal const string FailedTurnMode = "failed-turn";
+        internal const string InterruptedTurnMode = "interrupted-turn";
+        internal const string UnresponsiveMode = "unresponsive";
         private const string WebSocketGuid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
         internal static int Run(string cli)
@@ -103,6 +107,7 @@ namespace CppPilot.Tests
         {
             var mode = Environment.GetEnvironmentVariable(ModeVariable) ?? string.Empty;
             string? thread = null;
+            var cwd = string.Empty;
             while (true)
             {
                 var text = ReadMessage(stream);
@@ -133,6 +138,7 @@ namespace CppPilot.Tests
                         break;
                     case "thread/start":
                     case "thread/resume":
+                        cwd = parameters.Value<string>("cwd") ?? string.Empty;
                         thread = method
                             + " sandbox=" + parameters.Value<string>("sandbox")
                             + " approvalPolicy=" + parameters.Value<string>("approvalPolicy")
@@ -175,20 +181,69 @@ namespace CppPilot.Tests
                                 ["turn"] = new JObject { ["id"] = "turn-1", ["status"] = "inProgress" }
                             }
                         });
+                        if (mode == UnresponsiveMode)
+                        {
+                            // Never finish the turn; CppPilot must cancel and close the socket.
+                            continue;
+                        }
+
+                        var reply = "codex response";
+                        if (mode == ApprovalMode)
+                        {
+                            reply += " (decision: " + RequestApproval(stream, cwd) + ")";
+                        }
+
                         Send(stream, new JObject
                         {
                             ["method"] = "item/agentMessage/delta",
-                            ["params"] = new JObject { ["delta"] = "codex response" }
+                            ["params"] = new JObject { ["delta"] = reply }
                         });
+                        var turn = new JObject
+                        {
+                            ["id"] = "turn-1",
+                            ["status"] = mode == FailedTurnMode
+                                ? "failed"
+                                : mode == InterruptedTurnMode ? "interrupted" : "completed"
+                        };
+                        if (mode == FailedTurnMode)
+                        {
+                            turn["error"] = new JObject { ["message"] = "The model is overloaded." };
+                        }
+
                         Send(stream, new JObject
                         {
                             ["method"] = "turn/completed",
-                            ["params"] = new JObject
-                            {
-                                ["turn"] = new JObject { ["id"] = "turn-1", ["status"] = "completed" }
-                            }
+                            ["params"] = new JObject { ["turn"] = turn }
                         });
                         break;
+                }
+            }
+        }
+
+        // Asks CppPilot to approve a command, as Codex does mid-turn, and returns its decision.
+        private static string RequestApproval(Stream stream, string cwd)
+        {
+            Send(stream, new JObject
+            {
+                ["id"] = 100,
+                ["method"] = "item/commandExecution/requestApproval",
+                ["params"] = new JObject
+                {
+                    ["command"] = "dotnet test",
+                    ["cwd"] = cwd,
+                    ["reason"] = "verify the fix",
+                    ["itemId"] = "item-1",
+                    ["turnId"] = "turn-1",
+                    ["startedAtMs"] = 1
+                }
+            });
+            while (true)
+            {
+                var text = ReadMessage(stream) ?? throw new EndOfStreamException("No approval answer.");
+                var message = JObject.Parse(text);
+                if (message.Value<int?>("id") == 100 && message["result"] != null)
+                {
+                    return message["result"]!.Value<string>("decision") ?? "(none)";
                 }
             }
         }

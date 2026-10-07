@@ -47,6 +47,10 @@ All notable changes to CppPilot are documented here.
 - Explain an app-server "method not found" or "invalid params" error as an
   outdated Codex CLI that needs updating, while reporting other request errors
   as returned.
+- Cover Codex app-server turns end to end: command approvals reach Visual Studio
+  with their details and return its decision, unattended sessions decline them,
+  failed and interrupted turns are reported, and cancelling an unresponsive
+  request completes within seconds.
 
 ## 1.7.9 - 2026-10-06
 

@@ -462,6 +462,132 @@ namespace CppPilot.Tests
             });
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliRoutesCodexApprovalsToVisualStudio()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                using (new FakeCliMode(FakeAgentCli.ApprovalMode))
+                {
+                    AgentPermissionRequest? observed = null;
+                    cli.PermissionRequestedHandler = (request, _) =>
+                    {
+                        observed = request;
+                        return Task.FromResult(AgentPermissionDecision.AllowOnce);
+                    };
+                    AssertEqual("codex response (decision: accept)",
+                        cli.FixAsync("DIAG-APPROVE", work, null, none).GetAwaiter().GetResult(),
+                        "An approved Codex command was not accepted.");
+                    Assert(observed != null
+                            && observed.Provider == "Codex"
+                            && observed.Action == "run a command"
+                            && observed.Summary == "dotnet test"
+                            && observed.Reason == "verify the fix"
+                            && observed.WorkingDirectory == work,
+                        "The Codex approval request reached Visual Studio incomplete.");
+                    readCalls();
+
+                    cli.PermissionRequestedHandler = (request, _) => Task.FromResult(AgentPermissionDecision.Deny);
+                    AssertEqual("codex response (decision: decline)",
+                        cli.FixAsync("DIAG-DENY", work, null, none).GetAwaiter().GetResult(),
+                        "A denied Codex command was not declined.");
+                    readCalls();
+
+                    cli.PermissionRequestedHandler = null;
+                    AssertEqual("codex response (decision: decline)",
+                        cli.FixAsync("DIAG-UNATTENDED", work, null, none).GetAwaiter().GetResult(),
+                        "An unattended Codex session approved a command.");
+                    readCalls();
+                }
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliReportsCodexTurnOutcome()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                using (new FakeCliMode(FakeAgentCli.FailedTurnMode))
+                {
+                    string? error = null;
+                    try
+                    {
+                        cli.ExplainAsync("DIAG-FAILED", work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        error = exception.Message;
+                    }
+
+                    AssertEqual("The model is overloaded.", error ?? "(no error)",
+                        "A failed Codex turn did not surface its error.");
+                    readCalls();
+                }
+
+                using (new FakeCliMode(FakeAgentCli.InterruptedTurnMode))
+                {
+                    var cancelled = false;
+                    try
+                    {
+                        cli.ExplainAsync("DIAG-INTERRUPTED", work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancelled = true;
+                    }
+
+                    Assert(cancelled, "An interrupted Codex turn was not reported as cancelled.");
+                    readCalls();
+                }
+            });
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliCancelsCodexRequestPromptly()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                using (new FakeCliMode(FakeAgentCli.UnresponsiveMode))
+                using (var cancellation = new CancellationTokenSource())
+                {
+                    var request = cli.ExplainAsync("DIAG-CANCEL", work, null, cancellation.Token);
+                    Assert(!request.Wait(TimeSpan.FromSeconds(3)),
+                        "The unresponsive Codex turn completed on its own.");
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    cancellation.Cancel();
+                    var cancelled = false;
+                    try
+                    {
+                        request.GetAwaiter().GetResult();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancelled = true;
+                    }
+
+                    Assert(cancelled, "Cancelling a Codex request did not cancel the operation.");
+                    Assert(timer.Elapsed < TimeSpan.FromSeconds(10),
+                        "Cancelling a Codex request took " + timer.Elapsed.TotalSeconds + " seconds.");
+                    AssertEqual("1", readCalls().Count.ToString(),
+                        "The cancelled Codex request was not the only request sent.");
+                }
+            });
+        }
+
         private static string DescribeStatus(AgentCliTelemetryStatus status)
         {
             return status.Provider + "/" + status.Installation + "/" + status.Authentication + "/"

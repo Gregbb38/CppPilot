@@ -275,7 +275,10 @@ namespace CppPilot.Tests
                 AgentCliSignsInToCodexOnlyWhenNeeded,
                 AgentCliRejectsIncompatibleCodexBeforeSending,
                 AgentCliUsesAppServerWithoutPermissionHandler,
-                AgentCliExplainsOutdatedCodexProtocol
+                AgentCliExplainsOutdatedCodexProtocol,
+                AgentCliRoutesCodexApprovalsToVisualStudio,
+                AgentCliReportsCodexTurnOutcome,
+                AgentCliCancelsCodexRequestPromptly
             };
         }
 
