@@ -189,6 +189,7 @@ namespace CppPilot.Tests
                 CodexAppServerPermissionDecisionsMatchProtocol,
                 CodexAppServerApprovalRequestsAreHandledEndToEnd,
                 CodexAppServerAgentDeltasAreCollected,
+                CodexProgressNotesStayOutOfTheAnswer,
                 CodexAppServerCommandsShowTheirArguments,
                 CodexAppServerResponseIsBounded,
                 CodexAppServerAdvertisesCurrentVersion,

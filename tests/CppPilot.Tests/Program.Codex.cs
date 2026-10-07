@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -270,7 +269,8 @@ namespace CppPilot.Tests
 
         private static void CodexAppServerAgentDeltasAreCollected()
         {
-            var output = new StringBuilder();
+            // Older Codex versions send deltas without item IDs: keep all text in order.
+            var output = new AgentMessageBuffer();
             CodexAppServerClient.ProcessNotification(
                 Newtonsoft.Json.Linq.JObject.Parse(
                     "{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"first \"}}"),
@@ -281,8 +281,38 @@ namespace CppPilot.Tests
                     "{\"method\":\"item/agentMessage/delta\",\"params\":{\"delta\":\"second\"}}"),
                 output,
                 null);
-            AssertEqual("first second", output.ToString(),
+            AssertEqual("first second", output.Text,
                 "Codex app-server response deltas were not collected in order.");
+        }
+
+        private static void CodexProgressNotesStayOutOfTheAnswer()
+        {
+            var progress = new List<string>();
+            var sink = new ImmediateProgress<string>(progress.Add);
+            var answer = new AgentMessageBuffer();
+            void Notify(string json)
+            {
+                CodexAppServerClient.ProcessNotification(Newtonsoft.Json.Linq.JObject.Parse(json), answer, sink);
+            }
+
+            Notify("{\"method\":\"item/agentMessage/delta\",\"params\":{\"itemId\":\"m1\",\"delta\":\"I'll review the patch.\\n\"}}");
+            Notify("{\"method\":\"item/agentMessage/delta\",\"params\":{\"itemId\":\"m1\",\"delta\":\"I won't modify files.\"}}");
+            Notify("{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"m1\",\"text\":\"I'll review the patch.\\nI won't modify files.\"}}}");
+            Notify("{\"method\":\"item/agentMessage/delta\",\"params\":{\"itemId\":\"m2\",\"delta\":\"- [P2] Clear the \"}}");
+            Notify("{\"method\":\"item/agentMessage/delta\",\"params\":{\"itemId\":\"m2\",\"delta\":\"polygon\"}}");
+            AssertEqual("- [P2] Clear the polygon", answer.Text,
+                "A Codex progress note was joined to the answer.");
+            Assert(progress.SequenceEqual(new[] { "I'll review the patch. I won't modify files." }),
+                "The Codex progress note was not reported as one activity line: " + string.Join(" | ", progress));
+
+            Notify("{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"m2\",\"text\":\"- [P2] Clear the displayed polygon.\\n\\nDetails.\"}}}");
+            AssertEqual("- [P2] Clear the displayed polygon.\n\nDetails.", answer.Text,
+                "The completed Codex answer did not replace its streamed text.");
+
+            // A message completed without streamed parts still replaces the previous one.
+            Notify("{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"m3\",\"text\":\"Final summary.\"}}}");
+            AssertEqual("Final summary.", answer.Text, "A completed-only Codex message was ignored.");
+            AssertEqual("2", progress.Count.ToString(), "The replaced Codex message was not reported as progress.");
         }
 
         private static void CodexAppServerCommandsShowTheirArguments()
@@ -308,7 +338,8 @@ namespace CppPilot.Tests
 
         private static void CodexAppServerResponseIsBounded()
         {
-            var output = new StringBuilder("existing");
+            var output = new AgentMessageBuffer();
+            output.Append(null, "existing");
             CodexAppServerClient.ProcessNotification(
                 new Newtonsoft.Json.Linq.JObject
                 {
@@ -324,8 +355,14 @@ namespace CppPilot.Tests
                 null);
             AssertEqual(
                 CodexAppServerClient.MaximumResponseCharacters.ToString(),
-                output.Length.ToString(),
+                output.Text.Length.ToString(),
                 "Codex app-server response deltas were retained without a memory bound.");
+
+            output.Complete("final", new string('y', CodexAppServerClient.MaximumResponseCharacters + 4096));
+            AssertEqual(
+                CodexAppServerClient.MaximumResponseCharacters.ToString(),
+                output.Text.Length.ToString(),
+                "A completed Codex answer was retained without a memory bound.");
         }
 
         private static void CodexAppServerAdvertisesCurrentVersion()

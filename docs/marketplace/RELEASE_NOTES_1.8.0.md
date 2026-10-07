@@ -13,6 +13,9 @@ improvements from 1.7.9.
 
 ## What's improved
 
+- Show only Codex's final answer in reviews, analyses, fixes, and chat. The
+  progress notes Codex writes while working now appear in the activity log
+  instead of being joined to the findings.
 - Accept every Codex CLI version that provides the app-server WebSocket
   transport CppPilot uses. When Codex rejects a request as an unknown method or
   parameter, CppPilot explains that the installed version must be updated.

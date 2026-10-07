@@ -14,6 +14,60 @@ using Newtonsoft.Json.Linq;
 
 namespace CppPilot
 {
+    // The text of the latest agent message in a turn. A message with another item ID replaces
+    // the current one, which is returned so it can be reported as progress. Without item IDs,
+    // as in older Codex versions, all text is kept in order.
+    internal sealed class AgentMessageBuffer
+    {
+        private readonly StringBuilder text = new StringBuilder();
+        private string? itemId;
+
+        public string Text => text.ToString();
+
+        // Returns the previous message when this delta starts a new one.
+        internal string? Append(string? deltaItemId, string delta)
+        {
+            var previous = StartItem(deltaItemId);
+            var remaining = CodexAppServerClient.MaximumResponseCharacters - text.Length;
+            if (remaining > 0 && !string.IsNullOrEmpty(delta))
+            {
+                text.Append(delta, 0, Math.Min(delta.Length, remaining));
+            }
+
+            return previous;
+        }
+
+        // The completed text is authoritative for its message. Returns the previous message
+        // when the completed one was never streamed.
+        internal string? Complete(string? completedItemId, string? completedText)
+        {
+            var previous = StartItem(completedItemId);
+            if (completedText != null)
+            {
+                text.Clear();
+                text.Append(completedText, 0, Math.Min(
+                    completedText.Length,
+                    CodexAppServerClient.MaximumResponseCharacters));
+            }
+
+            return previous;
+        }
+
+        private string? StartItem(string? nextItemId)
+        {
+            if (string.IsNullOrEmpty(nextItemId)
+                || string.Equals(nextItemId, itemId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var previous = itemId == null ? null : text.ToString();
+            itemId = nextItemId;
+            text.Clear();
+            return previous;
+        }
+    }
+
     internal sealed class CodexAppServerTurnResult
     {
         public CodexAppServerTurnResult(string response, string threadId)
@@ -174,7 +228,7 @@ namespace CppPilot
                             ["input"] = input
                         }
                     }, cancellationToken);
-                    var response = new StringBuilder();
+                    var response = new AgentMessageBuffer();
                     await ReceiveResponseAsync(
                         socket,
                         requestId,
@@ -226,7 +280,7 @@ namespace CppPilot
                         }
                     }
 
-                    return new CodexAppServerTurnResult(response.ToString().Trim(), threadId);
+                    return new CodexAppServerTurnResult(response.Text.Trim(), threadId);
                 }
                 finally
                 {
@@ -297,7 +351,7 @@ namespace CppPilot
                 permissionRequested,
             ISet<string> approvedForOperation,
             IProgress<string>? progress,
-            StringBuilder? response,
+            AgentMessageBuffer? response,
             string workingDirectory,
             IDictionary<string, string> itemDetails,
             CancellationToken cancellationToken)
@@ -568,17 +622,29 @@ namespace CppPilot
 
         internal static void ProcessNotification(
             JObject message,
-            StringBuilder? response,
+            AgentMessageBuffer? response,
             IProgress<string>? progress,
             IDictionary<string, string>? itemDetails = null)
         {
             var method = message.Value<string>("method");
             if (string.Equals(method, "item/agentMessage/delta", StringComparison.Ordinal))
             {
-                AppendBounded(
-                    response,
-                    message["params"]?.Value<string>("delta") ?? string.Empty,
-                    MaximumResponseCharacters);
+                ReportCommentary(
+                    progress,
+                    response?.Append(
+                        message["params"]?.Value<string>("itemId"),
+                        message["params"]?.Value<string>("delta") ?? string.Empty));
+                return;
+            }
+            if (string.Equals(method, "item/completed", StringComparison.Ordinal))
+            {
+                var item = message["params"]?["item"];
+                if (string.Equals(item?.Value<string>("type"), "agentMessage", StringComparison.Ordinal))
+                {
+                    ReportCommentary(
+                        progress,
+                        response?.Complete(item?.Value<string>("id"), item?.Value<string>("text")));
+                }
                 return;
             }
             if (string.Equals(method, "item/started", StringComparison.Ordinal))
@@ -612,20 +678,22 @@ namespace CppPilot
             }
         }
 
-        private static void AppendBounded(
-            StringBuilder? destination,
-            string value,
-            int maximumCharacters)
+        // Codex sends short progress notes as agent messages before its final answer. They
+        // belong in the activity log, not in front of the answer.
+        private static void ReportCommentary(IProgress<string>? progress, string? commentary)
         {
-            if (destination == null || string.IsNullOrEmpty(value))
+            var line = string.Join(
+                " ",
+                (commentary ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (progress == null || line.Length == 0)
             {
                 return;
             }
-            var remaining = maximumCharacters - destination.Length;
-            if (remaining > 0)
-            {
-                destination.Append(value, 0, Math.Min(value.Length, remaining));
-            }
+
+            const int maximumLength = 240;
+            progress.Report(line.Length <= maximumLength
+                ? line
+                : line.Substring(0, maximumLength).TrimEnd() + "...");
         }
 
         private static void CaptureFileChangeDetails(

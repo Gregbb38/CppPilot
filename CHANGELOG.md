@@ -10,6 +10,10 @@ All notable changes to CppPilot are documented here.
   changing files. The conversation shows a short translated message with the
   file, lines, and code, titled by the file and lines, and the chat history
   keeps only the five most recent explanations that were not continued.
+- Show only Codex's final answer in review, analysis, fix, and chat results.
+  The progress notes Codex writes while working, such as "I'll review the
+  supplied patch", were joined to the answer without spacing and could hide the
+  start of the first finding; they now appear in the activity log.
 - Accept every Codex CLI version that provides the app-server WebSocket
   transport, instead of also requiring eight `codex exec` options CppPilot no
   longer uses. When Codex rejects a request as an unknown method or parameter,
@@ -38,7 +42,7 @@ All notable changes to CppPilot are documented here.
 - Remove code that nothing used: twelve obsolete tool-window states, an Error
   List explanation operation and its prompt, two Error List helpers, an unused
   permission parameter, and unnecessary `using` directives.
-- Expand the regression suite to 178 tests. Recording stand-ins for both CLIs
+- Expand the regression suite to 179 tests. Recording stand-ins for both CLIs
   speak the production protocols (Codex app-server and Claude stream-json) to
   check every operation's request against a recorded contract, access levels,
   conversation ownership, sign-in, compatibility, approvals, turn failures,

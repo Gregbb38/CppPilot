@@ -196,11 +196,10 @@ namespace CppPilot.Tests
 
                         if (mode != EmptyResponseMode)
                         {
-                            Send(stream, new JObject
-                            {
-                                ["method"] = "item/agentMessage/delta",
-                                ["params"] = new JObject { ["delta"] = reply }
-                            });
+                            // Like Codex: a progress note, then the answer streamed in parts.
+                            SendAgentMessage(stream, "msg-note", "I'll inspect the code first.", "I'll inspect the code first.");
+                            SendAgentMessage(stream, "msg-answer", reply.Substring(0, 5), null);
+                            SendAgentMessage(stream, "msg-answer", reply.Substring(5), reply);
                         }
                         var turn = new JObject
                         {
@@ -221,6 +220,27 @@ namespace CppPilot.Tests
                         });
                         break;
                 }
+            }
+        }
+
+        // Streams one part of an agent message, then completes it when completedText is given.
+        private static void SendAgentMessage(Stream stream, string itemId, string delta, string? completedText)
+        {
+            Send(stream, new JObject
+            {
+                ["method"] = "item/agentMessage/delta",
+                ["params"] = new JObject { ["itemId"] = itemId, ["delta"] = delta }
+            });
+            if (completedText != null)
+            {
+                Send(stream, new JObject
+                {
+                    ["method"] = "item/completed",
+                    ["params"] = new JObject
+                    {
+                        ["item"] = new JObject { ["type"] = "agentMessage", ["id"] = itemId, ["text"] = completedText }
+                    }
+                });
             }
         }
 
