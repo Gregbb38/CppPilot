@@ -256,10 +256,10 @@ namespace CppPilot.Tests
             AssertEqual("0", resultDocument.Attribute("BorderThickness")?.Value
                     ?? string.Empty,
                 "The read-only result surface still exposes an interactive hover border.");
+            // Review findings are framed as cards, so the surface around them has no frame.
             Assert(resultDocument.Parent?.Name.LocalName == "Border"
-                    && (resultDocument.Parent.Attribute("BorderBrush")?.Value
-                        ?? string.Empty).Contains("ControlOutlineKey"),
-                "The result surface is not wrapped in a passive Visual Studio border.");
+                    && resultDocument.Parent.Attribute("BorderThickness")?.Value == "0",
+                "The result surface draws a frame around the finding cards.");
         }
 
         private static void SecondaryButtonStatesRemainVisuallyDistinct()

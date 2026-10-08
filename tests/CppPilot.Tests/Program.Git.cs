@@ -9,6 +9,182 @@ namespace CppPilot.Tests
 {
     internal static partial class Program
     {
+        private static void ReviewFindingsAreSplitIntoCardParts()
+        {
+            var longSentence = "When the geometry is cleared, the previous overlay remains visible "
+                + "and interactive because the update is skipped, leaving stale hit areas "
+                + "on the screen until another valid geometry arrives.";
+            var codeSentence = " The code `First. Second` must remain together.";
+            var conclusion = " Clear the overlay when geometry becomes unavailable.";
+            var explanationParts = ReviewFindings.SplitExplanation(
+                longSentence + codeSentence + conclusion).ToArray();
+            Assert(explanationParts.Length == 2
+                    && explanationParts[0] == longSentence
+                    && explanationParts[1] == (codeSentence + conclusion).Trim(),
+                "Long explanations were not split at sentence boundaries with inline code preserved.");
+            Assert(!ReviewFindings.SplitExplanation(string.Empty).Any(),
+                "An empty explanation gained an empty paragraph.");
+
+            Assert(ReviewFindings.TryParse(
+                    "- [P2] Clear the displayed polygon when geometry becomes unavailable — "
+                        + "[[src/DopplerWindowItem.cpp|76|1]]: When an existing item receives `nullptr`, "
+                        + "the guard skips the update.",
+                    out var marked)
+                    && marked!.Priority == "P2"
+                    && marked.Title == "Clear the displayed polygon when geometry becomes unavailable"
+                    && marked.Location == "[[src/DopplerWindowItem.cpp|76|1]]"
+                    && marked.Explanation == "When an existing item receives `nullptr`, the guard skips the update.",
+                "A finding with a location marker was not split into title, location, and explanation.");
+
+            Assert(ReviewFindings.TryParse(
+                    "* **[P1] Leak in loader** (`src/loader.cpp:12`). The handle is never closed.",
+                    out var bold)
+                    && bold!.Priority == "P1"
+                    && bold.Title == "Leak in loader"
+                    && bold.Location == "`src/loader.cpp:12`"
+                    && bold.Explanation == "The handle is never closed.",
+                "A bold finding with a file:line location was not split correctly.");
+
+            Assert(ReviewFindings.TryParse("- [p3] Prefer const. The value never changes.", out var plain)
+                    && plain!.Priority == "P3"
+                    && plain.Title == "Prefer const"
+                    && plain.Location.Length == 0
+                    && plain.Explanation == "The value never changes.",
+                "A finding without a location did not use its first sentence as the title.");
+
+            foreach (var location in new[] { "[[src/DopplerWindowItem.cpp|333|1]]", "`src/DopplerWindowItem.cpp:333:1`" })
+            {
+                foreach (var title in new[]
+                {
+                    "**Cancel active dragging when geometry is cleared.**",
+                    "Cancel active dragging when geometry is cleared."
+                })
+                {
+                    Assert(ReviewFindings.TryParse(
+                            "- [P1] " + location + " " + title
+                                + " `SetDopplerGeometry(nullptr)` leaves `m_Follow` active.",
+                            out var locationFirst)
+                            && locationFirst!.Title == "Cancel active dragging when geometry is cleared"
+                            && locationFirst.Location == location
+                            && locationFirst.Explanation == "`SetDopplerGeometry(nullptr)` leaves `m_Follow` active.",
+                        "A location-first file finding lost its title, location, or explanation.");
+                }
+            }
+
+            foreach (var other in new[]
+            {
+                "- An ordinary bullet",
+                "[P2] Not a bullet",
+                "Overall the patch looks correct.",
+                "- [P2] "
+            })
+            {
+                Assert(!ReviewFindings.TryParse(other, out _),
+                    "Text that is not a review finding was turned into a card: " + other);
+            }
+        }
+
+        private static void ReviewResultsShowFindingCards()
+        {
+            foreach (var title in new[]
+            {
+                "Branch review | Current: topic | Parent: main",
+                "File review | Scope: Entire file | File: src/Doppler.cpp",
+                "File review | Scope: Changes in current file | File: src/Doppler.cpp",
+                "Current changes review",
+                "AI changes review | Files: 2",
+                "AI changes review"
+            })
+            {
+                CheckReviewResultPresentation(title);
+            }
+        }
+
+        private static void CheckReviewResultPresentation(string title)
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                control.ShowReviewing("Branch review | Current: previous | Parent: stale");
+                control.ShowReviewing(title);
+                var heading = title.Split('|')[0].Trim();
+                string Text(System.Windows.Documents.TextElement element) =>
+                    new System.Windows.Documents.TextRange(element.ContentStart, element.ContentEnd).Text;
+                string DocumentText() => new System.Windows.Documents.TextRange(
+                    control.ResultDocument.Document.ContentStart,
+                    control.ResultDocument.Document.ContentEnd).Text;
+                AssertEqual(heading, control.OperationTitleText.Text,
+                    "A running review uses a different header from its results.");
+                Assert(!DocumentText().Contains(heading),
+                    "A running review repeats its header inside the document.");
+                Assert(!control.OperationMetadataText.Text.Contains("previous"),
+                    "A running review retained the scope of an earlier review.");
+                control.ShowReviewResult(
+                    title,
+                    "I found two issues.\n\n"
+                        + (title.StartsWith("File review", StringComparison.Ordinal)
+                            ? "- [P2] [[src/Doppler.cpp|76|1]] **Clear the displayed polygon.** The guard skips the update.\n"
+                            : "- [P2] Clear the displayed polygon — [[src/Doppler.cpp|76|1]]: The guard skips the update.\n")
+                        + "- [P3] Prefer const. The value never changes.",
+                    canFix: true);
+                var document = control.ResultDocument.Document;
+                AssertEqual("1200", document.MaxPageWidth.ToString(),
+                    "Review results are not limited to a readable width.");
+                var cards = document.Blocks.OfType<System.Windows.Documents.Section>().ToArray();
+                AssertEqual("2", cards.Length.ToString(), "Each review finding was not shown as a card.");
+                var first = cards[0].Blocks.Cast<System.Windows.Documents.Paragraph>().ToArray();
+                Assert(first.Length == 4
+                        && Text(first[0]).Contains("P2 · Medium")
+                        && Text(first[1]).Contains("Clear the displayed polygon")
+                        && first[2].Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()
+                        && Text(first[3]) == "The guard skips the update.",
+                    "A finding card lost its title, clickable location, or explanation.");
+                Assert(!Text(cards[0]).Contains("[[") && !Text(cards[0]).Contains(" — "),
+                    "A finding card still shows raw location markup.");
+                AssertEqual("3", cards[1].Blocks.Count.ToString(),
+                    "A finding without a location gained an empty location line.");
+                var paragraphs = document.Blocks.OfType<System.Windows.Documents.Paragraph>().Select(Text).ToArray();
+                Assert(paragraphs.Contains("I found two issues."),
+                    "Text around the findings was lost.");
+                Assert(!paragraphs.Any(text => text.Contains(title)),
+                    "The review title is repeated inside the results.");
+                AssertEqual(title.Split('|')[0].Trim(), control.OperationTitleText.Text,
+                    "The review header did not separate its title from its scope.");
+                AssertEqual("0", control.ResultDocumentPanel.BorderThickness.Left.ToString(),
+                    "The review results still have an outer frame.");
+                control.ShowFixingReview();
+                Assert(!DocumentText().Contains(control.OperationTitleText.Text),
+                    "The review fix page repeats its heading inside the document.");
+                control.ShowReviewFixApplied("The overlay is cleared.");
+                Assert(DocumentText().Contains("The overlay is cleared.")
+                        && !DocumentText().Contains(control.OperationTitleText.Text),
+                    "The review fix summary does not use the common review presentation.");
+            });
+        }
+
+        private static void ReviewFixesKeepTheReviewedScope()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = new CppPilotToolWindowControl();
+                control.ShowReviewResult(
+                    "Branch review | Current: topic | Parent: main", "- [P2] Fix it. Details.", canFix: true);
+                AssertEqual("Branch review", control.OperationTitleText.Text,
+                    "The review header still contains the review scope.");
+                Assert(control.OperationMetadataText.Text.Contains("Current: topic · Parent: main"),
+                    "The review scope is missing from the header details.");
+                control.ShowFixingReview();
+                Assert(control.OperationMetadataText.Text.Contains("Current: topic · Parent: main"),
+                    "The branch disappeared from the header while its findings were being fixed.");
+                control.ShowReviewFixApplied("Fixed.");
+                Assert(control.OperationMetadataText.Text.Contains("Current: topic · Parent: main"),
+                    "The branch disappeared from the header after its findings were fixed.");
+                control.ShowReviewing("Current changes review");
+                Assert(!control.OperationMetadataText.Text.Contains("topic"),
+                    "A new review kept the scope of the previous one.");
+            });
+        }
+
         private static void CodexActionChangesPreservePreExistingOwnership()
         {
             var snapshot = new GitWorkspaceSnapshot(

@@ -85,9 +85,11 @@ conversation, pasted image, preference, and CppPilot diagnostic log after confir
 Conversation titles update immediately from the first user message. Chat messages
 use distinct user and AI blocks for easier scanning. Press **Enter** to send and
 **Shift+Enter** to insert a new line. Images and text, code, configuration, or log
-files can be selected with **Attach files**, dragged directly onto the chat composer,
-or pasted from the clipboard with **Ctrl+V**. Pasting also supports bitmap content
-such as screenshots. Text attachments are limited to 512 KB each, 1 MB in total,
+files can be selected with **Attach files**, dragged from File Explorer or Solution
+Explorer anywhere onto the chat, or pasted from the clipboard with **Ctrl+V**,
+**Shift+Insert**, or the **Paste** context menu. Pasting also supports bitmap content
+such as screenshots; when the clipboard holds text together with a picture of it, as
+Office copies do, the text is pasted. Text attachments are limited to 512 KB each, 1 MB in total,
 and 10 files per message; binary files are rejected. The transcript automatically follows the latest
 message. Closing the tool window does not end the conversation; use
 **Extensions > CppPilot > AI Chat...** to reopen it, including while the AI CLI

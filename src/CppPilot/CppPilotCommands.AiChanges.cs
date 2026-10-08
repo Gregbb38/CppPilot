@@ -105,8 +105,9 @@ namespace CppPilot
             if (changes.ExclusiveFiles.Count == 0)
             {
                 view.ShowReviewResult(
-                    "AI changes cannot be isolated",
-                    "The AI changed only files that already had local modifications. CppPilot "
+                    "AI changes review",
+                    "AI changes cannot be isolated.\n\n"
+                        + "The AI changed only files that already had local modifications. CppPilot "
                         + "will not attribute their complete Git diff to the AI. Run Review Changes "
                         + "to review the combined worktree instead.\n\nFiles: "
                         + string.Join(", ", changes.MixedFiles),
@@ -114,13 +115,13 @@ namespace CppPilot
                 return;
             }
 
-            view.ShowReviewing(
-                "Reviewing " + changes.ExclusiveFiles.Count + " AI-changed file(s)...");
+            var reviewTitle = "AI changes review | Files: " + changes.ExclusiveFiles.Count;
+            view.ShowReviewing(reviewTitle);
             var patch = await gitCli.GetChangesPatchAsync(changes, CurrentOperationToken);
             if (string.IsNullOrWhiteSpace(patch))
             {
                 view.ShowReviewResult(
-                    "AI changes review",
+                    reviewTitle,
                     "No remaining isolated patch was found. The files may have been restored or committed.",
                     canFix: false);
                 return;
@@ -138,7 +139,7 @@ namespace CppPilot
             latestReviewedPatch = hasFindings ? patch : null;
             latestReviewScope = hasFindings ? "latest isolated AI action" : null;
             latestWorkingDirectory = changes.RepositoryRoot;
-            view.ShowReviewResult("AI changes review", review, canFix: hasFindings);
+            view.ShowReviewResult(reviewTitle, review, canFix: hasFindings);
         }
 
         private async Task UndoLatestAgentChangesAsync()

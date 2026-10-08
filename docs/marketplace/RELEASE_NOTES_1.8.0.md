@@ -13,6 +13,8 @@ improvements from 1.7.9.
 
 ## What's improved
 
+- Show each review finding as a card with its priority, title, clickable
+  location, and explanation, in a readable width.
 - Show only Codex's final answer in reviews, analyses, fixes, and chat. The
   progress notes Codex writes while working now appear in the activity log
   instead of being joined to the findings.

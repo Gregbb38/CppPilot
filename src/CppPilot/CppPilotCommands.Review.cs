@@ -50,17 +50,13 @@ namespace CppPilot
                 latestWorkingDirectory = context.RepositoryRoot;
 
                 var scopeLabel = changesOnly ? "Changes in current file" : "Entire file";
-                view.ShowReviewing(
-                    "Reviewing | Scope: "
-                        + scopeLabel
-                        + " | File: "
-                        + context.RelativePath
-                        + "...");
+                var reviewTitle = "File review | Scope: " + scopeLabel
+                    + " | File: " + context.RelativePath;
+                view.ShowReviewing(reviewTitle);
                 if (changesOnly && string.IsNullOrWhiteSpace(context.Patch))
                 {
                     view.ShowReviewResult(
-                        "Review | Scope: Changes in current file | File: "
-                            + context.RelativePath,
+                        reviewTitle,
                         "No Git changes were found in the current file.",
                         canFix: false);
                     return;
@@ -90,10 +86,7 @@ namespace CppPilot
                     ? scopeLabel + ": " + context.RelativePath
                     : null;
                 view.ShowReviewResult(
-                    "Review | Scope: "
-                        + scopeLabel
-                        + " | File: "
-                        + context.RelativePath,
+                    reviewTitle,
                     review,
                     canFix: hasFindings);
             }
@@ -186,12 +179,11 @@ namespace CppPilot
                 }
 
                 var reviewTitle = uncommitted
-                    ? "Reviewing current Git changes..."
-                    : "Reviewing | Current: "
+                    ? "Current changes review"
+                    : "Branch review | Current: "
                         + currentBranch
                         + " | Parent: "
-                        + baseBranch
-                        + "...";
+                        + baseBranch;
                 view.ShowReviewing(reviewTitle);
                 string? branchDiff = null;
                 if (!uncommitted)
@@ -205,10 +197,7 @@ namespace CppPilot
                         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                             CurrentOperationToken);
                         view.ShowReviewResult(
-                            "Branch review | Current: "
-                                + currentBranch
-                                + " | Parent: "
-                                + baseBranch,
+                            reviewTitle,
                             "No committed branch changes were found.",
                             canFix: false);
                         return;
@@ -235,12 +224,7 @@ namespace CppPilot
                         : "branch diff " + baseBranch + "...HEAD")
                     : null;
                 view.ShowReviewResult(
-                    uncommitted
-                        ? "Current changes review"
-                        : "Branch review | Current: "
-                            + currentBranch
-                            + " | Parent: "
-                            + baseBranch,
+                    reviewTitle,
                     review,
                     canFix: hasFindings);
             }

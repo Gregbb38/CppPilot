@@ -10,6 +10,20 @@ All notable changes to CppPilot are documented here.
   changing files. The conversation shows a short translated message with the
   file, lines, and code, titled by the file and lines, and the chat history
   keeps only the five most recent explanations that were not continued.
+- Show each review finding as a card with a colored, translated priority badge
+  such as "P2 · Medium" that explains the P0-P3 scale in its tooltip, a bold
+  title, its clickable location on its own line, and the explanation below.
+  Results are limited to a readable width, and the review title is no longer
+  repeated above the findings.
+- Use the Visual Studio theme's link color for source locations, which were
+  dark blue and hard to read on dark themes.
+- Present every review phase with a single header: the review type as title and
+  its scope (branch, file, or AI-changed files) in the details, kept while the
+  findings are being fixed.
+- Attach files dragged from Solution Explorer as well as File Explorer anywhere
+  onto the chat, and accept pasted files and images through Ctrl+V,
+  Shift+Insert, and the Paste context menu. A copy that holds text and a picture
+  of it, as Office copies do, now pastes the text.
 - Show only Codex's final answer in review, analysis, fix, and chat results.
   The progress notes Codex writes while working, such as "I'll review the
   supplied patch", were joined to the answer without spacing and could hide the
@@ -42,7 +56,7 @@ All notable changes to CppPilot are documented here.
 - Remove code that nothing used: twelve obsolete tool-window states, an Error
   List explanation operation and its prompt, two Error List helpers, an unused
   permission parameter, and unnecessary `using` directives.
-- Expand the regression suite to 179 tests. Recording stand-ins for both CLIs
+- Expand the regression suite to 184 tests. Recording stand-ins for both CLIs
   speak the production protocols (Codex app-server and Claude stream-json) to
   check every operation's request against a recorded contract, access levels,
   conversation ownership, sign-in, compatibility, approvals, turn failures,

@@ -256,7 +256,10 @@ namespace CppPilot
                 { "CppPilot could not find the commit message field.", "CppPilot n'a pas trouvé le champ du message de commit." },
                 { "The commit message changed during generation. Your edits were preserved.", "Le message de commit a changé pendant la génération. Vos modifications ont été conservées." },
                 { "Current changes review", "Revue des modifications actuelles" },
-                { "Reviewing current Git changes...", "Revue des modifications Git actuelles..." },
+                { "File review", "Revue du fichier" },
+                { "Branch review", "Revue de la branche" },
+                { "AI changes review", "Revue des modifications de l’IA" },
+                { "The selected AI CLI is reviewing the code.", "Le CLI IA sélectionné examine le code." },
                 { "Review Branch Changes", "Revoir les modifications de la branche" },
                 { "CppPilot: Choose review parent", "CppPilot : choisir le parent de la revue" },
                 { "Choose the review parent", "Choisir le parent de la revue" },
@@ -342,7 +345,12 @@ namespace CppPilot
                 { "Explain with CppPilot", "Expliquer avec CppPilot" },
                 { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Sélectionnez au plus {0} lignes et {1} caractères pour interroger CppPilot sur du code." },
                 { "Explain {0}, line {1}", "Expliquer {0}, ligne {1}" },
-                { "Explain {0}, lines {1}-{2}", "Expliquer {0}, lignes {1} à {2}" }
+                { "Explain {0}, lines {1}-{2}", "Expliquer {0}, lignes {1} à {2}" },
+                { "Critical", "Critique" },
+                { "High", "Élevée" },
+                { "Medium", "Moyenne" },
+                { "Low", "Faible" },
+                { "Priority assigned by the AI review: P0 critical, P1 high, P2 medium, P3 low.", "Priorité attribuée par la revue IA : P0 critique, P1 élevée, P2 moyenne, P3 faible." }
             });
         }
 
@@ -457,7 +465,10 @@ namespace CppPilot
                 { "CppPilot could not find the commit message field.", "CppPilot konnte das Feld für die Commit-Nachricht nicht finden." },
                 { "The commit message changed during generation. Your edits were preserved.", "Die Commit-Nachricht wurde während der Erstellung geändert. Ihre Änderungen wurden beibehalten." },
                 { "Current changes review", "Überprüfung der aktuellen Änderungen" },
-                { "Reviewing current Git changes...", "Aktuelle Git-Änderungen werden geprüft..." },
+                { "File review", "Dateiüberprüfung" },
+                { "Branch review", "Branch-Überprüfung" },
+                { "AI changes review", "Überprüfung der KI-Änderungen" },
+                { "The selected AI CLI is reviewing the code.", "Die ausgewählte KI-CLI überprüft den Code." },
                 { "Review Branch Changes", "Branch-Änderungen prüfen" },
                 { "CppPilot: Choose review parent", "CppPilot: Review-Basis auswählen" },
                 { "Choose the review parent", "Review-Basis auswählen" },
@@ -554,7 +565,12 @@ namespace CppPilot
                 { "Explain with CppPilot", "Mit CppPilot erklären" },
                 { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Wählen Sie höchstens {0} Zeilen und {1} Zeichen aus, um CppPilot zu Code zu befragen." },
                 { "Explain {0}, line {1}", "{0} erklären, Zeile {1}" },
-                { "Explain {0}, lines {1}-{2}", "{0} erklären, Zeilen {1}-{2}" }
+                { "Explain {0}, lines {1}-{2}", "{0} erklären, Zeilen {1}-{2}" },
+                { "Critical", "Kritisch" },
+                { "High", "Hoch" },
+                { "Medium", "Mittel" },
+                { "Low", "Niedrig" },
+                { "Priority assigned by the AI review: P0 critical, P1 high, P2 medium, P3 low.", "Von der KI-Review vergebene Priorität: P0 kritisch, P1 hoch, P2 mittel, P3 niedrig." }
             });
         }
 
@@ -668,7 +684,10 @@ namespace CppPilot
                 { "CppPilot could not find the commit message field.", "CppPilot non ha trovato il campo del messaggio di commit." },
                 { "The commit message changed during generation. Your edits were preserved.", "Il messaggio di commit è cambiato durante la generazione. Le tue modifiche sono state conservate." },
                 { "Current changes review", "Revisione delle modifiche correnti" },
-                { "Reviewing current Git changes...", "Revisione delle modifiche Git correnti..." },
+                { "File review", "Revisione del file" },
+                { "Branch review", "Revisione del ramo" },
+                { "AI changes review", "Revisione delle modifiche dell’IA" },
+                { "The selected AI CLI is reviewing the code.", "La CLI IA selezionata sta esaminando il codice." },
                 { "Review Branch Changes", "Rivedi modifiche del branch" },
                 { "CppPilot: Choose review parent", "CppPilot: scegli la base della revisione" },
                 { "Choose the review parent", "Scegli la base della revisione" },
@@ -765,7 +784,12 @@ namespace CppPilot
                 { "Explain with CppPilot", "Spiega con CppPilot" },
                 { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Seleziona al massimo {0} righe e {1} caratteri per chiedere a CppPilot del codice." },
                 { "Explain {0}, line {1}", "Spiega {0}, riga {1}" },
-                { "Explain {0}, lines {1}-{2}", "Spiega {0}, righe {1}-{2}" }
+                { "Explain {0}, lines {1}-{2}", "Spiega {0}, righe {1}-{2}" },
+                { "Critical", "Critica" },
+                { "High", "Alta" },
+                { "Medium", "Media" },
+                { "Low", "Bassa" },
+                { "Priority assigned by the AI review: P0 critical, P1 high, P2 medium, P3 low.", "Priorità assegnata dalla revisione IA: P0 critica, P1 alta, P2 media, P3 bassa." }
             });
         }
 
@@ -880,7 +904,10 @@ namespace CppPilot
                 { "CppPilot could not find the commit message field.", "CppPilot no encontró el campo del mensaje de commit." },
                 { "The commit message changed during generation. Your edits were preserved.", "El mensaje de commit cambió durante la generación. Se conservaron tus cambios." },
                 { "Current changes review", "Revisión de los cambios actuales" },
-                { "Reviewing current Git changes...", "Revisando los cambios actuales de Git..." },
+                { "File review", "Revisión del archivo" },
+                { "Branch review", "Revisión de la rama" },
+                { "AI changes review", "Revisión de los cambios de la IA" },
+                { "The selected AI CLI is reviewing the code.", "La CLI de IA seleccionada está revisando el código." },
                 { "Review Branch Changes", "Revisar cambios de la rama" },
                 { "CppPilot: Choose review parent", "CppPilot: elegir base de revisión" },
                 { "Choose the review parent", "Elegir base de revisión" },
@@ -977,7 +1004,12 @@ namespace CppPilot
                 { "Explain with CppPilot", "Explicar con CppPilot" },
                 { "Select at most {0} lines and {1} characters to ask CppPilot about code.", "Selecciona como máximo {0} líneas y {1} caracteres para preguntar a CppPilot sobre el código." },
                 { "Explain {0}, line {1}", "Explicar {0}, línea {1}" },
-                { "Explain {0}, lines {1}-{2}", "Explicar {0}, líneas {1}-{2}" }
+                { "Explain {0}, lines {1}-{2}", "Explicar {0}, líneas {1}-{2}" },
+                { "Critical", "Crítica" },
+                { "High", "Alta" },
+                { "Medium", "Media" },
+                { "Low", "Baja" },
+                { "Priority assigned by the AI review: P0 critical, P1 high, P2 medium, P3 low.", "Prioridad asignada por la revisión de IA: P0 crítica, P1 alta, P2 media, P3 baja." }
             });
         }
 

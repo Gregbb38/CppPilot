@@ -53,17 +53,13 @@ namespace CppPilot.Tests
                     && attribute.Value == "ChatComposerPanel"));
             AssertEqual("True", composer.Attribute("AllowDrop")?.Value ?? string.Empty,
                 "The chat composer is no longer registered as a native WPF drop target.");
-            AssertEqual(
-                "ChatSurface_PreviewDrop",
-                composer.Attribute("PreviewDrop")?.Value ?? string.Empty,
-                "The chat composer does not intercept drops before the text editor consumes them.");
 
             var source = File.ReadAllText(Path.Combine(
                 root,
                 "src",
                 "CppPilot",
                 "CppPilotToolWindowControl.xaml.cs"));
-            Assert(source.Contains("GetDataPresent(DataFormats.FileDrop)")
+            Assert(source.Contains("ChatDroppedFiles.HasFileData(e.Data)")
                     && source.Contains("AddDroppedAttachments(e.Data)"),
                 "Dropped files are not routed through the shared attachment validation.");
         }
@@ -129,6 +125,131 @@ namespace CppPilot.Tests
                             .GetDroppedAttachmentPaths(textDrop)
                             .Any(),
                         "Plain dragged text was treated as a file attachment.");
+                });
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ChatFileDropReadsVisualStudioProjectItems()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var sourcePath = Path.Combine(directory, "Widget.cpp");
+                var secondPath = Path.Combine(directory, "Deuxième.cpp");
+                File.WriteAllText(sourcePath, "int answer = 42;");
+                File.WriteAllText(secondPath, "int second = 2;");
+                RunOnStaThread(() =>
+                {
+                    foreach (var format in new[] { "CF_VSSTGPROJECTITEMS", "CF_VSREFPROJECTITEMS" })
+                    {
+                        foreach (var unicode in new[] { true, false })
+                        {
+                            var encoding = unicode ? System.Text.Encoding.Unicode : System.Text.Encoding.Default;
+                            using (var stream = new MemoryStream())
+                            {
+                                using (var writer = new BinaryWriter(stream, encoding, leaveOpen: true))
+                                {
+                                    writer.Write(20u); // DROPFILES string offset.
+                                    writer.Write(0); // Point X.
+                                    writer.Write(0); // Point Y.
+                                    writer.Write(0); // Non-client flag.
+                                    writer.Write(unicode ? 1 : 0);
+                                    writer.Write(encoding.GetBytes("first-reference\0second-reference\0missing-reference\0\0"));
+                                }
+
+                                var data = new System.Windows.DataObject();
+                                data.SetData(format, stream);
+                                Assert(ChatDroppedFiles.HasFileData(data),
+                                    "A Visual Studio project file drop was not recognized.");
+                                var paths = ChatDroppedFiles.GetPaths(data, reference =>
+                                    reference == "first-reference" ? sourcePath
+                                        : reference == "second-reference" ? secondPath : null);
+                                Assert(paths.Count == 2 && paths.Contains(sourcePath) && paths.Contains(secondPath),
+                                    "Project references were not resolved to existing file paths.");
+                                AssertEqual(stream.Length.ToString(), stream.Position.ToString(),
+                                    "Reading a project file drop changed the shared stream position.");
+                            }
+                        }
+
+                        var malformed = new System.Windows.DataObject();
+                        malformed.SetData(format, new MemoryStream(new byte[20]));
+                        Assert(!ChatDroppedFiles.GetPaths(malformed, _ => sourcePath).Any(),
+                            "An invalid DROPFILES header was accepted.");
+                    }
+                });
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void ChatPastePreservesTextAndAttachesFilesAndImages()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var sourcePath = Path.Combine(directory, "Widget.cpp");
+                var binaryPath = Path.Combine(directory, "binary.dat");
+                File.WriteAllText(sourcePath, "int answer = 42;");
+                File.WriteAllBytes(binaryPath, new byte[] { 0, 1, 2, 3 });
+                RunOnStaThread(() =>
+                {
+                    var conversation = new ChatConversation { WorkingDirectory = directory };
+                    var control = new CppPilotToolWindowControl();
+                    control.ShowChat(conversation, new[] { conversation });
+                    control.ChatInput.Text = "Existing prompt";
+                    var text = new System.Windows.DataObject();
+                    text.SetData(System.Windows.DataFormats.UnicodeText, "int value = 10;\nNext line");
+                    Assert(!control.TryPasteChatAttachments(text, directory),
+                        "Plain text paste was intercepted as an attachment.");
+                    var officeCopy = new System.Windows.DataObject();
+                    officeCopy.SetData(System.Windows.DataFormats.UnicodeText, "Total 42");
+                    officeCopy.SetData(System.Windows.DataFormats.Bitmap, System.Windows.Media.Imaging.BitmapSource.Create(
+                        2, 2, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[16], 8));
+                    Assert(!control.TryPasteChatAttachments(officeCopy, directory)
+                            && Directory.GetFiles(directory, "clipboard-*.png").Length == 0,
+                        "A copy with text and its picture was pasted as an image instead of text.");
+                    var file = new System.Windows.DataObject();
+                    file.SetData(System.Windows.DataFormats.FileDrop, new[] { sourcePath });
+                    Assert(control.TryPasteChatAttachments(file, directory)
+                            && control.PendingAttachmentsText.Text.Contains("Widget.cpp")
+                            && control.ChatInput.Text == "Existing prompt",
+                        "Pasting a file did not attach it while preserving the prompt.");
+                    control.TryPasteChatAttachments(file, directory);
+                    AssertEqual("1", (control.PendingAttachmentsText.Text.Split(
+                        new[] { "Widget.cpp" }, StringSplitOptions.None).Length - 1).ToString(),
+                        "Pasting the same file twice duplicated its attachment.");
+
+                    var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
+                        2, 2, 96, 96, System.Windows.Media.PixelFormats.Bgra32,
+                        null, new byte[16], 8);
+                    var image = new System.Windows.DataObject();
+                    image.SetData(System.Windows.DataFormats.Bitmap, bitmap);
+                    Assert(control.TryPasteChatAttachments(image, directory),
+                        "Pasting an image was not handled.");
+                    var imagePath = Directory.GetFiles(directory, "clipboard-*.png").Single();
+                    using (var stream = File.OpenRead(imagePath))
+                    {
+                        var decoded = System.Windows.Media.Imaging.BitmapFrame.Create(stream);
+                        Assert(decoded.PixelWidth == 2 && decoded.PixelHeight == 2
+                                && control.PendingAttachmentsText.Text.Contains(Path.GetFileName(imagePath)),
+                            "The pasted image was not saved as a valid PNG attachment.");
+                    }
+
+                    var binary = new System.Windows.DataObject();
+                    binary.SetData(System.Windows.DataFormats.FileDrop, new[] { binaryPath });
+                    Assert(control.TryPasteChatAttachments(binary, directory)
+                            && control.PendingAttachmentsText.Text.Contains("binary files"),
+                        "Unsupported binary paste did not display the attachment rejection.");
+                    typeof(CppPilotToolWindowControl).GetMethod("SetChatBusy",
+                        BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, new object[] { true });
+                    Assert(!control.TryPasteChatAttachments(file, directory),
+                        "A busy chat accepted a pasted attachment.");
                 });
             }
             finally

@@ -12,7 +12,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace CppPilot
@@ -28,13 +27,10 @@ namespace CppPilot
         private const int MaximumChatCharactersInMemory = 2_000_000;
         private const long MaximumAttachedImageBytes = 20 * 1024 * 1024;
         private const long MaximumClipboardImagePixels = 40_000_000;
-        private static readonly Regex ReviewLocationMarker = new Regex(
-            @"\[\[(?<file>[^|\]]+)\|(?<line>\d+)\|(?<column>\d+)\]\]",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
-        private static readonly Regex ReviewFileLine = new Regex(
-            @"`?(?<file>(?:[A-Za-z]:[\\/])?[^`""'<>\[\]\(\)\{\}\s:]+?\.[A-Za-z0-9_+-]{1,12}):(?<line>\d+)(?::(?<column>\d+))?(?:-(?<endLine>\d+))?`?",
-            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private const double MaximumResultWidth = 1200;
         private readonly List<BuildDiagnostic> diagnostics = new List<BuildDiagnostic>();
+        private IDataObject? draggedData;
+        private bool draggedDataHasAttachments;
         private readonly List<ChatHistoryMessage> chatMessages =
             new List<ChatHistoryMessage>();
         private readonly List<string> pendingChatImages = new List<string>();
@@ -448,17 +444,10 @@ namespace CppPilot
 
         public void ShowReviewing(string status)
         {
-            var contextSeparator = status.IndexOf('|');
-            if (contextSeparator >= 0 && contextSeparator + 1 < status.Length)
-            {
-                operationContext = status.Substring(contextSeparator + 1)
-                    .Trim()
-                    .TrimEnd('.')
-                    .Replace(" | ", " · ");
-            }
-
-            ClearDiagnostics();
-            ShowState(status, "The selected AI CLI is reviewing the Git diff.", isBusy: true, canFix: false);
+            ShowReviewState(
+                status,
+                "The selected AI CLI is reviewing the code.",
+                isBusy: true);
         }
 
         public void ShowChat(
@@ -529,12 +518,34 @@ namespace CppPilot
 
         public void ShowReviewResult(string title, string review, bool canFix)
         {
-            ClearDiagnostics();
-            ShowState(title, review, isBusy: false, canFix: false);
+            ShowReviewState(title, review, isBusy: false);
             FixReviewFindingsButton.Visibility = canFix
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             FixReviewFindingsButton.IsEnabled = canFix;
+        }
+
+        // Every review phase uses one header and the same document presentation. Fixing the
+        // findings keeps the reviewed scope (branch, file) shown by the review.
+        private void ShowReviewState(
+            string title,
+            string content,
+            bool isBusy,
+            bool keepContext = false)
+        {
+            ClearDiagnostics();
+            var contextSeparator = title.IndexOf('|');
+            if (contextSeparator >= 0)
+            {
+                operationContext = title.Substring(contextSeparator + 1).Trim().Replace(" | ", " · ");
+                title = title.Substring(0, contextSeparator).Trim();
+            }
+            else if (!keepContext)
+            {
+                operationContext = string.Empty;
+            }
+
+            ShowState(title, content, isBusy, canFix: false, showStatusInDocument: false);
         }
 
         public void ShowUndoingAgentChanges()
@@ -583,22 +594,21 @@ namespace CppPilot
 
         public void ShowFixingReview()
         {
-            ShowState(
+            ShowReviewState(
                 "Fixing review findings with the selected AI CLI...",
                 "The selected AI CLI can modify files inside the current solution workspace.",
                 isBusy: true,
-                canFix: false);
+                keepContext: true);
         }
 
         public void ShowReviewFixApplied(string details)
         {
-            ClearDiagnostics();
-            ShowState(
+            ShowReviewState(
                 "Review fixes applied",
                 details + Environment.NewLine + Environment.NewLine
                     + "Run the same CppPilot review again to verify the changes.",
                 isBusy: false,
-                canFix: false);
+                keepContext: true);
         }
 
         public void ShowDiagnostics(IReadOnlyList<BuildDiagnostic> buildDiagnostics)
@@ -752,7 +762,12 @@ namespace CppPilot
             }
         }
 
-        private void ShowState(string status, string result, bool isBusy, bool canFix)
+        private void ShowState(
+            string status,
+            string result,
+            bool isBusy,
+            bool canFix,
+            bool showStatusInDocument = true)
         {
             var localizedStatus = CppPilotLocalizer.Text(status);
             var localizedResult = CppPilotLocalizer.Text(result);
@@ -779,7 +794,10 @@ namespace CppPilot
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             DisableWarningSelection();
             DisableErrorSelection();
-            RenderDocument(localizedStatus, localizedResult, includeLocations: !isBusy);
+            RenderDocument(
+                showStatusInDocument ? localizedStatus : string.Empty,
+                localizedResult,
+                includeLocations: !isBusy);
             ActivityIndicator.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
@@ -1288,7 +1306,9 @@ namespace CppPilot
             {
                 PagePadding = new Thickness(0),
                 FontFamily = this.FontFamily,
-                FontSize = this.FontSize
+                FontSize = this.FontSize,
+                // Long lines across a wide tool window are hard to read.
+                MaxPageWidth = MaximumResultWidth
             };
 
             if (!string.IsNullOrWhiteSpace(status))
@@ -1353,6 +1373,12 @@ namespace CppPilot
                     continue;
                 }
 
+                if (ReviewFindings.TryParse(line, out var finding))
+                {
+                    document.Blocks.Add(CreateFindingCard(finding!));
+                    continue;
+                }
+
                 var paragraph = CreateParagraph(line, out var content);
                 AppendInlineMarkdown(paragraph, content);
                 if (includeLocations)
@@ -1361,6 +1387,87 @@ namespace CppPilot
                 }
 
                 document.Blocks.Add(paragraph);
+            }
+        }
+
+        // A review finding: priority badge and title, its location, then the explanation.
+        private Section CreateFindingCard(ReviewFinding finding)
+        {
+            var card = new Section
+            {
+                BorderBrush = new SolidColorBrush(Color.FromArgb(96, 128, 128, 128)),
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromArgb(18, 128, 128, 128)),
+                Padding = new Thickness(18, 14, 18, 16),
+                Margin = new Thickness(0, 4, 0, 14)
+            };
+            var priority = new Paragraph
+            {
+                Margin = new Thickness(0, 0, 0, 8),
+                FontSize = this.FontSize
+            };
+            priority.Inlines.Add(new Run(
+                " " + finding.Priority + " · "
+                    + CppPilotLocalizer.Text(ReviewFindings.DescribePriority(finding.Priority)) + " ")
+            {
+                Background = GetPriorityBrush(finding.Priority),
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.Bold,
+                ToolTip = CppPilotLocalizer.Text(
+                    "Priority assigned by the AI review: P0 critical, P1 high, P2 medium, P3 low.")
+            });
+            card.Blocks.Add(priority);
+
+            var header = new Paragraph
+            {
+                Margin = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = this.FontSize + 4,
+                LineHeight = Math.Round((this.FontSize + 4) * 1.4)
+            };
+            AppendInlineMarkdown(header, finding.Title);
+            card.Blocks.Add(header);
+
+            if (finding.Location.Length > 0)
+            {
+                var location = new Paragraph
+                {
+                    Margin = new Thickness(0, 6, 0, 0),
+                    FontSize = this.FontSize
+                };
+                AppendInlineMarkdown(location, finding.Location);
+                card.Blocks.Add(location);
+            }
+
+            var firstExplanation = true;
+            foreach (var text in ReviewFindings.SplitExplanation(finding.Explanation))
+            {
+                var explanation = new Paragraph
+                {
+                    Margin = new Thickness(0, firstExplanation ? 14 : 10, 0, 0),
+                    FontSize = this.FontSize + 1,
+                    LineHeight = Math.Round((this.FontSize + 1) * 1.65)
+                };
+                AppendInlineMarkdown(explanation, text);
+                card.Blocks.Add(explanation);
+                firstExplanation = false;
+            }
+
+            return card;
+        }
+
+        private static Brush GetPriorityBrush(string priority)
+        {
+            switch (priority)
+            {
+                case "P0":
+                    return new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C));
+                case "P1":
+                    return new SolidColorBrush(Color.FromRgb(0xCA, 0x50, 0x10));
+                case "P2":
+                    return new SolidColorBrush(Color.FromRgb(0x9D, 0x5D, 0x00));
+                default:
+                    return new SolidColorBrush(Color.FromRgb(0x5C, 0x6B, 0x7A));
             }
         }
 
@@ -1401,9 +1508,9 @@ namespace CppPilot
             {
                 var boldStart = content.IndexOf("**", position, StringComparison.Ordinal);
                 var codeStart = content.IndexOf('`', position);
-                var locationMatch = ReviewLocationMarker.Match(content, position);
+                var locationMatch = ReviewFindings.LocationMarker.Match(content, position);
                 var locationStart = locationMatch.Success ? locationMatch.Index : -1;
-                var fileLineMatch = ReviewFileLine.Match(content, position);
+                var fileLineMatch = ReviewFindings.FileLine.Match(content, position);
                 var fileLineStart = fileLineMatch.Success ? fileLineMatch.Index : -1;
                 var markerStart = MinPositive(
                     MinPositive(boldStart, codeStart),
@@ -1550,6 +1657,10 @@ namespace CppPilot
                 Tag = diagnostic,
                 ToolTip = diagnostic.FilePath
             };
+            // The default WPF link blue is unreadable on dark themes.
+            hyperlink.SetResourceReference(
+                TextElement.ForegroundProperty,
+                Microsoft.VisualStudio.Shell.VsBrushes.ControlLinkTextKey);
             hyperlink.Click += DiagnosticLink_Click;
             paragraph.Inlines.Add(hyperlink);
         }
@@ -1868,14 +1979,6 @@ namespace CppPilot
             Justification = "WPF key event handlers must return void; the awaited operation handles its errors.")]
         private async void ChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.V
-                && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
-                && TryPasteChatAttachments())
-            {
-                e.Handled = true;
-                return;
-            }
-
             if (e.Key == Key.Enter
                 && (Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.Shift)
             {
@@ -2167,27 +2270,78 @@ namespace CppPilot
             AddPendingAttachments(dialog.FileNames);
         }
 
-        private bool TryPasteChatAttachments()
+        private void ChatInput_PreviewCanExecute(object sender, CanExecuteRoutedEventArgs e)
         {
+            if (e.Command != ApplicationCommands.Paste || !chatMode || chatBusy)
+            {
+                return;
+            }
+
             try
             {
-                var clipboardData = Clipboard.GetDataObject();
-                if (clipboardData != null)
+                var data = Clipboard.GetDataObject();
+                if (data != null && (ChatDroppedFiles.HasFileData(data) || IsImageOnlyClipboard(data)))
                 {
-                    var copiedFiles = GetDroppedAttachmentPaths(clipboardData).ToArray();
-                    if (copiedFiles.Length > 0)
-                    {
-                        AddPendingAttachments(copiedFiles);
-                        return true;
-                    }
+                    e.CanExecute = true;
+                    e.Handled = true;
+                }
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                // Let the text editor handle a temporarily unavailable clipboard.
+            }
+        }
+
+        private void ChatInput_PreviewExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (e.Command != ApplicationCommands.Paste || !chatMode || chatBusy)
+            {
+                return;
+            }
+
+            try
+            {
+                e.Handled = TryPasteChatAttachments(Clipboard.GetDataObject(), Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "CppPilot", "chat-images"));
+            }
+            catch (System.Runtime.InteropServices.COMException exception)
+            {
+                CppPilotLog.Error("CppPilot could not read the clipboard.", exception);
+            }
+        }
+
+        // Office and spreadsheet copies carry text and a picture of it; the text is what the
+        // user means to paste. Screenshots carry only the picture.
+        private static bool IsImageOnlyClipboard(IDataObject data)
+        {
+            return data.GetDataPresent(DataFormats.Bitmap)
+                && !data.GetDataPresent(DataFormats.UnicodeText)
+                && !data.GetDataPresent(DataFormats.Text);
+        }
+
+        internal bool TryPasteChatAttachments(IDataObject? clipboardData, string imageDirectory)
+        {
+            if (!chatMode || chatBusy || clipboardData == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var copiedFiles = GetDroppedAttachmentPaths(clipboardData).ToArray();
+                if (copiedFiles.Length > 0)
+                {
+                    AddPendingAttachments(copiedFiles);
+                    return true;
                 }
 
-                if (!Clipboard.ContainsImage())
+                if (!IsImageOnlyClipboard(clipboardData))
                 {
                     return false;
                 }
 
-                var image = Clipboard.GetImage();
+                var image = clipboardData.GetData(DataFormats.Bitmap) as BitmapSource;
                 if (image == null)
                 {
                     return false;
@@ -2202,10 +2356,6 @@ namespace CppPilot
                         "The clipboard image is too large for CppPilot.");
                 }
 
-                var imageDirectory = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "CppPilot",
-                    "chat-images");
                 Directory.CreateDirectory(imageDirectory);
                 var imagePath = Path.Combine(
                     imageDirectory,
@@ -2241,22 +2391,29 @@ namespace CppPilot
 
         private void ChatSurface_PreviewDragOver(object sender, DragEventArgs e)
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            if (!ChatDroppedFiles.HasFileData(e.Data))
             {
                 return;
             }
 
-            e.Effects = chatMode
-                && !chatBusy
-                && GetDroppedAttachmentPaths(e.Data).Any()
-                    ? DragDropEffects.Copy
-                    : DragDropEffects.None;
+            if (!ReferenceEquals(e.Data, draggedData))
+            {
+                // DragOver fires continuously; resolving project items and checking files
+                // once per drag keeps the pointer responsive.
+                draggedData = e.Data;
+                draggedDataHasAttachments = GetDroppedAttachmentPaths(e.Data).Any();
+            }
+
+            e.Effects = chatMode && !chatBusy && draggedDataHasAttachments
+                ? DragDropEffects.Copy
+                : DragDropEffects.None;
             e.Handled = true;
         }
 
         private void ChatSurface_PreviewDrop(object sender, DragEventArgs e)
         {
-            if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            draggedData = null;
+            if (!ChatDroppedFiles.HasFileData(e.Data))
             {
                 return;
             }
@@ -2358,10 +2515,25 @@ namespace CppPilot
 
         internal static IEnumerable<string> GetDroppedAttachmentPaths(IDataObject data)
         {
-            return data.GetDataPresent(DataFormats.FileDrop)
-                && data.GetData(DataFormats.FileDrop) is string[] paths
-                ? paths.Where(File.Exists)
-                : Enumerable.Empty<string>();
+            return ChatDroppedFiles.GetPaths(data, ResolveDroppedProjectItem);
+        }
+
+        private static string? ResolveDroppedProjectItem(string reference)
+        {
+            Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+            var solution = Microsoft.VisualStudio.Shell.ServiceProvider.GlobalProvider.GetService(
+                typeof(Microsoft.VisualStudio.Shell.Interop.SVsSolution))
+                as Microsoft.VisualStudio.Shell.Interop.IVsSolution;
+            if (solution == null
+                || solution.GetItemOfProjref(reference, out var hierarchy, out var itemId,
+                    out _, new Microsoft.VisualStudio.Shell.Interop.VSUPDATEPROJREFREASON[1]) < 0
+                || hierarchy == null
+                || hierarchy.GetCanonicalName(itemId, out var path) < 0)
+            {
+                return null;
+            }
+
+            return path;
         }
 
         private void ClearAttachmentsButton_Click(object sender, RoutedEventArgs e)
@@ -2400,7 +2572,15 @@ namespace CppPilot
                 ResultDocument.Document.ContentEnd).Text;
             if (!string.IsNullOrWhiteSpace(text))
             {
-                Clipboard.SetText(text);
+                try
+                {
+                    Clipboard.SetText(text);
+                }
+                catch (System.Runtime.InteropServices.COMException exception)
+                {
+                    CppPilotLog.Error("CppPilot could not copy the result.", exception);
+                    CopyButton.Content = CppPilotLocalizer.Text("Copy failed");
+                }
             }
         }
 

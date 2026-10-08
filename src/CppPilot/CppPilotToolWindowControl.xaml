@@ -7,6 +7,7 @@
              MinWidth="360"
              MinHeight="220"
              AllowDrop="True"
+             PreviewDragEnter="ChatSurface_PreviewDragOver"
              PreviewDragOver="ChatSurface_PreviewDragOver"
              PreviewDrop="ChatSurface_PreviewDrop">
     <UserControl.Resources>
@@ -218,7 +219,7 @@
         <Border x:Name="OperationStatusPanel"
                 Grid.Row="1"
                 Margin="0,0,0,10"
-                Padding="10,7"
+                Padding="14,10"
                 Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
                 BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
                 BorderThickness="1"
@@ -231,10 +232,11 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock x:Name="OperationTitleText"
+                               FontSize="16"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="OperationMetadataText"
-                               Margin="0,3,0,0"
+                               Margin="0,6,0,0"
                                Opacity="0.75"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -445,8 +447,7 @@
                 Margin="0,0,0,12"
                 Visibility="{Binding Visibility, ElementName=ResultDocument}"
                 Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
-                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
-                BorderThickness="1">
+                BorderThickness="0">
             <RichTextBox x:Name="ResultDocument"
                          Padding="10"
                          IsReadOnly="True"
@@ -670,8 +671,6 @@
               Grid.Row="5"
               Margin="0,0,0,12"
               AllowDrop="True"
-              PreviewDragOver="ChatSurface_PreviewDragOver"
-              PreviewDrop="ChatSurface_PreviewDrop"
               Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -690,6 +689,8 @@
                          VerticalScrollBarVisibility="Auto"
                          TextChanged="ChatInput_TextChanged"
                          PreviewKeyDown="ChatInput_PreviewKeyDown"
+                         CommandManager.PreviewCanExecute="ChatInput_PreviewCanExecute"
+                         CommandManager.PreviewExecuted="ChatInput_PreviewExecuted"
                          RequestBringIntoView="ChatInput_RequestBringIntoView"
                          Background="Transparent"
                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
