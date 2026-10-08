@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.8.0 - 2026-10-07
+## 1.8.0 - 2026-10-08
 
 - Add **Explain with CppPilot** to the C/C++ editor context menu. It starts a
   new AI Chat conversation with the selected code, or the caret line, and its
