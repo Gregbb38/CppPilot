@@ -31,6 +31,38 @@ namespace CppPilot.Tests
                 "Refreshing the active conversation pulled the reader away from their position.");
         }
 
+        private static void ChatCodeLinksNavigateWithoutBringingTranscriptIntoView()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = CreateChatControl("Inspect src/Widget.cpp:42:7");
+                var section = control.ResultDocument.Document.Blocks.OfType<Section>()
+                    .Single(block => block.Blocks.OfType<Paragraph>()
+                        .Any(paragraph => paragraph.Inlines.OfType<Hyperlink>().Any()));
+                var link = section.Blocks.OfType<Paragraph>()
+                    .SelectMany(paragraph => paragraph.Inlines.OfType<Hyperlink>()).Single();
+                BuildDiagnostic? opened = null;
+                control.OpenDiagnosticRequested = diagnostic =>
+                {
+                    opened = diagnostic;
+                    return Task.CompletedTask;
+                };
+                var click = new System.Windows.RoutedEventArgs(Hyperlink.ClickEvent, link);
+                link.RaiseEvent(click);
+                Assert(opened != null && opened.FilePath == "src/Widget.cpp"
+                        && opened.Line == 42 && opened.Column == 7 && click.Handled,
+                    "Clicking a chat code link did not open the requested source location.");
+
+                bool? bringIntoViewHandled = null;
+                control.AddHandler(System.Windows.FrameworkElement.RequestBringIntoViewEvent,
+                    new System.Windows.RequestBringIntoViewEventHandler((_, e) =>
+                        bringIntoViewHandled = e.Handled), handledEventsToo: true);
+                control.ResultDocument.BringIntoView();
+                Assert(bringIntoViewHandled == true,
+                    "Focusing the chat transcript can still scroll the outer viewport to its top.");
+            });
+        }
+
         private static void ChatFileDropCoversEntireChat()
         {
             var root = FindRepositoryRoot();

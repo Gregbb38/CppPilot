@@ -455,6 +455,7 @@
                          VerticalScrollBarVisibility="Disabled"
                          HorizontalScrollBarVisibility="Disabled"
                          PreviewMouseWheel="ResultDocument_PreviewMouseWheel"
+                         RequestBringIntoView="ResultDocument_RequestBringIntoView"
                          Background="Transparent"
                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                          BorderThickness="0"

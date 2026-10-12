@@ -226,6 +226,7 @@ namespace CppPilot.Tests
                 PageScrollingUsesOneVerticalViewport,
                 ChatAutoScrollRespectsReaderPosition,
                 ChatFileDropCoversEntireChat,
+                ChatCodeLinksNavigateWithoutBringingTranscriptIntoView,
                 ChatFileDropAttachesTextAndImages,
                 ChatFileDropIgnoresUnsupportedPayloads,
                 ChatFileDropReadsVisualStudioProjectItems,

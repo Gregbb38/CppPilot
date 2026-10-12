@@ -1073,6 +1073,18 @@ namespace CppPilot
             }
         }
 
+        private void ResultDocument_RequestBringIntoView(
+            object sender,
+            RequestBringIntoViewEventArgs e)
+        {
+            if (chatMode)
+            {
+                // Focusing the tall transcript (including a hyperlink) otherwise asks
+                // the outer viewport to reveal its top, moving the link during a click.
+                e.Handled = true;
+            }
+        }
+
         private void ResultDocument_PreviewMouseWheel(
             object sender,
             MouseWheelEventArgs e)
@@ -1677,6 +1689,8 @@ namespace CppPilot
             {
                 return;
             }
+
+            e.Handled = true;
 
             if (warningSelectionEnabled)
             {
