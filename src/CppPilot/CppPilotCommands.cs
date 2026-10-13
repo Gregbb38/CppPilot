@@ -130,6 +130,7 @@ namespace CppPilot
                 PermissionRequestedHandler = RequestAgentPermissionAsync,
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
+                McpConfigurationPathProvider = preferencesStore.GetMcpConfigurationPath,
                 StatusObserved = status =>
                     CppPilotTelemetry.TrackAgentCliStatus(preferencesStore, status)
             };

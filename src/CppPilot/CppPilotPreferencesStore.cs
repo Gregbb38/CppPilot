@@ -42,6 +42,7 @@ namespace CppPilot
         public bool AgentProviderSelected { get; set; }
         public string UiLanguage { get; set; } = string.Empty;
         public bool CrashNotificationsEnabled { get; set; } = true;
+        public string McpConfigurationPath { get; set; } = string.Empty;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
     }
@@ -59,6 +60,24 @@ namespace CppPilot
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "CppPilot",
                 "preferences.json");
+        }
+
+        public string GetMcpConfigurationPath()
+        {
+            return Load().McpConfigurationPath?.Trim() ?? string.Empty;
+        }
+
+        public void SetMcpConfigurationPath(string? value)
+        {
+            var configurationPath = value?.Trim() ?? string.Empty;
+            if (configurationPath.Length > 0)
+            {
+                AgentMcpConfiguration.CreateClaudeArguments(configurationPath);
+                AgentMcpConfiguration.CreateCodexArguments(configurationPath);
+            }
+            var preferences = Load();
+            preferences.McpConfigurationPath = configurationPath;
+            Save(preferences);
         }
 
         public string GetTelemetryConsent()

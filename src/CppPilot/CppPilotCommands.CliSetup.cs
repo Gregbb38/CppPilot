@@ -189,6 +189,7 @@ namespace CppPilot
                         ClaudeModel = preferencesStore.GetAgentModel(AgentCliProvider.Claude),
                         UiLanguage = preferencesStore.GetUiLanguage(),
                         CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
+                        McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
                         Permissions = preferencesStore.GetPersistentPermissions()
                     },
                     CurrentOperationToken);
@@ -217,7 +218,8 @@ namespace CppPilot
                     settings.Permissions,
                     settings.CodexModel,
                     settings.ClaudeModel,
-                    models);
+                    models,
+                    settings.McpConfigurationPath);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == AgentCliSettingsChoice.Close)
@@ -257,6 +259,7 @@ namespace CppPilot
                 {
                     try
                     {
+                        preferencesStore.SetMcpConfigurationPath(dialog.McpConfigurationPath);
                         preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                         preferencesStore.SetAgentModel(
                             dialog.SelectedProvider,

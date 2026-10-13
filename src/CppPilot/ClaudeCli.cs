@@ -272,7 +272,8 @@ namespace CppPilot
             IReadOnlyList<string>? additionalDirectories = null,
             bool allowCommands = false,
             Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
-                permissionRequested = null)
+                permissionRequested = null,
+            string? mcpConfigurationPath = null)
         {
             var executable = FindInstalledExecutable();
             if (executable == null)
@@ -295,7 +296,8 @@ namespace CppPilot
                 persistSession,
                 additionalDirectories,
                 allowCommands,
-                requestPermissions: permissionRequested != null);
+                requestPermissions: permissionRequested != null,
+                mcpConfigurationPath: mcpConfigurationPath);
 
             progress?.Report("Starting Claude...");
             var startInfo = CreateStartInfo(executable, arguments, workingDirectory);
@@ -422,7 +424,8 @@ namespace CppPilot
             bool persistSession = true,
             IReadOnlyList<string>? additionalDirectories = null,
             bool allowCommands = false,
-            bool requestPermissions = false)
+            bool requestPermissions = false,
+            string? mcpConfigurationPath = null)
         {
             var allowedTools = "Read Glob Grep "
                 + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\"";
@@ -467,7 +470,7 @@ namespace CppPilot
             {
                 arguments += " --resume " + QuoteArgument(sessionId!);
             }
-            return arguments;
+            return arguments + AgentMcpConfiguration.CreateClaudeArguments(mcpConfigurationPath);
         }
 
         internal static JObject CreateInitializeRequest()

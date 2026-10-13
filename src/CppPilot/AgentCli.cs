@@ -36,6 +36,7 @@ namespace CppPilot
         public Func<string?>? ModelOverrideProvider { get; set; }
 
         public Func<string?>? ProviderProvider { get; set; }
+        public Func<string?>? McpConfigurationPathProvider { get; set; }
 
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
@@ -261,7 +262,8 @@ namespace CppPilot
                         persistSession: true,
                         additionalDirectories: attachmentDirectories,
                         allowCommands: true,
-                        permissionRequested: PermissionRequestedHandler);
+                        permissionRequested: PermissionRequestedHandler,
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -292,7 +294,8 @@ namespace CppPilot
                         persistSession: true,
                         additionalDirectories: attachmentDirectories,
                         allowCommands: true,
-                        permissionRequested: PermissionRequestedHandler);
+                        permissionRequested: PermissionRequestedHandler,
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
                 }
                 if (string.IsNullOrWhiteSpace(turn.SessionId))
                 {
@@ -464,7 +467,8 @@ namespace CppPilot
                         progress,
                         cancellationToken,
                         persistSession: false,
-                        permissionRequested: PermissionRequestedHandler);
+                        permissionRequested: PermissionRequestedHandler,
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -493,7 +497,8 @@ namespace CppPilot
                         progress,
                         cancellationToken,
                         persistSession: false,
-                        permissionRequested: PermissionRequestedHandler);
+                        permissionRequested: PermissionRequestedHandler,
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
                 }
                 ReportClaudeStatus("found", "supported");
                 return result.Response;
@@ -628,7 +633,8 @@ namespace CppPilot
                 persistAppServerSession,
                 PermissionRequestedHandler ?? DenyPermissionAsync,
                 progress,
-                cancellationToken);
+                cancellationToken,
+                mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
             threadStarted?.Invoke(appServerResult.ThreadId);
             return string.IsNullOrWhiteSpace(appServerResult.Response)
                 ? emptyOutputMessage

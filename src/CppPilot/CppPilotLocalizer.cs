@@ -124,6 +124,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "MCP servers", "Serveurs MCP" },
+                { "Browse...", "Parcourir..." },
+                { "Choose an MCP JSON file for Codex and Claude (stdio or HTTP). Leave empty to use the CLI configuration.", "Choisissez un fichier JSON MCP pour Codex et Claude (stdio ou HTTP). Laissez vide pour utiliser la configuration du CLI." },
+                { "An MCP server requested additional input. Complete its setup in the CLI and retry.", "Un serveur MCP demande des informations supplémentaires. Terminez sa configuration dans le CLI et réessayez." },
                 { "Allow once", "Autoriser une fois" },
                 { "Always allow {0} when working in this repository", "Toujours autoriser {0} lors du travail dans ce dépôt" },
                 { "Always allow {0} when working in this folder", "Toujours autoriser {0} lors du travail dans ce dossier" },
@@ -358,6 +362,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "MCP servers", "MCP-Server" },
+                { "Browse...", "Durchsuchen..." },
+                { "Choose an MCP JSON file for Codex and Claude (stdio or HTTP). Leave empty to use the CLI configuration.", "Wählen Sie eine MCP-JSON-Datei für Codex und Claude (stdio oder HTTP). Leer lassen, um die CLI-Konfiguration zu verwenden." },
+                { "An MCP server requested additional input. Complete its setup in the CLI and retry.", "Ein MCP-Server benötigt weitere Angaben. Schließen Sie die Einrichtung in der CLI ab und versuchen Sie es erneut." },
                 { "Allow once", "Einmal zulassen" },
                 { "Always allow {0} when working in this repository", "{0} bei der Arbeit in diesem Repository immer zulassen" },
                 { "Always allow {0} when working in this folder", "{0} bei der Arbeit in diesem Ordner immer zulassen" },
@@ -578,6 +586,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "MCP servers", "Server MCP" },
+                { "Browse...", "Sfoglia..." },
+                { "Choose an MCP JSON file for Codex and Claude (stdio or HTTP). Leave empty to use the CLI configuration.", "Scegli un file JSON MCP per Codex e Claude (stdio o HTTP). Lascia vuoto per usare la configurazione della CLI." },
+                { "An MCP server requested additional input. Complete its setup in the CLI and retry.", "Un server MCP richiede altre informazioni. Completa la configurazione nella CLI e riprova." },
                 { "Allow once", "Consenti una volta" },
                 { "Always allow {0} when working in this repository", "Consenti sempre {0} quando si lavora in questo repository" },
                 { "Always allow {0} when working in this folder", "Consenti sempre {0} quando si lavora in questa cartella" },
@@ -797,6 +809,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "MCP servers", "Servidores MCP" },
+                { "Browse...", "Examinar..." },
+                { "Choose an MCP JSON file for Codex and Claude (stdio or HTTP). Leave empty to use the CLI configuration.", "Elige un archivo JSON MCP para Codex y Claude (stdio o HTTP). Déjalo vacío para usar la configuración de la CLI." },
+                { "An MCP server requested additional input. Complete its setup in the CLI and retry.", "Un servidor MCP solicita más información. Completa su configuración en la CLI e inténtalo de nuevo." },
                 { "Allow once", "Permitir una vez" },
                 { "Always allow {0} when working in this repository", "Permitir siempre {0} al trabajar en este repositorio" },
                 { "Always allow {0} when working in this folder", "Permitir siempre {0} al trabajar en esta carpeta" },

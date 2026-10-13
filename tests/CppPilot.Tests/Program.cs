@@ -108,6 +108,16 @@ namespace CppPilot.Tests
         {
             return new Action[]
             {
+                McpConfigurationMapsBothTransports,
+                McpConfigurationRejectsInvalidInputWithoutExposingSecrets,
+                McpPreferencesStoreOnlyThePathAndCanBeCleared,
+                McpWindowsQuotingPreservesEveryCharacter,
+                McpElicitationIsDeclinedWithoutFailingTheTurn,
+                McpConfigurationReachesBothCliProcesses,
+                McpConfigurationReloadsChangesAndRejectsDeletedFiles,
+                McpOversizedCommandLineDoesNotOverwriteSavedSettings,
+                McpClaudeRejectsShellExpansionInFilePaths,
+                McpHttpUrlValidationRequiresHttpOrHttps,
                 InvalidWindowsPathCharactersDoNotThrow,
                 CommandEventWithShellCharactersDoesNotThrow,
                 ChatHistoryRecoversFromBackup,

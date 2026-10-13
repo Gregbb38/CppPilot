@@ -4,6 +4,7 @@
         xmlns:vsshell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
         Title="CppPilot: AI CLI Settings"
         Width="700"
+        MaxHeight="850"
         SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
@@ -17,8 +18,10 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <Grid Margin="20">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -104,6 +107,21 @@
         </StackPanel>
 
         <StackPanel Grid.Row="5" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold" Text="MCP servers" />
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Margin="10,0,0,0"
+                        Style="{StaticResource CppPilotSharedButtonStyle}"
+                        Content="Browse..." Click="BrowseMcpButton_Click" />
+                <TextBox x:Name="McpConfigurationPathTextBox" MinHeight="28" Padding="8,4"
+                         Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+            </DockPanel>
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="Choose an MCP JSON file for Codex and Claude (stdio or HTTP). Leave empty to use the CLI configuration."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="6" Margin="0,16,0,0">
             <TextBlock FontWeight="SemiBold" Text="Persistent permissions" />
             <TextBlock Margin="0,6,0,0"
                        Style="{StaticResource CppPilotMutedTextStyle}"
@@ -130,7 +148,7 @@
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Row="6"
+        <StackPanel Grid.Row="7"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right">
             <StackPanel x:Name="SettingsToolActionsPanel"
@@ -178,4 +196,5 @@
             </StackPanel>
         </StackPanel>
     </Grid>
+    </ScrollViewer>
 </Window>

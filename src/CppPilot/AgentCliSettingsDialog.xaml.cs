@@ -42,7 +42,8 @@ namespace CppPilot
             IEnumerable<AgentPermissionGrant>? persistentPermissions = null,
             string? codexModel = null,
             string? claudeModel = null,
-            IEnumerable<string>? codexModels = null)
+            IEnumerable<string>? codexModels = null,
+            string mcpConfigurationPath = "")
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
@@ -76,6 +77,7 @@ namespace CppPilot
             LanguageComboBox.SelectedValue =
                 CppPilotPreferencesStore.NormalizeUiLanguage(selectedUiLanguage);
             CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
+            McpConfigurationPathTextBox.Text = mcpConfigurationPath;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
             PersistentPermissionsListBox.SelectedIndex =
@@ -90,6 +92,7 @@ namespace CppPilot
         internal string SelectedModel { get; private set; } = string.Empty;
         internal string SelectedUiLanguage { get; private set; } = string.Empty;
         internal bool CrashNotificationsEnabled { get; private set; } = true;
+        internal string McpConfigurationPath { get; private set; } = string.Empty;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
@@ -111,7 +114,34 @@ namespace CppPilot
         private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
+            try
+            {
+                if (McpConfigurationPath.Length > 0)
+                {
+                    AgentMcpConfiguration.CreateClaudeArguments(McpConfigurationPath);
+                    AgentMcpConfiguration.CreateCodexArguments(McpConfigurationPath);
+                }
+            }
+            catch (System.ArgumentException exception)
+            {
+                StatusText.Text = CppPilotLocalizer.Text(exception.Message);
+                return;
+            }
             CloseWithChoice(AgentCliSettingsChoice.SaveSettings);
+        }
+
+        private void BrowseMcpButton_Click(object sender, RoutedEventArgs e)
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "JSON (*.json)|*.json",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (picker.ShowDialog(this) == true)
+            {
+                McpConfigurationPathTextBox.Text = picker.FileName;
+            }
         }
 
         private void CaptureSettings()
@@ -121,6 +151,7 @@ namespace CppPilot
             SelectedModel = NormalizeModel(ModelComboBox.Text);
             SelectedUiLanguage = LanguageComboBox.SelectedValue as string ?? string.Empty;
             CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
+            McpConfigurationPath = McpConfigurationPathTextBox.Text.Trim();
         }
 
         private void ProviderComboBox_SelectionChanged(

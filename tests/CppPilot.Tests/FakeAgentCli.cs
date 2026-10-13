@@ -64,14 +64,27 @@ namespace CppPilot.Tests
             }
 
             const string listen = "app-server --listen ws://127.0.0.1:";
-            if (!arguments.StartsWith(listen, StringComparison.Ordinal))
+            var argv = Environment.GetCommandLineArgs().Skip(3).ToArray();
+            var serverIndex = Array.IndexOf(argv, "app-server");
+            var mcpOverrides = new List<string>();
+            for (var index = 0; index < serverIndex; index += 2)
+            {
+                if (argv[index] != "-c" || index + 1 >= serverIndex
+                    || !argv[index + 1].StartsWith("mcp_servers.", StringComparison.Ordinal))
+                {
+                    throw new ArgumentException("Unexpected fake Codex configuration override.");
+                }
+                mcpOverrides.Add(argv[index + 1]);
+            }
+            var listenIndex = arguments.IndexOf(listen, StringComparison.Ordinal);
+            if (serverIndex < 0 || listenIndex < 0)
             {
                 Record("codex", arguments, string.Empty);
                 Console.Error.WriteLine("Unexpected Codex invocation: " + arguments);
                 return 2;
             }
 
-            var port = int.Parse(arguments.Substring(listen.Length).TrimEnd('/'));
+            var port = int.Parse(arguments.Substring(listenIndex + listen.Length).TrimEnd('/'));
             var listener = new TcpListener(IPAddress.Loopback, port);
             listener.Start();
             try
@@ -80,7 +93,7 @@ namespace CppPilot.Tests
                 using (var stream = client.GetStream())
                 {
                     AcceptWebSocket(stream);
-                    ServeAppServer(stream);
+                    ServeAppServer(stream, mcpOverrides);
                 }
             }
             finally
@@ -104,7 +117,7 @@ namespace CppPilot.Tests
             return client;
         }
 
-        private static void ServeAppServer(Stream stream)
+        private static void ServeAppServer(Stream stream, IReadOnlyList<string> mcpOverrides)
         {
             var mode = Environment.GetEnvironmentVariable(ModeVariable) ?? string.Empty;
             string? thread = null;
@@ -172,6 +185,8 @@ namespace CppPilot.Tests
                         Record(
                             "codex",
                             "app-server " + thread
+                                + (mcpOverrides.Count == 0 ? string.Empty
+                                    : " mcp=" + new JArray(mcpOverrides).ToString(Formatting.None))
                                 + (images.Length == 0 ? string.Empty : " images=" + string.Join(";", images)),
                             prompt);
                         Send(stream, new JObject

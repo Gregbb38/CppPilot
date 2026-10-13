@@ -36,6 +36,53 @@ packages. See [the release validation matrix](docs/RELEASE-VALIDATION.md) for th
 coverage added by each release and the small set of Visual Studio smoke tests that cannot be
 replaced by headless automation.
 
+## MCP servers
+
+Under **Extensions > CppPilot > AI CLI Settings... > MCP servers**, select an
+existing JSON file with an `mcpServers` object. The file is shared by Codex and
+Claude Code and is validated before saving and read again for each operation.
+CppPilot stores only its path in local preferences. Clear the field to stop
+passing this extra configuration; the CLI's own MCP configuration still applies.
+Start with [the example file](docs/mcp.example.json) for OpenAI documentation.
+Servers with the same name are overridden for the CppPilot process, without editing
+the provider's configuration files.
+
+```json
+{
+  "mcpServers": {
+    "documentation": {
+      "type": "http",
+      "url": "https://developers.openai.com/mcp"
+    },
+    "localTools": {
+      "type": "stdio",
+      "command": "C:\\Tools\\my-mcp-server.exe",
+      "args": ["--stdio"],
+      "env": { "LOG_LEVEL": "error" }
+    }
+  }
+}
+```
+
+Supported fields are `command`, `args`, and `env` for STDIO, or `type: "http"`,
+`url`, and `headers` for Streamable HTTP. STDIO's `type` can be omitted. Server names
+use letters, digits, underscores, and hyphens (1–64 characters). Unsupported fields,
+duplicate keys, and files larger than 64 KB are rejected. Large configurations may
+also exceed the Windows command-line limit for Codex; use native CLI configuration
+in that case. The selected file remains user-owned and is not deleted by
+**Clear local data**.
+
+Codex receives TOML overrides via `-c`; Claude receives the file via `--mcp-config`.
+The provider manages discovery, connections, and tool permissions. CppPilot does
+not automatically approve MCP tools. The CLI's filesystem sandbox does not imply
+that an external MCP server is read-only. Configure server permissions for the
+operations you intend to allow. OAuth setup stays in the provider CLI. Codex MCP
+requests for interactive forms or URLs are declined with a setup message; CppPilot
+does not yet provide a form editor or OAuth browser flow for MCP.
+
+See the official [Codex MCP documentation](https://developers.openai.com/codex/mcp)
+and [Claude CLI reference](https://code.claude.com/docs/en/cli-reference).
+
 ## Interface languages
 
 CppPilot follows the interface language configured in Visual Studio. The

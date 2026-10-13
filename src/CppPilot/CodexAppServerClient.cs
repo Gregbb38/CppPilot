@@ -98,14 +98,16 @@ namespace CppPilot
             Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>
                 permissionRequested,
             IProgress<string>? progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? mcpConfigurationPath = null)
         {
             var port = ReserveLoopbackPort();
             var endpoint = new Uri("ws://127.0.0.1:" + port + "/");
             var startInfo = new ProcessStartInfo
             {
                 FileName = executable,
-                Arguments = "app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
+                Arguments = AgentMcpConfiguration.CreateCodexArguments(mcpConfigurationPath)
+                    + " app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -252,7 +254,8 @@ namespace CppPilot
                                 approvedForOperation,
                                 workingDirectory,
                                 itemDetails,
-                                cancellationToken);
+                                cancellationToken,
+                                progress);
                             continue;
                         }
 
@@ -368,7 +371,8 @@ namespace CppPilot
                         approvedForOperation,
                         workingDirectory,
                         itemDetails,
-                        cancellationToken);
+                        cancellationToken,
+                        progress);
                     continue;
                 }
 
@@ -397,7 +401,8 @@ namespace CppPilot
             ISet<string> approvedForOperation,
             string workingDirectory,
             IDictionary<string, string> itemDetails,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IProgress<string>? progress = null)
         {
             var response = await CreateServerResponseAsync(
                 request,
@@ -405,7 +410,8 @@ namespace CppPilot
                 approvedForOperation,
                 workingDirectory,
                 cancellationToken,
-                itemDetails);
+                itemDetails,
+                progress);
             await SendAsync(socket, response, cancellationToken);
         }
 
@@ -416,7 +422,8 @@ namespace CppPilot
             ISet<string> approvedForOperation,
             string workingDirectory,
             CancellationToken cancellationToken,
-            IDictionary<string, string>? itemDetails = null)
+            IDictionary<string, string>? itemDetails = null,
+            IProgress<string>? progress = null)
         {
             var method = request.Value<string>("method") ?? string.Empty;
             var parameters = request["params"] as JObject ?? new JObject();
@@ -519,6 +526,18 @@ namespace CppPilot
                     ["decision"] = decision == AgentPermissionDecision.AllowForOperation
                         ? "acceptForSession"
                         : ToCodexDecision(decision)
+                };
+            }
+            else if (string.Equals(method, "mcpServer/elicitation/request", StringComparison.Ordinal))
+            {
+                // Structured forms and URL authentication are completed in the provider CLI.
+                // Declining leaves the turn usable rather than treating this as a protocol error.
+                progress?.Report(CppPilotLocalizer.Text(
+                    "An MCP server requested additional input. Complete its setup in the CLI and retry."));
+                response["result"] = new JObject
+                {
+                    ["action"] = "decline",
+                    ["content"] = JValue.CreateNull()
                 };
             }
             else if (string.Equals(method, "item/permissions/requestApproval", StringComparison.Ordinal))
