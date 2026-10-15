@@ -533,7 +533,8 @@
                                         </Border>
                                         <StackPanel Grid.Column="1"
                                                     Margin="0,0,12,0">
-                                            <TextBlock TextWrapping="Wrap">
+                                            <TextBlock AutomationProperties.AutomationId="DiagnosticHeading"
+                                                       TextWrapping="Wrap">
                                                 <Run FontWeight="SemiBold"
                                                      Text="{Binding Diagnostic.Code, Mode=OneWay}" />
                                                 <Run Text=" - " />
@@ -562,7 +563,8 @@
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
-                                                    <TextBlock FontSize="11"
+                                                    <TextBlock AutomationProperties.AutomationId="DiagnosticStatus"
+                                                               FontSize="11"
                                                                Text="{Binding StatusLabel, Mode=OneWay}">
                                                         <TextBlock.Style>
                                                             <Style TargetType="{x:Type TextBlock}">
@@ -589,6 +591,7 @@
                                                 MinWidth="104"
                                                 Margin="0,0,8,0"
                                                 VerticalAlignment="Center"
+                                                AutomationProperties.AutomationId="OpenDiagnosticButton"
                                                 Content="{Binding OpenLocationLabel, Mode=OneWay}"
                                                 Tag="{Binding}"
                                                 IsEnabled="{Binding CanOpenLocation, Mode=OneWay}"
@@ -596,6 +599,7 @@
                                         <Button Grid.Column="3"
                                                 MinWidth="104"
                                                 VerticalAlignment="Center"
+                                                AutomationProperties.AutomationId="FixDiagnosticButton"
                                                 Content="{Binding FixButtonLabel, Mode=OneWay}"
                                                 IsEnabled="{Binding CanFix, Mode=OneWay}"
                                                 Tag="{Binding}"

@@ -116,6 +116,9 @@ namespace CppPilot
             cancellationToken.ThrowIfCancellationRequested();
             EnsureCanStart(target, requireDesignMode);
             backend.StartBuild(target);
+            // Logged for every build, including MCP requests, so the log shows what CppPilot started.
+            CppPilotLog.Info("Build started for " + (target.ProjectUniqueName ?? "solution")
+                + " (" + target.ConfigurationName + "|" + target.PlatformName + ").");
         }
 
         // Lets MCP reject an impossible build before asking the user for permission.
@@ -142,7 +145,7 @@ namespace CppPilot
                     // A solution build request joins an existing build instead of starting a second one.
                     if (!status.IsRunning) StartBuild(target, cancellationToken);
                     else if (!backend.GetStatus().IsRunning) return;
-                    CppPilotLog.Info("Build started for " + scope + " (" + target.ConfigurationName + "|" + target.PlatformName + ").");
+                    else CppPilotLog.Info("Waiting for the running build instead of starting " + scope + ".");
                     using (cancellationToken.Register(() => completion.TrySetCanceled()))
                         CppPilotLog.Info("Build finished for " + scope + ": "
                             + await WaitForCompletionAsync(completion, cancellationToken) + ".");

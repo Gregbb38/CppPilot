@@ -47,6 +47,12 @@ All notable changes to CppPilot are documented here.
   chat attachments, confirmation dialogs, the telemetry prompt, and the AI CLI
   test report. A regression test now requires every localized text in all
   supported languages.
+- Leave Miscellaneous Files and Solution Items out of `project_list`, and log
+  every build CppPilot starts, including MCP requests.
+- Automate the Visual Studio manual scenarios with
+  `scripts/Test-ManualScenarios.ps1`, which drives an experimental instance
+  through builds, approvals, cancellation, context changes, the debugger and
+  MCP, and writes a results report.
 - Report `debugger_context` with the reason of the current break, not of the
   last crash notification.
 - Keep the MCP server accepting connections after a client reset, and remove

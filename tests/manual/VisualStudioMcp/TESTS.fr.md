@@ -23,6 +23,29 @@ uniquement dans la copie de travail. Commence en **Debug | x64**.
 Dans les paramètres CppPilot, active le serveur MCP intégré et choisis Codex
 ou Claude. Répète les tests importants avec l'autre fournisseur.
 
+## Exécution automatique
+
+Depuis le dépôt, ferme toute instance expérimentale de Visual Studio, puis lance :
+
+```powershell
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File scripts/Test-ManualScenarios.ps1
+```
+
+Le script compile CppPilot, l'installe dans l'instance expérimentale, crée une
+copie neuve et pilote Visual Studio à travers les scénarios ci-dessous. Le relevé
+est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
+l'exécution** : Visual Studio prend le focus.
+
+- `-IncludeAi` ajoute les corrections et analyses réelles par le CLI IA (5, 6, 7,
+  cartes d'avertissements, 17). Elles consomment du quota et peuvent varier.
+- `-IncludeIsolation` ouvre une seconde instance pour le scénario 20.
+- `-Scenario 4,9,16` ne lance que ces numéros (ordre de `RESULTATS.fr.md`).
+- `-SkipInstall` réutilise la version déjà installée ; `-KeepOpen` laisse
+  l'instance ouverte à la fin.
+
+Le scénario 18 (exception volontaire) reste manuel. Les vérifications visuelles
+(lisibilité, traductions, rendu) restent à faire à la main.
+
 ## Projets et résultats attendus
 
 | Projet | À tester | Résultat attendu |

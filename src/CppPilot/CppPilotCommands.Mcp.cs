@@ -149,6 +149,9 @@ namespace CppPilot
                 }
                 return;
             }
+            // Miscellaneous Files and Solution Items are Visual Studio containers, not buildable projects.
+            if (string.Equals(project.Kind, EnvDTE.Constants.vsProjectKindMisc, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(project.Kind, EnvDTE.Constants.vsProjectKindSolutionItems, StringComparison.OrdinalIgnoreCase)) return;
             result.Add(new JObject { ["name"] = project.Name, ["uniqueName"] = project.UniqueName, ["kind"] = project.Kind });
         }
         private static string BoundMcpText(string text, int maximum) => text.Length <= maximum ? text : text.Substring(0, maximum);
