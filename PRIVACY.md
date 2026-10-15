@@ -50,6 +50,21 @@ CppPilot does not receive a separate copy of the data sent by the CLI.
 
 ## Data stored locally
 
+CppPilot's integrated Visual Studio MCP server lets the selected AI CLI request
+solution/project details, active editor location, Error List entries, build output,
+and bounded debugger snapshots. Those results become context for the selected AI
+provider. Project builds require approval through CppPilot's existing permissions.
+The server can be disabled in AI CLI Settings.
+
+The server listens only on `127.0.0.1`, on a random port, and authenticates with
+a random token per instance. Temporary connection JSON files are stored in a
+`CppPilot-MCP-*` folder under the user's temporary directory. They may include the
+optional external MCP configuration as well as this temporary token. They are
+deleted when the server is disabled, local data is cleared, or Visual Studio
+shuts down normally. Files left behind by a Visual Studio crash are deleted the
+next time CppPilot starts, and their old endpoint and token are never reused.
+Tokens are not stored in preferences or telemetry.
+
 CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 
 - up to 50 chat conversation records in `chat-history.json`, including local paths

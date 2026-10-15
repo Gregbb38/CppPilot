@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace CppPilot
 {
@@ -112,19 +114,22 @@ namespace CppPilot
                 + warnings;
         }
 
-        internal static string CreateFixWarningPrompt(BuildDiagnostic warning)
+        internal static string CreateFixWarningsPrompt(IReadOnlyList<BuildDiagnostic> warnings)
         {
             return
                 "You are CppPilot, an assistant specializing in C++ and MSVC. "
-                + "Fix only the selected build warning below. Inspect the relevant source and apply "
+                + (warnings.Count == 1
+                    ? "Fix only the selected build warning below. "
+                    : "Fix only the selected build warnings below, each independently. ")
+                + "Inspect the relevant source and apply "
                 + "the smallest behavior-preserving correction inside the current solution. "
                 + "Do not add #pragma warning(disable), /wd compiler options, global warning suppression, "
                 + "or a cast whose only purpose is to hide the warning. "
                 + "Do not modify generated or dependency files. Do not run the build. "
                 + "If the warning requires an ambiguous product decision, leave the code unchanged "
                 + "and explain the decision required. Finish with a concise summary.\n\n"
-                + "SELECTED WARNING:\n"
-                + warning.RawLine;
+                + (warnings.Count == 1 ? "SELECTED WARNING:\n" : "SELECTED WARNINGS:\n")
+                + string.Join("\n", warnings.Select(warning => warning.RawLine));
         }
 
         internal static string CreateBranchReviewPrompt(

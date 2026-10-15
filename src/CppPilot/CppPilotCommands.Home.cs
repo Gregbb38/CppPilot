@@ -34,7 +34,7 @@ namespace CppPilot
                             preferencesStore.ShouldShowHome(version),
                             restoredWindow != null,
                             HasOpenSolution(dte),
-                            dte.Debugger.CurrentMode == dbgDebugMode.dbgDesignMode))
+                            debuggerService.GetMode() == dbgDebugMode.dbgDesignMode))
                     {
                         if (restoredWindow != null)
                         {
@@ -155,13 +155,13 @@ namespace CppPilot
                 && IsCppProject(project);
             var solution = hasSolution
                 ? Path.GetFileNameWithoutExtension(dte.Solution.FullName)
-                : "No solution open";
+                : CppPilotLocalizer.Text("No solution open");
             if (string.IsNullOrWhiteSpace(solution))
             {
-                solution = "Unsaved solution";
+                solution = CppPilotLocalizer.Text("Unsaved solution");
             }
 
-            var branch = hasGitWorkspace ? "Detecting..." : "Not a Git workspace";
+            var branch = CppPilotLocalizer.Text(hasGitWorkspace ? "Detecting..." : "Not a Git workspace");
             view.ShowHome(
                 solution,
                 branch,
@@ -298,8 +298,7 @@ namespace CppPilot
                     var compatibility = await ClaudeCli.CheckCompatibilityAsync(
                         executable,
                         cancellationToken);
-                    return "Claude CLI "
-                        + (compatibility.IsSupported ? "ready" : "update required")
+                    return CppPilotLocalizer.Text(compatibility.IsSupported ? "Claude CLI ready" : "Claude CLI update required")
                         + (version.Length == 0 ? string.Empty : "  ·  " + version);
                 }
                 catch (Exception exception) when (!(exception is OperationCanceledException))
@@ -326,11 +325,11 @@ namespace CppPilot
                 var authenticated = await CodexCli.CheckAuthenticationAsync(
                     installation.Executable,
                     cancellationToken);
-                return (authenticated ? "Signed in" : "Sign-in required")
+                return CppPilotLocalizer.Text(authenticated ? "Signed in" : "Sign-in required")
                     + "  ·  "
-                    + (compatibility.IsSupported ? "Compatible" : "Update required")
-                    + "  ·  Sandbox helper "
-                    + (installation.HasSandboxHelper ? "available" : "missing");
+                    + CppPilotLocalizer.Text(compatibility.IsSupported ? "Compatible" : "Update required")
+                    + "  ·  "
+                    + CppPilotLocalizer.Text(installation.HasSandboxHelper ? "Sandbox helper available" : "Sandbox helper missing");
             }
             catch (Exception exception) when (!(exception is OperationCanceledException))
             {

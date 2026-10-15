@@ -73,6 +73,12 @@ namespace CppPilot
             + @"(?<code>(?:C|LNK|MSB)\d{4,5})\s*:\s*(?<message>.+)$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+        // Linker and MSBuild diagnostics name a file without a line: "main.obj : error LNK2019: ...".
+        private static readonly Regex FileLevelDiagnosticPattern = new Regex(
+            @"^\s*(?:\d+>)?(?<file>.+?)\s+:\s+(?:fatal\s+)?(?:error|warning)\s+"
+            + @"(?<code>(?:C|LNK|MSB)\d{4,5})\s*:\s*(?<message>.+?)(?:\s+\[[^\]]+\])?\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
         private static readonly Regex DiagnosticCodePattern = new Regex(
             @"\b(?<code>(?:C|LNK|MSB)\d{4,5})\b",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
@@ -142,6 +148,37 @@ namespace CppPilot
         public static IReadOnlyList<BuildDiagnostic> ParseNavigableWarnings(string buildOutput)
         {
             return ParseNavigable(buildOutput, NavigableWarningPattern);
+        }
+
+        // Line 1, column 1: the position Visual Studio's Error List reports for these diagnostics.
+        internal static IReadOnlyList<BuildDiagnostic> ParseFileLevelDiagnostics(string buildOutput)
+        {
+            if (string.IsNullOrWhiteSpace(buildOutput))
+            {
+                return Array.Empty<BuildDiagnostic>();
+            }
+
+            var lines = buildOutput
+                .Replace("\r\n", "\n")
+                .Replace('\r', '\n')
+                .Split('\n');
+            var diagnostics = new List<BuildDiagnostic>();
+            for (var index = FindLatestBuildSectionStart(lines); index < lines.Length; index++)
+            {
+                var match = FileLevelDiagnosticPattern.Match(lines[index]);
+                if (match.Success)
+                {
+                    diagnostics.Add(new BuildDiagnostic(
+                        match.Groups["file"].Value.Trim(),
+                        1,
+                        1,
+                        match.Groups["code"].Value.ToUpperInvariant(),
+                        match.Groups["message"].Value.Trim(),
+                        lines[index].Trim()));
+                }
+            }
+
+            return diagnostics;
         }
 
         internal static IReadOnlyList<BuildDiagnostic> ParseErrors(string buildOutput)

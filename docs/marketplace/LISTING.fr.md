@@ -16,10 +16,12 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 
 ## Nouveautés de la version 1.8.0
 
-- Clic droit sur du code C++ puis **Expliquer avec CppPilot** pour obtenir une explication et les bugs potentiels dans le chat IA.
-- Compatible avec davantage de versions du Codex CLI, avec un message clair lorsqu'une version installée est trop ancienne.
-- Interface entièrement traduite en anglais, français, allemand, italien et espagnol, y compris les limites d'utilisation de Codex sur l'accueil.
-- Les messages nomment le bon fournisseur lorsque Claude ou Codex ne renvoie aucune réponse.
+- Clic droit sur du code C++ puis **Expliquer avec CppPilot** pour obtenir une explication et les bugs potentiels dans une nouvelle conversation du chat IA.
+- Les points relevés par les revues s'affichent en cartes, avec une priorité traduite, un titre clair, un emplacement cliquable et l'explication.
+- Les résultats ne montrent que la réponse finale de l'IA ; les notes de travail de Codex passent dans le fil d'activité.
+- CppPilot fonctionne avec davantage de versions du Codex CLI et indique clairement quand une version installée est trop ancienne.
+- Toute l'interface est traduite en anglais, français, allemand, italien et espagnol, y compris les limites d'utilisation de Codex sur l'accueil.
+- Glissez des fichiers depuis l'Explorateur de solutions dans le chat, et collez fichiers ou images avec Ctrl+V, Maj+Inser ou le menu Coller.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 

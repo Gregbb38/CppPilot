@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using EnvDTE;
+using Microsoft.VisualStudio.Shell;
+using Newtonsoft.Json.Linq;
+using Task = System.Threading.Tasks.Task;
+
+namespace CppPilot
+{
+    internal sealed partial class CppPilotCommands
+    {
+        private async Task<JToken> ExecuteVisualStudioMcpToolAsync(string name, JObject arguments, CancellationToken token)
+        {
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token, package.DisposalToken, CurrentOperationToken))
+            {
+                await package.JoinableTaskFactory.SwitchToMainThreadAsync(linked.Token);
+                toolWindowControl?.AppendActivity(CppPilotLocalizer.Format("Visual Studio MCP: {0}", name));
+                CppPilotLog.Info("Visual Studio MCP tool called: " + name + ".");
+                switch (name)
+                {
+                    case "solution_info":
+                        return new JObject
+                        {
+                            ["isOpen"] = dte.Solution.IsOpen, ["path"] = dte.Solution.FullName,
+                            ["configuration"] = dte.Solution.IsOpen ? dte.Solution.SolutionBuild.ActiveConfiguration.Name : "",
+                            ["visualStudioVersion"] = dte.Version
+                        };
+                    case "project_list":
+                        var projects = new JArray();
+                        AppendMcpProjects(dte.Solution.Projects, projects, 0);
+                        return projects;
+                    case "document_active":
+                        var document = dte.ActiveDocument;
+                        if (document == null) return new JObject { ["isOpen"] = false };
+                        var selection = document.Selection as TextSelection;
+                        return new JObject
+                        {
+                            ["isOpen"] = true, ["path"] = document.FullName,
+                            ["line"] = selection?.ActivePoint.Line ?? 0, ["column"] = selection?.ActivePoint.LineCharOffset ?? 0
+                        };
+                    case "errors_list":
+                        var errors = new JArray();
+                        var diagnostics = diagnosticsService.ReadSnapshot(200);
+                        foreach (var item in diagnostics.Entries)
+                        {
+                            errors.Add(new JObject
+                            {
+                                ["description"] = BoundMcpText(item.Description, 2000), ["file"] = item.FilePath,
+                                ["line"] = item.Line, ["column"] = item.Column,
+                                ["project"] = item.ProjectName, ["severity"] = item.Severity.ToString()
+                            });
+                        }
+                        return new JObject { ["items"] = errors, ["totalCount"] = diagnostics.TotalCount, ["truncated"] = diagnostics.Truncated };
+                    case "build_status":
+                        var status = buildService.GetStatus();
+                        return new JObject
+                        {
+                            ["state"] = status.StateName,
+                            ["lastBuildFailures"] = status.LastBuildFailures
+                        };
+                    case "build_output":
+                        var output = TryReadBuildOutput(dte);
+                        return new JObject { ["text"] = output.Length > 32000 ? output.Substring(output.Length - 32000) : output,
+                            ["truncated"] = output.Length > 32000 };
+                    case "debugger_status": return new JObject { ["mode"] = debuggerService.GetMode().ToString() };
+                    case "debugger_context":
+                        var snapshot = debuggerService.ReadContext(currentDebuggerBreakReason);
+                        if (!snapshot.Available) return new JObject { ["available"] = false, ["mode"] = snapshot.Mode.ToString() };
+                        return new JObject { ["available"] = true, ["snapshot"] = snapshot.Context };
+                    case "build_project":
+                        return await StartMcpProjectBuildAsync(arguments.Value<string>("projectUniqueName")!, linked.Token);
+                    default: throw new ArgumentException("Unknown Visual Studio MCP tool.");
+                }
+            }
+        }
+
+        // "Allow until this request ends" approvals, valid only for the chat operation that granted them.
+        private readonly HashSet<string> mcpOperationApprovals = new HashSet<string>(StringComparer.Ordinal);
+        private CancellationTokenSource? mcpApprovalOperation;
+
+        private async Task<JToken> StartMcpProjectBuildAsync(string uniqueName, CancellationToken token)
+        {
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            var target = buildService.CaptureTarget(uniqueName);
+            var solutionPath = target.SolutionPath;
+            var configuration = target.ConfigurationName;
+            var workingDirectory = GetWorkingDirectory(dte);
+            var key = "CppPilotMcp:build:" + solutionPath + ":" + configuration + "|" + target.PlatformName + ":" + uniqueName;
+            // Do not ask for approval of a build that cannot start (debugger running, build active...).
+            buildService.EnsureCanStart(target, requireDesignMode: true);
+            var operation = activeOperationCancellation;
+            if (operation == null || !ReferenceEquals(mcpApprovalOperation, operation) || !mcpOperationApprovals.Contains(key))
+            {
+                var decision = await RequestAgentPermissionAsync(new AgentPermissionRequest(
+                    "CppPilot MCP", "build a project", uniqueName + " (" + configuration + ")", key,
+                    workingDirectory, CppPilotLocalizer.Text("The AI requested a targeted Visual Studio build."), uniqueName), token);
+                if (decision == AgentPermissionDecision.Deny) return new JObject { ["started"] = false, ["reason"] = "Permission denied." };
+                await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+                if (decision == AgentPermissionDecision.AllowForOperation && operation != null
+                    && ReferenceEquals(activeOperationCancellation, operation))
+                {
+                    if (!ReferenceEquals(mcpApprovalOperation, operation)) mcpOperationApprovals.Clear();
+                    mcpApprovalOperation = operation;
+                    mcpOperationApprovals.Add(key);
+                }
+            }
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            try
+            {
+                buildService.StartBuild(target, token, requireDesignMode: true);
+            }
+            catch (InvalidOperationException exception) when (VisualStudioToolError.IsUserFacing(exception))
+            {
+                throw AddNoRetryGuidance(exception);
+            }
+            return new JObject { ["started"] = true, ["projectUniqueName"] = uniqueName, ["configuration"] = configuration };
+        }
+
+        // The approved build no longer matches Visual Studio (configuration, solution, debugger...).
+        // Agents tend to retry at once in the new context; that build must come from the user.
+        internal static InvalidOperationException AddNoRetryGuidance(InvalidOperationException exception)
+        {
+            return VisualStudioToolError.Mark(new InvalidOperationException(exception.Message
+                + " The approved build was not started. Do not retry automatically:"
+                + " report this to the user, who must request the build again.", exception));
+        }
+
+        private static void AppendMcpProjects(Projects projects, JArray result, int depth)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (depth > 16) return;
+            for (var index = 1; index <= projects.Count && result.Count < 200; index++)
+                AppendMcpProject(projects.Item(index), result, depth);
+        }
+        private static void AppendMcpProject(Project project, JArray result, int depth)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (depth > 16 || result.Count >= 200) return;
+            if (project.Kind == EnvDTE80.ProjectKinds.vsProjectKindSolutionFolder)
+            {
+                var items = project.ProjectItems;
+                if (items == null) return;
+                for (var index = 1; index <= items.Count && result.Count < 200; index++)
+                {
+                    var child = items.Item(index)?.SubProject;
+                    if (child != null) AppendMcpProject(child, result, depth + 1);
+                }
+                return;
+            }
+            result.Add(new JObject { ["name"] = project.Name, ["uniqueName"] = project.UniqueName, ["kind"] = project.Kind });
+        }
+        private static string BoundMcpText(string text, int maximum) => text.Length <= maximum ? text : text.Substring(0, maximum);
+    }
+}

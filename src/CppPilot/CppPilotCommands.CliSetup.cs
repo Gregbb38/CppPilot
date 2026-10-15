@@ -43,8 +43,8 @@ namespace CppPilot
                     catch (Exception exception)
                     {
                         ShowSetupMessage(
-                            "CppPilot could not open the installation guide.\n\n"
-                                + exception.Message,
+                            CppPilotLocalizer.Format("CppPilot could not open the installation guide.\n\n{0}",
+                                CppPilotLocalizer.Text(exception.Message)),
                             OLEMSGICON.OLEMSGICON_CRITICAL);
                     }
 
@@ -95,7 +95,8 @@ namespace CppPilot
                 catch (Exception exception) when (!(exception is OperationCanceledException))
                 {
                     ShowSetupMessage(
-                        "CppPilot could not run the selected Codex CLI.\n\n" + exception.Message,
+                        CppPilotLocalizer.Format("CppPilot could not run the selected Codex CLI.\n\n{0}",
+                            CppPilotLocalizer.Text(exception.Message)),
                         OLEMSGICON.OLEMSGICON_WARNING);
                 }
             }
@@ -108,11 +109,12 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                missingReason
-                    + "\n\nYes: open the official Claude Code installation guide."
-                    + "\nNo: select an existing claude.exe or claude.cmd."
-                    + "\nCancel: stop this operation.",
-                "CppPilot: Claude CLI",
+                CppPilotLocalizer.Format(
+                    "{0}\n\nYes: open the official Claude Code installation guide."
+                        + "\nNo: select an existing claude.exe or claude.cmd."
+                        + "\nCancel: stop this operation.",
+                    CppPilotLocalizer.Text(missingReason)),
+                CppPilotLocalizer.Text("CppPilot: Claude CLI"),
                 OLEMSGICON.OLEMSGICON_INFO,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
@@ -190,6 +192,7 @@ namespace CppPilot
                         UiLanguage = preferencesStore.GetUiLanguage(),
                         CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
                         McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
+                        VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
                         Permissions = preferencesStore.GetPersistentPermissions()
                     },
                     CurrentOperationToken);
@@ -219,7 +222,8 @@ namespace CppPilot
                     settings.CodexModel,
                     settings.ClaudeModel,
                     models,
-                    settings.McpConfigurationPath);
+                    settings.McpConfigurationPath,
+                    settings.VisualStudioMcpEnabled);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == AgentCliSettingsChoice.Close)
@@ -260,6 +264,9 @@ namespace CppPilot
                     try
                     {
                         preferencesStore.SetMcpConfigurationPath(dialog.McpConfigurationPath);
+                        preferencesStore.SetVisualStudioMcpEnabled(dialog.VisualStudioMcpEnabled);
+                        if (!dialog.VisualStudioMcpEnabled)
+                            visualStudioMcp.GetConfigurationPath(null, enabled: false);
                         preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                         preferencesStore.SetAgentModel(
                             dialog.SelectedProvider,
@@ -301,8 +308,8 @@ namespace CppPilot
                     catch (Exception exception)
                     {
                         ShowSetupMessage(
-                            "CppPilot could not open the installation guide.\n\n"
-                                + exception.Message,
+                            CppPilotLocalizer.Format("CppPilot could not open the installation guide.\n\n{0}",
+                                CppPilotLocalizer.Text(exception.Message)),
                             OLEMSGICON.OLEMSGICON_CRITICAL);
                     }
                     forceRefresh = true;
@@ -377,8 +384,8 @@ namespace CppPilot
                 catch (Exception exception) when (!(exception is OperationCanceledException))
                 {
                     ShowSetupMessage(
-                        "CppPilot could not run the selected CLI.\n\n"
-                            + exception.Message,
+                        CppPilotLocalizer.Format("CppPilot could not run the selected CLI.\n\n{0}",
+                            CppPilotLocalizer.Text(exception.Message)),
                         OLEMSGICON.OLEMSGICON_WARNING);
                 }
             }
@@ -413,8 +420,9 @@ namespace CppPilot
                 var executable = ClaudeCli.FindInstalledExecutable();
                 if (executable == null)
                 {
-                    return "Provider: Claude\nStatus: Not found\n\n"
-                        + "Install Claude Code, add claude to PATH, or use Change to select claude.exe/claude.cmd.";
+                    return CppPilotLocalizer.Format("Provider: {0}", "Claude") + "\n"
+                        + CppPilotLocalizer.Format("Status: {0}", CppPilotLocalizer.Text("Not found")) + "\n\n"
+                        + CppPilotLocalizer.Text("Install Claude Code, add claude to PATH, or use Change to select claude.exe/claude.cmd.");
                 }
 
                 try
@@ -423,18 +431,22 @@ namespace CppPilot
                     var compatibility = await ClaudeCli.CheckCompatibilityAsync(
                         executable,
                         cancellationToken);
-                    return "Provider: Claude\nPath: " + executable
-                        + "\nVersion: " + (version.Length == 0 ? "Unknown" : version)
-                        + "\nCppPilot compatibility: "
-                        + (compatibility.IsSupported
-                            ? "Supported"
+                    return CppPilotLocalizer.Format("Provider: {0}", "Claude")
+                        + "\n" + CppPilotLocalizer.Format("Path: {0}", executable)
+                        + "\n" + CppPilotLocalizer.Format("Version: {0}",
+                            version.Length == 0 ? CppPilotLocalizer.Text("Unknown") : version)
+                        + "\n" + CppPilotLocalizer.Format("CppPilot compatibility: {0}", compatibility.IsSupported
+                            ? CppPilotLocalizer.Text("Supported")
                             : compatibility.GetErrorMessage())
-                        + "\nStatus: Authentication is verified by Claude when a request starts";
+                        + "\n" + CppPilotLocalizer.Format("Status: {0}",
+                            CppPilotLocalizer.Text("Authentication is verified by Claude when a request starts"));
                 }
                 catch (Exception exception) when (!(exception is OperationCanceledException))
                 {
-                    return "Provider: Claude\nPath: " + executable
-                        + "\nTest: Failed\nReason: " + exception.Message;
+                    return CppPilotLocalizer.Format("Provider: {0}", "Claude")
+                        + "\n" + CppPilotLocalizer.Format("Path: {0}", executable)
+                        + "\n" + CppPilotLocalizer.Text("Test: Failed")
+                        + "\n" + CppPilotLocalizer.Format("Reason: {0}", CppPilotLocalizer.Text(exception.Message));
                 }
             }
 
@@ -444,17 +456,16 @@ namespace CppPilot
                 cancellationToken);
             if (installation == null)
             {
-                return "Status: Not found\n\n"
-                    + "CppPilot could not find codex.exe in the saved setting, Windows PATH, "
-                    + "or an official OpenAI extension for VS Code, VS Code Insiders, or Cursor.";
+                return CppPilotLocalizer.Format("Status: {0}", CppPilotLocalizer.Text("Not found")) + "\n\n"
+                    + CppPilotLocalizer.Text("CppPilot could not find codex.exe in the saved setting, Windows PATH, "
+                        + "or an official OpenAI extension for VS Code, VS Code Insiders, or Cursor.");
             }
 
             var status = new StringBuilder();
-            status.AppendLine("Path: " + installation.Executable);
-            status.AppendLine("Source: " + installation.Source);
-            status.AppendLine(
-                "Windows sandbox helper: "
-                    + (installation.HasSandboxHelper ? "Available" : "Missing"));
+            status.AppendLine(CppPilotLocalizer.Format("Path: {0}", installation.Executable));
+            status.AppendLine(CppPilotLocalizer.Format("Source: {0}", installation.Source));
+            status.AppendLine(CppPilotLocalizer.Format("Windows sandbox helper: {0}",
+                CppPilotLocalizer.Text(installation.HasSandboxHelper ? "Available" : "Missing")));
 
             var configuredPath = Environment.GetEnvironmentVariable("CPPPILOT_CODEX_PATH");
             if (!string.IsNullOrWhiteSpace(configuredPath)
@@ -463,7 +474,7 @@ namespace CppPilot
                     installation.Executable,
                     StringComparison.OrdinalIgnoreCase))
             {
-                status.AppendLine("Saved path: Ignored (invalid or incomplete)");
+                status.AppendLine(CppPilotLocalizer.Text("Saved path: Ignored (invalid or incomplete)"));
             }
 
             try
@@ -471,25 +482,25 @@ namespace CppPilot
                 var version = await ReadCodexVersionAsync(
                     installation.Executable,
                     cancellationToken);
-                status.AppendLine("Version: " + (version.Length == 0 ? "Unknown" : version));
+                status.AppendLine(CppPilotLocalizer.Format("Version: {0}",
+                    version.Length == 0 ? CppPilotLocalizer.Text("Unknown") : version));
                 var compatibility = await CodexCli.CheckCompatibilityAsync(
                     installation.Executable,
                     cancellationToken);
-                status.AppendLine(
-                    "CppPilot compatibility: "
-                        + (compatibility.IsSupported
-                            ? "Supported"
-                            : compatibility.GetErrorMessage()));
+                status.AppendLine(CppPilotLocalizer.Format("CppPilot compatibility: {0}",
+                    compatibility.IsSupported
+                        ? CppPilotLocalizer.Text("Supported")
+                        : compatibility.GetErrorMessage()));
                 var authenticated = await CodexCli.CheckAuthenticationAsync(
                     installation.Executable,
                     cancellationToken);
-                status.Append("Authentication: ")
-                    .Append(authenticated ? "Signed in" : "Sign-in required");
+                status.Append(CppPilotLocalizer.Format("Authentication: {0}",
+                    CppPilotLocalizer.Text(authenticated ? "Signed in" : "Sign-in required")));
             }
             catch (Exception exception) when (!(exception is OperationCanceledException))
             {
-                status.AppendLine("Test: Failed");
-                status.Append("Reason: ").Append(exception.Message);
+                status.AppendLine(CppPilotLocalizer.Text("Test: Failed"));
+                status.Append(CppPilotLocalizer.Format("Reason: {0}", CppPilotLocalizer.Text(exception.Message)));
             }
 
             return status.ToString();
@@ -502,10 +513,10 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Codex CLI is installed but is not authenticated.\n\n"
+                CppPilotLocalizer.Text("Codex CLI is installed but is not authenticated.\n\n"
                     + "Sign in now? Codex will open the ChatGPT authentication flow "
-                    + "in your browser.",
-                "CppPilot: Codex Sign In",
+                    + "in your browser."),
+                CppPilotLocalizer.Text("CppPilot: Codex Sign In"),
                 OLEMSGICON.OLEMSGICON_INFO,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
@@ -631,8 +642,8 @@ namespace CppPilot
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Select Codex CLI",
-                Filter = "Codex CLI|codex.exe|Executable files|*.exe",
+                Title = CppPilotLocalizer.Text("Select Codex CLI"),
+                Filter = "Codex CLI|codex.exe|" + CppPilotLocalizer.Text("Executable files") + "|*.exe",
                 FileName = "codex.exe",
                 CheckFileExists = true,
                 Multiselect = false
@@ -644,8 +655,8 @@ namespace CppPilot
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Select Claude CLI",
-                Filter = "Claude CLI|claude.exe;claude.cmd|Executable files|*.exe;*.cmd",
+                Title = CppPilotLocalizer.Text("Select Claude CLI"),
+                Filter = "Claude CLI|claude.exe;claude.cmd|" + CppPilotLocalizer.Text("Executable files") + "|*.exe;*.cmd",
                 FileName = "claude.exe",
                 CheckFileExists = true,
                 Multiselect = false
@@ -659,7 +670,7 @@ namespace CppPilot
             VsShellUtilities.ShowMessageBox(
                 package,
                 message,
-                "CppPilot Setup",
+                CppPilotLocalizer.Text("CppPilot Setup"),
                 icon,
                 OLEMSGBUTTON.OLEMSGBUTTON_OK,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);

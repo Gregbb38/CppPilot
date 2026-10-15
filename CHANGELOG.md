@@ -2,6 +2,56 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.9.0 - 2026-10-15
+
+- Allow starting the first build after opening a solution without querying
+  Visual Studio's unavailable previous build result.
+- Support shared external MCP server configuration for Codex and Claude.
+- Integrate a local Visual Studio MCP server with nine tools for solution,
+  project, document, diagnostics, build, and debugger context. Project builds
+  require user approval; the server uses loopback access and bearer authentication.
+- Share build, diagnostics, and debugger services between MCP tools and existing
+  CppPilot workflows, with checks for changed solution and build configuration.
+- Add MCP regression tests and C++ manual test projects for successful builds,
+  compiler errors, warnings, linker failures, slow builds, and debugger snapshots.
+- Return CppPilot's own build errors to the agent, such as a build already
+  running, a debugger session in progress, or an inexact project name, instead
+  of a generic failure. A build that cannot start is rejected before the
+  approval prompt, and **Allow until this request ends** now covers later builds
+  of the same project in that chat request.
+- Let Codex and Claude call the integrated Visual Studio tools without their own
+  MCP approval, which CppPilot could not display and silently declined, so
+  `build_project` never reached Visual Studio's approval prompt. External MCP
+  servers keep the provider's approvals.
+- Keep debugging sessions safe from the agent only: MCP builds are refused while
+  debugging, while CppPilot commands let Visual Studio offer to stop debugging,
+  as in 1.8.0.
+- Present build warnings like build errors: one card per warning with its
+  project, status, **Open location** and **Fix**, plus **Fix all warnings**.
+  Each fix is verified by rebuilding the warning's project; a warning counts as
+  resolved only when its file changed and the warning no longer appears.
+- Show linker errors with their LNK code instead of "VS", disable **Open
+  location** for binaries such as `.exe` and `.obj`, and let **Fix all** start
+  with the unresolved symbol (LNK2019) rather than its LNK1120 count.
+- Show how long the verification build has been running and its latest Build
+  output line during Fix, Fix all, and Rebuild again.
+- Finish waiting for a build when Visual Studio reports it is no longer
+  building, even if its completion event is missed.
+- Open **Fix with CppPilot** without freezing Visual Studio: the Error List is
+  read in short batches, and the Build output is parsed once, in the background.
+- Translate the CppPilot commands and submenus of the Extensions menu and the
+  **Fix with CppPilot** command of the Error List, which Visual Studio kept
+  showing in English.
+- Translate about 170 interface texts that still appeared in English: operation
+  states, build and fix summaries, error messages, Home status, review scopes,
+  chat attachments, confirmation dialogs, the telemetry prompt, and the AI CLI
+  test report. A regression test now requires every localized text in all
+  supported languages.
+- Report `debugger_context` with the reason of the current break, not of the
+  last crash notification.
+- Keep the MCP server accepting connections after a client reset, and remove
+  MCP connection files left behind by a Visual Studio crash.
+
 ## 1.8.0 - 2026-10-08
 
 - Add **Explain with CppPilot** to the C/C++ editor context menu. It starts a

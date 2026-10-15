@@ -429,6 +429,12 @@ namespace CppPilot
         {
             var allowedTools = "Read Glob Grep "
                 + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\"";
+            if (AgentMcpConfiguration.ContainsIntegratedServer(mcpConfigurationPath))
+            {
+                // The integrated Visual Studio tools are read-only except build_project, which
+                // Visual Studio approves itself; a Claude prompt would ask twice for one build.
+                allowedTools += " mcp__" + VisualStudioMcpProtocol.ServerName;
+            }
             if (allowCommands && !requestPermissions)
             {
                 // Chat is an explicit user-directed workflow. Pre-approve command tools because

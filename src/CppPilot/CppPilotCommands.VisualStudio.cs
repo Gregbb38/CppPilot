@@ -54,114 +54,19 @@ namespace CppPilot
             }
         }
 
-        private static async Task BuildSolutionAsync(DTE2 dte, CancellationToken cancellationToken)
-        {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-
-            var completion = new TaskCompletionSource<bool>();
-            var buildEvents = dte.Events.BuildEvents;
-            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
-            onBuildDone = (_, __) => completion.TrySetResult(true);
-            buildEvents.OnBuildDone += onBuildDone;
-
-            try
-            {
-                if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
-                {
-                    dte.ExecuteCommand("Build.BuildSolution");
-                }
-
-                using (cancellationToken.Register(() => completion.TrySetCanceled()))
-                {
-                    await completion.Task;
-                }
-            }
-            finally
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                buildEvents.OnBuildDone -= onBuildDone;
-            }
-        }
-
-        private static async Task WaitForActiveBuildToFinishAsync(
+        private Task WaitForActiveBuildToFinishAsync(
             DTE2 dte,
             CppPilotToolWindowControl view,
             CancellationToken cancellationToken)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
-            {
-                return;
-            }
-
-            view.ShowWaitingForBuild();
-
-            var completion = new TaskCompletionSource<bool>(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            var buildEvents = dte.Events.BuildEvents;
-            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
-            onBuildDone = (_, __) => completion.TrySetResult(true);
-            buildEvents.OnBuildDone += onBuildDone;
-
-            try
-            {
-                // The build can finish between the first state check and event subscription.
-                if (dte.Solution.SolutionBuild.BuildState != vsBuildState.vsBuildStateInProgress)
-                {
-                    return;
-                }
-
-                using (cancellationToken.Register(() => completion.TrySetCanceled()))
-                {
-                    await completion.Task;
-                }
-
-                // Let Visual Studio finish publishing the final lines to the Output window.
-                await Task.Delay(250, cancellationToken);
-            }
-            finally
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                buildEvents.OnBuildDone -= onBuildDone;
-            }
+            return buildService.WaitForActiveBuildAsync(cancellationToken, view.ShowWaitingForBuild);
         }
 
-        private static async Task BuildProjectAsync(
-            DTE2 dte,
-            string configurationName,
-            string projectUniqueName,
-            CancellationToken cancellationToken)
+        private Func<DTE2, CancellationToken, Task> CreateProjectRebuildAction(string projectUniqueName)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            if (dte.Solution.SolutionBuild.BuildState == vsBuildState.vsBuildStateInProgress)
-            {
-                throw new InvalidOperationException(
-                    "A build is already running. Wait for it to finish before building the selected project.");
-            }
-
-            var completion = new TaskCompletionSource<bool>();
-            var buildEvents = dte.Events.BuildEvents;
-            _dispBuildEvents_OnBuildDoneEventHandler? onBuildDone = null;
-            onBuildDone = (_, __) => completion.TrySetResult(true);
-            buildEvents.OnBuildDone += onBuildDone;
-
-            try
-            {
-                dte.Solution.SolutionBuild.BuildProject(
-                    configurationName,
-                    projectUniqueName,
-                    WaitForBuildToFinish: false);
-
-                using (cancellationToken.Register(() => completion.TrySetCanceled()))
-                {
-                    await completion.Task;
-                }
-            }
-            finally
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                buildEvents.OnBuildDone -= onBuildDone;
-            }
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var target = buildService.CaptureTarget(projectUniqueName);
+            return (_, cancellationToken) => buildService.BuildAsync(target, cancellationToken);
         }
 
         private static Project GetSelectedProject(DTE2 dte)
@@ -419,116 +324,13 @@ namespace CppPilot
             }
         }
 
-        private static string ReadBuildOutput(DTE2 dte)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var outputWindow = dte.ToolWindows.OutputWindow;
-            OutputWindowPane? pane = null;
+        private string ReadBuildOutput(DTE2 dte) => buildService.ReadOutput();
 
-            try
-            {
-                pane = outputWindow.OutputWindowPanes.Item("Build");
-            }
-            catch (Exception exception)
-            {
-                throw new InvalidOperationException(
-                    "CppPilot could not find the Build output pane. "
-                    + "IntelliSense output is intentionally not analyzed.",
-                    exception);
-            }
-
-            if (pane == null)
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                return ReadBuildPaneText(pane);
-            }
-            catch (COMException)
-            {
-                // Visual Studio can expose the Build pane before its text document is
-                // initialized. The documented EnvDTE access pattern activates the Output
-                // window first. Do this only as a fallback and restore the previous window.
-                Window? previousWindow = null;
-                Window? outputParent = null;
-                try
-                {
-                    previousWindow = dte.ActiveWindow;
-                    outputParent = outputWindow.Parent;
-                    outputParent?.Activate();
-                    pane.Activate();
-                    return ReadBuildPaneText(pane);
-                }
-                finally
-                {
-                    try
-                    {
-                        if (previousWindow != null
-                            && !ReferenceEquals(previousWindow, outputParent))
-                        {
-                            previousWindow.Activate();
-                        }
-                    }
-                    catch (COMException)
-                    {
-                        // The previous window may have closed while the Output pane was read.
-                    }
-                }
-            }
-        }
-
-        private static string ReadBuildPaneText(OutputWindowPane pane)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var textDocument = pane.TextDocument;
-            var end = textDocument.EndPoint;
-            var endOffset = end.AbsoluteCharOffset;
-            if (endOffset <= MaximumBuildOutputCharacters)
-            {
-                return textDocument.StartPoint.CreateEditPoint().GetText(end);
-            }
-
-            var start = end.CreateEditPoint();
-            start.MoveToAbsoluteOffset(endOffset - MaximumBuildOutputCharacters);
-            return "[Earlier Build output omitted by CppPilot to protect Visual Studio memory]"
-                + Environment.NewLine
-                + start.GetText(end);
-        }
-
-        private static async Task<string> ReadBuildOutputWhenReadyAsync(
+        private Task<string> ReadBuildOutputWhenReadyAsync(
             DTE2 dte,
             CancellationToken cancellationToken)
         {
-            const int maximumAttempts = 8;
-            Exception? lastUnavailableException = null;
-            for (var attempt = 1; attempt <= maximumAttempts; attempt++)
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                try
-                {
-                    return ReadBuildOutput(dte);
-                }
-                catch (Exception exception) when (
-                    exception is COMException || exception.InnerException is COMException)
-                {
-                    lastUnavailableException = exception;
-                    // The Build pane can remain briefly unavailable just after OnBuildDone.
-                    if (attempt == maximumAttempts)
-                    {
-                        break;
-                    }
-                }
-
-                await Task.Delay(Math.Min(100 * attempt, 500), cancellationToken);
-            }
-
-            throw new InvalidOperationException(
-                "CppPilot could not access the Visual Studio Build output. "
-                    + "Open View > Output, select 'Build' in the output source list, "
-                    + "then try Check Last Build Errors again.",
-                lastUnavailableException);
+            return buildService.ReadOutputWhenReadyAsync(cancellationToken);
         }
 
         private static string GetWorkingDirectory(DTE2 dte)

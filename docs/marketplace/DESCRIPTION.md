@@ -8,10 +8,12 @@ CppPilot detects both CLIs, automatically selects the only available provider, a
 
 ## New in 1.8.0
 
-- Right-click C++ code and choose **Explain with CppPilot** to get an explanation and potential bugs in AI Chat.
-- Works with more Codex CLI versions, and explains clearly when an installed version is too old.
+- Right-click C++ code and choose **Explain with CppPilot** to get an explanation and potential bugs in a new AI Chat conversation.
+- Review findings appear as cards with a translated priority, a clear title, a clickable location, and the explanation.
+- Results show only the AI's final answer; Codex progress notes move to the activity log.
+- CppPilot works with more Codex CLI versions and explains clearly when an installed version is too old.
 - The whole interface is translated into English, French, German, Italian, and Spanish, including Codex usage limits on Home.
-- Messages name the right provider when Claude or Codex returns no answer.
+- Drag files from Solution Explorer onto the chat, and paste files or images with Ctrl+V, Shift+Insert, or the Paste menu.
 
 ## Fix C++ build errors
 

@@ -48,8 +48,8 @@ namespace CppPilot
         private bool chatBusy;
         private bool updatingChatHistory;
         private string? activeChatConversationId;
-        private bool warningSelectionEnabled;
-        private BuildDiagnostic? selectedWarning;
+        // The fix list shows build errors or build warnings; the buttons route accordingly.
+        private bool fixListShowsWarnings;
         private readonly DispatcherTimer operationTimer;
         private DateTime? operationStartedUtc;
         private TimeSpan operationElapsed;
@@ -106,7 +106,8 @@ namespace CppPilot
         public Func<IReadOnlyList<ChatHistoryMessage>, Task>? ChatTranscriptChanged { get; set; }
         public Func<string, Task>? ChatHistorySelectionRequested { get; set; }
         public Func<string, Task>? DeleteChatHistoryRequested { get; set; }
-        public Func<BuildDiagnostic, Task>? FixWarningRequested { get; set; }
+        internal Func<VisualStudioDiagnosticChoice, Task>? FixWarningChoiceRequested { get; set; }
+        public Func<Task>? FixAllWarningsRequested { get; set; }
         internal Func<VisualStudioDiagnosticChoice, Task>? FixDiagnosticRequested { get; set; }
         public Func<BuildDiagnostic, Task>? OpenDiagnosticRequested { get; set; }
         internal Func<Task>? RebuildRequested { get; set; }
@@ -136,12 +137,10 @@ namespace CppPilot
             OperationStatusPanel.Visibility = Visibility.Collapsed;
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ResultDocument.Visibility = Visibility.Collapsed;
-            WarningSelectionPanel.Visibility = Visibility.Collapsed;
             ErrorSelectionPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             CancelOperationButton.Visibility = Visibility.Collapsed;
             CopyButton.Visibility = Visibility.Collapsed;
-            FixSelectedWarningButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
             UndoAgentChangesButton.Visibility = Visibility.Collapsed;
@@ -286,8 +285,19 @@ namespace CppPilot
             operationContext = "Project: " + projectName;
             ClearDiagnostics();
             ShowState(
-                "Building " + projectName + "...",
+                CppPilotLocalizer.Format("Building {0}...", projectName),
                 "CppPilot is building only the selected project.",
+                isBusy: true,
+                canFix: false);
+        }
+
+        public void ShowReadingErrors()
+        {
+            operationContext = "Error List";
+            ClearDiagnostics();
+            ShowState(
+                "Reading Visual Studio errors...",
+                "CppPilot is collecting the Error List and the Build output.",
                 isBusy: true,
                 canFix: false);
         }
@@ -369,45 +379,7 @@ namespace CppPilot
             ShowState(
                 "Crash fix applied",
                 details + Environment.NewLine + Environment.NewLine
-                    + "Rebuild and restart the affected target to verify the fix.",
-                isBusy: false,
-                canFix: false);
-        }
-
-        public void ShowWarningExplanation(string explanation)
-        {
-            ShowState("Build warnings found", explanation, isBusy: false, canFix: false);
-            warningSelectionEnabled = true;
-            var warningChoices = diagnostics
-                .GroupBy(GetDiagnosticKey, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .ToList();
-            WarningSelectionCombo.ItemsSource = warningChoices;
-            WarningSelectionPanel.Visibility = warningChoices.Count > 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-            WarningSelectionCombo.SelectedIndex = warningChoices.Count > 0 ? 0 : -1;
-            OpenSelectedWarningButton.IsEnabled = warningChoices.Count > 0;
-            FixSelectedWarningButton.Visibility = Visibility.Visible;
-            SelectWarning(warningChoices.FirstOrDefault());
-        }
-
-        public void ShowFixingWarning(BuildDiagnostic warning)
-        {
-            ShowState(
-                "Fixing " + warning.Code + " with the selected AI CLI...",
-                warning.Location + Environment.NewLine + warning.Message,
-                isBusy: true,
-                canFix: false);
-        }
-
-        public void ShowWarningFixApplied(string details)
-        {
-            ClearDiagnostics();
-            ShowState(
-                "Warning fix applied",
-                details + Environment.NewLine + Environment.NewLine
-                    + "Rebuild the same target, then run CppPilot: Check Last Build Warnings again.",
+                    + CppPilotLocalizer.Text("Rebuild and restart the affected target to verify the fix."),
                 isBusy: false,
                 canFix: false);
         }
@@ -487,7 +459,6 @@ namespace CppPilot
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
-            FixSelectedWarningButton.Visibility = Visibility.Collapsed;
             HideAgentChangesReview();
             ChatHistoryPanel.Visibility = Visibility.Visible;
             ChatComposerPanel.Visibility = Visibility.Visible;
@@ -568,20 +539,20 @@ namespace CppPilot
             ReviewAgentChangesButton.IsEnabled = !operationActive
                 && (isolatedFileCount > 0 || mixedFileCount > 0);
             ReviewAgentChangesButton.Content = isolatedFileCount == 0
-                ? "Inspect mixed changes"
+                ? CppPilotLocalizer.Text("Inspect mixed changes")
                 : isolatedFileCount == 1
-                    ? "Review 1 AI-changed file"
-                    : "Review " + isolatedFileCount + " AI-changed files";
+                    ? CppPilotLocalizer.Text("Review 1 AI-changed file")
+                    : CppPilotLocalizer.Format("Review {0} AI-changed files", isolatedFileCount);
             ReviewAgentChangesButton.ToolTip = mixedFileCount == 0
-                ? "Review files changed by the latest AI action"
-                : mixedFileCount + " additional file(s) had pre-existing changes and are excluded";
+                ? CppPilotLocalizer.Text("Review files changed by the latest AI action")
+                : CppPilotLocalizer.Format("{0} additional file(s) had pre-existing changes and are excluded", mixedFileCount);
             UndoAgentChangesButton.Visibility = isolatedFileCount > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             UndoAgentChangesButton.IsEnabled = !operationActive && isolatedFileCount > 0;
-            UndoAgentChangesButton.ToolTip = mixedFileCount == 0
+            UndoAgentChangesButton.ToolTip = CppPilotLocalizer.Text(mixedFileCount == 0
                 ? "Restore files that were clean before the latest AI action"
-                : "Restore only isolated files; mixed files are never overwritten";
+                : "Restore only isolated files; mixed files are never overwritten");
         }
 
         public void HideAgentChangesReview()
@@ -606,7 +577,7 @@ namespace CppPilot
             ShowReviewState(
                 "Review fixes applied",
                 details + Environment.NewLine + Environment.NewLine
-                    + "Run the same CppPilot review again to verify the changes.",
+                    + CppPilotLocalizer.Text("Run the same CppPilot review again to verify the changes."),
                 isBusy: false,
                 keepContext: true);
         }
@@ -624,6 +595,25 @@ namespace CppPilot
             string? rebuildScope = null,
             bool canRebuildAgain = false)
         {
+            ShowFixChoices(false, choices, analysis, context, rebuildScope, canRebuildAgain);
+        }
+
+        internal void ShowWarningFixChoices(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string? analysis,
+            string? rebuildScope)
+        {
+            ShowFixChoices(true, choices, analysis, "Last Build output", rebuildScope, canRebuildAgain: false);
+        }
+
+        private void ShowFixChoices(
+            bool warnings,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string? analysis,
+            string? context,
+            string? rebuildScope,
+            bool canRebuildAgain)
+        {
             var available = choices ?? Array.Empty<VisualStudioDiagnosticChoice>();
             var actionableCount = available.Count(choice => choice.CanFix);
             var onlyResolved = available.Count > 0
@@ -635,23 +625,38 @@ namespace CppPilot
             diagnostics.Clear();
             FixBuildErrorsButton.Content = CppPilotLocalizer.Text("Fix all errors");
             ShowState(
-                onlyResolved
-                    ? "Build succeeded"
-                    : actionableCount == 0
-                        ? "No build errors found"
-                        : "Build errors found",
+                warnings
+                    ? (onlyResolved
+                        ? "Build warnings resolved"
+                        : actionableCount == 0 ? "No build warnings to fix" : "Build warnings found")
+                    : onlyResolved
+                        ? "Build succeeded"
+                        : actionableCount == 0
+                            ? "No build errors found"
+                            : "Build errors found",
                 available.Count == 0
-                    ? CppPilotLocalizer.Text(
-                        "CppPilot did not find an error in Visual Studio's Error List.")
+                    ? CppPilotLocalizer.Text(warnings
+                        ? "CppPilot did not find a warning in the last Build output."
+                        : "CppPilot did not find an error in Visual Studio's Error List.")
                     : string.IsNullOrWhiteSpace(analysis)
                         ? CppPilotLocalizer.Format(
-                            actionableCount == 1
-                                ? "{0} error is available. Choose Fix for one error or Fix all errors."
-                                : "{0} errors are available. Choose Fix for one error or Fix all errors.",
+                            warnings
+                                ? actionableCount == 1
+                                    ? "{0} warning is available. Choose Fix for one warning or Fix all warnings."
+                                    : "{0} warnings are available. Choose Fix for one warning or Fix all warnings."
+                                : actionableCount == 1
+                                    ? "{0} error is available. Choose Fix for one error or Fix all errors."
+                                    : "{0} errors are available. Choose Fix for one error or Fix all errors.",
                             actionableCount)
                         : analysis!,
                 isBusy: false,
                 canFix: actionableCount > 0);
+            fixListShowsWarnings = warnings;
+            FixListTitleText.Text = CppPilotLocalizer.Text(warnings ? "Build warnings to fix" : "Build errors to fix");
+            FixListHintText.Text = CppPilotLocalizer.Text(warnings
+                ? "Choose one warning. CppPilot applies a behavior-preserving fix without disabling the warning, and rebuilds only its project when possible."
+                : "Choose one error. CppPilot uses the protected Build Fix workflow and rebuilds only its project when possible.");
+            FixAllErrorsButton.Content = CppPilotLocalizer.Text(warnings ? "Fix all warnings" : "Fix all errors");
             Grid.SetRow(ErrorSelectionPanel, 3);
             Grid.SetRow(ResultDocumentPanel, 4);
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
@@ -676,18 +681,53 @@ namespace CppPilot
             RebuildAgainButton.IsEnabled = canRebuildAgain && !operationActive;
         }
 
+        // Shows how long the verification build has run and its latest output, so a long or
+        // stuck build can be told apart from CppPilot itself waiting.
+        internal void ShowBuildProgress(TimeSpan elapsed, string latestOutputLine)
+        {
+            var text = CppPilotLocalizer.Format("Build running for {0}", elapsed.TotalHours >= 1
+                ? elapsed.ToString(@"h\:mm\:ss") : elapsed.ToString(@"m\:ss"));
+            if (latestOutputLine.Length > 0) text += "  ·  " + latestOutputLine;
+            BuildProgressText.Text = text;
+            BuildProgressText.ToolTip = latestOutputLine.Length > 0 ? latestOutputLine : null;
+            BuildProgressText.Visibility = Visibility.Visible;
+        }
+
+        internal void HideBuildProgress()
+        {
+            BuildProgressText.Visibility = Visibility.Collapsed;
+            BuildProgressText.Text = string.Empty;
+            BuildProgressText.ToolTip = null;
+        }
+
         internal void ShowErrorFixProgress(
             IReadOnlyList<VisualStudioDiagnosticChoice> choices,
             string title,
             string details,
             string? rebuildScope)
         {
-            ShowErrorFixChoices(
-                choices,
-                details,
-                context: null,
-                rebuildScope: rebuildScope);
-            OperationTitleText.Text = CppPilotLocalizer.Text(title);
+            ShowFixProgress(false, choices, CppPilotLocalizer.Text(title), details, rebuildScope);
+        }
+
+        // Callers pass an already localized title.
+        internal void ShowWarningFixProgress(
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string title,
+            string details,
+            string? rebuildScope)
+        {
+            ShowFixProgress(true, choices, title, details, rebuildScope);
+        }
+
+        private void ShowFixProgress(
+            bool warnings,
+            IReadOnlyList<VisualStudioDiagnosticChoice> choices,
+            string localizedTitle,
+            string details,
+            string? rebuildScope)
+        {
+            ShowFixChoices(warnings, choices, details, context: null, rebuildScope, canRebuildAgain: false);
+            OperationTitleText.Text = localizedTitle;
             operationState = "Running";
             UpdateOperationMetadata();
             ActivityIndicator.Visibility = Visibility.Visible;
@@ -792,7 +832,6 @@ namespace CppPilot
             chatBusy = false;
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
-            DisableWarningSelection();
             DisableErrorSelection();
             RenderDocument(
                 showStatusInDocument ? localizedStatus : string.Empty,
@@ -838,7 +877,7 @@ namespace CppPilot
             OperationMetadataText.Text = string.Join("  ·  ", parts);
         }
 
-        private static string LocalizeContext(string context)
+        internal static string LocalizeContext(string context)
         {
             if (context.StartsWith("Project: ", StringComparison.Ordinal))
             {
@@ -848,6 +887,11 @@ namespace CppPilot
             if (context.StartsWith("Projects: ", StringComparison.Ordinal))
             {
                 return CppPilotLocalizer.Format("Projects: {0}", context.Substring(10));
+            }
+
+            if (context.StartsWith("Workspace: ", StringComparison.Ordinal))
+            {
+                return CppPilotLocalizer.Format("Workspace: {0}", context.Substring(11));
             }
 
             return CppPilotLocalizer.Text(context);
@@ -865,7 +909,7 @@ namespace CppPilot
                 FontSize = this.FontSize
             };
             chatDocument = document;
-            document.Blocks.Add(new Paragraph(new Bold(new Run("AI Chat")))
+            document.Blocks.Add(new Paragraph(new Bold(new Run(CppPilotLocalizer.Text("AI Chat"))))
             {
                 FontSize = 15,
                 Margin = new Thickness(0, 0, 0, 10)
@@ -1259,28 +1303,24 @@ namespace CppPilot
             if (message.ImagePaths.Count > 0)
             {
                 paragraph.Inlines.Add(new LineBreak());
-                paragraph.Inlines.Add(new Italic(new Run(
-                    "Attached images: "
-                    + string.Join(
-                        ", ",
-                        message.ImagePaths.Select(Path.GetFileName)))));
+                paragraph.Inlines.Add(new Italic(new Run(CppPilotLocalizer.Format(
+                    "Attached images: {0}",
+                    string.Join(", ", message.ImagePaths.Select(Path.GetFileName))))));
             }
 
             if (message.FilePaths.Count > 0)
             {
                 paragraph.Inlines.Add(new LineBreak());
-                paragraph.Inlines.Add(new Italic(new Run(
-                    "Attached files: "
-                    + string.Join(
-                        ", ",
-                        message.FilePaths.Select(Path.GetFileName)))));
+                paragraph.Inlines.Add(new Italic(new Run(CppPilotLocalizer.Format(
+                    "Attached files: {0}",
+                    string.Join(", ", message.FilePaths.Select(Path.GetFileName))))));
             }
 
             if (messageWasTruncated)
             {
                 paragraph.Inlines.Add(new LineBreak());
-                paragraph.Inlines.Add(new Italic(new Run(
-                    "Earlier content in this message is hidden to keep Visual Studio responsive.")));
+                paragraph.Inlines.Add(new Italic(new Run(CppPilotLocalizer.Text(
+                    "Earlier content in this message is hidden to keep Visual Studio responsive."))));
             }
 
             blocks.Add(paragraph);
@@ -1692,20 +1732,6 @@ namespace CppPilot
 
             e.Handled = true;
 
-            if (warningSelectionEnabled)
-            {
-                var matchingWarning = diagnostics.FirstOrDefault(candidate =>
-                    string.Equals(
-                        GetDiagnosticKey(candidate),
-                        GetDiagnosticKey(diagnostic),
-                        StringComparison.OrdinalIgnoreCase));
-                SelectWarning(matchingWarning ?? diagnostic);
-                if (matchingWarning != null)
-                {
-                    WarningSelectionCombo.SelectedItem = matchingWarning;
-                }
-            }
-
             if (handler != null)
             {
                 await RunUiActionAsync(
@@ -1718,42 +1744,10 @@ namespace CppPilot
             "Usage",
             "VSTHRD100:Avoid async void methods",
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
-        private async void FixSelectedWarningButton_Click(object sender, RoutedEventArgs e)
-        {
-            var warning = selectedWarning;
-            var handler = FixWarningRequested;
-            if (warning == null || handler == null)
-            {
-                return;
-            }
-
-            await RunUiActionAsync(
-                "Fix selected warning",
-                async () =>
-                {
-                    FixSelectedWarningButton.IsEnabled = false;
-                    try
-                    {
-                        await handler(warning);
-                    }
-                    finally
-                    {
-                        if (warningSelectionEnabled && selectedWarning != null)
-                        {
-                            FixSelectedWarningButton.IsEnabled = true;
-                        }
-                    }
-                });
-        }
-
-        [SuppressMessage(
-            "Usage",
-            "VSTHRD100:Avoid async void methods",
-            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
         private async void FixDiagnosticButton_Click(object sender, RoutedEventArgs e)
         {
             var choice = (sender as Button)?.Tag as VisualStudioDiagnosticChoice;
-            var handler = FixDiagnosticRequested;
+            var handler = fixListShowsWarnings ? FixWarningChoiceRequested : FixDiagnosticRequested;
             if (choice == null || handler == null || operationActive)
             {
                 return;
@@ -1795,36 +1789,6 @@ namespace CppPilot
             }
         }
 
-        private void WarningSelectionCombo_SelectionChanged(
-            object sender,
-            SelectionChangedEventArgs e)
-        {
-            if (!warningSelectionEnabled)
-            {
-                return;
-            }
-
-            SelectWarning(WarningSelectionCombo.SelectedItem as BuildDiagnostic);
-        }
-
-        [SuppressMessage(
-            "Usage",
-            "VSTHRD100:Avoid async void methods",
-            Justification = "WPF click event handlers must return void; the awaited operation handles its errors.")]
-        private async void OpenSelectedWarningButton_Click(object sender, RoutedEventArgs e)
-        {
-            var warning = selectedWarning;
-            var handler = OpenDiagnosticRequested;
-            if (warning == null || handler == null)
-            {
-                return;
-            }
-
-            await RunUiActionAsync(
-                "Open selected warning",
-                () => handler(warning));
-        }
-
         [SuppressMessage(
             "Usage",
             "VSTHRD100:Avoid async void methods",
@@ -1840,6 +1804,17 @@ namespace CppPilot
             Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
         private async void FixAllErrorsButton_Click(object sender, RoutedEventArgs e)
         {
+            var warnings = FixAllWarningsRequested;
+            if (fixListShowsWarnings && warnings != null)
+            {
+                await RunUiActionAsync("Fix all warnings", async () =>
+                {
+                    FixAllErrorsButton.IsEnabled = false;
+                    await warnings();
+                });
+                return;
+            }
+
             await RunUiActionAsync("Fix all errors", InvokeFixAsync);
         }
 
@@ -2522,7 +2497,7 @@ namespace CppPilot
             UpdatePendingAttachments();
             if (rejection != null)
             {
-                PendingAttachmentsText.Text = rejection;
+                PendingAttachmentsText.Text = CppPilotLocalizer.Text(rejection);
             }
             UpdateSendChatButton();
         }
@@ -2568,11 +2543,10 @@ namespace CppPilot
             var paths = pendingChatImages.Concat(pendingChatFiles).ToArray();
             PendingAttachmentsText.Text = paths.Length == 0
                 ? CppPilotLocalizer.Text("Drop files anywhere in the chat")
-                : paths.Length
-                    + (paths.Length == 1 ? " attachment: " : " attachments: ")
-                    + string.Join(
-                        ", ",
-                        paths.Select(Path.GetFileName));
+                : CppPilotLocalizer.Format(
+                    paths.Length == 1 ? "{0} attachment: {1}" : "{0} attachments: {1}",
+                    paths.Length,
+                    string.Join(", ", paths.Select(Path.GetFileName)));
             ClearAttachmentsButton.Visibility = paths.Length == 0
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -2681,7 +2655,6 @@ namespace CppPilot
         private void ClearDiagnostics()
         {
             diagnostics.Clear();
-            DisableWarningSelection();
             DisableErrorSelection();
         }
 
@@ -2692,27 +2665,6 @@ namespace CppPilot
             ErrorSelectionPanel.IsEnabled = false;
             FixAllErrorsButton.Visibility = Visibility.Collapsed;
             FixAllErrorsButton.IsEnabled = false;
-        }
-
-        private void DisableWarningSelection()
-        {
-            warningSelectionEnabled = false;
-            selectedWarning = null;
-            WarningSelectionCombo.ItemsSource = null;
-            WarningSelectionPanel.Visibility = Visibility.Collapsed;
-            OpenSelectedWarningButton.IsEnabled = false;
-            FixSelectedWarningButton.Visibility = Visibility.Collapsed;
-            FixSelectedWarningButton.IsEnabled = false;
-        }
-
-        private void SelectWarning(BuildDiagnostic? warning)
-        {
-            selectedWarning = warning;
-            FixSelectedWarningButton.Content = warning == null
-                ? "Select a warning to fix"
-                : "Fix " + warning.Code;
-            FixSelectedWarningButton.IsEnabled = warning != null;
-            OpenSelectedWarningButton.IsEnabled = warning != null;
         }
 
         private void TrimActivity()

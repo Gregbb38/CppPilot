@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
@@ -89,6 +90,83 @@ namespace CppPilot.Tests
                     workspace,
                     out _),
                 "A non-C++ Error List item was accepted.");
+        }
+
+        private static void ErrorListEnrichmentReusesOneParseOfTheBuildOutput()
+        {
+            var workspace = Path.Combine(Path.GetTempPath(), "cpppilot-selection-test");
+            var output = new System.Text.StringBuilder();
+            var diagnostics = new List<BuildDiagnostic>();
+            for (var index = 1; index <= 200; index++)
+            {
+                var file = Path.Combine(workspace, "File" + index + ".cpp");
+                output.AppendLine(file + "(" + index + ",3): error C2065: 'name" + index + "': undeclared identifier");
+                output.AppendLine(file + "(" + index + ",4): warning C4100: 'flag" + index + "': unreferenced parameter");
+                Assert(VisualStudioErrorListSelection.TryCreateDiagnostic(file, index - 1, 2,
+                    "'name" + index + "': undeclared identifier", workspace, out var diagnostic) && diagnostic != null,
+                    "A generated Error List diagnostic was rejected.");
+                diagnostics.Add(diagnostic!);
+            }
+            var candidates = VisualStudioErrorListSelection.ParseEnrichmentCandidates(output.ToString());
+            AssertEqual("400", candidates.Count.ToString(), "The Build output errors and warnings were not all parsed.");
+            foreach (var diagnostic in diagnostics)
+            {
+                var enriched = VisualStudioErrorListSelection.EnrichFromBuildOutput(diagnostic, candidates);
+                AssertEqual("C2065", enriched.Code, "A pre-parsed Build output did not enrich its Error List diagnostic.");
+                AssertEqual(VisualStudioErrorListSelection.EnrichFromBuildOutput(diagnostic, output.ToString()).Code,
+                    enriched.Code, "Pre-parsed and on-demand enrichment disagree.");
+            }
+        }
+
+        // Real MSVC output: linker diagnostics name a binary without a line, and the Error List
+        // gives no code. CppPilot must still show LNK2019/LNK1120 and never open a binary.
+        private static void LinkerErrorsKeepTheirCodesAndCannotOpenBinaries()
+        {
+            const string project = @"D:\work\projects\LinkerFailure";
+            const string unresolved = "symbole externe non résolu \"int __cdecl DoubleValue(int)\" (?DoubleValue@@YAHH@Z) référencé dans la fonction main";
+            foreach (var output in new[]
+            {
+                "1>main.obj : error LNK2019: " + unresolved + "\r\n"
+                    + @"1>D:\work\bin\LinkerFailure.exe : fatal error LNK1120: 1 externes non résolus" + "\r\n"
+                    + @"1>D:\work\projects\Other\widget.cpp(4,2): error C2065: 'x': identificateur non déclaré",
+                "main.obj : error LNK2019: " + unresolved + @" [D:\work\projects\LinkerFailure\LinkerFailure.vcxproj]" + "\n"
+                    + @"D:\work\bin\LinkerFailure.exe : fatal error LNK1120: 1 externes non résolus [D:\work\projects\LinkerFailure\LinkerFailure.vcxproj]"
+            })
+            {
+                var fileLevel = BuildDiagnostics.ParseFileLevelDiagnostics(output);
+                AssertEqual("LNK2019,LNK1120", string.Join(",", fileLevel.Select(diagnostic => diagnostic.Code)),
+                    "Linker diagnostics were not read from the Build output, or a navigable error was read twice.");
+                AssertEqual(unresolved, fileLevel[0].Message, "The MSBuild project suffix stayed in the linker message.");
+                var candidates = VisualStudioErrorListSelection.ParseEnrichmentCandidates(output);
+                Assert(VisualStudioErrorListSelection.TryCreateDiagnosticCore(project + @"\main.obj", 0, 0, unresolved,
+                        project, requireSupportedPath: false, out var link) && link != null,
+                    "The Error List linker diagnostic was rejected.");
+                AssertEqual("VS", link!.Code, "The Error List started providing codes; revisit the enrichment.");
+                var enriched = VisualStudioErrorListSelection.EnrichFromBuildOutput(link, candidates);
+                AssertEqual("LNK2019", enriched.Code, "The linker error kept a placeholder code.");
+                AssertEqual(project + @"\main.obj", enriched.FilePath, "Enrichment replaced the full Error List path with a bare file name.");
+                Assert(VisualStudioErrorListSelection.TryCreateDiagnosticCore(@"D:\work\bin\LinkerFailure.exe", 0, 0,
+                        "1 externes non résolus", project, requireSupportedPath: false, out var total) && total != null,
+                    "The Error List LNK1120 diagnostic was rejected.");
+                var enrichedTotal = VisualStudioErrorListSelection.EnrichFromBuildOutput(total!, candidates);
+                AssertEqual("LNK1120", enrichedTotal.Code, "LNK1120 kept a placeholder code.");
+
+                var choices = CppPilotCommands.DeduplicateAndClassifyErrors(new[]
+                {
+                    new VisualStudioDiagnosticChoice(enrichedTotal, "LinkerFailure"),
+                    new VisualStudioDiagnosticChoice(enriched, "LinkerFailure")
+                });
+                Assert(!choices.Single(choice => choice.Diagnostic.Code == "LNK1120").IsLikelyRootCause
+                        && choices.Single(choice => choice.Diagnostic.Code == "LNK2019").IsLikelyRootCause,
+                    "Fix all would start with the LNK1120 count instead of the unresolved symbol.");
+                AssertEqual("LNK2019,LNK1120", string.Join(",", choices.Select(choice => choice.Diagnostic.Code)),
+                    "The LNK1120 count is listed before the unresolved symbol.");
+                Assert(choices.All(choice => !choice.CanOpenLocation),
+                    "Open location was offered for a linker binary.");
+            }
+            Assert(new VisualStudioDiagnosticChoice(new BuildDiagnostic(@"D:\work\src\widget.cpp", 4, 2, "C2065", "x", "x"), "Library")
+                    .CanOpenLocation,
+                "Open location was disabled for a source file.");
         }
 
         private static void ErrorListNormalizationClampsAndBoundsInput()
@@ -252,12 +330,14 @@ namespace CppPilot.Tests
                     && orchestration.Contains("SelectFixAllBatch("),
                 "Fix all no longer corrects independent errors in bounded batches.");
             Assert(orchestration.Contains("CreateFixContextFingerprint(")
-                    && orchestration.Contains("RefreshChangedFixContext("),
+                    && orchestration.Contains("RefreshChangedFixContextAsync("),
                 "CppPilot no longer protects fixes from stale diagnostics or source files.");
             Assert(orchestration.Contains("WaitForErrorListToStabilizeAsync("),
                 "CppPilot no longer waits for the Error List to settle after rebuilding.");
-            Assert(orchestration.Contains("foreach (var project in projectBuilds)"),
-                "Fix all no longer rebuilds every affected C++ project.");
+            Assert(orchestration.Contains("foreach (var target in targets)")
+                    && orchestration.Contains("buildService.CaptureTarget(project.Value)")
+                    && orchestration.Contains("await buildService.BuildAsync(target, cancellationToken)"),
+                "Fix all no longer rebuilds each captured project through the shared build service.");
             var buildCheckRoutes = orchestration.Split(
                     new[] { "await AnalyzeBuildOutputAsync(" },
                     StringSplitOptions.None)
@@ -312,6 +392,54 @@ namespace CppPilot.Tests
                         && attribute.Value.Contains("CanOpenLocation"))),
                 "The error picker does not expose a guarded Open location action.");
 
+        }
+
+        private static VisualStudioDiagnosticChoice WarningChoice(string file, int line, string code, string message)
+            => new VisualStudioDiagnosticChoice(
+                new BuildDiagnostic("C:\\src\\" + file, line, 5, code, message, file + "(" + line + ",5): warning " + code + ": " + message),
+                "WarningBuild",
+                isWarning: true);
+
+        // Incremental builds only recompile changed files: a warning that vanished from an untouched
+        // file was not fixed, and only a changed file can prove a fix.
+        private static void WarningVerificationOnlyTrustsChangedFiles()
+        {
+            var fixedWarning = WarningChoice("warnings.cpp", 5, "C4244", "conversion from 'double' to 'int'");
+            var unfixed = WarningChoice("other.cpp", 9, "C4100", "'flag': unreferenced parameter");
+            var untouched = WarningChoice("third.cpp", 3, "C4189", "'value': local variable is initialized but not referenced");
+            var unchangedAttempt = WarningChoice("fourth.cpp", 7, "C4456", "declaration hides previous local declaration");
+            var previous = new[] { fixedWarning, unfixed, untouched, unchangedAttempt };
+            var attempted = new[] { fixedWarning, unfixed, unchangedAttempt };
+            // The edit moved the unfixed warning two lines down and introduced a new one.
+            var current = new[]
+            {
+                WarningChoice("other.cpp", 11, "C4100", "'flag': unreferenced parameter"),
+                WarningChoice("warnings.cpp", 8, "C4267", "conversion from 'size_t' to 'int'")
+            };
+            var changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "C:\\src\\warnings.cpp", "C:\\SRC\\other.cpp" };
+            var states = CppPilotCommands.ApplyWarningVerificationStates(previous, current, attempted, changed);
+            DiagnosticFixState State(string file, string code) => states.Single(choice =>
+                choice.Diagnostic.FilePath.EndsWith(file, StringComparison.Ordinal) && choice.Diagnostic.Code == code).FixState;
+            AssertEqual(DiagnosticFixState.Resolved.ToString(), State("warnings.cpp", "C4244").ToString(),
+                "A warning gone from its changed file was not resolved.");
+            AssertEqual(DiagnosticFixState.StillPresent.ToString(), State("other.cpp", "C4100").ToString(),
+                "A warning that only moved after the edit was reported as fixed.");
+            AssertEqual(DiagnosticFixState.Ready.ToString(), State("third.cpp", "C4189").ToString(),
+                "A warning of an unchanged, not recompiled file was considered fixed.");
+            AssertEqual(DiagnosticFixState.NotVerified.ToString(), State("fourth.cpp", "C4456").ToString(),
+                "An attempt that changed nothing was reported as verified.");
+            var added = states.Single(choice => choice.Diagnostic.Code == "C4267");
+            Assert(added.FixState == DiagnosticFixState.New && added.IsWarning && added.CanFix,
+                "A warning introduced by the fix was not shown as a new warning.");
+            Assert(states.All(choice => choice.IsWarning) && added.StatusLabel == CppPilotLocalizer.Text("New warning"),
+                "Warning cards lost their warning kind.");
+
+            var prompt = AgentPrompts.CreateFixWarningsPrompt(new[] { fixedWarning.Diagnostic, unfixed.Diagnostic });
+            Assert(prompt.Contains("SELECTED WARNINGS:") && prompt.Contains(fixedWarning.Diagnostic.RawLine)
+                    && prompt.Contains(unfixed.Diagnostic.RawLine) && prompt.Contains("#pragma warning(disable)"),
+                "Fix all warnings does not send every warning with the no-suppression rule.");
+            Assert(AgentPrompts.CreateFixWarningsPrompt(new[] { fixedWarning.Diagnostic }).Contains("SELECTED WARNING:\n"),
+                "A single warning fix changed its prompt.");
         }
 
         private static void ErrorVerificationStatesAreTracked()

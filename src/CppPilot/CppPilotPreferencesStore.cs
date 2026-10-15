@@ -43,6 +43,7 @@ namespace CppPilot
         public string UiLanguage { get; set; } = string.Empty;
         public bool CrashNotificationsEnabled { get; set; } = true;
         public string McpConfigurationPath { get; set; } = string.Empty;
+        public bool VisualStudioMcpEnabled { get; set; } = true;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
     }
@@ -60,6 +61,14 @@ namespace CppPilot
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "CppPilot",
                 "preferences.json");
+        }
+
+        public bool GetVisualStudioMcpEnabled() => Load().VisualStudioMcpEnabled;
+        public void SetVisualStudioMcpEnabled(bool enabled)
+        {
+            var preferences = Load();
+            preferences.VisualStudioMcpEnabled = enabled;
+            Save(preferences);
         }
 
         public string GetMcpConfigurationPath()

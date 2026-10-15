@@ -1,0 +1,35 @@
+# Relevé de validation CppPilot
+
+- Date :
+- Version Visual Studio :
+- Version / commit CppPilot :
+- Fournisseur et version du CLI :
+- Copie de travail :
+- Configuration initiale : Debug|x64
+
+| Vérification | Réussi / échec / non testé | Observation |
+| --- | --- | --- |
+| Lecture solution / six projets / document actif | | |
+| Refus d'autorisation : aucun build | | |
+| CleanLibrary : build ciblé propre | | |
+| BrokenBuild : deux erreurs C2065 | | |
+| Correction individuelle et reconstruction ciblée | | |
+| Fix all et reconstruction ciblée | | |
+| Correction depuis le chat MCP | | |
+| WarningBuild : C4100 et C4244 | | |
+| LinkerFailure : LNK2019 et LNK1120 | | |
+| SlowBuild : annulation | | |
+| Build parallèle refusé | | |
+| Attente d'un build déjà en cours | | |
+| Changement de configuration pendant l'autorisation | | |
+| Changement de plateforme pendant l'autorisation | | |
+| Changement de solution pendant l'autorisation | | |
+| DebugSnapshot : pile et valeurs attendues | | |
+| DebugSnapshot : analyse de pause native | | |
+| DebugSnapshot : exception volontaire | | |
+| Contexte indisponible après arrêt du débogueur | | |
+| Isolation de deux instances | | |
+| Désactivation du serveur intégré | | |
+
+Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
+exactes, configuration et diff des sources corrigées.

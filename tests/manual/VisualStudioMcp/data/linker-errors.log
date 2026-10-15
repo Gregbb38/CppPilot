@@ -1,0 +1,3 @@
+1>main.obj : error LNK2019: unresolved external symbol "int __cdecl DoubleValue(int)" referenced in function main
+1>C:\CppPilotFixture\bin\x64\Debug\LinkerFailure\LinkerFailure.exe : fatal error LNK1120: 1 unresolved externals
+========== Build: 0 succeeded, 1 failed, 0 up-to-date, 0 skipped ==========

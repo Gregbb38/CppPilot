@@ -29,18 +29,21 @@ namespace CppPilot
             BuildDiagnostic diagnostic,
             string projectName,
             bool isLikelyRootCause = true,
-            DiagnosticFixState fixState = DiagnosticFixState.Ready)
+            DiagnosticFixState fixState = DiagnosticFixState.Ready,
+            bool isWarning = false)
         {
             Diagnostic = diagnostic ?? throw new ArgumentNullException(nameof(diagnostic));
             ProjectName = projectName?.Trim() ?? string.Empty;
             IsLikelyRootCause = isLikelyRootCause;
             FixState = fixState;
+            IsWarning = isWarning;
         }
 
         public BuildDiagnostic Diagnostic { get; }
         public string ProjectName { get; }
         public bool IsLikelyRootCause { get; }
         public DiagnosticFixState FixState { get; }
+        public bool IsWarning { get; }
         public string ProjectLabel
         {
             get
@@ -83,7 +86,7 @@ namespace CppPilot
                     case DiagnosticFixState.StillPresent:
                         return CppPilotLocalizer.Text("Still present");
                     case DiagnosticFixState.New:
-                        return CppPilotLocalizer.Text("New error");
+                        return CppPilotLocalizer.Text(IsWarning ? "New warning" : "New error");
                     case DiagnosticFixState.NotVerified:
                         return CppPilotLocalizer.Text("Not verified");
                     default:
@@ -99,13 +102,19 @@ namespace CppPilot
         public bool CanFix => FixState != DiagnosticFixState.Fixing
             && FixState != DiagnosticFixState.Verifying
             && FixState != DiagnosticFixState.Resolved;
+        // Linker diagnostics point at binaries, which the code editor cannot show.
+        private static readonly HashSet<string> BinaryExtensions = new HashSet<string>(
+            new[] { ".exe", ".dll", ".lib", ".obj", ".pdb", ".ilk", ".exp", ".pch", ".idb", ".res" },
+            StringComparer.OrdinalIgnoreCase);
+
         public bool CanOpenLocation
         {
             get
             {
                 try
                 {
-                    return Path.IsPathRooted(Diagnostic.FilePath);
+                    return Path.IsPathRooted(Diagnostic.FilePath)
+                        && !BinaryExtensions.Contains(Path.GetExtension(Diagnostic.FilePath));
                 }
                 catch (ArgumentException)
                 {
@@ -120,7 +129,8 @@ namespace CppPilot
                 Diagnostic,
                 ProjectName,
                 IsLikelyRootCause,
-                state);
+                state,
+                IsWarning);
         }
     }
 
@@ -143,60 +153,6 @@ namespace CppPilot
         internal static bool ShouldEnableCommand(bool hasOpenSolution, bool operationActive)
         {
             return hasOpenSolution && !operationActive;
-        }
-
-        internal static IReadOnlyList<VisualStudioDiagnosticChoice> ReadErrors(
-            DTE2 dte,
-            string workingDirectory)
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var choices = new List<VisualStudioDiagnosticChoice>();
-            try
-            {
-                var items = dte.ToolWindows.ErrorList.ErrorItems;
-                for (var index = 1; index <= items.Count; index++)
-                {
-                    var item = items.Item(index);
-                    if (item == null
-                        || item.ErrorLevel != vsBuildErrorLevel.vsBuildErrorLevelHigh
-                        || !TryCreateDiagnosticCore(
-                            item.FileName,
-                            Math.Max(0, item.Line - 1),
-                            Math.Max(0, item.Column - 1),
-                            item.Description,
-                            workingDirectory,
-                            requireSupportedPath: false,
-                            out var diagnostic)
-                        || diagnostic == null)
-                    {
-                        continue;
-                    }
-
-                    choices.Add(new VisualStudioDiagnosticChoice(
-                        diagnostic,
-                        item.Project));
-                }
-            }
-            catch (Exception exception) when (
-                exception is COMException
-                || exception is ArgumentException
-                || exception is IOException
-                || exception is NotSupportedException)
-            {
-                return Array.Empty<VisualStudioDiagnosticChoice>();
-            }
-
-            return choices
-                .GroupBy(
-                    choice => choice.Diagnostic.Code
-                        + "|" + choice.Diagnostic.FilePath
-                        + "|" + choice.Diagnostic.Line
-                        + "|" + choice.Diagnostic.Column
-                        + "|" + choice.Diagnostic.Message
-                        + "|" + choice.ProjectName,
-                    StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .ToArray();
         }
 
         internal static bool TryReadSelected(
@@ -315,7 +271,7 @@ namespace CppPilot
                 out diagnostic);
         }
 
-        private static bool TryCreateDiagnosticCore(
+        internal static bool TryCreateDiagnosticCore(
             string? document,
             int zeroBasedLine,
             int zeroBasedColumn,
@@ -404,9 +360,24 @@ namespace CppPilot
             BuildDiagnostic selected,
             string buildOutput)
         {
-            var selectedFile = Path.GetFileName(selected.FilePath);
-            var match = BuildDiagnostics.ParseNavigable(buildOutput)
+            return EnrichFromBuildOutput(selected, ParseEnrichmentCandidates(buildOutput));
+        }
+
+        // Parse the Build output once per refresh: it can reach 1 MB and is read on the UI thread.
+        internal static IReadOnlyList<BuildDiagnostic> ParseEnrichmentCandidates(string buildOutput)
+        {
+            return BuildDiagnostics.ParseNavigable(buildOutput)
                 .Concat(BuildDiagnostics.ParseNavigableWarnings(buildOutput))
+                .Concat(BuildDiagnostics.ParseFileLevelDiagnostics(buildOutput))
+                .ToArray();
+        }
+
+        internal static BuildDiagnostic EnrichFromBuildOutput(
+            BuildDiagnostic selected,
+            IReadOnlyList<BuildDiagnostic> candidates)
+        {
+            var selectedFile = Path.GetFileName(selected.FilePath);
+            var match = candidates
                 .FirstOrDefault(candidate =>
                     string.Equals(
                         selectedFile,
@@ -419,7 +390,28 @@ namespace CppPilot
                         || selected.Message.IndexOf(
                             candidate.Message,
                             StringComparison.OrdinalIgnoreCase) >= 0));
-            return match ?? selected;
+            if (match == null)
+            {
+                return selected;
+            }
+
+            // Linker output may name "main.obj" alone; keep the Error List's full path.
+            return IsRootedPath(match.FilePath) || !IsRootedPath(selected.FilePath)
+                ? match
+                : new BuildDiagnostic(selected.FilePath, match.Line, match.Column, match.Code,
+                    match.Message, match.RawLine);
+        }
+
+        private static bool IsRootedPath(string path)
+        {
+            try
+            {
+                return Path.IsPathRooted(path);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
         }
 
     }

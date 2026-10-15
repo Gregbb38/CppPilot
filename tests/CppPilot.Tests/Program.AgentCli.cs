@@ -75,14 +75,14 @@ namespace CppPilot.Tests
                 new AgentScenario("Explain warnings", AgentAccess.ReadOnly, "WARN-EXPLAIN",
                     (cli, work) => cli.ExplainWarningsAsync("WARN-EXPLAIN", work, null, none)),
                 new AgentScenario("Fix warning", AgentAccess.Write, "WARN-FIX",
-                    (cli, work) => cli.FixWarningAsync(
-                        new BuildDiagnostic(
+                    (cli, work) => cli.FixWarningsAsync(
+                        new[] { new BuildDiagnostic(
                             Path.Combine(work, "src", "widget.cpp"),
                             42,
                             7,
                             "C4244",
                             "WARN-FIX conversion from 'double' to 'int'",
-                            "widget.cpp(42,7): warning C4244: WARN-FIX"),
+                            "widget.cpp(42,7): warning C4244: WARN-FIX") },
                         work,
                         null,
                         none)),

@@ -153,13 +153,13 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Undo changes in "
-                    + changes.ExclusiveFiles.Count
-                    + " file(s) from the latest AI action?\n\n"
-                    + "Files modified again since that action will make the operation stop. "
-                    + "Files with pre-existing changes are excluded. Newly created files are "
-                    + "moved to a recoverable local backup.",
-                "CppPilot: Undo AI Changes",
+                CppPilotLocalizer.Format(
+                    "Undo changes in {0} file(s) from the latest AI action?\n\n"
+                        + "Files modified again since that action will make the operation stop. "
+                        + "Files with pre-existing changes are excluded. Newly created files are "
+                        + "moved to a recoverable local backup.",
+                    changes.ExclusiveFiles.Count),
+                CppPilotLocalizer.Text("CppPilot: Undo AI Changes"),
                 OLEMSGICON.OLEMSGICON_WARNING,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);

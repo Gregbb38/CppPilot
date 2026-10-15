@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Threading;
 using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
@@ -27,9 +31,11 @@ namespace CppPilot
                 ClearFixState();
                 view.ShowBuilding();
 
-                await BuildSolutionAsync(dte, CurrentOperationToken);
+                var target = buildService.CaptureTarget();
+                await buildService.BuildAsync(target, CurrentOperationToken);
 
-                await AnalyzeBuildOutputAsync(dte, view, BuildSolutionAsync, "Solution");
+                await AnalyzeBuildOutputAsync(dte, view,
+                    (_, cancellationToken) => buildService.BuildAsync(target, cancellationToken), "Solution");
             }
             catch (OperationCanceledException)
             {
@@ -95,24 +101,18 @@ namespace CppPilot
                         "CppPilot could not determine the selected project build configuration.");
                 }
 
+                var target = buildService.CaptureTarget(projectUniqueName);
+
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
                 ClearFixState();
                 view.ShowBuildingProject(projectName);
 
-                await BuildProjectAsync(
-                    dte,
-                    configurationName,
-                    projectUniqueName,
-                    CurrentOperationToken);
+                await buildService.BuildAsync(target, CurrentOperationToken);
 
                 await AnalyzeBuildOutputAsync(
                     dte,
                     view,
-                    (currentDte, cancellationToken) => BuildProjectAsync(
-                        currentDte,
-                        configurationName,
-                        projectUniqueName,
-                        cancellationToken),
+                    (_, cancellationToken) => buildService.BuildAsync(target, cancellationToken),
                     "Project: " + projectName);
             }
             catch (OperationCanceledException)
@@ -171,13 +171,21 @@ namespace CppPilot
                 }
 
                 var workingDirectory = GetWorkingDirectory(currentDte);
-                var choices = CreateErrorFixChoices(
+                // Show the page first; the reads below yield to Visual Studio between batches.
+                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                view.ShowReadingErrors();
+                var phase = Stopwatch.StartNew();
+                var buildOutput = TryReadBuildOutput(currentDte);
+                LogFixPhase("picker: read Build output (" + buildOutput.Length + " characters)", phase.Elapsed);
+                phase.Restart();
+                var choices = await CreateErrorFixChoicesAsync(
                     currentDte,
                     workingDirectory,
-                    TryReadBuildOutput(currentDte));
-
-                PrepareErrorListFixAll(currentDte, choices, workingDirectory);
-                var view = await ShowToolWindowAsync("CppPilot Build Check");
+                    buildOutput);
+                LogFixPhase("picker: read " + choices.Count + " errors", phase.Elapsed);
+                phase.Restart();
+                await PrepareErrorListFixAllAsync(currentDte, choices, workingDirectory);
+                LogFixPhase("picker: resolve rebuild scope", phase.Elapsed);
                 view.ShowErrorFixChoices(
                     choices,
                     rebuildScope: latestRebuildScope);
@@ -235,11 +243,7 @@ namespace CppPilot
                     && !string.IsNullOrWhiteSpace(configurationName))
                 {
                     var projectUniqueName = project.UniqueName;
-                    rebuildAfterFix = (dteToBuild, cancellationToken) => BuildProjectAsync(
-                        dteToBuild,
-                        configurationName,
-                        projectUniqueName,
-                        cancellationToken);
+                    rebuildAfterFix = CreateProjectRebuildAction(projectUniqueName);
                     latestRebuildScope = "Project: " + projectName;
                 }
                 else
@@ -259,14 +263,14 @@ namespace CppPilot
             }
         }
 
-        private bool RefreshChangedFixContext(
+        private async Task<bool> RefreshChangedFixContextAsync(
             DTE2 dte,
             CppPilotToolWindowControl view,
             string workingDirectory)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             var buildOutput = TryReadBuildOutput(dte);
-            var currentChoices = CreateErrorFixChoices(
+            var currentChoices = await CreateErrorFixChoicesAsync(
                 dte,
                 workingDirectory,
                 buildOutput);
@@ -280,7 +284,7 @@ namespace CppPilot
                 return false;
             }
 
-            PrepareErrorListFixAll(dte, currentChoices, workingDirectory);
+            await PrepareErrorListFixAllAsync(dte, currentChoices, workingDirectory);
             view.ShowErrorFixChoices(
                 currentChoices,
                 "The build errors, source files, or active configuration changed. "
@@ -330,7 +334,7 @@ namespace CppPilot
                 CurrentOperationToken);
 
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            var choices = CreateErrorFixChoices(
+            var choices = await CreateErrorFixChoicesAsync(
                 dte,
                 latestWorkingDirectory!,
                 buildOutput);
@@ -339,11 +343,10 @@ namespace CppPilot
             {
                 var configurationName = dte.Solution.SolutionBuild
                     .ActiveConfiguration?.Name ?? string.Empty;
-                rebuildAfterFix = TryCreateProjectRebuildAction(
+                (rebuildAfterFix, latestRebuildScope) = await TryCreateProjectRebuildActionAsync(
                     dte,
                     choices,
-                    configurationName,
-                    out latestRebuildScope);
+                    configurationName);
             }
             view.ShowErrorFixChoices(
                 choices,
@@ -352,7 +355,7 @@ namespace CppPilot
                 rebuildScope: latestRebuildScope);
         }
 
-        private static string TryReadBuildOutput(DTE2 dte)
+        private string TryReadBuildOutput(DTE2 dte)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             try
@@ -365,32 +368,52 @@ namespace CppPilot
             }
         }
 
-        private static IReadOnlyList<VisualStudioDiagnosticChoice> CreateErrorFixChoices(
+        // COM reads stay on the UI thread in yielding batches; parsing and normalization run in the
+        // background, so a large Error List or Build output no longer freezes Visual Studio.
+        // Returns on the UI thread.
+        private async Task<IReadOnlyList<VisualStudioDiagnosticChoice>> CreateErrorFixChoicesAsync(
             DTE2 dte,
             string workingDirectory,
             string buildOutput)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var choices = VisualStudioErrorListSelection.ReadErrors(dte, workingDirectory);
+            var cancellationToken = CurrentOperationToken;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var entries = await diagnosticsService.ReadErrorEntriesAsync(YieldToUserInputAsync, cancellationToken);
+
+            await TaskScheduler.Default;
+            var choices = VisualStudioDiagnosticsService.CreateErrorChoices(entries, workingDirectory);
+            var candidates = VisualStudioErrorListSelection.ParseEnrichmentCandidates(buildOutput);
             if (choices.Count == 0)
             {
-                choices = BuildDiagnostics.ParseErrors(buildOutput)
-                    .Select(diagnostic =>
-                    {
-                        var project = TryGetProjectForDiagnostic(dte, diagnostic, string.Empty);
-                        return new VisualStudioDiagnosticChoice(
-                            diagnostic,
-                            project?.Name ?? string.Empty);
-                    })
-                    .ToArray();
+                var parsed = BuildDiagnostics.ParseErrors(buildOutput);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                var resolved = new List<VisualStudioDiagnosticChoice>();
+                foreach (var diagnostic in parsed)
+                {
+                    var project = TryGetProjectForDiagnostic(dte, diagnostic, string.Empty);
+                    resolved.Add(new VisualStudioDiagnosticChoice(diagnostic, project?.Name ?? string.Empty));
+                    await YieldToUserInputAsync();
+                }
+                choices = resolved;
+                await TaskScheduler.Default;
             }
 
-            return DeduplicateAndClassifyErrors(choices.Select(choice => new VisualStudioDiagnosticChoice(
+            var result = DeduplicateAndClassifyErrors(choices.Select(choice => new VisualStudioDiagnosticChoice(
                     VisualStudioErrorListSelection.EnrichFromBuildOutput(
                         choice.Diagnostic,
-                        buildOutput),
+                        candidates),
                     choice.ProjectName))
                 .ToArray());
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            return result;
+        }
+
+        // Lets Visual Studio handle input between batches of COM calls that must stay on the UI thread.
+        private static async Task YieldToUserInputAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory
+                .WithPriority(VsTaskRunContext.UIThreadBackgroundPriority)
+                .SwitchToMainThreadAsync(alwaysYield: true);
         }
 
         internal static IReadOnlyList<VisualStudioDiagnosticChoice>
@@ -411,12 +434,21 @@ namespace CppPilot
                 {
                     var scope = choice.ProjectName
                         + "|" + choice.Diagnostic.FilePath;
+                    var isFirstInScope = rootScopes.Add(scope);
+                    // LNK1120 only counts the unresolved externals reported by LNK2019 or LNK2001.
                     return new VisualStudioDiagnosticChoice(
                         choice.Diagnostic,
                         choice.ProjectName,
-                        rootScopes.Add(scope));
+                        isFirstInScope && !IsUnresolvedExternalsCount(choice.Diagnostic));
                 })
+                // Stable sort: the count follows the symbols it summarizes.
+                .OrderBy(choice => IsUnresolvedExternalsCount(choice.Diagnostic))
                 .ToArray();
+        }
+
+        private static bool IsUnresolvedExternalsCount(BuildDiagnostic diagnostic)
+        {
+            return string.Equals(diagnostic.Code, "LNK1120", StringComparison.OrdinalIgnoreCase);
         }
 
         internal static IReadOnlyList<VisualStudioDiagnosticChoice> SelectFixAllBatch(
@@ -481,6 +513,65 @@ namespace CppPilot
             result.AddRange(remaining.Select(choice => choice.WithState(
                 DiagnosticFixState.New)));
             return result;
+        }
+
+        // Incremental C++ builds recompile only changed files, so a warning missing from the new
+        // output is resolved only when its file changed; warnings in untouched files keep their state.
+        internal static IReadOnlyList<VisualStudioDiagnosticChoice> ApplyWarningVerificationStates(
+            IReadOnlyList<VisualStudioDiagnosticChoice> previousChoices,
+            IReadOnlyList<VisualStudioDiagnosticChoice> currentChoices,
+            IReadOnlyList<VisualStudioDiagnosticChoice> attemptedChoices,
+            ISet<string> changedFiles)
+        {
+            var remaining = new List<VisualStudioDiagnosticChoice>(currentChoices);
+            var result = new List<VisualStudioDiagnosticChoice>();
+            foreach (var previous in previousChoices)
+            {
+                var wasAttempted = attemptedChoices.Any(candidate =>
+                    IsSameDiagnosticOccurrence(previous.Diagnostic, candidate.Diagnostic));
+                var matchIndex = remaining.FindIndex(candidate =>
+                    IsSameDiagnosticOccurrence(previous.Diagnostic, candidate.Diagnostic));
+                if (matchIndex < 0 && wasAttempted)
+                {
+                    // An edit above the warning moves it; the same warning on another line is not a fix.
+                    matchIndex = remaining.FindIndex(candidate =>
+                        IsSameWarningIgnoringPosition(previous.Diagnostic, candidate.Diagnostic));
+                }
+
+                if (matchIndex >= 0)
+                {
+                    var current = remaining[matchIndex];
+                    remaining.RemoveAt(matchIndex);
+                    result.Add(new VisualStudioDiagnosticChoice(
+                        current.Diagnostic,
+                        previous.ProjectName,
+                        previous.IsLikelyRootCause,
+                        wasAttempted ? DiagnosticFixState.StillPresent : previous.FixState,
+                        isWarning: true));
+                }
+                else if (changedFiles.Contains(previous.Diagnostic.FilePath))
+                {
+                    result.Add(previous.WithState(DiagnosticFixState.Resolved));
+                }
+                else
+                {
+                    result.Add(previous.WithState(wasAttempted
+                        ? DiagnosticFixState.NotVerified
+                        : previous.FixState));
+                }
+            }
+
+            result.AddRange(remaining
+                .Where(current => changedFiles.Contains(current.Diagnostic.FilePath))
+                .Select(current => current.WithState(DiagnosticFixState.New)));
+            return result;
+        }
+
+        private static bool IsSameWarningIgnoringPosition(BuildDiagnostic expected, BuildDiagnostic candidate)
+        {
+            return string.Equals(expected.Code, candidate.Code, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(expected.FilePath, candidate.FilePath, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(expected.Message.Trim(), candidate.Message.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         internal static string CreateDiagnosticSignature(
@@ -564,12 +655,12 @@ namespace CppPilot
             latestFixContextFingerprint = CreateFixContextFingerprint(dte, choices);
         }
 
-        private void PrepareErrorListFixAll(
+        private async Task PrepareErrorListFixAllAsync(
             DTE2 dte,
             IReadOnlyList<VisualStudioDiagnosticChoice> choices,
             string workingDirectory)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             ClearFixState();
             if (choices.Count == 0)
             {
@@ -587,31 +678,36 @@ namespace CppPilot
             latestWorkingDirectory = workingDirectory;
             CaptureErrorFixContext(dte, choices);
 
-            rebuildAfterFix = TryCreateProjectRebuildAction(
+            (rebuildAfterFix, latestRebuildScope) = await TryCreateProjectRebuildActionAsync(
                 dte,
                 choices,
-                configurationName,
-                out latestRebuildScope);
+                configurationName);
         }
 
-        private static Func<DTE2, CancellationToken, Task>?
-            TryCreateProjectRebuildAction(
+        private async Task<(Func<DTE2, CancellationToken, Task>? Action, string Scope)>
+            TryCreateProjectRebuildActionAsync(
                 DTE2 dte,
                 IReadOnlyList<VisualStudioDiagnosticChoice> choices,
-                string configurationName,
-                out string scopeLabel)
+                string configurationName)
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            scopeLabel = string.Empty;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var scopeLabel = string.Empty;
             if (string.IsNullOrWhiteSpace(configurationName))
             {
-                return null;
+                return (null, scopeLabel);
             }
 
             var projects = new List<Project>();
             var projectNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // FindProjectItem walks the whole solution; look each source file up only once.
+            var resolvedScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var choice in choices)
             {
+                if (!resolvedScopes.Add(choice.Diagnostic.FilePath + "|" + choice.ProjectName))
+                {
+                    continue;
+                }
+
                 var project = TryGetProjectForDiagnostic(
                     dte,
                     choice.Diagnostic,
@@ -622,6 +718,8 @@ namespace CppPilot
                 {
                     projects.Add(project);
                 }
+
+                await YieldToUserInputAsync();
             }
 
             if (projects.Count > 0)
@@ -637,20 +735,26 @@ namespace CppPilot
                 scopeLabel = projectBuilds.Count == 1
                     ? "Project: " + projectBuilds[0].Key
                     : "Projects: " + string.Join(", ", projectBuilds.Select(project => project.Key));
-                return async (dteToBuild, cancellationToken) =>
+                VisualStudioBuildTarget[] targets;
+                try
                 {
-                    foreach (var project in projectBuilds)
+                    targets = projectBuilds.Select(project => buildService.CaptureTarget(project.Value)).ToArray();
+                }
+                catch (Exception exception) when (exception is ArgumentException || exception is InvalidOperationException)
+                {
+                    // Fall back to the solution rebuild, as when no project can be resolved.
+                    return (null, string.Empty);
+                }
+                return (async (_, cancellationToken) =>
+                {
+                    foreach (var target in targets)
                     {
-                        await BuildProjectAsync(
-                            dteToBuild,
-                            configurationName,
-                            project.Value,
-                            cancellationToken);
+                        await buildService.BuildAsync(target, cancellationToken);
                     }
-                };
+                }, scopeLabel);
             }
 
-            return null;
+            return (null, string.Empty);
         }
     }
 }

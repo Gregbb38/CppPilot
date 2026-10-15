@@ -50,8 +50,8 @@ namespace CppPilot
                 latestWorkingDirectory = context.RepositoryRoot;
 
                 var scopeLabel = changesOnly ? "Changes in current file" : "Entire file";
-                var reviewTitle = "File review | Scope: " + scopeLabel
-                    + " | File: " + context.RelativePath;
+                var reviewTitle = "File review | " + CppPilotLocalizer.Format("Scope: {0}", CppPilotLocalizer.Text(scopeLabel))
+                    + " | " + CppPilotLocalizer.Format("File: {0}", context.RelativePath);
                 view.ShowReviewing(reviewTitle);
                 if (changesOnly && string.IsNullOrWhiteSpace(context.Patch))
                 {
@@ -180,10 +180,8 @@ namespace CppPilot
 
                 var reviewTitle = uncommitted
                     ? "Current changes review"
-                    : "Branch review | Current: "
-                        + currentBranch
-                        + " | Parent: "
-                        + baseBranch;
+                    : "Branch review | " + CppPilotLocalizer.Format("Current: {0}", currentBranch ?? string.Empty)
+                        + " | " + CppPilotLocalizer.Format("Parent: {0}", baseBranch ?? string.Empty);
                 view.ShowReviewing(reviewTitle);
                 string? branchDiff = null;
                 if (!uncommitted)

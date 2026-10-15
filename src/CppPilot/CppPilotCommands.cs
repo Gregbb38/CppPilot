@@ -17,12 +17,12 @@ namespace CppPilot
 {
     internal sealed partial class CppPilotCommands
     {
-        internal const int MaximumCrashStackFrames = 12;
-        internal const int MaximumCrashArguments = 20;
-        internal const int MaximumCrashLocals = 40;
-        internal const int MaximumCrashExpressionNameLength = 160;
-        internal const int MaximumCrashExpressionTypeLength = 160;
-        internal const int MaximumCrashExpressionValueLength = 500;
+        internal const int MaximumCrashStackFrames = VisualStudioDebuggerService.MaximumCrashStackFrames;
+        internal const int MaximumCrashArguments = VisualStudioDebuggerService.MaximumCrashArguments;
+        internal const int MaximumCrashLocals = VisualStudioDebuggerService.MaximumCrashLocals;
+        internal const int MaximumCrashExpressionNameLength = VisualStudioDebuggerService.MaximumCrashExpressionNameLength;
+        internal const int MaximumCrashExpressionTypeLength = VisualStudioDebuggerService.MaximumCrashExpressionTypeLength;
+        internal const int MaximumCrashExpressionValueLength = VisualStudioDebuggerService.MaximumCrashExpressionValueLength;
 
         public const int CommandId = 0x0100;
         public const int CheckLastBuildCommandId = 0x0101;
@@ -37,14 +37,19 @@ namespace CppPilot
         public const int HomeCommandId = 0x010A;
         public const int FixSelectedDiagnosticCommandId = 0x010B;
         public const int ExplainSelectionCommandId = 0x010C;
+        public const int BuildCheckMenuId = 0x1050;
+        public const int ReviewMenuId = 0x1070;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
-        private const int MaximumBuildOutputCharacters = 1_000_000;
 
         private readonly AsyncPackage package;
         private readonly DTE2 dte;
         private readonly AgentCli agentCli;
+        private readonly VisualStudioBuildService buildService;
+        private readonly VisualStudioDiagnosticsService diagnosticsService;
+        private readonly VisualStudioDebuggerService debuggerService;
+        private readonly VisualStudioMcpHost visualStudioMcp;
         private readonly GitCli gitCli = new GitCli();
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
         private readonly BackgroundPersistenceQueue chatHistoryPersistence =
@@ -57,6 +62,10 @@ namespace CppPilot
         private string? latestDiagnostics;
         private string? latestWorkingDirectory;
         private string? latestWarningWorkingDirectory;
+        private IReadOnlyList<VisualStudioDiagnosticChoice> latestWarningChoices =
+            Array.Empty<VisualStudioDiagnosticChoice>();
+        private Func<DTE2, CancellationToken, Task>? warningRebuildAction;
+        private string latestWarningRebuildScope = string.Empty;
         private string? latestReviewFindings;
         private string? latestReviewedPatch;
         private string? latestReviewScope;
@@ -87,6 +96,8 @@ namespace CppPilot
         private bool activeOperationHadError;
         private bool userCommandInvoked;
         private dbgEventReason lastDebuggerBreakReason;
+        // Updated on every break, unlike lastDebuggerBreakReason which follows crash notifications.
+        private dbgEventReason currentDebuggerBreakReason;
         private string currentToolWindowCaption = "CppPilot";
 
         private CancellationToken CurrentOperationToken =>
@@ -122,6 +133,11 @@ namespace CppPilot
                 CppPilotTelemetry.SetVisualStudioVersion(null);
                 CppPilotLog.Error("CppPilot could not identify the Visual Studio family.", exception);
             }
+            diagnosticsService = new VisualStudioDiagnosticsService(new DteDiagnosticsBackend(dte));
+            debuggerService = new VisualStudioDebuggerService(new DteDebuggerBackend(dte));
+            buildService = new VisualStudioBuildService(new DteBuildBackend(dte, debuggerService));
+            visualStudioMcp = new VisualStudioMcpHost(ExecuteVisualStudioMcpToolAsync);
+            package.DisposalToken.Register(visualStudioMcp.Dispose);
             agentCli = new AgentCli
             {
                 MissingExecutableHandler = EnsureCodexCliAsync,
@@ -130,7 +146,8 @@ namespace CppPilot
                 PermissionRequestedHandler = RequestAgentPermissionAsync,
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
-                McpConfigurationPathProvider = preferencesStore.GetMcpConfigurationPath,
+                McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
+                    preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled()),
                 StatusObserved = status =>
                     CppPilotTelemetry.TrackAgentCliStatus(preferencesStore, status)
             };
@@ -138,6 +155,20 @@ namespace CppPilot
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
             solutionEvents = dte.Events.SolutionEvents;
             solutionEvents.Opened += OnSolutionOpened;
+            // Submenus have no handler; registering them lets Visual Studio read their
+            // translated text (TextChanges in Commands.vsct).
+            foreach (var submenu in new[]
+            {
+                new KeyValuePair<int, string>(BuildCheckMenuId, "Build & Check"),
+                new KeyValuePair<int, string>(ReviewMenuId, "Review")
+            })
+            {
+                commandService.AddCommand(new OleMenuCommand(null, new CommandID(CommandSet, submenu.Key))
+                {
+                    Text = CppPilotLocalizer.Text(submenu.Value)
+                });
+            }
+
             var homeCommand = new OleMenuCommand(
                 (_, __) =>
                 {
@@ -487,12 +518,12 @@ namespace CppPilot
                 if (!(hostObject is IVsInfoBarHost host)) return;
 
                 var model = new InfoBarModel(
-                    "Help improve CppPilot by sharing anonymous usage, technical failures, and AI CLI status. No code, prompts, paths, or build output are collected.",
+                    CppPilotLocalizer.Text("Help improve CppPilot by sharing anonymous usage, technical failures, and AI CLI status. No code, prompts, paths, or build output are collected."),
                     new IVsInfoBarActionItem[]
                     {
-                        new InfoBarButton("Enable anonymous telemetry"),
-                        new InfoBarButton("No thanks"),
-                        new InfoBarButton("Privacy details")
+                        new InfoBarButton(CppPilotLocalizer.Text("Enable anonymous telemetry")),
+                        new InfoBarButton(CppPilotLocalizer.Text("No thanks")),
+                        new InfoBarButton(CppPilotLocalizer.Text("Privacy details"))
                     },
                     KnownMonikers.StatusInformation,
                     isCloseButtonVisible: true);
@@ -571,20 +602,7 @@ namespace CppPilot
             toolWindowControl?.AppendActivity("Cancellation requested...");
             cancellation.Cancel();
 
-            var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
-            if (dte != null
-                && dte.Solution.SolutionBuild.BuildState
-                    == vsBuildState.vsBuildStateInProgress)
-            {
-                try
-                {
-                    dte.ExecuteCommand("Build.Cancel");
-                }
-                catch (COMException)
-                {
-                    // The build may have completed between the state check and the command.
-                }
-            }
+            await buildService.CancelAsync();
         }
 
         public static async Task InitializeAsync(AsyncPackage package)
@@ -614,8 +632,8 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Delete all CppPilot conversations, pasted images, undo backups, local preferences, and diagnostic logs from this computer?",
-                "CppPilot: Clear Local Data",
+                CppPilotLocalizer.Text("Delete all CppPilot conversations, pasted images, undo backups, local preferences, and diagnostic logs from this computer?"),
+                CppPilotLocalizer.Text("CppPilot: Clear Local Data"),
                 OLEMSGICON.OLEMSGICON_WARNING,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);
@@ -626,6 +644,7 @@ namespace CppPilot
 
             await chatHistoryPersistence.RunAsync(() =>
             {
+                visualStudioMcp.GetConfigurationPath(null, enabled: false);
                 chatHistoryStore.Clear();
                 gitCli.ClearUndoBackups();
                 preferencesStore.Clear();
@@ -659,6 +678,9 @@ namespace CppPilot
             latestDiagnostics = null;
             latestWorkingDirectory = null;
             latestWarningWorkingDirectory = null;
+            latestWarningChoices = Array.Empty<VisualStudioDiagnosticChoice>();
+            warningRebuildAction = null;
+            latestWarningRebuildScope = string.Empty;
             latestReviewFindings = null;
             latestReviewedPatch = null;
             latestReviewScope = null;
@@ -712,10 +734,12 @@ namespace CppPilot
             window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;
             window.Control.ChatHistorySelectionRequested = SelectChatConversationAsync;
             window.Control.DeleteChatHistoryRequested = DeleteChatConversationAsync;
-            window.Control.FixWarningRequested =
-                warning => RunOperationAsync(
-                    () => FixSelectedWarningAsync(warning),
-                    operationName: nameof(FixSelectedWarningAsync));
+            window.Control.FixWarningChoiceRequested =
+                choice => RunOperationAsync(
+                    () => FixWarningChoiceAsync(choice),
+                    operationName: nameof(FixWarningChoiceAsync));
+            window.Control.FixAllWarningsRequested =
+                () => RunOperationAsync(FixAllWarningsAsync);
             window.Control.FixDiagnosticRequested =
                 choice => RunOperationAsync(
                     () => FixSelectedDiagnosticAsync(choice),
@@ -765,8 +789,8 @@ namespace CppPilot
             {
                 VsShellUtilities.ShowMessageBox(
                     package,
-                    "Anonymous telemetry is not configured in this CppPilot build, so no usage data is sent.",
-                    "CppPilot: Anonymous Telemetry",
+                    CppPilotLocalizer.Text("Anonymous telemetry is not configured in this CppPilot build, so no usage data is sent."),
+                    CppPilotLocalizer.Text("CppPilot: Anonymous Telemetry"),
                     OLEMSGICON.OLEMSGICON_INFO,
                     OLEMSGBUTTON.OLEMSGBUTTON_OK,
                     OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
@@ -776,11 +800,13 @@ namespace CppPilot
             var current = preferencesStore.GetTelemetryConsent();
             var result = VsShellUtilities.ShowMessageBox(
                 package,
-                "Current setting: " + current + "\n\n"
-                    + "Share anonymous feature category, completion outcome, coarse duration, technical error category/HRESULT, and AI CLI status?\n\n"
-                    + "No code, prompts, responses, paths, project names, build output, Git data, images, call stacks, variables, account identifiers, or tokens are collected.\n\n"
-                    + "Choose Yes to enable, No to disable, or Cancel to keep the current setting.",
-                "CppPilot: Anonymous Telemetry",
+                CppPilotLocalizer.Format(
+                    "Current setting: {0}\n\n"
+                        + "Share anonymous feature category, completion outcome, coarse duration, technical error category/HRESULT, and AI CLI status?\n\n"
+                        + "No code, prompts, responses, paths, project names, build output, Git data, images, call stacks, variables, account identifiers, or tokens are collected.\n\n"
+                        + "Choose Yes to enable, No to disable, or Cancel to keep the current setting.",
+                    current),
+                CppPilotLocalizer.Text("CppPilot: Anonymous Telemetry"),
                 OLEMSGICON.OLEMSGICON_INFO,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_THIRD);

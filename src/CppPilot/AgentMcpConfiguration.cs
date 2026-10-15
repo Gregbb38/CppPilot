@@ -118,6 +118,13 @@ namespace CppPilot
                     .Where(property => property.Name != "type")
                     .Select(property => TomlString(property.Name == "headers" ? "http_headers" : property.Name)
                         + " = " + ToToml(property.Value));
+                if (server.Name == VisualStudioMcpProtocol.ServerName)
+                {
+                    // Codex would otherwise ask its own MCP approval, which CppPilot cannot show and
+                    // declines. The integrated tools are read-only except build_project, which
+                    // Visual Studio approves itself.
+                    fields = fields.Concat(new[] { TomlString("default_tools_approval_mode") + " = " + TomlString("approve") });
+                }
                 arguments.Append(" -c ").Append(QuoteWindowsArgument(
                     "mcp_servers." + server.Name + "={" + string.Join(", ", fields) + "}"));
             }
@@ -126,6 +133,13 @@ namespace CppPilot
                 throw new ArgumentException("The MCP configuration is too large for the Codex command line. Use fewer servers or the CLI configuration.");
             }
             return arguments.ToString();
+        }
+
+        // External servers keep the provider's own approvals; only the integrated server is trusted.
+        internal static bool ContainsIntegratedServer(string? path)
+        {
+            return !string.IsNullOrWhiteSpace(path)
+                && Load(path!)["mcpServers"]?[VisualStudioMcpProtocol.ServerName] != null;
         }
 
         internal static string CreateClaudeArguments(string? path)

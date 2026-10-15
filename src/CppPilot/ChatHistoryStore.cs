@@ -17,7 +17,7 @@ namespace CppPilot
 
     public sealed class ChatConversation : INotifyPropertyChanged
     {
-        private string title = "New conversation";
+        private string title = CppPilotLocalizer.Text("New conversation");
         private DateTime updatedUtc = DateTime.UtcNow;
 
         public string Id { get; set; } = Guid.NewGuid().ToString("N");

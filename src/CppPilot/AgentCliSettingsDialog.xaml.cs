@@ -43,7 +43,8 @@ namespace CppPilot
             string? codexModel = null,
             string? claudeModel = null,
             IEnumerable<string>? codexModels = null,
-            string mcpConfigurationPath = "")
+            string mcpConfigurationPath = "",
+            bool visualStudioMcpEnabled = true)
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
@@ -78,6 +79,7 @@ namespace CppPilot
                 CppPilotPreferencesStore.NormalizeUiLanguage(selectedUiLanguage);
             CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
             McpConfigurationPathTextBox.Text = mcpConfigurationPath;
+            VisualStudioMcpCheckBox.IsChecked = visualStudioMcpEnabled;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
             PersistentPermissionsListBox.SelectedIndex =
@@ -93,6 +95,7 @@ namespace CppPilot
         internal string SelectedUiLanguage { get; private set; } = string.Empty;
         internal bool CrashNotificationsEnabled { get; private set; } = true;
         internal string McpConfigurationPath { get; private set; } = string.Empty;
+        internal bool VisualStudioMcpEnabled { get; private set; } = true;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
@@ -152,6 +155,7 @@ namespace CppPilot
             SelectedUiLanguage = LanguageComboBox.SelectedValue as string ?? string.Empty;
             CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
             McpConfigurationPath = McpConfigurationPathTextBox.Text.Trim();
+            VisualStudioMcpEnabled = VisualStudioMcpCheckBox.IsChecked == true;
         }
 
         private void ProviderComboBox_SelectionChanged(

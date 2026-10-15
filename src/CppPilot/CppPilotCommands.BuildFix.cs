@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
@@ -41,9 +42,55 @@ namespace CppPilot
                 progress,
                 CurrentOperationToken);
 
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            view.ShowWarningExplanation(explanation);
+            var choices = await CreateWarningChoicesAsync(
+                dte,
+                buildOutput,
+                Array.Empty<VisualStudioDiagnosticChoice>());
+            var configurationName = dte.Solution.SolutionBuild.ActiveConfiguration?.Name ?? string.Empty;
+            (warningRebuildAction, latestWarningRebuildScope) = await TryCreateProjectRebuildActionAsync(
+                dte,
+                choices,
+                configurationName);
+            latestWarningChoices = choices;
+            view.ShowWarningFixChoices(choices, explanation, latestWarningRebuildScope);
             return true;
+        }
+
+        // Warning cards come from the Build output: unlike errors, Visual Studio keeps no stable
+        // list of them. Returns on the UI thread.
+        private async Task<IReadOnlyList<VisualStudioDiagnosticChoice>> CreateWarningChoicesAsync(
+            DTE2 dte,
+            string buildOutput,
+            IReadOnlyList<VisualStudioDiagnosticChoice> known)
+        {
+            var cancellationToken = CurrentOperationToken;
+            await TaskScheduler.Default;
+            var warnings = BuildDiagnostics.ParseNavigableWarnings(buildOutput)
+                .GroupBy(warning => warning.Code + "|" + warning.FilePath + "|" + warning.Line
+                    + "|" + warning.Column + "|" + warning.Message.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .ToArray();
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var projects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var choice in known)
+            {
+                projects[choice.Diagnostic.FilePath] = choice.ProjectName;
+            }
+
+            var choices = new List<VisualStudioDiagnosticChoice>();
+            foreach (var warning in warnings)
+            {
+                if (!projects.TryGetValue(warning.FilePath, out var projectName))
+                {
+                    projectName = TryGetProjectForDiagnostic(dte, warning, string.Empty)?.Name ?? string.Empty;
+                    projects[warning.FilePath] = projectName;
+                    await YieldToUserInputAsync();
+                }
+
+                choices.Add(new VisualStudioDiagnosticChoice(warning, projectName, isWarning: true));
+            }
+
+            return choices;
         }
 
         private async Task FixBuildAsync()
@@ -69,7 +116,7 @@ namespace CppPilot
                 }
 
                 var contextRefreshStopwatch = Stopwatch.StartNew();
-                var contextChanged = RefreshChangedFixContext(
+                var contextChanged = await RefreshChangedFixContextAsync(
                     dte,
                     view,
                     workingDirectory);
@@ -135,7 +182,7 @@ namespace CppPilot
                 DiagnosticFixState.Fixing);
             view.ShowErrorFixProgress(
                 fixingChoices,
-                "Fixing " + selectedDiagnostic.Code + " with the selected AI CLI...",
+                CppPilotLocalizer.Format("Fixing {0} with the selected AI CLI...", selectedDiagnostic.Code),
                 "CppPilot is applying a scoped correction to the selected diagnostic.",
                 latestRebuildScope);
             var progress = CreateOperationProgress(view);
@@ -163,7 +210,7 @@ namespace CppPilot
                 view.ShowErrorFixChoices(
                     unverified,
                     fixSummary + Environment.NewLine + Environment.NewLine
-                        + "CppPilot could not identify a build scope. Rebuild manually to verify the change.",
+                        + CppPilotLocalizer.Text("CppPilot could not identify a build scope. Rebuild manually to verify the change."),
                     context: null,
                     rebuildScope: null);
                 await RememberAgentChangesAsync(snapshot, view);
@@ -179,7 +226,7 @@ namespace CppPilot
                 fixSummary,
                 latestRebuildScope);
             var rebuildStopwatch = Stopwatch.StartNew();
-            await rebuildAction(dte, CurrentOperationToken);
+            await RunVerificationBuildAsync(rebuildAction, dte, view);
             rebuildStopwatch.Stop();
             LogFixPhase("verification build", rebuildStopwatch.Elapsed);
             var verificationStopwatch = Stopwatch.StartNew();
@@ -202,13 +249,10 @@ namespace CppPilot
                     selectedDiagnostic,
                     choice.Diagnostic));
             var summary = fixSummary + Environment.NewLine + Environment.NewLine
-                + (selectedRemains
+                + CppPilotLocalizer.Text(selectedRemains
                     ? "The selected error is still present."
                     : "The selected error was resolved.")
-                + (verification.Choices.Count == 0
-                    ? " No build errors remain."
-                    : " " + verification.Choices.Count + " build error"
-                        + (verification.Choices.Count == 1 ? " remains." : "s remain."));
+                + " " + DescribeRemainingErrors(verification.Choices.Count);
             view.ShowErrorFixChoices(
                 displayedChoices,
                 summary,
@@ -219,6 +263,41 @@ namespace CppPilot
             await RememberAgentChangesAsync(snapshot, view);
             changesStopwatch.Stop();
             LogFixPhase("compare Git state", changesStopwatch.Elapsed);
+        }
+
+        // Refreshes the build duration and latest Build output line every second while waiting.
+        private async Task RunVerificationBuildAsync(
+            Func<DTE2, CancellationToken, Task> rebuildAction,
+            DTE2 dte,
+            CppPilotToolWindowControl view)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var stopwatch = Stopwatch.StartNew();
+            var build = rebuildAction(dte, CurrentOperationToken);
+            try
+            {
+                while (!build.IsCompleted)
+                {
+                    view.ShowBuildProgress(stopwatch.Elapsed, buildService.ReadLatestOutputLine());
+                    // No cancellation token: the build task itself completes when the operation is cancelled.
+                    await Task.WhenAny(build, Task.Delay(1000));
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                }
+
+                await build;
+            }
+            finally
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                view.HideBuildProgress();
+            }
+        }
+
+        private static string DescribeRemainingErrors(int count)
+        {
+            return count == 0
+                ? CppPilotLocalizer.Text("No build errors remain.")
+                : CppPilotLocalizer.Format(count == 1 ? "{0} build error remains." : "{0} build errors remain.", count);
         }
 
         private static void LogFixPhase(string phase, TimeSpan elapsed)
@@ -260,10 +339,10 @@ namespace CppPilot
                     DiagnosticFixState.Fixing);
                 view.ShowErrorFixProgress(
                     fixingChoices,
-                    "Fix all: pass " + pass + " of " + maximumPasses,
-                    "CppPilot is correcting a batch of " + attemptedChoices.Count
-                        + " independent error"
-                        + (attemptedChoices.Count == 1 ? "." : "s."),
+                    CppPilotLocalizer.Format("Fix all: pass {0} of {1}", pass, maximumPasses),
+                    CppPilotLocalizer.Format(attemptedChoices.Count == 1
+                        ? "CppPilot is correcting a batch of {0} independent error."
+                        : "CppPilot is correcting a batch of {0} independent errors.", attemptedChoices.Count),
                     latestRebuildScope);
                 var progress = CreateOperationProgress(view);
                 var fixSummary = await agentCli.FixAsync(
@@ -284,7 +363,7 @@ namespace CppPilot
                         displayedChoices,
                         string.Join(Environment.NewLine + Environment.NewLine, summaries)
                             + Environment.NewLine + Environment.NewLine
-                            + "CppPilot could not identify a build scope. Rebuild manually to verify the changes.",
+                            + CppPilotLocalizer.Text("CppPilot could not identify a build scope. Rebuild manually to verify the changes."),
                         context: null,
                         rebuildScope: null);
                     await RememberAgentChangesAsync(snapshot, view);
@@ -296,11 +375,12 @@ namespace CppPilot
                         currentChoices,
                         attemptedChoices,
                         DiagnosticFixState.Verifying),
-                    "Verifying pass " + pass + " of " + maximumPasses + "...",
-                    "CppPilot is rebuilding " + latestRebuildScope + ".",
+                    CppPilotLocalizer.Format("Verifying pass {0} of {1}...", pass, maximumPasses),
+                    CppPilotLocalizer.Format("CppPilot is rebuilding {0}.",
+                        CppPilotToolWindowControl.LocalizeContext(latestRebuildScope)),
                     latestRebuildScope);
                 var previousSignature = CreateDiagnosticSignature(currentChoices);
-                await rebuildAction(dte, CurrentOperationToken);
+                await RunVerificationBuildAsync(rebuildAction, dte, view);
                 var verification = await ReadVerifiedErrorChoicesAsync(
                     dte,
                     workingDirectory);
@@ -346,7 +426,7 @@ namespace CppPilot
                     StringComparison.Ordinal))
                 {
                     currentChoices = nextChoices;
-                    summaries.Add("CppPilot stopped because the rebuild did not change the diagnostics.");
+                    summaries.Add(CppPilotLocalizer.Text("CppPilot stopped because the rebuild did not change the diagnostics."));
                     break;
                 }
 
@@ -358,10 +438,7 @@ namespace CppPilot
                     Environment.NewLine + Environment.NewLine,
                     summaries)
                 + Environment.NewLine + Environment.NewLine
-                + (remainingCount == 0
-                    ? "No build errors remain."
-                    : remainingCount + " build error"
-                        + (remainingCount == 1 ? " remains." : "s remain."));
+                + DescribeRemainingErrors(remainingCount);
             view.ShowErrorFixChoices(
                 displayedChoices,
                 resultSummary,
@@ -417,9 +494,8 @@ namespace CppPilot
             var buildOutput = await ReadBuildOutputWhenReadyAsync(
                 dte,
                 CurrentOperationToken);
-            return (
-                buildOutput,
-                CreateErrorFixChoices(dte, workingDirectory, buildOutput));
+            var choices = await CreateErrorFixChoicesAsync(dte, workingDirectory, buildOutput);
+            return (buildOutput, choices);
         }
 
         private void StoreCurrentErrorChoices(
@@ -462,7 +538,7 @@ namespace CppPilot
                 "Building to refresh errors...",
                 "Rebuilding the configured verification scope.",
                 rebuildScope);
-            await rebuildAction(dte, CurrentOperationToken);
+            await RunVerificationBuildAsync(rebuildAction, dte, view);
             var verification = await ReadVerifiedErrorChoicesAsync(
                 dte,
                 workingDirectory!);
@@ -481,16 +557,16 @@ namespace CppPilot
             view.ShowErrorFixChoices(
                 displayedChoices,
                 verification.Choices.Count == 0
-                    ? "The verification rebuild completed successfully. No build errors remain."
-                    : "The rebuild completed and " + verification.Choices.Count
-                        + " build error"
-                        + (verification.Choices.Count == 1 ? " remains." : "s remain."),
+                    ? CppPilotLocalizer.Text("The verification rebuild completed successfully. No build errors remain.")
+                    : CppPilotLocalizer.Format(verification.Choices.Count == 1
+                        ? "The rebuild completed and {0} build error remains."
+                        : "The rebuild completed and {0} build errors remain.", verification.Choices.Count),
                 context: null,
                 rebuildScope: rebuildScope,
                 canRebuildAgain: verification.Choices.Count > 0);
         }
 
-        private static async Task WaitForErrorListToStabilizeAsync(
+        private async Task WaitForErrorListToStabilizeAsync(
             DTE2 dte,
             string workingDirectory,
             CancellationToken cancellationToken)
@@ -501,9 +577,13 @@ namespace CppPilot
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                     cancellationToken);
+                var entries = await diagnosticsService.ReadErrorEntriesAsync(
+                    YieldToUserInputAsync,
+                    cancellationToken);
+                await TaskScheduler.Default;
                 var signature = string.Join(
                     "\n",
-                    VisualStudioErrorListSelection.ReadErrors(dte, workingDirectory)
+                    VisualStudioDiagnosticsService.CreateErrorChoices(entries, workingDirectory)
                         .Select(choice => choice.Diagnostic.Code
                             + "|" + choice.Diagnostic.FilePath
                             + "|" + choice.Diagnostic.Line
@@ -526,32 +606,103 @@ namespace CppPilot
             }
         }
 
-        private async Task FixSelectedWarningAsync(BuildDiagnostic warning)
+        private Task FixWarningChoiceAsync(VisualStudioDiagnosticChoice choice)
+        {
+            return RunWarningFixAsync(async (dte, view, workingDirectory) =>
+            {
+                var attempted = latestWarningChoices
+                    .Where(candidate => IsSameDiagnosticOccurrence(candidate.Diagnostic, choice.Diagnostic))
+                    .Take(1)
+                    .DefaultIfEmpty(choice)
+                    .ToArray();
+                var pass = await FixWarningBatchAsync(
+                    dte,
+                    view,
+                    workingDirectory,
+                    attempted,
+                    CppPilotLocalizer.Format("Fixing {0} with the selected AI CLI...", choice.Diagnostic.Code));
+                var selectedResolved = pass.Choices.Any(candidate =>
+                    IsSameDiagnosticOccurrence(candidate.Diagnostic, choice.Diagnostic)
+                    && candidate.FixState == DiagnosticFixState.Resolved);
+                return pass.Summary + Environment.NewLine + Environment.NewLine
+                    + CppPilotLocalizer.Text(!pass.Verified
+                        ? "CppPilot could not verify the change. Rebuild the project and check the warnings again."
+                        : selectedResolved
+                            ? "The selected warning was resolved."
+                            : "The selected warning was not resolved.");
+            });
+        }
+
+        private Task FixAllWarningsAsync()
+        {
+            const int maximumPasses = 8;
+            const int maximumBatchSize = 8;
+            return RunWarningFixAsync(async (dte, view, workingDirectory) =>
+            {
+                var attemptedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var summaries = new List<string>();
+                for (var pass = 1; pass <= maximumPasses; pass++)
+                {
+                    // Each warning gets one attempt; Fix on its card retries a remaining one.
+                    var batch = latestWarningChoices
+                        .Where(candidate => candidate.CanFix
+                            && !attemptedKeys.Contains(CreateDiagnosticSignature(new[] { candidate })))
+                        .Take(maximumBatchSize)
+                        .ToArray();
+                    if (batch.Length == 0)
+                    {
+                        break;
+                    }
+
+                    foreach (var attempted in batch)
+                    {
+                        attemptedKeys.Add(CreateDiagnosticSignature(new[] { attempted }));
+                    }
+
+                    var result = await FixWarningBatchAsync(
+                        dte,
+                        view,
+                        workingDirectory,
+                        batch,
+                        CppPilotLocalizer.Format("Fix all warnings: pass {0} of {1}", pass, maximumPasses));
+                    summaries.Add(CppPilotLocalizer.Format("Pass {0}: {1}", pass, result.Summary));
+                    if (!result.Verified)
+                    {
+                        break;
+                    }
+                }
+
+                var remaining = latestWarningChoices.Count(candidate => candidate.FixState != DiagnosticFixState.Resolved);
+                return string.Join(Environment.NewLine + Environment.NewLine, summaries)
+                    + Environment.NewLine + Environment.NewLine
+                    + (remaining == 0
+                        ? CppPilotLocalizer.Text("No build warnings remain.")
+                        : CppPilotLocalizer.Format(remaining == 1
+                            ? "{0} build warning remains."
+                            : "{0} build warnings remain.", remaining));
+            });
+        }
+
+        // Shared by the warning fix commands: the fix returns the summary shown above the cards.
+        private async Task RunWarningFixAsync(
+            Func<DTE2, CppPilotToolWindowControl, string, Task<string>> fixAsync)
         {
             try
             {
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 var workingDirectory = latestWarningWorkingDirectory;
-                if (workingDirectory == null || workingDirectory.Length == 0)
+                var dte = await package.GetServiceAsync(typeof(DTE)) as DTE2;
+                if (string.IsNullOrEmpty(workingDirectory) || dte == null)
                 {
                     return;
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Build Check");
-                view.ShowFixingWarning(warning);
-                var progress = CreateOperationProgress(view);
-                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
-                var fixSummary = await agentCli.FixWarningAsync(
-                    warning,
-                    workingDirectory,
-                    progress,
-                    CurrentOperationToken);
-                var changes = await FindAgentChangesAsync(snapshot);
-
+                var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory!);
+                var summary = await fixAsync(dte, view, workingDirectory!);
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                latestWarningWorkingDirectory = null;
-                view.ShowWarningFixApplied(fixSummary);
-                OfferAgentChangesReview(view, changes);
+                view.ShowWarningFixChoices(latestWarningChoices, summary, latestWarningRebuildScope);
+                await RememberAgentChangesAsync(snapshot, view);
             }
             catch (OperationCanceledException)
             {
@@ -561,5 +712,58 @@ namespace CppPilot
                 await ShowExceptionAsync(exception);
             }
         }
+
+        // Fixes the attempted warnings in one AI request, rebuilds the warning scope and updates
+        // latestWarningChoices. Verified is false when no build scope could be rebuilt.
+        private async Task<(IReadOnlyList<VisualStudioDiagnosticChoice> Choices, string Summary, bool Verified)>
+            FixWarningBatchAsync(
+                DTE2 dte,
+                CppPilotToolWindowControl view,
+                string workingDirectory,
+                IReadOnlyList<VisualStudioDiagnosticChoice> attempted,
+                string localizedTitle)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var previous = latestWarningChoices;
+            view.ShowWarningFixProgress(
+                SetAttemptedState(previous, attempted, DiagnosticFixState.Fixing),
+                localizedTitle,
+                CppPilotLocalizer.Text("CppPilot is applying a behavior-preserving correction."),
+                latestWarningRebuildScope);
+            var files = previous.Concat(attempted)
+                .Select(candidate => candidate.Diagnostic.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var before = files.ToDictionary(file => file, TryGetLastWriteTimeUtcTicks, StringComparer.OrdinalIgnoreCase);
+            var progress = CreateOperationProgress(view);
+            var summary = await agentCli.FixWarningsAsync(
+                attempted.Select(candidate => candidate.Diagnostic).ToArray(),
+                workingDirectory,
+                progress,
+                CurrentOperationToken);
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var changed = new HashSet<string>(
+                files.Where(file => TryGetLastWriteTimeUtcTicks(file) != before[file]),
+                StringComparer.OrdinalIgnoreCase);
+            var rebuildAction = warningRebuildAction;
+            if (rebuildAction == null)
+            {
+                latestWarningChoices = SetAttemptedState(previous, attempted, DiagnosticFixState.NotVerified);
+                return (latestWarningChoices, summary, false);
+            }
+
+            view.ShowWarningFixProgress(
+                SetAttemptedState(previous, attempted, DiagnosticFixState.Verifying),
+                CppPilotLocalizer.Text("Building to verify the fix..."),
+                summary,
+                latestWarningRebuildScope);
+            await RunVerificationBuildAsync(rebuildAction, dte, view);
+            var buildOutput = await ReadBuildOutputWhenReadyAsync(dte, CurrentOperationToken);
+            var current = await CreateWarningChoicesAsync(dte, buildOutput, previous);
+            latestWarningChoices = ApplyWarningVerificationStates(previous, current, attempted, changed);
+            return (latestWarningChoices, summary, true);
+        }
+
     }
 }

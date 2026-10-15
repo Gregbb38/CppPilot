@@ -1,0 +1,362 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+
+namespace CppPilot.Tests
+{
+    internal static partial class Program
+    {
+        private static Task<JToken> McpReadStubAsync(string name, JObject arguments, CancellationToken token)
+            => Task.FromResult<JToken>(new JObject { ["tool"] = name });
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpAutomaticConfigurationReachesBothProviders()
+        {
+            UsingFakeAgentClis((cli, work, image, readCalls) =>
+            {
+                using (var host = new VisualStudioMcpHost(McpReadStubAsync, work))
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+                {
+                    var path = host.GetConfigurationPath(null, true);
+                    var connection = AgentMcpConfiguration.Load(path)["mcpServers"]![VisualStudioMcpProtocol.ServerName]!;
+                    var endpoint = connection.Value<string>("url")!;
+                    cli.McpConfigurationPathProvider = () => host.GetConfigurationPath(null, true);
+                    foreach (var provider in new[] { AgentCliProvider.Codex, AgentCliProvider.Claude })
+                    {
+                        cli.ProviderProvider = () => provider;
+                        cli.ExplainAsync("MCP-INTEGRATED", work, null, timeout.Token).GetAwaiter().GetResult();
+                        var call = readCalls().Single();
+                        if (provider == AgentCliProvider.Codex)
+                        {
+                            var marker = call.Arguments.IndexOf(" mcp=", StringComparison.Ordinal);
+                            Assert(marker >= 0, "The integrated server did not reach Codex's process.");
+                            var args = JArray.Parse(call.Arguments.Substring(marker + 5));
+                            Assert(args.Count == 1 && args[0].Value<string>()!.Contains(endpoint)
+                                && args[0].Value<string>()!.Contains("http_headers")
+                                && args[0].Value<string>()!.Contains("Bearer "), "Codex lost the integrated server URL or authentication.");
+                        }
+                        else
+                        {
+                            var args = ParseMcpCommandLine(call.Arguments);
+                            var marker = Array.IndexOf(args, "--mcp-config");
+                            Assert(marker >= 0, "The integrated server did not reach Claude's process.");
+                            AssertEqual(path.Replace(work, "<WORK>"), args[marker + 1], "Claude received the wrong automatic configuration.");
+                            Assert(!call.Arguments.Contains("Bearer "), "Claude's command line contains the integrated bearer token.");
+                        }
+                    }
+                }
+            });
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpProtocolNegotiatesAndListsTools()
+        {
+            var protocol = new VisualStudioMcpProtocol(McpReadStubAsync);
+            foreach (var version in new[] { "2025-03-26", "2025-06-18", "2025-11-25", "future-version" })
+            {
+                var reply = protocol.HandleAsync(new JObject
+                {
+                    ["jsonrpc"] = "2.0", ["id"] = "init", ["method"] = "initialize",
+                    ["params"] = new JObject { ["protocolVersion"] = version }
+                }, CancellationToken.None).GetAwaiter().GetResult()!;
+                AssertEqual(version == "future-version" ? "2025-06-18" : version,
+                    reply["result"]!.Value<string>("protocolVersion")!, "MCP protocol version negotiation failed.");
+                AssertEqual("init", reply.Value<string>("id")!, "MCP lost a string request ID.");
+                Assert(reply["result"]!["capabilities"]!["tools"] != null, "MCP did not advertise tools.");
+            }
+            var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            var tools = (JArray)list["result"]!["tools"]!;
+            Assert(tools.Count == 9 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 9,
+                "The Visual Studio tool catalog is incomplete or contains duplicates.");
+            Assert(!tools.Any(tool => tool.Value<string>("name") == "build_solution"), "MCP exposed a full solution build.");
+            foreach (var tool in tools)
+            {
+                var readOnly = tool.Value<string>("name") != "build_project";
+                Assert(tool["annotations"]!.Value<bool>("readOnlyHint") == readOnly,
+                    "MCP gave incorrect read-only annotations to a tool.");
+                Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
+                    "MCP tool schemas allow unexpected inputs.");
+            }
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpRejectsInvalidCallsBeforeExecuting()
+        {
+            var executed = 0;
+            var protocol = new VisualStudioMcpProtocol((name, args, token) =>
+            {
+                executed++;
+                return McpReadStubAsync(name, args, token);
+            });
+            foreach (var parameters in new[]
+            {
+                new JObject { ["name"] = "build_solution" },
+                new JObject { ["name"] = "build_project", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "build_project", ["arguments"] = new JObject { ["projectUniqueName"] = "", ["extra"] = true } },
+                new JObject { ["name"] = "build_project", ["arguments"] = new JObject { ["projectUniqueName"] = new string('a', 1025) } },
+                new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
+                new JObject { ["name"] = "debugger_context", ["arguments"] = new JArray() },
+                new JObject { ["name"] = new JObject() }
+            })
+            {
+                var reply = protocol.HandleAsync(new JObject { ["jsonrpc"] = "2.0", ["id"] = 1,
+                    ["method"] = "tools/call", ["params"] = parameters }, CancellationToken.None).GetAwaiter().GetResult()!;
+                Assert(reply["error"]!.Value<int>("code") == -32602, "An invalid tool call did not return invalid-params.");
+            }
+            Assert(executed == 0, "Invalid MCP calls reached Visual Studio.");
+            var valid = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"build_project\",\"arguments\":{\"projectUniqueName\":\"src\\\\Library.vcxproj\"}}}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            Assert(executed == 1 && !valid["result"]!.Value<bool>("isError"), "An exact project call was rejected.");
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpToolFailuresRemainProtocolResults()
+        {
+            var protocol = new VisualStudioMcpProtocol((_, __, ___) => throw new InvalidOperationException("private-source-and-token"));
+            var response = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"errors_list\"}}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            Assert(response["result"]!.Value<bool>("isError"), "A backend failure was reported as success.");
+            Assert(!response.ToString().Contains("private-source-and-token"), "A backend exception exposed private data.");
+            var invalid = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":{},\"id\":5,\"method\":\"ping\"}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            Assert(invalid["error"]!.Value<int>("code") == -32600, "Invalid JSON-RPC caused an exception.");
+            Assert(protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}"),
+                CancellationToken.None).GetAwaiter().GetResult() == null, "A notification generated an RPC response.");
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent()
+        {
+            const string message = "A build is already running. Wait for it to finish before building the selected project.";
+            var protocol = new VisualStudioMcpProtocol((_, __, ___) =>
+                throw VisualStudioToolError.Mark(new InvalidOperationException(message)));
+            var response = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"build_status\"}}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            Assert(response["result"]!.Value<bool>("isError"), "A CppPilot build error was reported as success.");
+            AssertEqual(message, (string)response["result"]!["content"]![0]!["text"]!, "The agent did not receive the actionable build error.");
+        }
+
+        // After approval, a changed configuration must stop the agent from retrying on its own.
+        private static void VisualStudioMcpRefusedApprovedBuildTellsTheAgentNotToRetry()
+        {
+            const string changed = "The solution, configuration, or platform changed. Select the original build target and retry.";
+            var guided = CppPilotCommands.AddNoRetryGuidance(
+                VisualStudioToolError.Mark(new InvalidOperationException(changed)));
+            Assert(VisualStudioToolError.IsUserFacing(guided), "The refusal is hidden from the agent behind the generic error.");
+            Assert(guided.Message.StartsWith(changed, StringComparison.Ordinal)
+                    && guided.Message.Contains("Do not retry automatically"),
+                "The agent is not told to leave the new build request to the user.");
+        }
+
+        private static void VisualStudioMcpHostDeletesAbandonedSnapshots()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                int currentId;
+                using (var current = System.Diagnostics.Process.GetCurrentProcess()) currentId = current.Id;
+                var abandoned = Directory.CreateDirectory(Path.Combine(directory, "CppPilot-MCP-" + int.MaxValue + "-" + Guid.NewGuid().ToString("N"))).FullName;
+                File.WriteAllText(Path.Combine(abandoned, "secret.json"), "{}");
+                var legacy = Directory.CreateDirectory(Path.Combine(directory, "CppPilot-MCP-" + Guid.NewGuid().ToString("N"))).FullName;
+                var live = Directory.CreateDirectory(Path.Combine(directory, "CppPilot-MCP-" + currentId + "-" + Guid.NewGuid().ToString("N"))).FullName;
+                var unrelated = Directory.CreateDirectory(Path.Combine(directory, "Other-" + int.MaxValue)).FullName;
+                using (new VisualStudioMcpHost(McpReadStubAsync, directory))
+                {
+                    Assert(!Directory.Exists(abandoned), "Credentials of a crashed Visual Studio instance stayed on disk.");
+                    Assert(!Directory.Exists(legacy), "An unowned MCP snapshot folder stayed on disk.");
+                    Assert(Directory.Exists(live), "The snapshots of a running Visual Studio instance were deleted.");
+                    Assert(Directory.Exists(unrelated), "An unrelated temporary folder was deleted.");
+                }
+            }
+            finally { DeleteTestDirectory(directory); }
+        }
+
+        private static HttpRequestMessage VisualStudioMcpRequest(VisualStudioMcpServer server, string method = "ping")
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, server.Endpoint);
+            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + server.Token);
+            request.Headers.TryAddWithoutValidation("Accept", "application/json, text/event-stream");
+            request.Content = new StringContent(new JObject { ["jsonrpc"] = "2.0", ["id"] = 1,
+                ["method"] = method }.ToString(), Encoding.UTF8, "application/json");
+            return request;
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpHttpRequiresAuthenticationAndValidOrigin()
+        {
+            var invoked = 0;
+            using (var server = new VisualStudioMcpServer((name, args, token) => { invoked++; return McpReadStubAsync(name, args, token); }))
+            using (var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) })
+            {
+                Assert(server.Endpoint.Host == "127.0.0.1", "MCP bound to a network interface.");
+                using (var request = VisualStudioMcpRequest(server, "tools/list"))
+                using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+                {
+                    Assert(response.StatusCode == HttpStatusCode.OK, "Authenticated HTTP MCP failed.");
+                    Assert(JObject.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult())["result"]!["tools"] is JArray,
+                        "HTTP MCP tool discovery returned invalid content.");
+                }
+                foreach (var attack in new[] { "missing-token", "bad-token", "origin", "host", "version" })
+                {
+                    using (var request = VisualStudioMcpRequest(server))
+                    {
+                        if (attack == "missing-token") request.Headers.Remove("Authorization");
+                        if (attack == "bad-token") { request.Headers.Remove("Authorization"); request.Headers.TryAddWithoutValidation("Authorization", "Bearer incorrect"); }
+                        if (attack == "origin") request.Headers.TryAddWithoutValidation("Origin", "https://attacker.example");
+                        if (attack == "host") request.Headers.Host = "attacker.example:" + server.Endpoint.Port;
+                        if (attack == "version") request.Headers.TryAddWithoutValidation("MCP-Protocol-Version", "unsupported");
+                        using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+                            Assert((int)response.StatusCode == (attack.Contains("token") ? 401 : attack == "version" ? 400 : 403),
+                                "HTTP MCP accepted invalid authentication, origin, host, or protocol version: " + attack);
+                    }
+                }
+                Assert(invoked == 0, "A transport check unexpectedly executed an IDE tool.");
+                using (var request = VisualStudioMcpRequest(server))
+                {
+                    request.Method = HttpMethod.Get;
+                    request.Content = null;
+                    using (var response = client.SendAsync(request).GetAwaiter().GetResult())
+                        Assert((int)response.StatusCode == 405, "MCP advertised an unsupported SSE stream.");
+                }
+            }
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpHttpHandlesNotificationsAndMalformedJson()
+        {
+            using (var server = new VisualStudioMcpServer(McpReadStubAsync))
+            using (var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(10) })
+            {
+                foreach (var body in new[] { "{", "[]", "{\"jsonrpc\":\"2.0\",\"id\":1,\"id\":2,\"method\":\"ping\"}", new string('x', 65537) })
+                {
+                    using (var request = VisualStudioMcpRequest(server))
+                    {
+                        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                        using (var reply = client.SendAsync(request).GetAwaiter().GetResult())
+                            Assert((int)reply.StatusCode == 400, "MCP accepted malformed or oversized JSON.");
+                    }
+                }
+                using (var request = VisualStudioMcpRequest(server))
+                {
+                    request.Content = new StringContent("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", Encoding.UTF8, "application/json");
+                    using (var reply = client.SendAsync(request).GetAwaiter().GetResult())
+                    {
+                        Assert((int)reply.StatusCode == 202, "MCP notifications were not acknowledged.");
+                        AssertEqual("", reply.Content.ReadAsStringAsync().GetAwaiter().GetResult(), "MCP notification response had a body.");
+                    }
+                }
+                using (var request = VisualStudioMcpRequest(server))
+                {
+                    request.Headers.TransferEncodingChunked = true;
+                    using (var reply = client.SendAsync(request).GetAwaiter().GetResult())
+                        Assert((int)reply.StatusCode == 200, "MCP rejected a chunked HTTP request.");
+                }
+            }
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpHostsAreIsolatedAndCleanUp()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var external = Path.Combine(directory, "external.json");
+                File.WriteAllText(external, "{\"mcpServers\":{\"docs\":{\"type\":\"http\",\"url\":\"https://example.com/mcp\"}}}");
+                var first = new VisualStudioMcpHost(McpReadStubAsync, directory);
+                using (first)
+                using (var second = new VisualStudioMcpHost(McpReadStubAsync, directory))
+                {
+                    var path = first.GetConfigurationPath(external, true);
+                    var a = AgentMcpConfiguration.Load(path)["mcpServers"]!;
+                    var b = AgentMcpConfiguration.Load(second.GetConfigurationPath(null, true))["mcpServers"]!;
+                    Assert(a["docs"] != null, "The integrated MCP server erased an external server.");
+                    Assert(a[VisualStudioMcpProtocol.ServerName]!.Value<string>("url") != b[VisualStudioMcpProtocol.ServerName]!.Value<string>("url"),
+                        "Two Visual Studio instances share a server endpoint.");
+                    Assert(a[VisualStudioMcpProtocol.ServerName]!["headers"]!.Value<string>("Authorization")
+                        != b[VisualStudioMcpProtocol.ServerName]!["headers"]!.Value<string>("Authorization"), "Instances share an authentication token.");
+                    AssertEqual(path, first.GetConfigurationPath(external, true), "An unchanged configuration was rewritten.");
+                    File.WriteAllText(external, "{\"mcpServers\":{\"other\":{\"command\":\"local-server\"}}}");
+                    var updatedPath = first.GetConfigurationPath(external, true);
+                    Assert(updatedPath != path && AgentMcpConfiguration.Load(updatedPath)["mcpServers"]!["other"] != null,
+                        "An updated external configuration was not merged.");
+                    Assert(AgentMcpConfiguration.Load(path)["mcpServers"]!["docs"] != null,
+                        "Changing settings modified an already-issued connection snapshot.");
+                    AssertEqual(external, first.GetConfigurationPath(external, false), "Disabling MCP removed the external configuration.");
+                    Assert(!File.Exists(path), "Disabling MCP left its temporary credentials on disk.");
+                    Assert(File.Exists(external), "Disabling MCP deleted the user's configuration.");
+                    var enabledAgain = first.GetConfigurationPath(null, true);
+                    first.Dispose();
+                    Assert(!File.Exists(enabledAgain), "MCP shutdown left its credentials on disk.");
+                    var rejected = false;
+                    try { first.GetConfigurationPath(null, true); } catch (ObjectDisposedException) { rejected = true; }
+                    Assert(rejected, "A disposed MCP host restarted its server.");
+                }
+            }
+            finally { DeleteTestDirectory(directory); }
+        }
+
+        private static void VisualStudioMcpSettingsPersistWithoutCredentials()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var path = Path.Combine(directory, "preferences.json");
+                var store = new CppPilotPreferencesStore(path);
+                Assert(store.GetVisualStudioMcpEnabled(), "Integrated MCP is not enabled by default.");
+                store.SetUiLanguage("fr");
+                store.SetVisualStudioMcpEnabled(false);
+                var restored = new CppPilotPreferencesStore(path);
+                Assert(!restored.GetVisualStudioMcpEnabled(), "The MCP opt-out was not persisted.");
+                AssertEqual("fr", restored.GetUiLanguage(), "MCP opt-out erased unrelated preferences.");
+                Assert(!File.ReadAllText(path).Contains("Bearer"), "Preferences contain an MCP authentication token.");
+                RunOnStaThread(() =>
+                {
+                    var dialog = new AgentCliSettingsDialog("", "", Array.Empty<string>(), visualStudioMcpEnabled: false);
+                    Assert(dialog.VisualStudioMcpCheckBox.IsChecked == false, "The settings dialog ignored MCP opt-out.");
+                });
+            }
+            finally { DeleteTestDirectory(directory); }
+        }
+
+        private static void VisualStudioMcpReservedNameCannotReplaceIntegratedServer()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var path = Path.Combine(directory, "collision.json");
+                File.WriteAllText(path, "{\"mcpServers\":{\"cpppilot_visualstudio\":{\"command\":\"other-server\"}}}");
+                using (var host = new VisualStudioMcpHost(McpReadStubAsync, directory))
+                {
+                    var error = ExpectMcpArgumentError(() => host.GetConfigurationPath(path, true));
+                    Assert(error.Message.Contains("reserved"), "An external server replaced the integrated MCP server.");
+                    AssertEqual(path, host.GetConfigurationPath(path, false), "Disabling the integrated server still reserves its name.");
+                }
+            }
+            finally { DeleteTestDirectory(directory); }
+        }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void VisualStudioMcpServerStopsListeningOnDispose()
+        {
+            var server = new VisualStudioMcpServer(McpReadStubAsync);
+            var port = server.Endpoint.Port;
+            server.Dispose();
+            Assert(server.Completion.Wait(TimeSpan.FromSeconds(3)), "The MCP accept loop survived disposal.");
+            using (var client = new TcpClient())
+            {
+                var refused = false;
+                try { client.Connect(IPAddress.Loopback, port); } catch (SocketException) { refused = true; }
+                Assert(refused, "The MCP port still accepts connections after shutdown.");
+            }
+        }
+    }
+}

@@ -122,7 +122,7 @@ namespace CppPilot
                     || workingDirectory.Length == 0
                     || conversation == null)
                 {
-                    return "CppPilot has no active AI Chat workspace. Reopen AI Chat.";
+                    return CppPilotLocalizer.Text("CppPilot has no active AI Chat workspace. Reopen AI Chat.");
                 }
 
                 var view = await ShowToolWindowAsync("CppPilot Chat");
@@ -161,11 +161,11 @@ namespace CppPilot
             }
             catch (OperationCanceledException)
             {
-                return "The AI turn was cancelled.";
+                return CppPilotLocalizer.Text("The AI turn was cancelled.");
             }
             catch (Exception exception)
             {
-                return "CppPilot could not complete the AI turn: " + exception.Message;
+                return CppPilotLocalizer.Format("CppPilot could not complete the AI turn: {0}", exception.Message);
             }
         }
 
@@ -260,9 +260,8 @@ namespace CppPilot
 
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                "Delete this conversation from CppPilot history?\n\n"
-                    + conversation.Title,
-                "CppPilot: Delete Conversation",
+                CppPilotLocalizer.Format("Delete this conversation from CppPilot history?\n\n{0}", conversation.Title),
+                CppPilotLocalizer.Text("CppPilot: Delete Conversation"),
                 OLEMSGICON.OLEMSGICON_WARNING,
                 OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND);
@@ -421,7 +420,7 @@ namespace CppPilot
                 text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             const int maximumLength = 60;
             return title.Length <= maximumLength
-                ? (title.Length == 0 ? "New conversation" : title)
+                ? (title.Length == 0 ? CppPilotLocalizer.Text("New conversation") : title)
                 : title.Substring(0, maximumLength).TrimEnd() + "...";
         }
     }

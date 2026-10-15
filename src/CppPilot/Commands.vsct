@@ -39,6 +39,7 @@
             priority="0x0100"
             type="Menu">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Build &amp; Check</ButtonText>
           <CommandName>Build &amp; Check</CommandName>
@@ -49,6 +50,7 @@
             priority="0x0200"
             type="Menu">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Review</ButtonText>
           <CommandName>Review</CommandName>
@@ -62,6 +64,7 @@
               priority="0x0000"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Home</ButtonText>
           <ToolTipText>Open CppPilot status, setup guidance, and common actions</ToolTipText>
@@ -72,6 +75,7 @@
               priority="0x0100"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Review Entire Current File</ButtonText>
           <ToolTipText>Audit the entire active file with the selected AI CLI</ToolTipText>
@@ -82,6 +86,7 @@
               priority="0x0110"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Review Changes in Current File</ButtonText>
           <ToolTipText>Review only Git changes in the active file with the selected AI CLI</ToolTipText>
@@ -92,6 +97,7 @@
               priority="0x0300"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>AI Chat...</ButtonText>
           <ToolTipText>Open a persistent AI conversation for general development work</ToolTipText>
@@ -102,6 +108,7 @@
               priority="0x0310"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>AI CLI Settings...</ButtonText>
           <ToolTipText>Choose, test, rescan, or change the Codex or Claude CLI used by CppPilot</ToolTipText>
@@ -112,6 +119,7 @@
               priority="0x0120"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Build Solution and Check Errors</ButtonText>
           <ToolTipText>Build the entire solution and explain its build errors with the selected AI CLI</ToolTipText>
@@ -122,6 +130,7 @@
               priority="0x0100"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Check Last Build Errors</ButtonText>
           <ToolTipText>Explain errors from the last manual build without starting another build</ToolTipText>
@@ -132,6 +141,7 @@
               priority="0x0110"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Build Selected Project and Check Errors</ButtonText>
           <ToolTipText>Build only the selected project and explain its build errors with the selected AI CLI</ToolTipText>
@@ -142,6 +152,7 @@
               priority="0x0130"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="BuildCheckCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Check Last Build Warnings</ButtonText>
           <ToolTipText>Analyze warnings from the last build and safely fix a selected warning</ToolTipText>
@@ -153,6 +164,7 @@
               type="Button">
         <Parent guid="guidSHLMainMenu" id="IDG_VS_ERRORLIST_BUILDGROUP" />
         <CommandFlag>IconAndText</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Fix with CppPilot</ButtonText>
           <ToolTipText>Fix the selected C++ or build diagnostic with CppPilot</ToolTipText>
@@ -163,6 +175,7 @@
               priority="0x0200"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Review Current Changes</ButtonText>
           <ToolTipText>Review staged, unstaged, and untracked Git changes with the selected AI CLI</ToolTipText>
@@ -173,6 +186,7 @@
               priority="0x0210"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="ReviewCommandsGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>Review Branch Changes</ButtonText>
           <ToolTipText>Review the current Git branch against its detected parent branch</ToolTipText>

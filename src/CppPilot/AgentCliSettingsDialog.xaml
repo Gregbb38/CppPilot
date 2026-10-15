@@ -108,6 +108,13 @@
 
         <StackPanel Grid.Row="5" Margin="0,16,0,0">
             <TextBlock FontWeight="SemiBold" Text="MCP servers" />
+            <CheckBox x:Name="VisualStudioMcpCheckBox" Margin="0,8,0,0"
+                      Style="{DynamicResource {x:Static vsshell:VsResourceKeys.CheckBoxStyleKey}}"
+                      Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                      Content="Enable the integrated Visual Studio MCP server" />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource CppPilotMutedTextStyle}"
+                       Text="Connect the AI to this IDE's projects, errors, build output, and debugger. Project builds require approval."
+                       TextWrapping="Wrap" />
             <DockPanel Margin="0,8,0,0">
                 <Button DockPanel.Dock="Right" Margin="10,0,0,0"
                         Style="{StaticResource CppPilotSharedButtonStyle}"

@@ -132,6 +132,39 @@ namespace CppPilot.Tests
             }
         }
 
+        // Visual Studio ignores the translated OleMenuCommand.Text unless TextChanges is set.
+        private static void ExtensionsMenuTextsAreTranslated()
+        {
+            var table = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "CppPilot", "Commands.vsct"));
+            XNamespace ns = "http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable";
+            var items = table.Descendants(ns + "Button")
+                .Concat(table.Descendants(ns + "Menu")
+                    .Where(menu => (string?)menu.Attribute("id") != "CppPilotMenu"))
+                .ToArray();
+            Assert(items.Length == 15, "The Extensions menu items changed; review their translations.");
+            foreach (var item in items)
+            {
+                var id = (string?)item.Attribute("id") ?? string.Empty;
+                Assert(item.Elements(ns + "CommandFlag").Any(flag => flag.Value == "TextChanges"),
+                    id + " always shows its English text.");
+                var text = item.Element(ns + "Strings")?.Element(ns + "ButtonText")?.Value ?? string.Empty;
+                foreach (var language in new[] { "fr", "de", "it", "es" })
+                {
+                    Assert(CppPilotLocalizer.Translations[language].ContainsKey(text),
+                        id + " has no " + language + " translation for \"" + text + "\".");
+                }
+            }
+            var package = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "CppPilot", "CppPilotCommands.cs"));
+            Assert(package.Contains("BuildCheckMenuId, \"Build & Check\"") && package.Contains("ReviewMenuId, \"Review\""),
+                "The translated submenus are not registered with Visual Studio.");
+            var symbols = table.Descendants(ns + "IDSymbol")
+                .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Attribute("value")!);
+            AssertEqual("0x" + CppPilotCommands.BuildCheckMenuId.ToString("X4"), symbols["BuildCheckMenu"],
+                "The Build & Check submenu ID differs between the command table and the package.");
+            AssertEqual("0x" + CppPilotCommands.ReviewMenuId.ToString("X4"), symbols["ReviewMenu"],
+                "The Review submenu ID differs between the command table and the package.");
+        }
+
         private static void ExplanationHistoryKeepsFiveUnfollowedExplanations()
         {
             var start = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);

@@ -1,0 +1,3 @@
+1>C:\CppPilotFixture\projects\BrokenBuild\scale.cpp(5): error C2065: 'cout': undeclared identifier
+1>C:\CppPilotFixture\projects\BrokenBuild\combine.cpp(5): error C2065: 'rigth': undeclared identifier
+========== Build: 0 succeeded, 1 failed, 0 up-to-date, 0 skipped ==========

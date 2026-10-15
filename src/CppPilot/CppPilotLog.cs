@@ -13,7 +13,8 @@ namespace CppPilot
         private const int DiagnosticLineCount = 250;
         private const long MaximumLogBytes = 5 * 1024 * 1024;
         private static readonly object SyncRoot = new object();
-        private static readonly string LogDirectory = Path.Combine(
+        // Settable so the regression tests never write into the user's real log.
+        internal static string LogDirectory { get; set; } = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "CppPilot",
             "logs");

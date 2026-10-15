@@ -38,6 +38,48 @@ replaced by headless automation.
 
 ## MCP servers
 
+CppPilot includes its own Visual Studio MCP server. No second extension or
+manual server configuration is needed. **AI CLI Settings > MCP servers > Enable
+the integrated Visual Studio MCP server** is enabled by default. The server starts
+on the first AI operation and connects that operation to the Visual Studio
+instance hosting CppPilot. Disable the checkbox to stop it and remove its
+temporary connection files.
+
+The integrated tools are `solution_info`, `project_list`, `document_active`,
+`errors_list`, `build_status`, `build_output`, `debugger_status`,
+`debugger_context`, and `build_project`. The debugger tools read bounded snapshots;
+they do not launch, resume, step, or evaluate arbitrary expressions. `build_project`
+requires an exact project unique name from `project_list`, asks for approval through
+CppPilot's permission UI, and starts only that project in the active configuration.
+Use `build_status` and `build_output` afterward to inspect progress and results.
+There is no full-solution build tool. Approved project builds can build their
+dependencies according to Visual Studio's normal behavior.
+
+MCP and guided correction share the Error List reader. MCP displays up to 200
+entries of all severities; correction uses all error entries and deduplicates
+identical occurrences within a project. Crash analysis and MCP also share the
+debugger reader and formatting. Debugger snapshots are limited to 32000 characters
+with an omission marker, and are discarded if execution resumes during collection.
+
+The server uses Streamable HTTP with JSON responses on `127.0.0.1`, a randomly
+assigned port, and a random bearer token per instance. It checks HTTP Host and
+Origin headers, bounds requests, and stops when the package is disposed. Immutable
+temporary JSON snapshots combine the integrated server with the optional file
+below; they are removed when the server is disabled or Visual Studio shuts down
+normally. An abnormal process exit may leave temporary snapshots in the user's
+temporary directory, but their old endpoint and token are not reused. The server
+name `cpppilot_visualstudio` is reserved. Native CLI MCP configurations still apply.
+
+For example, in CppPilot chat ask: "Use the Visual Studio MCP tools to list this
+solution's projects and read its current errors. Do not build anything."
+
+After building the test project in Release, run
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Test-IntegratedMcp.ps1`
+for an optional compatibility check with the installed Codex client. It starts the
+integrated HTTP server with a test backend and checks discovery of all nine tools,
+without a model turn or Visual Studio build. IDE actions still require a smoke
+test inside Visual Studio.
+
 Under **Extensions > CppPilot > AI CLI Settings... > MCP servers**, select an
 existing JSON file with an `mcpServers` object. The file is shared by Codex and
 Claude Code and is validated before saving and read again for each operation.
@@ -167,7 +209,9 @@ a non-modal InfoBar at the top of Visual Studio, with an **Analyze Crash** actio
 and a close button. The action captures the active source
 location, up to 12 call-stack frames, 20 arguments, and 40 local variables from
 the current frame. Names, types, and values are truncated before being sent to
-the AI CLI. Step operations and manual debugger pauses do not trigger the notification.
+the AI CLI. The complete snapshot is also limited to 32000 characters, with an
+omission marker when necessary. Step operations and manual debugger pauses do not
+trigger the notification.
 Breakpoints explicitly configured by the developer in Visual Studio do not
 trigger crash analysis.
 
@@ -195,8 +239,13 @@ it instead of starting another one.
 Use **Extensions > CppPilot > Build & Check > Build Selected Project and Check
 Errors** after
 selecting a project in Solution Explorer to build only that project. CppPilot
-remembers its unique project name and active configuration, so a fix is verified
-by rebuilding the same target rather than the entire solution.
+remembers its solution, unique project name, configuration, and platform, so a fix
+is verified by rebuilding the same target rather than the entire solution.
+If the solution, configuration, or platform changes before verification, CppPilot
+refuses the rebuild and asks you to restore the original context. Guided build
+correction and the integrated MCP tools use the same build service for launching,
+waiting, cancellation, status, and reading the Build output pane. MCP project
+builds still require approval; the build service does not grant permissions.
 
 Every error-checking build automatically falls through to warning analysis when no
 MSVC errors are found. The same transition happens after CppPilot rebuilds a target

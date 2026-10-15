@@ -1,5 +1,10 @@
 # Release smoke tests
 
+For repeatable C++ build, diagnostics, MCP, cancellation, and debugger scenarios,
+use [the manual fixtures](../tests/manual/VisualStudioMcp/TESTS.fr.md).
+`scripts/New-McpTestWorkspace.ps1` creates a fresh working copy without overwriting
+previous corrections. Build only the project required by each scenario.
+
 Run these checks in a clean Visual Studio 2019 instance and a clean Visual
 Studio 2022-or-later instance before publishing a stable release.
 

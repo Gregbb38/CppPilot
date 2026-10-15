@@ -10,6 +10,22 @@ namespace CppPilot.Tests
     {
         private static int Main(string[] args)
         {
+            // Code under test logs; keep it out of the user's %LOCALAPPDATA%\CppPilot\logs.
+            var logDirectory = Path.Combine(Path.GetTempPath(), "CppPilot.Tests", "logs-" + Guid.NewGuid().ToString("N"));
+            CppPilotLog.LogDirectory = logDirectory;
+            try
+            {
+                return RunTests(args);
+            }
+            finally
+            {
+                try { if (Directory.Exists(logDirectory)) Directory.Delete(logDirectory, recursive: true); }
+                catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException) { }
+            }
+        }
+
+        private static int RunTests(string[] args)
+        {
             if (args.Length >= 2 && string.Equals(args[0], "--fake-cli", StringComparison.Ordinal))
             {
                 return FakeAgentCli.Run(args[1]);
@@ -109,6 +125,7 @@ namespace CppPilot.Tests
             return new Action[]
             {
                 McpConfigurationMapsBothTransports,
+                IntegratedMcpToolsAreNotBlockedByProviderApprovals,
                 McpConfigurationRejectsInvalidInputWithoutExposingSecrets,
                 McpPreferencesStoreOnlyThePathAndCanBeCleared,
                 McpWindowsQuotingPreservesEveryCharacter,
@@ -118,6 +135,42 @@ namespace CppPilot.Tests
                 McpOversizedCommandLineDoesNotOverwriteSavedSettings,
                 McpClaudeRejectsShellExpansionInFilePaths,
                 McpHttpUrlValidationRequiresHttpOrHttps,
+                VisualStudioMcpProtocolNegotiatesAndListsTools,
+                VisualStudioMcpRejectsInvalidCallsBeforeExecuting,
+                VisualStudioMcpToolFailuresRemainProtocolResults,
+                VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent,
+                VisualStudioMcpHostDeletesAbandonedSnapshots,
+                VisualStudioMcpRefusedApprovedBuildTellsTheAgentNotToRetry,
+                VisualStudioMcpHttpRequiresAuthenticationAndValidOrigin,
+                VisualStudioMcpHttpHandlesNotificationsAndMalformedJson,
+                VisualStudioMcpHostsAreIsolatedAndCleanUp,
+                VisualStudioMcpSettingsPersistWithoutCredentials,
+                VisualStudioMcpServerStopsListeningOnDispose,
+                VisualStudioMcpAutomaticConfigurationReachesBothProviders,
+                VisualStudioMcpReservedNameCannotReplaceIntegratedServer,
+                VisualStudioMcpHttpRejectsAmbiguousFramingAndInvalidEncoding,
+                VisualStudioMcpHttpPreservesFragmentedUnicodeToolArguments,
+                VisualStudioMcpConcurrentCallsKeepResponsesSeparate,
+                VisualStudioMcpShutdownCancelsPendingToolExecution,
+                VisualStudioMcpConcurrentSnapshotsAndRestartRotateCredentials,
+                SharedBuildPreservesCapturedTargetAndExactProjectNames,
+                SharedBuildDoesNotReadResultsBeforeCompletion,
+                SharedBuildRejectsChangedContextBeforeStarting,
+                SharedBuildLetsUserCommandsBuildWhileDebugging,
+                SharedBuildFinishesWhenTheCompletionEventIsMissed,
+                SharedBuildProgressShowsTheLatestOutputLine,
+                SharedBuildWaitsForCompletionAndHandlesSynchronousEvents,
+                SharedBuildJoinsSolutionBuildAndRejectsParallelProjects,
+                SharedBuildWaitHandlesCompletionBetweenStateCheckAndSubscription,
+                SharedBuildCancellationCleansUpAndUsesCommonCancelCommand,
+                SharedBuildOutputRetriesOnlyTransientComFailures,
+                SharedDiagnosticsKeepsCorrectionErrorsBeyondMcpLimit,
+                SharedDiagnosticsFiltersSeverityAndDeduplicatesOccurrences,
+                SharedDiagnosticsRetainsNormalizationAndHandlesUnavailableErrorList,
+                SharedDiagnosticsReadsErrorsInBatchesThatYieldToVisualStudio,
+                SharedDebuggerDoesNotCaptureWhileRunningOrStopped,
+                SharedDebuggerRejectsSnapshotIfExecutionResumesDuringCapture,
+                SharedDebuggerUsesSameSnapshotAndBoundsForCrashAndMcp,
                 InvalidWindowsPathCharactersDoNotThrow,
                 CommandEventWithShellCharactersDoesNotThrow,
                 ChatHistoryRecoversFromBackup,
@@ -146,17 +199,21 @@ namespace CppPilot.Tests
                 NonNavigableBuildErrorsRemainFixable,
                 VisualStudioErrorListDiagnosticIsNormalized,
                 ErrorListNormalizationClampsAndBoundsInput,
+                ErrorListEnrichmentReusesOneParseOfTheBuildOutput,
+                LinkerErrorsKeepTheirCodesAndCannotOpenBinaries,
                 ErrorListContextPreservesVisualStudioScope,
                 MsBuildDiagnosticCanBeOfferedForDirectFix,
                 ErrorListCommandRemainsIntegrated,
                 ErrorChoicesAreDeduplicatedAndPrioritized,
                 ErrorVerificationStatesAreTracked,
+                WarningVerificationOnlyTrustsChangedFiles,
                 FixAllBatchSkipsCompletedDiagnostics,
                 VerificationKeepsProjectsIsolated,
                 ErrorFixPickerShowsEveryDiagnostic,
                 VisualStudioLanguageSelectsSupportedTranslation,
                 UnsupportedVisualStudioLanguageFallsBackToEnglish,
                 LocalizedToolWindowUsesConfiguredLanguage,
+                EveryLocalizedTextHasAllTranslations,
                 UiLanguageOverrideIsPersisted,
                 SettingsDialogOffersEveryUiLanguage,
                 Release15TranslationsCoverEverySupportedLanguage,
@@ -299,6 +356,7 @@ namespace CppPilot.Tests
                 EditorSelectionIsNormalized,
                 SelectionPromptsQuoteCodeSafely,
                 EditorSelectionCommandsArePlacedInCodeEditor,
+                ExtensionsMenuTextsAreTranslated,
                 ChatSendsComposedMessages,
                 ExplanationHistoryKeepsFiveUnfollowedExplanations,
                 ExplanationOriginSurvivesHistoryRoundTrip,

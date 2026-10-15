@@ -10,6 +10,46 @@ namespace CppPilot.Tests
 {
     internal static partial class Program
     {
+        // Every text the code asks the localizer for, or shows as an operation state, must exist in
+        // every supported language; otherwise it silently stays in English.
+        private static void EveryLocalizedTextHasAllTranslations()
+        {
+            var literal = "\"(?:[^\"\\\\]|\\\\.)*\"";
+            var calls = new Regex(@"CppPilotLocalizer\.(?:Text|Format)\(\s*((?:" + literal + @"\s*\+?\s*)+)[,)]");
+            var states = new Regex(@"Show(?:Review)?State\(\s*(" + literal + @")\s*,\s*(" + literal + ")");
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var path in Directory.GetFiles(Path.Combine(FindRepositoryRoot(), "src", "CppPilot"), "*.cs"))
+            {
+                if (Path.GetFileName(path) == "CppPilotLocalizer.cs")
+                {
+                    continue;
+                }
+
+                var source = File.ReadAllText(path);
+                var arguments = calls.Matches(source).Cast<Match>().Select(match => match.Groups[1].Value)
+                    .Concat(states.Matches(source).Cast<Match>()
+                        .SelectMany(match => new[] { match.Groups[1].Value, match.Groups[2].Value }));
+                foreach (var argument in arguments)
+                {
+                    var text = string.Concat(Regex.Matches(argument, literal).Cast<Match>()
+                        .Select(part => Regex.Unescape(part.Value.Substring(1, part.Value.Length - 2))));
+                    if (text.Length > 0 && !texts.ContainsKey(text))
+                    {
+                        texts[text] = Path.GetFileName(path);
+                    }
+                }
+            }
+
+            Assert(texts.Count > 200, "The localized text scan no longer finds the interface texts.");
+            var missing = texts
+                .SelectMany(text => CppPilotLocalizer.Translations
+                    .Where(language => !language.Value.ContainsKey(text.Key))
+                    .Select(language => language.Key + " " + text.Value + ": " + text.Key))
+                .ToArray();
+            Assert(missing.Length == 0, "Untranslated interface texts:" + Environment.NewLine
+                + string.Join(Environment.NewLine, missing.Take(40)));
+        }
+
         private static void VisualStudioLanguageSelectsSupportedTranslation()
         {
             try

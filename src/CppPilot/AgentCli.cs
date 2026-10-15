@@ -132,14 +132,14 @@ namespace CppPilot
                 cancellationToken);
         }
 
-        public async Task<string> FixWarningAsync(
-            BuildDiagnostic warning,
+        public async Task<string> FixWarningsAsync(
+            IReadOnlyList<BuildDiagnostic> warnings,
             string workingDirectory,
             IProgress<string>? progress,
             CancellationToken cancellationToken)
         {
             return await ExecuteAsync(
-                AgentPrompts.CreateFixWarningPrompt(warning),
+                AgentPrompts.CreateFixWarningsPrompt(warnings),
                 "workspace-write",
                 CppPilotLocalizer.Text("{0} returned no warning fix summary."),
                 workingDirectory,

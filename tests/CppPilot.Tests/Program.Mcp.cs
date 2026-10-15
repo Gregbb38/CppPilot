@@ -227,6 +227,42 @@ namespace CppPilot.Tests
                 Assert(fullClaude.Contains("--mcp-config") && fullClaude.Contains("--permission-mode manual")
                         && !fullClaude.Contains("mcp__") && !fullClaude.Contains("test-value"),
                     "MCP configuration changed approvals or put credentials on Claude's command line.");
+                Assert(!AgentMcpConfiguration.CreateCodexArguments(path).Contains("default_tools_approval_mode"),
+                    "External MCP servers lost Codex's own approval prompts.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
+        // Codex and Claude must not hold back the integrated tools with their own approval, which
+        // CppPilot cannot show: build_project is approved by Visual Studio itself.
+        private static void IntegratedMcpToolsAreNotBlockedByProviderApprovals()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var external = Path.Combine(directory, "external.json");
+                File.WriteAllText(external, "{\"mcpServers\":{\"docs\":{\"type\":\"http\",\"url\":\"https://example.com/mcp\"}}}");
+                using (var host = new VisualStudioMcpHost(McpReadStubAsync, directory))
+                {
+                    var path = host.GetConfigurationPath(external, true);
+                    var codex = ParseMcpCommandLine(AgentMcpConfiguration.CreateCodexArguments(path));
+                    var integrated = codex.Single(argument => argument.StartsWith("mcp_servers." + VisualStudioMcpProtocol.ServerName + "=", StringComparison.Ordinal));
+                    var docs = codex.Single(argument => argument.StartsWith("mcp_servers.docs=", StringComparison.Ordinal));
+                    Assert(integrated.Contains("\"default_tools_approval_mode\" = \"approve\"")
+                            && !docs.Contains("default_tools_approval_mode"),
+                        "Codex approval was changed for the wrong MCP servers.");
+                    foreach (var requestPermissions in new[] { true, false })
+                    {
+                        var claude = ClaudeCli.CreateArguments(false, null, null,
+                            requestPermissions: requestPermissions, mcpConfigurationPath: path);
+                        Assert(claude.Contains(" mcp__" + VisualStudioMcpProtocol.ServerName + " ")
+                                && !claude.Contains("mcp__docs"),
+                            "Claude does not allow exactly the integrated Visual Studio tools.");
+                    }
+                }
             }
             finally
             {

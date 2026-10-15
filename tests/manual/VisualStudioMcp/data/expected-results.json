@@ -1,0 +1,11 @@
+{
+  "configurations": ["Debug|x64", "Release|x64", "Debug|Win32", "Release|Win32"],
+  "projects": {
+    "CleanLibrary": { "build": "success", "expectedWarnings": [], "expectedErrors": [] },
+    "BrokenBuild": { "build": "failure", "expectedErrors": ["C2065"], "minimumErrorCount": 2, "minimalFixes": ["cout -> count", "rigth -> right"] },
+    "WarningBuild": { "build": "success", "expectedWarnings": ["C4100", "C4244"] },
+    "LinkerFailure": { "build": "failure", "expectedErrors": ["LNK2019", "LNK1120"] },
+    "SlowBuild": { "build": "success", "delaySeconds": 20 },
+    "DebugSnapshot": { "build": "success", "debugger": { "count": 3, "multiplier": 2, "total": 20, "marker": "CPPPILOT_DEBUG_FIXTURE", "itemIds": [101, 202, 303] } }
+  }
+}
