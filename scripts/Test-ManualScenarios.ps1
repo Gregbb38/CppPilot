@@ -8,7 +8,10 @@
     # Reuse the CppPilot build already installed in the experimental instance.
     [switch]$SkipInstall,
     # Leave the experimental instance open at the end.
-    [switch]$KeepOpen
+    [switch]$KeepOpen,
+    # Visual Studio to test; each uses its own CppPilot package.
+    [ValidateSet('2026', '2019')]
+    [string]$VisualStudio = '2026'
 )
 
 # Drives a Visual Studio experimental instance through the manual scenarios of
@@ -30,22 +33,33 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Net.Http
 Add-Type -Path (Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
 $A = [Windows.Automation.AutomationElement]
 $CommandSet = '{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}'
-$ExtensionId = 'CppPilot.e2b3ac36-7184-4e7d-be91-ba4c9984df91'
 $results = New-Object Collections.Generic.List[object]
 
 function Write-Step([string]$text) { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $text) }
 function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw $message } }
 
 # ---------------------------------------------------------------- installation
-$installer = Join-Path (Split-Path -Parent (& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property productPath)) 'VSIXInstaller.exe'
-$devenv = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property productPath
-$vsix = Join-Path $repositoryRoot 'src\CppPilot\bin\Release\net472\CppPilot.vsix'
-$library = Join-Path $repositoryRoot 'src\CppPilot\bin\Release\net472\CppPilot.dll'
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$range = if ($VisualStudio -eq '2019') { '[16.0,17.0)' } else { '[18.0,19.0)' }
+$devenv = & $vswhere -version $range -property productPath | Select-Object -First 1
+Assert (-not [string]::IsNullOrWhiteSpace($devenv)) "Visual Studio $VisualStudio is not installed."
+$installer = Join-Path (Split-Path -Parent $devenv) 'VSIXInstaller.exe'
+$package = if ($VisualStudio -eq '2019') { 'CppPilot.VS2019' } else { 'CppPilot' }
+$output = Join-Path $repositoryRoot "src\$package\bin\Release\net472"
+$vsix = Join-Path $output "$package.vsix"
+$library = Join-Path $output "$package.dll"
+$ExtensionId = "$package.e2b3ac36-7184-4e7d-be91-ba4c9984df91"
 if (-not $SkipInstall) {
     $running = @(Get-CimInstance Win32_Process -Filter "Name='devenv.exe'" | Where-Object { $_.CommandLine -match '/rootsuffix\s+Exp' })
     Assert ($running.Count -eq 0) 'Close every Visual Studio experimental instance before installing CppPilot.'
-    Write-Step 'Building CppPilot (Release)'
-    & dotnet build (Join-Path $repositoryRoot 'src\CppPilot\CppPilot.csproj') -c Release --nologo -v:q | Out-Null
+    Write-Step "Building $package (Release)"
+    if ($VisualStudio -eq '2019') {
+        # The VS2019 package needs the .NET Framework MSBuild.
+        $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+        & $msbuild (Join-Path $repositoryRoot 'src\CppPilot.VS2019\CppPilot.VS2019.csproj') /t:Build /p:Configuration=Release /m /v:q /nologo | Out-Null
+    } else {
+        & dotnet build (Join-Path $repositoryRoot 'src\CppPilot\CppPilot.csproj') -c Release --nologo -v:q | Out-Null
+    }
     Assert ($LASTEXITCODE -eq 0) 'The CppPilot build failed.'
     Write-Step 'Installing CppPilot in the experimental instance'
     Start-Process $installer -ArgumentList @('/quiet', '/rootSuffix:Exp', "/u:$ExtensionId") -Wait | Out-Null
@@ -75,6 +89,21 @@ function New-Workspace {
     return $path
 }
 
+# A new experimental instance first asks to sign in and to pick settings (English UI only).
+function Skip-FirstLaunch($process) {
+    foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $process.Id)))) {
+        try {
+            foreach ($name in 'Not now, maybe later.', 'Start Visual Studio') {
+                # The sign-in link has a plain text twin with the same name; take the clickable one.
+                $element = $window.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+                    (New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name)),
+                    (New-Object Windows.Automation.PropertyCondition($A::IsInvokePatternAvailableProperty, $true)))))
+                if ($null -ne $element) { Invoke-Element $element; return }
+            }
+        } catch { }
+    }
+}
+
 function Start-Instance([string]$workspace) {
     $solution = Join-Path $workspace 'CppPilot.ManualTests.sln'
     $process = Start-Process -FilePath $devenv -ArgumentList @("`"$solution`"", '/rootsuffix', 'Exp') -PassThru
@@ -82,6 +111,7 @@ function Start-Instance([string]$workspace) {
     $dte = $null
     while ($null -eq $dte -and $timer.Elapsed.TotalSeconds -lt 180) {
         Start-Sleep -Milliseconds 500
+        Skip-FirstLaunch $process
         $dte = [CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($process.Id)
     }
     Assert ($null -ne $dte) 'Visual Studio did not register its automation object.'
@@ -213,6 +243,17 @@ function Reset-State($instance) {
     $cancel = Find-Id $instance 'CancelOperationButton'
     if ($null -ne $cancel -and $cancel.Current.IsEnabled -and -not $cancel.Current.IsOffscreen) { Invoke-Element $cancel }
     Wait-Until { -not (Test-BuildRunning $instance) } 120 'A previous build is still running.'
+}
+
+function Get-McpFiles($instance) {
+    @(Get-ChildItem $env:TEMP -Directory -Filter "CppPilot-MCP-$($instance.Process.Id)-*" -ErrorAction SilentlyContinue |
+        Get-ChildItem -Filter '*.json' -ErrorAction SilentlyContinue)
+}
+
+function Get-ResultText($instance) {
+    $document = Find-Id $instance 'ResultDocument'
+    if ($null -eq $document) { return '' }
+    return $document.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
 }
 
 function Send-ChatMessage($instance, [string]$text) {
@@ -587,9 +628,11 @@ Add-Scenario 17 'DebugSnapshot : analyse de pause native' -Ai {
     Invoke-Element (Find-Button $vs $analyze)
     Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCurrentCrashAsync' 600
     Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCurrentCrashAsync') 'The crash analysis failed.'
-    # The result document does not expose its text to UI Automation; check the page instead.
     Assert (Test-OperationTitle $vs 'Crash analysis') ('Page title after the analysis: ' + (Get-OperationTitle $vs))
     Assert ($null -ne (Find-Id $vs 'FixCrashButton')) 'The crash fix action is not offered after the analysis.'
+    # Read like a screen reader would: the analysis text must be exposed to UI Automation.
+    $text = Get-ResultText $vs
+    Assert ($text -match 'CalculateTotal') ('Screen readers do not get the analysis text: [' + $text.Substring(0, [Math]::Min(200, $text.Length)) + ']')
     'The pause in CalculateTotal was analyzed from the notification.'
 }
 Add-Scenario 18 'DebugSnapshot : exception volontaire' -Manual 'Needs debugger arguments and an AI analysis; run manually.' { }
@@ -612,6 +655,8 @@ Add-Scenario 20 'Isolation de deux instances' -Isolation {
         $second = ((Invoke-Mcp $other 'solution_info').Text | ConvertFrom-Json).path
         Assert ($first -ne $second) 'Both MCP servers answered with the same solution.'
         Assert ($vs.Mcp.Url -ne $other.Mcp.Url -and $vs.Mcp.Token -ne $other.Mcp.Token) 'The two instances share an endpoint or a token.'
+        # Starting an instance cleans up folders of crashed instances, never those of a running one.
+        Assert ((Get-McpFiles $vs).Count -gt 0) 'Starting another instance deleted the MCP connection files of the running instance.'
     } finally { try { $other.Dte.Quit() } catch { Stop-Process -Id $other.Process.Id -Force -ErrorAction SilentlyContinue } }
     'Each instance answers with its own solution, endpoint and token.'
 }
@@ -620,14 +665,20 @@ Add-Scenario 21 'Désactivation du serveur intégré' {
     param($vs)
     Start-Mcp $vs
     $url = $vs.Mcp.Url
+    Assert ((Get-McpFiles $vs).Count -gt 0) 'The running MCP server has no connection file before disabling.'
     Set-IntegratedMcp $vs $false
     try {
-        Wait-Until { @(Get-ChildItem $env:TEMP -Directory -Filter "CppPilot-MCP-$($vs.Process.Id)-*" | Get-ChildItem -Filter '*.json').Count -eq 0 } 15 `
+        Wait-Until { (Get-McpFiles $vs).Count -eq 0 } 15 `
             'The MCP connection files remained after disabling the server.'
         # A new TCP connection: the HTTP client may reuse a connection opened before disabling.
         $refused = $false
         try { (New-Object Net.Sockets.TcpClient('127.0.0.1', ([Uri]$url).Port)).Dispose() } catch { $refused = $true }
-        Assert $refused 'The disabled MCP server still accepts new connections.'
+        if (-not $refused) {
+            $owners = @(Get-NetTCPConnection -LocalPort ([Uri]$url).Port -State Listen -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.OwningProcess } | Sort-Object -Unique)
+            throw ('The disabled MCP server still accepts new connections on ' + $url + ' (listening process: ' +
+                ($owners -join ', ') + '; Visual Studio: ' + $vs.Process.Id + ').')
+        }
     } finally {
         Set-IntegratedMcp $vs $true
         $vs.Mcp = $null

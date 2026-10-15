@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -31,6 +32,7 @@ namespace CppPilot
             var bytes = new byte[32];
             using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
             token = Convert.ToBase64String(bytes);
+            PreventInheritance(listener.Server);
             listener.Start(8);
             Endpoint = new Uri("http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port + "/mcp");
             Completion = Task.Run(AcceptAsync);
@@ -66,6 +68,20 @@ namespace CppPilot
                 && (exception is ObjectDisposedException || exception is SocketException || exception is OperationCanceledException)) { }
         }
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetHandleInformation(IntPtr handle, int mask, int flags);
+
+        // .NET Framework sockets are inheritable, and the AI CLIs start with redirected streams, so
+        // Windows copies them into Codex and Claude. A CLI that outlives the server would keep the
+        // disabled port open, or hold a connection the server already closed.
+        private static void PreventInheritance(Socket socket)
+        {
+            const int handleFlagInherit = 1;
+            if (!SetHandleInformation(socket.Handle, handleFlagInherit, 0))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+
         private async Task ServeAsync(TcpClient client)
         {
             using (client)
@@ -75,6 +91,7 @@ namespace CppPilot
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
                 try
                 {
+                    PreventInheritance(client.Client);
                     var stream = client.GetStream();
                     var reader = new RequestReader(stream, timeout.Token);
                     var start = (await reader.LineAsync().ConfigureAwait(false)).Split(' ');

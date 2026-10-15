@@ -62,6 +62,8 @@ namespace CppPilot
         private bool homeHasSelectedProject;
         private bool operationActive;
         private FlowDocument? chatDocument;
+        // The content last passed to DisplayDocument; the RichTextBox itself keeps one document.
+        private FlowDocument? displayedDocument;
         private Section? chatMessagesSection;
         private Paragraph? omittedChatMessagesParagraph;
         private int renderedChatCharacters;
@@ -431,7 +433,7 @@ namespace CppPilot
                     activeChatConversationId,
                     activeConversation.Id,
                     StringComparison.Ordinal)
-                && ReferenceEquals(ResultDocument.Document, chatDocument);
+                && IsChatTranscriptDisplayed;
             var wasNearBottom = sameConversation && IsPageNearBottom();
             var preservedOffset = sameConversation && !wasNearBottom
                 ? (double?)PageScrollViewer.VerticalOffset
@@ -782,7 +784,7 @@ namespace CppPilot
                 };
                 var blocks = chatMode
                     && chatMessagesSection != null
-                    && ReferenceEquals(ResultDocument.Document, chatDocument)
+                    && IsChatTranscriptDisplayed
                         ? chatMessagesSection.Blocks
                         : ResultDocument.Document.Blocks;
                 blocks.Add(paragraph);
@@ -944,7 +946,7 @@ namespace CppPilot
                 renderedChatCharacters += characters;
             }
 
-            ResultDocument.Document = document;
+            DisplayDocument(document);
             QueueChatScroll(scrollToEnd, preservedOffset);
             CopyButton.Visibility = chatMessages.Count == 0
                 ? Visibility.Collapsed
@@ -985,7 +987,8 @@ namespace CppPilot
                     {
                         if (generation != chatScrollGeneration
                             || !chatMode
-                            || !ReferenceEquals(ResultDocument.Document, expectedDocument))
+                            || expectedDocument == null
+                            || !ReferenceEquals(displayedDocument, expectedDocument))
                         {
                             return;
                         }
@@ -1024,7 +1027,7 @@ namespace CppPilot
             var stopwatch = Stopwatch.StartNew();
             var keepAtBottom = IsPageNearBottom();
             var section = chatMessagesSection;
-            if (section == null || !ReferenceEquals(ResultDocument.Document, chatDocument))
+            if (section == null || !IsChatTranscriptDisplayed)
             {
                 RenderChatTranscript(
                     scrollToEnd: keepAtBottom,
@@ -1350,6 +1353,28 @@ namespace CppPilot
             }
         }
 
+        private bool IsChatTranscriptDisplayed => chatDocument != null && ReferenceEquals(displayedDocument, chatDocument);
+
+        // The RichTextBox automation peer keeps reading the document it was created with, so
+        // replacing Document would leave screen readers on the first page. Move the new content
+        // into the displayed document instead.
+        private void DisplayDocument(FlowDocument content)
+        {
+            var target = ResultDocument.Document;
+            target.PagePadding = content.PagePadding;
+            target.FontFamily = content.FontFamily;
+            target.FontSize = content.FontSize;
+            target.MaxPageWidth = content.MaxPageWidth;
+            target.Blocks.Clear();
+            while (content.Blocks.FirstBlock is Block block)
+            {
+                content.Blocks.Remove(block);
+                target.Blocks.Add(block);
+            }
+
+            displayedDocument = content;
+        }
+
         private void RenderDocument(string status, string markdown, bool includeLocations)
         {
             activityCharacters = 0;
@@ -1379,7 +1404,7 @@ namespace CppPilot
                 AppendUnmatchedLocations(document, linkedDiagnostics);
             }
 
-            ResultDocument.Document = document;
+            DisplayDocument(document);
             ResultDocument.ScrollToHome();
         }
 

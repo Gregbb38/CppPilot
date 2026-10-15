@@ -358,5 +358,37 @@ namespace CppPilot.Tests
                 Assert(refused, "The MCP port still accepts connections after shutdown.");
             }
         }
+
+        // CppPilot starts Codex and Claude with redirected streams, which makes Windows copy every
+        // inheritable handle into them. The listening socket must not be one of them, or a CLI that
+        // outlives the server keeps the disabled port open.
+        private static void VisualStudioMcpPortClosesWhileChildProcessesRun()
+        {
+            var server = new VisualStudioMcpServer(McpReadStubAsync);
+            var port = server.Endpoint.Port;
+            var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 6 127.0.0.1 >nul")
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            using (var child = System.Diagnostics.Process.Start(start)!)
+            {
+                try
+                {
+                    server.Dispose();
+                    Assert(server.Completion.Wait(TimeSpan.FromSeconds(3)), "The MCP accept loop survived disposal.");
+                    using (var client = new TcpClient())
+                    {
+                        var refused = false;
+                        try { client.Connect(IPAddress.Loopback, port); } catch (SocketException) { refused = true; }
+                        Assert(refused, "A child process inherited the MCP listening socket and kept the port open.");
+                    }
+                }
+                finally
+                {
+                    if (!child.HasExited) child.Kill();
+                }
+            }
+        }
     }
 }

@@ -49,6 +49,11 @@ All notable changes to CppPilot are documented here.
   supported languages.
 - Leave Miscellaneous Files and Solution Items out of `project_list`, and log
   every build CppPilot starts, including MCP requests.
+- Keep the integrated MCP port closed once the server stops: its sockets are
+  no longer inherited by the Codex and Claude processes CppPilot starts, which
+  kept a disabled server's port open and left connections waiting.
+- Let screen readers read every result page: the result view no longer swaps
+  documents, which left assistive technologies on the first page shown.
 - Automate the Visual Studio manual scenarios with
   `scripts/Test-ManualScenarios.ps1`, which drives an experimental instance
   through builds, approvals, cancellation, context changes, the debugger and

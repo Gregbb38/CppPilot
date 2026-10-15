@@ -39,6 +39,8 @@ l'exécution** : Visual Studio prend le focus.
 - `-IncludeAi` ajoute les corrections et analyses réelles par le CLI IA (5, 6, 7,
   cartes d'avertissements, 17). Elles consomment du quota et peuvent varier.
 - `-IncludeIsolation` ouvre une seconde instance pour le scénario 20.
+- `-VisualStudio 2019` teste le paquet CppPilot.VS2019 dans Visual Studio 2019
+  (par défaut : Visual Studio 2026).
 - `-Scenario 4,9,16` ne lance que ces numéros (ordre de `RESULTATS.fr.md`).
 - `-SkipInstall` réutilise la version déjà installée ; `-KeepOpen` laisse
   l'instance ouverte à la fin.
