@@ -130,6 +130,7 @@ namespace CppPilot.Tests
                 McpPreferencesStoreOnlyThePathAndCanBeCleared,
                 McpWindowsQuotingPreservesEveryCharacter,
                 McpElicitationIsDeclinedWithoutFailingTheTurn,
+                CodexMcpToolApprovalsUseCppPilotPermissions,
                 McpConfigurationReachesBothCliProcesses,
                 McpConfigurationReloadsChangesAndRejectsDeletedFiles,
                 McpOversizedCommandLineDoesNotOverwriteSavedSettings,

@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -528,6 +529,46 @@ namespace CppPilot
                         : ToCodexDecision(decision)
                 };
             }
+            else if (string.Equals(method, "mcpServer/elicitation/request", StringComparison.Ordinal)
+                && IsMcpToolApproval(parameters))
+            {
+                // Codex asks before an external MCP tool call through an elicitation without fields.
+                var serverName = parameters.Value<string>("serverName") ?? string.Empty;
+                var meta = (JObject)parameters["_meta"]!;
+                var toolName = McpToolNamePattern.Match(parameters.Value<string>("message") ?? string.Empty);
+                var details = (parameters.Value<string>("message") ?? string.Empty)
+                    + Environment.NewLine + Environment.NewLine
+                    + (meta["tool_params"]?.ToString(Formatting.Indented) ?? "{}");
+                var key = CreateOperationKey("Codex:mcp:", parameters);
+                var scopeKey = key;
+                var scopeDisplay = "this exact request";
+                if (toolName.Success && AgentPermissionScope.TryCreateNamedToolScope(
+                    "Codex", "mcp__" + serverName + "__" + toolName.Groups[1].Value,
+                    out var toolScopeKey, out var toolScopeDisplay))
+                {
+                    scopeKey = toolScopeKey;
+                    scopeDisplay = toolScopeDisplay;
+                }
+                var decision = await RequestDecisionAsync(
+                    permissionRequested,
+                    approvedForOperation,
+                    new AgentPermissionRequest(
+                        "Codex",
+                        "use an MCP tool",
+                        details,
+                        key,
+                        workingDirectory,
+                        meta.Value<string>("tool_description"),
+                        toolName.Success ? serverName + " / " + toolName.Groups[1].Value : serverName,
+                        scopeKey,
+                        scopeKey,
+                        scopeDisplay),
+                    cancellationToken);
+                // CppPilot keeps "always" grants itself; Codex's persist options would change its own config.
+                response["result"] = decision == AgentPermissionDecision.Deny
+                    ? new JObject { ["action"] = "decline", ["content"] = JValue.CreateNull() }
+                    : new JObject { ["action"] = "accept", ["content"] = new JObject() };
+            }
             else if (string.Equals(method, "mcpServer/elicitation/request", StringComparison.Ordinal))
             {
                 // Structured forms and URL authentication are completed in the provider CLI.
@@ -617,6 +658,19 @@ namespace CppPilot
             return string.IsNullOrWhiteSpace(requestedDirectory)
                 ? fallback
                 : requestedDirectory!.Trim();
+        }
+
+        private static readonly Regex McpToolNamePattern = new Regex("tool \"([^\"]+)\"");
+
+        // A tool-call approval carries Codex's approval kind and an empty form; anything else
+        // is a real form or URL that CppPilot cannot display.
+        internal static bool IsMcpToolApproval(JObject parameters)
+        {
+            var schema = parameters["requestedSchema"] as JObject;
+            return string.Equals(parameters.Value<string>("mode"), "form", StringComparison.Ordinal)
+                && parameters["_meta"] is JObject meta
+                && string.Equals(meta.Value<string>("codex_approval_kind"), "mcp_tool_call", StringComparison.Ordinal)
+                && (schema == null || !(schema["properties"] is JObject properties) || !properties.HasValues);
         }
 
         internal static string CreateOperationKey(string prefix, JObject parameters)

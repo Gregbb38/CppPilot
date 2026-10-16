@@ -357,5 +357,44 @@ namespace CppPilot.Tests
             Assert(response["result"]!["content"]!.Type == JTokenType.Null, "Declined elicitation included content.");
             Assert(response.Value<int>("id") == 10, "MCP elicitation lost its request ID.");
         }
+
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "The synchronous console regression runner has no UI synchronization context.")]
+        private static void CodexMcpToolApprovalsUseCppPilotPermissions()
+        {
+            // Shape captured from codex-cli 0.161 before an external MCP tool call.
+            JObject ToolApproval(int id, string arguments) => JObject.Parse("{\"id\":" + id + ",\"method\":\"mcpServer/elicitation/request\",\"params\":"
+                + "{\"threadId\":\"t\",\"turnId\":\"u\",\"serverName\":\"docs\",\"mode\":\"form\",\"_meta\":{\"codex_approval_kind\":\"mcp_tool_call\","
+                + "\"persist\":[\"session\",\"always\"],\"tool_description\":\"Searches the docs.\",\"tool_params\":" + arguments + "},"
+                + "\"message\":\"Allow the docs MCP server to run tool \\\"search\\\"?\",\"requestedSchema\":{\"type\":\"object\",\"properties\":{}}}}");
+            var requests = new List<AgentPermissionRequest>();
+            var approved = new HashSet<string>();
+            var decision = AgentPermissionDecision.Deny;
+            JObject Respond(JObject request) => CodexAppServerClient.CreateServerResponseAsync(
+                request,
+                (permission, __) => { requests.Add(permission); return Task.FromResult(decision); },
+                approved, "C:\\workspace", CancellationToken.None).GetAwaiter().GetResult();
+
+            var denied = Respond(ToolApproval(11, "{\"query\":\"a\"}"));
+            AssertEqual("decline", denied["result"]!.Value<string>("action")!, "A denied MCP tool call was accepted.");
+            AssertEqual("use an MCP tool", requests[0].Action, "The MCP tool approval used the wrong action.");
+            AssertEqual("docs / search", requests[0].Summary, "The MCP tool approval does not name the server and tool.");
+            Assert(requests[0].Details.Contains("\"query\": \"a\""), "The MCP tool approval does not show the tool arguments.");
+
+            decision = AgentPermissionDecision.AllowForOperation;
+            var accepted = Respond(ToolApproval(12, "{\"query\":\"b\"}"));
+            AssertEqual("accept", accepted["result"]!.Value<string>("action")!, "An approved MCP tool call was declined.");
+            Assert(accepted["result"]!["content"] is JObject content && !content.HasValues, "An approved MCP tool call did not answer the empty form.");
+            Assert(accepted["result"]!["_meta"] == null, "CppPilot asked Codex to persist the approval in its own configuration.");
+            decision = AgentPermissionDecision.Deny;
+            var reused = Respond(ToolApproval(13, "{\"query\":\"c\"}"));
+            AssertEqual("accept", reused["result"]!.Value<string>("action")!, "Allow until this request ends did not cover the next call of the same tool.");
+            Assert(requests.Count == 2, "A tool already allowed for the request asked again.");
+
+            var form = ToolApproval(14, "{}");
+            form["params"]!["requestedSchema"]!["properties"] = JObject.Parse("{\"token\":{\"type\":\"string\"}}");
+            var declined = Respond(form);
+            AssertEqual("decline", declined["result"]!.Value<string>("action")!, "A form with fields was treated as a tool approval.");
+            Assert(requests.Count == 2, "A real MCP form reached the permission prompt.");
+        }
     }
 }

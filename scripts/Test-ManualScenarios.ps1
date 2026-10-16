@@ -1028,10 +1028,12 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         Assert ($received -match '"method"\s*:\s*"tools/list"') 'The AI CLI did not list the tools of the external MCP server.'
         $called = $received -match '"method"\s*:\s*"tools/call"'
         $answer = Get-ResultText $vs
-        if ($called -and $answer -match 'CPPPILOT_EXTERNAL_MCP_OK') { return 'The AI CLI started the external server, called fixture_marker and returned its text.' }
         $excerpt = ($answer -replace '\s+', ' ').Trim()
         if ($excerpt.Length -gt 240) { $excerpt = $excerpt.Substring($excerpt.Length - 240) }
-        'The AI CLI started the external server and listed its tools; call ' + $(if ($called) { 'made' } else { 'not made' }) + '. Answer: ' + $excerpt
+        # Both CLIs ask before calling an external tool; CppPilot shows that request and the run allows it.
+        Assert $called ('The AI CLI listed the external tools but did not call fixture_marker. Answer: ' + $excerpt)
+        Assert ($answer -match 'CPPPILOT_EXTERNAL_MCP_OK') ('The answer does not contain the external tool result. Answer: ' + $excerpt)
+        'The AI CLI started the external server, asked for approval, called fixture_marker and returned its text.'
     } finally { Update-Preferences @{ McpConfigurationPath = [string]$previous } }
 }
 

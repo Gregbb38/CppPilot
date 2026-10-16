@@ -116,11 +116,12 @@ in that case. The selected file remains user-owned and is not deleted by
 
 Codex receives TOML overrides via `-c`; Claude receives the file via `--mcp-config`.
 The provider manages discovery, connections, and tool permissions. CppPilot does
-not automatically approve external MCP tools; only the integrated
-`cpppilot_visualstudio` tools are pre-approved, because CppPilot cannot display the
-provider's approval prompt and `build_project` is approved in Visual Studio. The CLI's filesystem sandbox does not imply
+not automatically approve external MCP tools: when Codex or Claude asks before
+calling one, CppPilot shows the request in its permission bar, with the server,
+tool, and arguments. Only the integrated `cpppilot_visualstudio` tools are
+pre-approved, because `build_project` is approved in Visual Studio. The CLI's filesystem sandbox does not imply
 that an external MCP server is read-only. Configure server permissions for the
-operations you intend to allow. OAuth setup stays in the provider CLI. Codex MCP
+operations you intend to allow. OAuth setup stays in the provider CLI. Other Codex MCP
 requests for interactive forms or URLs are declined with a setup message; CppPilot
 does not yet provide a form editor or OAuth browser flow for MCP.
 

@@ -60,6 +60,12 @@ All notable changes to CppPilot are documented here.
   MCP, and writes a results report.
 - Report `debugger_context` with the reason of the current break, not of the
   last crash notification.
+- Let Codex call external MCP tools: its approval request before each call is
+  shown in CppPilot's permission bar, instead of being declined as an
+  unsupported form. Other MCP forms and URL requests are still declined.
+- Extend `scripts/Test-ManualScenarios.ps1` with MCP HTTP security, persistent
+  approvals, warning and linker fixes, debugger reads from chat, external MCP
+  servers, and the intentional exception, and `-Provider Codex|Claude`.
 - Keep the MCP server accepting connections after a client reset, and remove
   MCP connection files left behind by a Visual Studio crash.
 
