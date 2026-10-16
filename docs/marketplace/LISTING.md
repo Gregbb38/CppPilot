@@ -14,14 +14,14 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.8.0
+## New in 1.9.0
 
-- Right-click C++ code and choose **Explain with CppPilot** to get an explanation and potential bugs in a new AI Chat conversation.
-- Review findings appear as cards with a translated priority, a clear title, a clickable location, and the explanation.
-- Results show only the AI's final answer; Codex progress notes move to the activity log.
-- CppPilot works with more Codex CLI versions and explains clearly when an installed version is too old.
-- The whole interface is translated into English, French, German, Italian, and Spanish, including Codex usage limits on Home.
-- Drag files from Solution Explorer onto the chat, and paste files or images with Ctrl+V, Shift+Insert, or the Paste menu.
+- An integrated Visual Studio MCP server lets Codex and Claude read your solution, projects, active document, Error List, Build output, and debugger state, and ask to build a project. Every build needs your approval in Visual Studio.
+- Share one external MCP server configuration between Codex and Claude.
+- **Check Last Build Warnings** shows one card per warning with **Fix** and **Fix all warnings**, each verified by a rebuild.
+- See the running time and latest Build output line of verification builds.
+- **Fix with CppPilot** opens without freezing Visual Studio, and linker errors show their LNK code.
+- The Extensions menu and the remaining interface messages are translated, and screen readers can read every result page.
 
 ## Fix build errors from Visual Studio
 

@@ -66,8 +66,8 @@ assigned port, and a random bearer token per instance. It checks HTTP Host and
 Origin headers, bounds requests, and stops when the package is disposed. Immutable
 temporary JSON snapshots combine the integrated server with the optional file
 below; they are removed when the server is disabled or Visual Studio shuts down
-normally. An abnormal process exit may leave temporary snapshots in the user's
-temporary directory, but their old endpoint and token are not reused. The server
+normally. Snapshots left by an abnormal process exit are deleted the next time
+Visual Studio starts CppPilot; their old endpoint and token are never reused. The server
 name `cpppilot_visualstudio` is reserved. Native CLI MCP configurations still apply.
 
 For example, in CppPilot chat ask: "Use the Visual Studio MCP tools to list this
@@ -116,7 +116,9 @@ in that case. The selected file remains user-owned and is not deleted by
 
 Codex receives TOML overrides via `-c`; Claude receives the file via `--mcp-config`.
 The provider manages discovery, connections, and tool permissions. CppPilot does
-not automatically approve MCP tools. The CLI's filesystem sandbox does not imply
+not automatically approve external MCP tools; only the integrated
+`cpppilot_visualstudio` tools are pre-approved, because CppPilot cannot display the
+provider's approval prompt and `build_project` is approved in Visual Studio. The CLI's filesystem sandbox does not imply
 that an external MCP server is read-only. Configure server permissions for the
 operations you intend to allow. OAuth setup stays in the provider CLI. Codex MCP
 requests for interactive forms or URLs are declined with a setup message; CppPilot
@@ -321,17 +323,16 @@ or project location.
 
 ## Build warnings
 
-Run **Extensions > CppPilot > Build & Check > Check Last Build Warnings** to
-analyze supported MSVC
-warnings from the latest Build output without starting another build. CppPilot
-groups warnings by root cause and risk, and inserts clickable source locations into
-the summary.
+Run **Extensions > CppPilot > Build & Check > Check Last Build Warnings** to list
+supported MSVC warnings from the latest Build output without starting another
+build. The page works like the build-error page: one card per warning with its
+project, status, **Open location**, and **Fix**, plus **Fix all warnings**.
 
-Select a warning location to enable **Fix CODE** for that specific warning. After
-confirmation, the AI CLI applies a minimal correction with file edits enabled. The
-warning prompt explicitly forbids global `/wd` options, `#pragma warning(disable)`,
-and casts whose only purpose is to silence the diagnostic. Rebuild the same target
-manually to verify the correction.
+The AI CLI applies a minimal correction with file edits enabled. The warning
+prompt explicitly forbids global `/wd` options, `#pragma warning(disable)`, and
+casts whose only purpose is to silence the diagnostic. CppPilot then rebuilds the
+warning's project and shows its duration and latest Build output line. A warning
+counts as resolved only when its file changed and the warning no longer appears.
 
 ## AI Chat
 
