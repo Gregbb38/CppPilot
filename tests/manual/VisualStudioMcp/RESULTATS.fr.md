@@ -30,6 +30,16 @@
 | Contexte indisponible après arrêt du débogueur | | |
 | Isolation de deux instances | | |
 | Désactivation du serveur intégré | | |
+| Sécurité HTTP du serveur MCP | | |
+| Nom de projet inexact refusé | | |
+| Autorisation permanente du projet | | |
+| Correction d'un avertissement (C4244) | | |
+| Corriger tous les avertissements (C4100) | | |
+| LinkerFailure : Tout corriger | | |
+| Correction guidée après changement de configuration | | |
+| Lecture du débogueur depuis le chat | | |
+| Configuration MCP externe partagée | | |
+| Outils Visual Studio absents quand le serveur est désactivé | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

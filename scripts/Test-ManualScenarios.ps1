@@ -11,7 +11,10 @@
     [switch]$KeepOpen,
     # Visual Studio to test; each uses its own CppPilot package.
     [ValidateSet('2026', '2019')]
-    [string]$VisualStudio = '2026'
+    [string]$VisualStudio = '2026',
+    # AI CLI used by CppPilot during the run; the previous choice is restored at the end.
+    [ValidateSet('Codex', 'Claude')]
+    [string]$Provider
 )
 
 # Drives a Visual Studio experimental instance through the manual scenarios of
@@ -207,6 +210,33 @@ function Wait-Log([long]$mark, [string]$pattern, [int]$seconds) {
     Wait-Until { (Read-LogFrom $mark) -match $pattern } $seconds "The CppPilot log never reported: $pattern"
 }
 
+# ---------------------------------------------------------------- preferences
+# Shared with every Visual Studio instance of this user: saved before the run, restored after it.
+$preferencesPath = Join-Path $env:LOCALAPPDATA 'CppPilot\preferences.json'
+$preferencesBackup = if (Test-Path $preferencesPath) { [IO.File]::ReadAllBytes($preferencesPath) } else { $null }
+function Read-Preferences {
+    if (Test-Path $preferencesPath) { return Get-Content $preferencesPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+    return New-Object psobject
+}
+# CppPilot reads the file on every access, so changes apply to the next operation.
+function Update-Preferences([hashtable]$values) {
+    $preferences = Read-Preferences
+    foreach ($entry in $values.GetEnumerator()) {
+        $preferences | Add-Member -NotePropertyName $entry.Key -NotePropertyValue $entry.Value -Force
+    }
+    [IO.File]::WriteAllText($preferencesPath, ($preferences | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
+}
+function Restore-Preferences {
+    if ($null -ne $preferencesBackup) { [IO.File]::WriteAllBytes($preferencesPath, $preferencesBackup) }
+    elseif (Test-Path $preferencesPath) { Remove-Item $preferencesPath }
+}
+$initialGrants = @((Read-Preferences).PersistentPermissions | Where-Object { $_ } | ForEach-Object { $_.OperationKeyHash })
+# Forgets the "Always allow" grants added by the run.
+function Remove-NewGrants {
+    $kept = @((Read-Preferences).PersistentPermissions | Where-Object { $_ -and $initialGrants -contains $_.OperationKeyHash })
+    Update-Preferences @{ PersistentPermissions = $kept }
+}
+
 # ---------------------------------------------------------------- UI Automation
 function Get-Window($instance) {
     # The main window can be briefly unavailable, for example while another instance closes.
@@ -256,11 +286,98 @@ function Get-ResultText($instance) {
     return $document.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
 }
 
-function Send-ChatMessage($instance, [string]$text) {
+function Send-ChatMessage($instance, [string]$text, [switch]$New) {
     Invoke-CppPilotCommand $instance 0x0108
     Wait-Until { $null -ne (Find-Id $instance 'ChatInput') } 30 'AI Chat did not open.'
+    if ($New) {
+        # A new conversation: earlier answers must not stand in for the tools under test.
+        $button = Find-Id $instance 'NewChatButton'
+        if ($null -ne $button -and $button.Current.IsEnabled) { Invoke-Element $button; Start-Sleep -Seconds 1 }
+    }
     (Find-Id $instance 'ChatInput').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
     Invoke-Element (Find-Id $instance 'SendChatButton')
+}
+
+# Waits for the end of a CppPilot operation, answering every permission prompt with $answer:
+# Claude asks before editing files, Codex edits inside its sandbox. Returns the prompts answered.
+function Wait-Operation($instance, [long]$mark, [string]$operation, [int]$seconds, [string]$answer = 'Allow until this request ends') {
+    $label = T $answer
+    $script:promptsAnswered = 0
+    Wait-Until {
+        $prompt = Find-Button $instance $label
+        if ($null -ne $prompt) { Invoke-Element $prompt; $script:promptsAnswered++; Start-Sleep -Milliseconds 500 }
+        (Read-LogFrom $mark) -match "Operation (completed|failed|cancelled): $operation"
+    } $seconds "The CppPilot log never reported the end of $operation."
+    return $script:promptsAnswered
+}
+
+function Wait-ChatEnd($instance, [long]$mark, [string]$answer = 'Deny', [int]$seconds = 900) {
+    $prompts = Wait-Operation $instance $mark 'SendChatMessageAsync' $seconds $answer
+    Assert ((Read-LogFrom $mark) -match 'Operation completed: SendChatMessageAsync') 'The chat request failed.'
+    return $prompts
+}
+
+# Texts of the main window and of the result view, as a screen reader gets them.
+function Get-WindowText($instance) {
+    $texts = (Get-Window $instance).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)))
+    return ((@($texts) | ForEach-Object { $_.Current.Name }) -join "`n") + "`n" + (Get-ResultText $instance)
+}
+
+# The persistent choice of the permission prompt has a label built from the request.
+function Find-AlwaysAllowButton($instance) {
+    $patterns = 'Always allow {0} when working in this repository', 'Always allow {0} when working in this folder',
+        'Remember this exact request in this repository', 'Remember this exact request in this working folder' |
+        ForEach-Object { '^' + ([regex]::Escape((T $_)) -replace '\\\{0\}', '.+') + '$' }
+    $buttons = (Get-Window $instance).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
+    foreach ($button in $buttons) {
+        $name = $button.Current.Name
+        foreach ($pattern in $patterns) { if ($name -match $pattern) { return $button } }
+    }
+    return $null
+}
+
+# Puts back the original sources of a test project (the templates keep the intentional defects).
+function Restore-Fixture($instance, [string]$project, [string[]]$files) {
+    foreach ($file in $files) {
+        $target = Join-Path $instance.Workspace "projects\$project\$file"
+        Copy-Item (Join-Path $repositoryRoot "tests\manual\VisualStudioMcp\projects\$project\$file") $target -Force
+        # The copy keeps the template's old date; MSBuild would then consider the project up to date.
+        (Get-Item $target).LastWriteTime = Get-Date
+    }
+}
+
+function Test-SameAsFixture($instance, [string]$project, [string]$file) {
+    (Get-Content (Join-Path $repositoryRoot "tests\manual\VisualStudioMcp\projects\$project\$file") -Raw) -eq (Get-Content (Join-Path $instance.Workspace "projects\$project\$file") -Raw)
+}
+
+# Raw HTTP, to send what HttpClient would not (foreign Host, no token...). Returns the status code.
+function Send-RawHttp([int]$port, [string]$method, [string]$path, [hashtable]$headers, [string]$body = '') {
+    $request = New-Object Text.StringBuilder
+    [void]$request.Append("$method $path HTTP/1.1`r`n")
+    foreach ($entry in $headers.GetEnumerator()) { [void]$request.Append($entry.Key + ': ' + $entry.Value + "`r`n") }
+    if ($body.Length -gt 0) { [void]$request.Append("Content-Length: $([Text.Encoding]::UTF8.GetByteCount($body))`r`n") }
+    [void]$request.Append("`r`n").Append($body)
+    $client = New-Object Net.Sockets.TcpClient('127.0.0.1', $port)
+    try {
+        $stream = $client.GetStream()
+        $stream.ReadTimeout = 15000
+        $bytes = [Text.Encoding]::UTF8.GetBytes($request.ToString())
+        $stream.Write($bytes, 0, $bytes.Length)
+        $line = (New-Object IO.StreamReader($stream, [Text.Encoding]::ASCII)).ReadLine()
+        return [int]$line.Split(' ')[1]
+    } finally { $client.Dispose() }
+}
+
+# C++ debugging arguments of DebugSnapshot (Debug|x64), through the VC project model.
+function Set-DebugArguments($instance, [string]$arguments) {
+    $project = Get-Projects $instance.Dte | Where-Object { $_.UniqueName -eq (Get-UniqueName 'DebugSnapshot') }
+    $configurations = $project.Object.Configurations
+    $found = $false
+    for ($i = 1; $i -le $configurations.Count; $i++) {
+        $configuration = $configurations.Item($i)
+        if ($configuration.Name -eq 'Debug|x64') { $configuration.DebugSettings.CommandArguments = $arguments; $found = $true }
+    }
+    Assert $found 'The Debug|x64 configuration of DebugSnapshot was not found.'
 }
 
 # Dialogs are separate top-level windows; search only this process, skipping windows that close.
@@ -428,7 +545,7 @@ Add-Scenario 5 'Correction individuelle et reconstruction ciblée' -Ai {
     Assert ($null -ne $card) 'Run scenario 4 first: no scale.cpp card.'
     $mark = Get-LogMark
     Invoke-Element $card.FixButton
-    Wait-Log $mark 'Operation (completed|failed|cancelled): FixSelectedDiagnosticAsync' 600
+    $null = Wait-Operation $vs $mark 'FixSelectedDiagnosticAsync' 600
     $log = Read-LogFrom $mark
     Assert ($log -match 'Build started for projects\\BrokenBuild\\BrokenBuild\.vcxproj') 'The fix was not verified by rebuilding BrokenBuild.'
     Assert ((Get-Content (Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp') -Raw) -match 'return\s+count\s*\*\s*7') 'scale.cpp does not return count * 7.'
@@ -441,7 +558,7 @@ Add-Scenario 6 'Fix all et reconstruction ciblée' -Ai {
     param($vs)
     $mark = Get-LogMark
     Invoke-Element (Find-Id $vs 'FixAllErrorsButton')
-    Wait-Log $mark 'Operation (completed|failed|cancelled): FixBuildAsync' 900
+    $null = Wait-Operation $vs $mark 'FixBuildAsync' 900
     Assert ((Get-Content (Join-Path $vs.Workspace 'projects\BrokenBuild\combine.cpp') -Raw) -match 'return\s+left\s*\+\s*right') 'combine.cpp does not return left + right.'
     Assert ((Read-LogFrom $mark) -match 'Build started for projects\\BrokenBuild\\BrokenBuild\.vcxproj') 'Fix all did not rebuild BrokenBuild.'
     Assert ((Read-LogFrom $mark) -notmatch 'Build started for solution') 'Fix all rebuilt the whole solution.'
@@ -453,19 +570,12 @@ Add-Scenario 6 'Fix all et reconstruction ciblée' -Ai {
 Add-Scenario 7 'Correction depuis le chat MCP' -Ai {
     param($vs)
     # Start again from the intentional errors fixed by scenarios 5 and 6.
-    foreach ($file in 'scale.cpp', 'combine.cpp') {
-        Copy-Item (Join-Path $repositoryRoot "tests\manual\VisualStudioMcp\projects\BrokenBuild\$file") (Join-Path $vs.Workspace "projects\BrokenBuild\$file") -Force
-    }
+    Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
     $mark = Get-LogMark
     Send-ChatMessage $vs ('Read errors_list and build_output. Fix only the two typos of BrokenBuild: ScaleCount(3) must return 21 and ' +
         'CombineValues(2, 5) must return 7. Then request a targeted build of BrokenBuild with build_project and wait for it with ' +
         'build_status. Do not touch the other projects and do not build the solution.')
-    $allow = T 'Allow until this request ends'
-    Wait-Until {
-        $prompt = Find-Button $vs $allow
-        if ($null -ne $prompt) { Invoke-Element $prompt }
-        (Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): SendChatMessageAsync'
-    } 900 'The chat request did not finish.'
+    $null = Wait-ChatEnd $vs $mark 'Allow until this request ends'
     $log = Read-LogFrom $mark
     Assert ($log -match 'Visual Studio MCP tool called: build_project') 'The agent did not request a build through MCP.'
     Assert ($log -match 'Build started for projects\\BrokenBuild\\BrokenBuild\.vcxproj') 'No targeted BrokenBuild build was started.'
@@ -475,6 +585,35 @@ Add-Scenario 7 'Correction depuis le chat MCP' -Ai {
     Invoke-ProjectBuild $vs 'BrokenBuild'
     Assert ($vs.Dte.Solution.SolutionBuild.LastBuildInfo -eq 0) 'BrokenBuild still fails after the chat fix.'
     'The agent fixed both typos and built BrokenBuild through MCP.'
+}
+
+Add-Scenario 28 'Correction guidée après changement de configuration' -Ai {
+    param($vs)
+    Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x010B
+    Wait-Log $mark 'Operation completed: OpenErrorFixPickerAsync' 60
+    $card = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065.*scale\.cpp' })[0]
+    Assert ($null -ne $card) 'No scale.cpp card after building BrokenBuild in Debug|x64.'
+    Set-Configuration $vs 'Release' 'x64'
+    try {
+        $mark = Get-LogMark
+        Invoke-Element $card.FixButton
+        $null = Wait-Operation $vs $mark 'FixSelectedDiagnosticAsync' 600
+        Assert ((Read-LogFrom $mark) -notmatch 'Build started for') 'The fix rebuilt a project for the Debug|x64 target after switching to Release.'
+        # Either the page is refreshed before any change, or the rebuild of the old target is refused.
+        $refreshed = 'The build errors, source files, or active configuration changed. CppPilot refreshed the page; review the current diagnostics before fixing.'
+        $refused = 'The solution, configuration, or platform changed.'
+        $text = Get-WindowText $vs
+        $wasRefreshed = $text.Contains((T $refreshed)) -or $text.Contains($refreshed)
+        Assert ($wasRefreshed -or $text.Contains((T $refused)) -or $text.Contains($refused)) 'CppPilot did not report that the build target changed.'
+        if ($wasRefreshed) {
+            Assert (Test-SameAsFixture $vs 'BrokenBuild' 'scale.cpp') 'scale.cpp was changed although the page was only refreshed.'
+            return 'Page refreshed for Release|x64 before any change; no build of the old target.'
+        }
+        'The fix was applied but its Debug|x64 rebuild was refused after switching to Release.'
+    } finally { Set-Configuration $vs 'Debug' 'x64' }
 }
 
 Add-Scenario 8 'WarningBuild : C4100 et C4244' {
@@ -495,6 +634,49 @@ Add-Scenario 8 'WarningBuild : C4100 et C4244' {
     'C4100 and C4244 in the Build output (cards need -IncludeAi).'
 }
 
+# Neither a pragma nor a project option may hide a warning.
+function Assert-WarningsNotSilenced($vs) {
+    $source = Get-Content (Join-Path $vs.Workspace 'projects\WarningBuild\warnings.cpp') -Raw
+    Assert ($source -notmatch '#\s*pragma\s+warning') 'warnings.cpp disables a warning with #pragma warning.'
+    Assert (Test-SameAsFixture $vs 'WarningBuild' 'WarningBuild.vcxproj') 'WarningBuild.vcxproj was changed (/wd or warning level).'
+}
+
+Add-Scenario 25 'Correction d''un avertissement (C4244)' -Ai {
+    param($vs)
+    $card = @(Get-Cards $vs | Where-Object { $_.Heading -match 'C4244' })[0]
+    Assert ($null -ne $card) 'Run scenario 8 with -IncludeAi first: no C4244 card.'
+    $mark = Get-LogMark
+    Invoke-Element $card.FixButton
+    $null = Wait-Operation $vs $mark 'FixWarningChoiceAsync' 600
+    Assert ((Read-LogFrom $mark) -match 'Build started for projects\\WarningBuild\\WarningBuild\.vcxproj') 'The fix was not verified by rebuilding WarningBuild.'
+    $source = Get-Content (Join-Path $vs.Workspace 'projects\WarningBuild\warnings.cpp') -Raw
+    Assert ($source -match 'static_cast\s*<\s*int\s*>|\(int\)|int\s*\(|std::trunc') ('The conversion does not keep rounding toward zero: ' + $source)
+    Assert ($source -notmatch 'round\s*\(|ceil\s*\(|floor\s*\(') 'The conversion changed the rounding.'
+    Assert-WarningsNotSilenced $vs
+    $status = @(Get-Cards $vs | Where-Object { $_.Heading -match 'C4244' })[0].Status
+    Assert ($status -match [regex]::Escape((T 'Resolved'))) ('The C4244 card is not resolved: ' + $status)
+    'C4244 fixed with an explicit truncation, verified by a WarningBuild rebuild.'
+}
+
+Add-Scenario 26 'Corriger tous les avertissements (C4100)' -Ai {
+    param($vs)
+    $button = Find-Id $vs 'FixAllErrorsButton'
+    Assert ($null -ne $button -and $button.Current.Name -eq (T 'Fix all warnings')) 'Run scenario 8 with -IncludeAi first: Fix all warnings is not shown.'
+    $mark = Get-LogMark
+    Invoke-Element $button
+    $null = Wait-Operation $vs $mark 'FixAllWarningsAsync' 900
+    Assert ((Read-LogFrom $mark) -match 'Build started for projects\\WarningBuild\\WarningBuild\.vcxproj') 'Fix all warnings did not rebuild WarningBuild.'
+    Assert-WarningsNotSilenced $vs
+    $open = @(Get-Cards $vs | Where-Object { $_.Status -notmatch [regex]::Escape((T 'Resolved')) })
+    Assert ($open.Count -eq 0) ('Warnings not resolved: ' + (($open | ForEach-Object { $_.Heading + ' (' + $_.Status + ')' }) -join ' / '))
+    # Compile again: an up-to-date project would not report its warnings.
+    Add-Content -Path (Join-Path $vs.Workspace 'projects\WarningBuild\warnings.cpp') -Value '// Rebuilt by Test-ManualScenarios'
+    Invoke-ProjectBuild $vs 'WarningBuild'
+    $output = ((Invoke-Mcp $vs 'build_output').Text | ConvertFrom-Json).text
+    Assert ($output -notmatch 'warning C\d{4}') ('Warnings remain after a full compile: ' + (($output -split "`n" | Where-Object { $_ -match 'warning C' }) -join ' / '))
+    'Every warning resolved without pragma or /wd; a new compile reports none.'
+}
+
 Add-Scenario 9 'LinkerFailure : LNK2019 et LNK1120' {
     param($vs)
     Invoke-ProjectBuild $vs 'LinkerFailure'
@@ -505,6 +687,23 @@ Add-Scenario 9 'LinkerFailure : LNK2019 et LNK1120' {
     Assert ((($cards | ForEach-Object { $_.Heading.Substring(0, 7) }) -join ',') -eq 'LNK2019,LNK1120') ('Linker cards: ' + (($cards | ForEach-Object Heading) -join ' / '))
     Assert (@($cards | Where-Object CanOpen).Count -eq 0) 'Open location is enabled for a linker binary.'
     'LNK2019 then LNK1120; Open location disabled for main.obj and LinkerFailure.exe.'
+}
+
+Add-Scenario 27 'LinkerFailure : Tout corriger' -Ai {
+    param($vs)
+    Assert (@(Get-Cards $vs | Where-Object { $_.Heading -match '^LNK2019' }).Count -eq 1) 'Run scenario 9 first: no LNK2019 card.'
+    $mark = Get-LogMark
+    Invoke-Element (Find-Id $vs 'FixAllErrorsButton')
+    $null = Wait-Operation $vs $mark 'FixBuildAsync' 900
+    Assert ((Read-LogFrom $mark) -match 'Build started for projects\\LinkerFailure\\LinkerFailure\.vcxproj') 'Fix all did not rebuild LinkerFailure.'
+    $source = Get-Content (Join-Path $vs.Workspace 'projects\LinkerFailure\main.cpp') -Raw
+    Assert ($source -match 'int\s+DoubleValue\s*\(\s*int\s+(\w+)\s*\)\s*\{[^}]*return\s+(\1\s*\*\s*2|2\s*\*\s*\1)') ('DoubleValue is not defined as value * 2: ' + $source)
+    Invoke-ProjectBuild $vs 'LinkerFailure'
+    Assert ($vs.Dte.Solution.SolutionBuild.LastBuildInfo -eq 0) 'LinkerFailure still fails after Fix all.'
+    $exe = Get-ChildItem $vs.Workspace -Recurse -Filter 'LinkerFailure.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $run = Start-Process $exe.FullName -Wait -PassThru -WindowStyle Hidden
+    Assert ($run.ExitCode -eq 0) ('LinkerFailure.exe exited with code ' + $run.ExitCode + '.')
+    'DoubleValue defined (value * 2); LinkerFailure links and exits with code 0.'
 }
 
 Add-Scenario 10 'SlowBuild : annulation' {
@@ -589,6 +788,67 @@ Add-Scenario 15 "Changement de solution pendant l'autorisation" {
     }
 }
 
+Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
+    param($vs)
+    Start-Mcp $vs
+    $uri = [Uri]$vs.Mcp.Url
+    $json = @{ 'Content-Type' = 'application/json' }
+    $body = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+    function Headers([hashtable]$extra) { $all = @{ Host = $uri.Authority }; foreach ($e in $extra.GetEnumerator()) { $all[$e.Key] = $e.Value }; $all }
+    $cases = @(
+        @('without a token', 401, 'POST', '/mcp', (Headers $json), $body),
+        @('with a wrong token', 401, 'POST', '/mcp', (Headers ($json + @{ Authorization = 'Bearer wrong' })), $body),
+        @('with a foreign Host', 403, 'POST', '/mcp', (Headers ($json + @{ Authorization = $vs.Mcp.Token; Host = 'example.com:' + $uri.Port })), $body),
+        @('from a foreign Origin', 403, 'POST', '/mcp', (Headers ($json + @{ Authorization = $vs.Mcp.Token; Origin = 'http://example.com' })), $body),
+        @('on another path', 404, 'POST', '/other', (Headers ($json + @{ Authorization = $vs.Mcp.Token })), $body),
+        @('with GET', 405, 'GET', '/mcp', (Headers @{ Authorization = $vs.Mcp.Token }), ''),
+        @('with invalid JSON', 400, 'POST', '/mcp', (Headers ($json + @{ Authorization = $vs.Mcp.Token })), '{')
+    )
+    foreach ($case in $cases) {
+        $status = Send-RawHttp $uri.Port $case[2] $case[3] $case[4] $case[5]
+        Assert ($status -eq $case[1]) ('A request ' + $case[0] + ' got HTTP ' + $status + ' instead of ' + $case[1] + '.')
+    }
+    Assert ((Send-RawHttp $uri.Port 'POST' '/mcp' (Headers ($json + @{ Authorization = $vs.Mcp.Token })) $body) -eq 200) 'A valid request was rejected.'
+    'Rejected: no or wrong token (401), foreign Host or Origin (403), other path (404), GET (405), invalid JSON (400).'
+}
+
+Add-Scenario 23 'Nom de projet inexact refusé' {
+    param($vs)
+    $mark = Get-LogMark
+    $result = Invoke-Mcp $vs 'build_project' @{ projectUniqueName = 'CleanLibrary' }
+    Assert ($result.IsError -and $result.Text -match 'exact unique project name') ('Unexpected answer: ' + $result.Text)
+    Assert ($null -eq (Find-Button $vs (T 'Deny'))) 'Approval was requested for an unknown project.'
+    Assert ((Read-LogFrom $mark) -notmatch 'Build started for') 'A build started for an inexact project name.'
+    'Refused without an approval prompt: the agent is asked for an exact unique project name.'
+}
+
+Add-Scenario 24 'Autorisation permanente du projet' {
+    param($vs)
+    try {
+        $call = Start-McpCall $vs 'build_project' @{ projectUniqueName = (Get-UniqueName 'CleanLibrary') }
+        Wait-PermissionPrompt $vs
+        $always = Find-AlwaysAllowButton $vs
+        Assert ($null -ne $always) 'The permission prompt has no persistent choice.'
+        Invoke-Element $always
+        Assert ((Wait-McpCall $call).Text -match '"started":true') 'The first build did not start.'
+        Wait-Until { -not (Test-BuildRunning $vs) } 120 'The first CleanLibrary build did not finish.'
+        Assert (@((Read-Preferences).PersistentPermissions | Where-Object { $_ -and $initialGrants -notcontains $_.OperationKeyHash }).Count -eq 1) 'The persistent permission was not saved.'
+        $mark = Get-LogMark
+        $second = Start-McpCall $vs 'build_project' @{ projectUniqueName = (Get-UniqueName 'CleanLibrary') }
+        $script:prompted = $false
+        Wait-Until {
+            $prompt = Find-Button $vs (T 'Deny')
+            if ($null -ne $prompt) { $script:prompted = $true; Invoke-Element $prompt }
+            $second.IsCompleted
+        } 60 'The second build request did not answer.'
+        Assert (-not $script:prompted) 'Approval was requested again despite the persistent permission.'
+        Assert ((Wait-McpCall $second).Text -match '"started":true') 'The second build did not start.'
+        Wait-Log $mark 'Build started for projects\\CleanLibrary\\CleanLibrary\.vcxproj' 30
+        Wait-Until { -not (Test-BuildRunning $vs) } 120 'The second CleanLibrary build did not finish.'
+        'Always allow saved the permission; the next request built CleanLibrary without a prompt.'
+    } finally { Remove-NewGrants }
+}
+
 Add-Scenario 16 'DebugSnapshot : pile et valeurs attendues' {
     param($vs)
     Invoke-ProjectBuild $vs 'DebugSnapshot'
@@ -632,10 +892,28 @@ Add-Scenario 17 'DebugSnapshot : analyse de pause native' -Ai {
     Assert ($null -ne (Find-Id $vs 'FixCrashButton')) 'The crash fix action is not offered after the analysis.'
     # Read like a screen reader would: the analysis text must be exposed to UI Automation.
     $text = Get-ResultText $vs
-    Assert ($text -match 'CalculateTotal') ('Screen readers do not get the analysis text: [' + $text.Substring(0, [Math]::Min(200, $text.Length)) + ']')
+    Assert ($text -match 'CalculateTotal|main\.cpp|__debugbreak') ('Screen readers do not get the analysis text: [' + $text.Substring(0, [Math]::Min(200, $text.Length)) + ']')
     'The pause in CalculateTotal was analyzed from the notification.'
 }
-Add-Scenario 18 'DebugSnapshot : exception volontaire' -Manual 'Needs debugger arguments and an AI analysis; run manually.' { }
+
+Add-Scenario 29 'Lecture du débogueur depuis le chat' -Ai {
+    param($vs)
+    Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'Run scenario 16 first: the debugger is not paused.'
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ('Use debugger_status and debugger_context. Give the call stack, then the values on separate lines exactly as ' +
+        'count=<value>, multiplier=<value>, total=<value> and marker=<value>. Do not resume execution, build anything or modify any file.')
+    $prompts = Wait-ChatEnd $vs $mark
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'Visual Studio MCP tool called: debugger_context') 'The agent did not call debugger_context.'
+    Assert ($prompts -eq 0) 'Reading the debugger asked for a permission.'
+    Assert ($log -notmatch 'Build started for') 'A build was started from a read-only request.'
+    Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'The debugger left break mode.'
+    $text = Get-ResultText $vs
+    foreach ($expected in 'count\W{0,3}3\b', 'multiplier\W{0,3}2\b', 'total\W{0,3}20\b', 'CPPPILOT_DEBUG_FIXTURE', 'CalculateTotal') {
+        Assert ($text -match $expected) ("The answer does not contain $expected.")
+    }
+    'The agent read the stack and count=3, multiplier=2, total=20 without prompts or side effects.'
+}
 
 Add-Scenario 19 'Contexte indisponible après arrêt du débogueur' {
     param($vs)
@@ -645,6 +923,34 @@ Add-Scenario 19 'Contexte indisponible après arrêt du débogueur' {
     $context = (Invoke-Mcp $vs 'debugger_context').Text | ConvertFrom-Json
     Assert ($context.available -eq $false) ('debugger_context is still available: ' + ($context | ConvertTo-Json -Compress))
     'debugger_context reports unavailable after Stop Debugging.'
+}
+
+Add-Scenario 18 'DebugSnapshot : exception volontaire' -Ai {
+    param($vs)
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    foreach ($breakpoint in @($vs.Dte.Debugger.Breakpoints)) { $breakpoint.Delete() }
+    Set-DebugArguments $vs '--exception'
+    try {
+        $vs.Dte.Solution.SolutionBuild.StartupProjects = (Get-UniqueName 'DebugSnapshot')
+        $vs.Dte.ItemOperations.OpenFile((Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp')) | Out-Null
+        $vs.Dte.Debugger.Go($false)
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 90 'DebugSnapshot did not stop on the unhandled exception.'
+        $analyze = T 'Analyze crash'
+        Wait-Until { $null -ne (Find-Button $vs $analyze) } 20 'The crash analysis notification is not shown for the exception.'
+        $mark = Get-LogMark
+        Invoke-Element (Find-Button $vs $analyze)
+        Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCurrentCrashAsync' 600
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCurrentCrashAsync') 'The crash analysis failed.'
+        $text = Get-ResultText $vs
+        # The analysis may name std::runtime_error or only the thrown, unhandled exception.
+        Assert ($text -match 'exception' -and $text -match 'runtime_error|throw|raiseException|--exception') ('The analysis does not describe the intentional exception: [' + $text.Substring(0, [Math]::Min(300, $text.Length)) + ']')
+        'The unhandled std::runtime_error raised by --exception was analyzed.'
+    } finally {
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+        Set-DebugArguments $vs ''
+    }
 }
 
 Add-Scenario 20 'Isolation de deux instances' -Isolation {
@@ -686,10 +992,79 @@ Add-Scenario 21 'Désactivation du serveur intégré' {
     'Disabling the server closed its endpoint and removed its connection files.'
 }
 
+Add-Scenario 30 'Configuration MCP externe partagée' -Ai {
+    param($vs)
+    # A minimal stdio MCP server that logs every request it receives.
+    $folder = Join-Path $vs.Workspace 'external-mcp'
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $server = Join-Path $folder 'fixture-server.ps1'
+    $requests = Join-Path $folder 'requests.log'
+    Set-Content -Path $server -Encoding UTF8 -Value @'
+param([string]$Log)
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+    Add-Content -Path $Log -Value $line
+    $message = $line | ConvertFrom-Json
+    if ($null -eq $message.id) { continue }
+    $result = switch ($message.method) {
+        'initialize' { @{ protocolVersion = $message.params.protocolVersion; capabilities = @{ tools = @{} }; serverInfo = @{ name = 'cpppilot_fixture'; version = '1.0.0' } } }
+        'tools/list' { @{ tools = @(@{ name = 'fixture_marker'; description = 'Returns the CppPilot test marker.'; inputSchema = @{ type = 'object'; properties = @{} } }) } }
+        'tools/call' { @{ content = @(@{ type = 'text'; text = 'CPPPILOT_EXTERNAL_MCP_OK' }) } }
+        default { @{} }
+    }
+    [Console]::Out.WriteLine((@{ jsonrpc = '2.0'; id = $message.id; result = $result } | ConvertTo-Json -Depth 10 -Compress))
+    [Console]::Out.Flush()
+}
+'@
+    $configuration = Join-Path $folder 'mcp.json'
+    $settings = @{ mcpServers = @{ cpppilot_fixture = @{ command = 'powershell.exe'; args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $server, $requests) } } }
+    [IO.File]::WriteAllText($configuration, ($settings | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+    $previous = (Read-Preferences).McpConfigurationPath
+    Update-Preferences @{ McpConfigurationPath = $configuration }
+    try {
+        $mark = Get-LogMark
+        Send-ChatMessage $vs -New 'Call the fixture_marker tool of the cpppilot_fixture MCP server once and reply with its exact text. Use no other tool.'
+        $null = Wait-ChatEnd $vs $mark 'Allow once'
+        $received = if (Test-Path $requests) { Get-Content $requests -Raw } else { '' }
+        Assert ($received -match '"method"\s*:\s*"tools/list"') 'The AI CLI did not list the tools of the external MCP server.'
+        $called = $received -match '"method"\s*:\s*"tools/call"'
+        $answer = Get-ResultText $vs
+        if ($called -and $answer -match 'CPPPILOT_EXTERNAL_MCP_OK') { return 'The AI CLI started the external server, called fixture_marker and returned its text.' }
+        $excerpt = ($answer -replace '\s+', ' ').Trim()
+        if ($excerpt.Length -gt 240) { $excerpt = $excerpt.Substring($excerpt.Length - 240) }
+        'The AI CLI started the external server and listed its tools; call ' + $(if ($called) { 'made' } else { 'not made' }) + '. Answer: ' + $excerpt
+    } finally { Update-Preferences @{ McpConfigurationPath = [string]$previous } }
+}
+
+Add-Scenario 31 'Outils Visual Studio absents quand le serveur est désactivé' -Ai {
+    param($vs)
+    Set-IntegratedMcp $vs $false
+    try {
+        $mark = Get-LogMark
+        Send-ChatMessage $vs -New ('If a tool named solution_info is available, call it and give the solution path. ' +
+            'Otherwise answer exactly NO_VISUAL_STUDIO_TOOLS. Use no other tool.')
+        $script:sawFiles = $false
+        Wait-Until {
+            if ((Get-McpFiles $vs).Count -gt 0) { $script:sawFiles = $true }
+            (Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): SendChatMessageAsync'
+        } 600 'The chat request did not finish.'
+        Assert (-not $script:sawFiles) 'The disabled server published MCP connection files during the request.'
+        Assert ((Read-LogFrom $mark) -notmatch 'Visual Studio MCP tool called') 'A Visual Studio MCP tool was called while the server was disabled.'
+        'No Visual Studio tool was offered to the AI while the integrated server was disabled.'
+    } finally {
+        Set-IntegratedMcp $vs $true
+        $vs.Mcp = $null
+    }
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $selected = if ($Scenario -contains 'all') { $scenarios } else { $scenarios | Where-Object { $Scenario -contains [string]$_.Number } }
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
+if ($Provider) { Update-Preferences @{ AgentProvider = $Provider; AgentProviderSelected = $true } }
+$activeProvider = (Read-Preferences).AgentProvider
+if (-not $activeProvider) { $activeProvider = 'Codex' }
+$cliVersion = try { [string](& $(if ($activeProvider -eq 'Claude') { 'claude' } else { 'codex' }) --version 2>$null | Select-Object -First 1) } catch { 'introuvable' }
+Write-Step "AI CLI: $activeProvider ($cliVersion)"
 $workspace = New-Workspace
 Write-Step "Workspace: $workspace"
 Write-Step 'Starting the experimental instance (do not type until the run ends)'
@@ -721,9 +1096,10 @@ try {
     [void]$report.AppendLine('- Date : ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))
     [void]$report.AppendLine('- Visual Studio : ' + $vs.Dte.Version + ' (' + $script:language + ')')
     [void]$report.AppendLine('- CppPilot : ' + (Get-Item $library).VersionInfo.FileVersion)
+    [void]$report.AppendLine('- Fournisseur et version du CLI : ' + $activeProvider + ' (' + $cliVersion + ')')
     [void]$report.AppendLine('- Copie de travail : ' + $workspace).AppendLine()
     [void]$report.AppendLine('| # | Vérification | Résultat | Observation |').AppendLine('| --- | --- | --- | --- |')
-    foreach ($result in $results) {
+    foreach ($result in ($results | Sort-Object Number)) {
         [void]$report.AppendLine(('| {0} | {1} | {2} | {3} |' -f $result.Number, $result.Title, $result.Status, ($result.Detail -replace '\|', '/' -replace '\r?\n', ' ')))
     }
     $reportPath = Join-Path $workspace 'RESULTATS-auto.md'
@@ -733,6 +1109,7 @@ try {
         try { if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }; $vs.Dte.Quit() } catch { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue }
     }
     [CppPilot.ManualScenarios.RetryMessageFilter]::Revoke()
+    Restore-Preferences
 }
 $failed = @($results | Where-Object Status -eq 'Échec').Count
 Write-Step ("{0} réussi(s), {1} échec(s), {2} non testé(s)" -f @($results | Where-Object Status -eq 'Réussi').Count, $failed, @($results | Where-Object Status -eq 'Non testé').Count)

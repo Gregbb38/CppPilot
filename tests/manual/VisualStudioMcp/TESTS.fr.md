@@ -37,7 +37,10 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections et analyses réelles par le CLI IA (5, 6, 7,
-  cartes d'avertissements, 17). Elles consomment du quota et peuvent varier.
+  cartes d'avertissements, 17, 18 et 25 à 31). Elles consomment du quota et
+  peuvent varier.
+- `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
+  l'exécution ; le choix précédent est rétabli à la fin.
 - `-IncludeIsolation` ouvre une seconde instance pour le scénario 20.
 - `-VisualStudio 2019` teste le paquet CppPilot.VS2019 dans Visual Studio 2019
   (par défaut : Visual Studio 2026).
@@ -45,8 +48,17 @@ l'exécution** : Visual Studio prend le focus.
 - `-SkipInstall` réutilise la version déjà installée ; `-KeepOpen` laisse
   l'instance ouverte à la fin.
 
-Le scénario 18 (exception volontaire) reste manuel. Les vérifications visuelles
-(lisibilité, traductions, rendu) restent à faire à la main.
+Le script modifie temporairement `%LOCALAPPDATA%\CppPilot\preferences.json`
+(fournisseur, MCP externe, autorisation permanente du scénario 24), partagé avec
+les autres instances de Visual Studio : n'utilise pas CppPilot ailleurs pendant
+l'exécution. Le fichier est rétabli à la fin.
+
+Les scénarios 22 à 31 complètent ce guide : sécurité HTTP du serveur, nom de
+projet inexact, autorisation permanente, correction des avertissements et de
+l'erreur de liaison, correction guidée après changement de configuration,
+débogueur lu depuis le chat, configuration MCP externe partagée et serveur
+désactivé. Les vérifications visuelles (lisibilité, traductions, rendu) restent
+à faire à la main.
 
 ## Projets et résultats attendus
 
