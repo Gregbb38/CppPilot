@@ -169,13 +169,19 @@ namespace CppPilot
 
                 var outputTask = process.StandardOutput.ReadToEndAsync();
                 var errorTask = process.StandardError.ReadToEndAsync();
-                using (cancellationToken.Register(() => TryKill(process)))
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                using (timeout.Token.Register(() => TryKill(process)))
                 {
-                    await Task.Run(() => process.WaitForExit(), cancellationToken);
-                    await Task.WhenAll(outputTask, errorTask);
+                    timeout.CancelAfter(AgentProcessTree.StartupTimeout);
+                    await Task.Run(() => process.WaitForExit());
+                    await AgentProcessTree.WhenDrainedAsync(outputTask, errorTask);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (timeout.IsCancellationRequested)
+                    {
+                        throw AgentProcessTree.CreateStartupTimeoutException("Codex CLI", "checking its sign-in");
+                    }
                 }
 
-                cancellationToken.ThrowIfCancellationRequested();
                 return process.ExitCode == 0;
             }
         }
@@ -692,19 +698,7 @@ namespace CppPilot
             return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
 
-        private static void TryKill(Process process)
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
-            }
-            catch (InvalidOperationException)
-            {
-            }
-        }
+        private static void TryKill(Process process) => AgentProcessTree.Kill(process);
 
         private static async Task<string> ReadHelpAsync(
             string executable,
@@ -729,8 +723,10 @@ namespace CppPilot
                 StartInfo = startInfo,
                 EnableRaisingEvents = true
             })
-            using (cancellationToken.Register(() => TryKill(process)))
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            using (timeout.Token.Register(() => TryKill(process)))
             {
+                timeout.CancelAfter(AgentProcessTree.StartupTimeout);
                 try
                 {
                     process.Start();
@@ -752,9 +748,17 @@ namespace CppPilot
                     exitTask.TrySetResult(true);
                 }
 
-                await Task.WhenAll(outputTask, errorTask, exitTask.Task);
+                await exitTask.Task;
+                await AgentProcessTree.WhenDrainedAsync(outputTask, errorTask);
                 cancellationToken.ThrowIfCancellationRequested();
-                return await outputTask + Environment.NewLine + await errorTask;
+                if (timeout.IsCancellationRequested)
+                {
+                    throw AgentProcessTree.CreateStartupTimeoutException("Codex CLI", "checking its version");
+                }
+                // A grandchild may still hold a stream of the exited process.
+                var output = outputTask.IsCompleted ? await outputTask : string.Empty;
+                var error = errorTask.IsCompleted ? await errorTask : string.Empty;
+                return output + Environment.NewLine + error;
             }
         }
     }

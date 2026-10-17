@@ -71,9 +71,26 @@ namespace CppPilot.Tests
                 }
             }
 
+            // Claude 2.1 writes findings as headings, with the explanation in later paragraphs.
+            const string claudeReview = "## Revue des modifications\n\n"
+                + "### [P1] Lecture hors limites du tableau `values` — `projects/CleanLibrary/clean.cpp:6`\n\n"
+                + "`values` contient deux éléments.\n\n### Résumé\n\nUn problème bloquant.";
+            Assert(ReviewFindings.HasFindings(claudeReview),
+                "A review with heading findings was not offered for fixing.");
+            Assert(ReviewFindings.TryParse(
+                    "### [P1] Lecture hors limites du tableau `values` — `projects/CleanLibrary/clean.cpp:6`",
+                    out var heading)
+                    && heading!.Priority == "P1"
+                    && heading.Title == "Lecture hors limites du tableau `values`"
+                    && heading.Location == "`projects/CleanLibrary/clean.cpp:6`",
+                "A heading finding was not shown as a card with its title and location.");
+            Assert(!ReviewFindings.HasFindings("## Revue des modifications\n\n### Résumé\n\nAucun problème."),
+                "Ordinary headings were taken for findings.");
+
             foreach (var other in new[]
             {
                 "- An ordinary bullet",
+                "### Résumé",
                 "[P2] Not a bullet",
                 "Overall the patch looks correct.",
                 "- [P2] "

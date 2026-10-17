@@ -2,6 +2,25 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Keep the user's preferences when several Visual Studio instances or threads
+  read and save them at the same time. A failed read used to return defaults
+  that the next save wrote over the provider, approvals, and telemetry consent.
+  Preferences are now read and replaced under a shared lock, atomically.
+- Show Claude review findings as cards with **Fix review findings**: Claude
+  writes each finding as a heading (`### [P1] ...`), which CppPilot did not
+  recognize, so its reviews could not be fixed.
+- Stop waiting for Codex after 60 seconds when it does not answer while
+  checking its version or sign-in, or while starting its app-server, for
+  example during an update or sign-in prompt. A chat request once waited almost
+  15 hours. The whole Codex process tree is now stopped, as for Claude.
+- Extend `scripts/Test-ManualScenarios.ps1` to 46 scenarios: Home, error
+  locations, **Rebuild again**, **Build Solution and Check Errors**, chat
+  cancellation and history, **Explain with CppPilot**, the four reviews,
+  fixing review findings, reviewing and undoing AI changes, and disabled crash
+  notifications. Each workspace is its own Git repository.
+
 ## 1.9.0 - 2026-10-15
 
 - Allow starting the first build after opening a solution without querying

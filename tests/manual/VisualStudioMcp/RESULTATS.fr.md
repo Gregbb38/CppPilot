@@ -40,6 +40,21 @@
 | Lecture du débogueur depuis le chat | | |
 | Configuration MCP externe partagée | | |
 | Outils Visual Studio absents quand le serveur est désactivé | | |
+| Accueil : solution, branche, version et fournisseur | | |
+| Ouvrir l'emplacement d'une erreur | | |
+| Relancer le build depuis la page des erreurs | | |
+| Builder la solution et vérifier | | |
+| Annulation d'une demande de chat | | |
+| Expliquer avec CppPilot | | |
+| Revue des modifications courantes | | |
+| Corriger les points de revue | | |
+| Relire les modifications de l'agent | | |
+| Annuler les modifications de l'agent | | |
+| Revue du fichier courant | | |
+| Revue des modifications du fichier courant | | |
+| Revue de branche | | |
+| Notifications de crash désactivées | | |
+| Historique du chat : sélection et suppression | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

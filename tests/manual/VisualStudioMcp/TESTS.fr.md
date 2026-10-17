@@ -36,9 +36,9 @@ copie neuve et pilote Visual Studio à travers les scénarios ci-dessous. Le rel
 est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
-- `-IncludeAi` ajoute les corrections et analyses réelles par le CLI IA (5, 6, 7,
-  cartes d'avertissements, 17, 18 et 25 à 31). Elles consomment du quota et
-  peuvent varier.
+- `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31 et 35 à 44). Elles
+  consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
 - `-IncludeIsolation` ouvre une seconde instance pour le scénario 20.
@@ -49,16 +49,28 @@ l'exécution** : Visual Studio prend le focus.
   l'instance ouverte à la fin.
 
 Le script modifie temporairement `%LOCALAPPDATA%\CppPilot\preferences.json`
-(fournisseur, MCP externe, autorisation permanente du scénario 24), partagé avec
-les autres instances de Visual Studio : n'utilise pas CppPilot ailleurs pendant
-l'exécution. Le fichier est rétabli à la fin.
+(fournisseur, MCP externe, autorisation permanente, notifications de crash) et
+`chat-history.json`, partagés avec les autres instances de Visual Studio :
+n'utilise pas CppPilot ailleurs pendant l'exécution. Les deux fichiers sont
+rétablis à la fin. La copie de travail devient son propre dépôt Git (branche
+`main`), pour que les revues et corrections ne touchent jamais au dépôt CppPilot.
 
-Les scénarios 22 à 31 complètent ce guide : sécurité HTTP du serveur, nom de
-projet inexact, autorisation permanente, correction des avertissements et de
-l'erreur de liaison, correction guidée après changement de configuration,
-débogueur lu depuis le chat, configuration MCP externe partagée et serveur
-désactivé. Les vérifications visuelles (lisibilité, traductions, rendu) restent
-à faire à la main.
+Les scénarios 22 à 46 complètent ce guide :
+
+- MCP : sécurité HTTP du serveur, nom de projet inexact, autorisation
+  permanente, débogueur lu depuis le chat, configuration MCP externe partagée,
+  serveur désactivé ;
+- build : correction des avertissements et de l'erreur de liaison, correction
+  guidée après changement de configuration, ouverture de l'emplacement,
+  **Relancer le build**, **Builder la solution et vérifier** ;
+- revues : modifications courantes, correction des points relevés, relecture et
+  annulation des modifications de l'IA, fichier courant, modifications du
+  fichier courant, branche ;
+- divers : accueil, annulation d'une demande de chat, **Expliquer avec
+  CppPilot**, notifications de crash désactivées, historique du chat.
+
+Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
+la main.
 
 ## Projets et résultats attendus
 

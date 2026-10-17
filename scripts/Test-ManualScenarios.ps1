@@ -213,7 +213,10 @@ function Wait-Log([long]$mark, [string]$pattern, [int]$seconds) {
 # ---------------------------------------------------------------- preferences
 # Shared with every Visual Studio instance of this user: saved before the run, restored after it.
 $preferencesPath = Join-Path $env:LOCALAPPDATA 'CppPilot\preferences.json'
-$preferencesBackup = if (Test-Path $preferencesPath) { [IO.File]::ReadAllBytes($preferencesPath) } else { $null }
+# The chat history is shared too: the run adds, explains and deletes conversations.
+$sharedFiles = @($preferencesPath) + @('chat-history.json', 'chat-history.json.bak' | ForEach-Object { Join-Path $env:LOCALAPPDATA "CppPilot\$_" })
+$sharedBackups = @{}
+foreach ($file in $sharedFiles) { $sharedBackups[$file] = if (Test-Path $file) { [IO.File]::ReadAllBytes($file) } else { $null } }
 function Read-Preferences {
     if (Test-Path $preferencesPath) { return Get-Content $preferencesPath -Raw -Encoding UTF8 | ConvertFrom-Json }
     return New-Object psobject
@@ -227,8 +230,10 @@ function Update-Preferences([hashtable]$values) {
     [IO.File]::WriteAllText($preferencesPath, ($preferences | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
 }
 function Restore-Preferences {
-    if ($null -ne $preferencesBackup) { [IO.File]::WriteAllBytes($preferencesPath, $preferencesBackup) }
-    elseif (Test-Path $preferencesPath) { Remove-Item $preferencesPath }
+    foreach ($file in $sharedFiles) {
+        if ($null -ne $sharedBackups[$file]) { [IO.File]::WriteAllBytes($file, $sharedBackups[$file]) }
+        elseif (Test-Path $file) { Remove-Item $file }
+    }
 }
 $initialGrants = @((Read-Preferences).PersistentPermissions | Where-Object { $_ } | ForEach-Object { $_.OperationKeyHash })
 # Forgets the "Always allow" grants added by the run.
@@ -380,6 +385,145 @@ function Set-DebugArguments($instance, [string]$arguments) {
     Assert $found 'The Debug|x64 configuration of DebugSnapshot was not found.'
 }
 
+# ---------------------------------------------------------------- Git and editor
+# The workspace lives inside the CppPilot repository: its own repository keeps reviews and
+# AI fixes away from CppPilot's files.
+function Initialize-GitWorkspace([string]$workspace) {
+    Set-Content -Path (Join-Path $workspace '.gitignore') -Encoding ASCII -Value @('bin/', 'obj/', '.vs/', 'x64/', 'Win32/', 'Debug/', 'Release/', '*.user', 'external-mcp/', 'RESULTATS-auto.md')
+    Invoke-Git $workspace 'init', '-q', '-b', 'main' | Out-Null
+    Save-GitCommit $workspace 'Test fixtures'
+}
+function Invoke-Git([string]$workspace, [string[]]$arguments) {
+    # Visual Studio's own Git integration may briefly hold the index lock.
+    for ($attempt = 1; ; $attempt++) {
+        $output = & git -C $workspace -c user.name='CppPilot Tests' -c user.email='tests@cpppilot.invalid' -c core.autocrlf=false @arguments 2>&1
+        if ($LASTEXITCODE -eq 0 -or $attempt -ge 5 -or ($output -join ' ') -notmatch 'index\.lock') { break }
+        Start-Sleep -Seconds 1
+    }
+    Assert ($LASTEXITCODE -eq 0) ('git ' + ($arguments -join ' ') + ' failed: ' + ($output -join ' '))
+    $output
+}
+function Save-GitCommit([string]$workspace, [string]$message) {
+    Invoke-Git $workspace 'add', '-A' | Out-Null
+    Invoke-Git $workspace 'commit', '-q', '--allow-empty', '-m', $message | Out-Null
+}
+
+# Closes a document before the file changes on disk, so Visual Studio never asks to reload it.
+function Close-Document($instance, [string]$path) {
+    $documents = $instance.Dte.Documents
+    for ($i = $documents.Count; $i -ge 1; $i--) {
+        $document = $documents.Item($i)
+        if ($document.FullName -eq $path) { $document.Close(0) }
+    }
+}
+
+# Dialogs and popups of the instance: top-level windows other than the main window, and the
+# windows UI Automation shows under the main window as their owner (Visual Studio 2019).
+function Get-DialogWindows($instance) {
+    $instance.Process.Refresh()
+    $mainHandle = $instance.Process.MainWindowHandle
+    $windowType = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Window)
+    $found = New-Object Collections.Generic.List[object]
+    $pending = New-Object Collections.Generic.Queue[object]
+    foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $instance.Process.Id)))) {
+        $pending.Enqueue($window)
+    }
+    # A message box can be owned by a floating CppPilot window, itself owned by the main window.
+    while ($pending.Count -gt 0) {
+        $window = $pending.Dequeue()
+        try {
+            if ([IntPtr]$window.Current.NativeWindowHandle -ne $mainHandle) { $found.Add($window) }
+            foreach ($owned in $window.FindAll('Children', $windowType)) { $pending.Enqueue($owned) }
+        } catch { }
+    }
+    return $found
+}
+
+# Answers Yes in a Visual Studio message box (IDYES is control 6).
+function Confirm-MessageBox($instance, [int]$seconds = 20) {
+    $yes = @(New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, '6'))
+    foreach ($name in 'Yes', '&Yes', 'Oui', '&Oui', 'Ja', '&Ja', 'Sì', '&Sì', 'Sí', '&Sí') { $yes += New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+    $yesCondition = New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$yes)
+    Wait-Until {
+        # Visual Studio 2019 shows a Win32 dialog, found at once; UI Automation can take minutes
+        # there. Visual Studio 2026 shows a WPF message box that only UI Automation finds.
+        if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($instance.Process.Id, 6)) { return $true }
+        foreach ($window in (Get-DialogWindows $instance)) {
+            $button = $null
+            try { $button = $window.FindFirst('Descendants', $yesCondition) } catch { }
+            if ($null -ne $button) {
+                $invoke = $null
+                if ($button.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke(); return $true }
+            }
+        }
+        # Last resort: a message box hosted inside the main window.
+        $both = [Windows.Automation.Condition[]]@(
+            (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)), $yesCondition)
+        $button = (Get-Window $instance).FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(, $both)))
+        if ($null -ne $button) { Invoke-Element $button; return $true }
+        $false
+    } $seconds 'The confirmation message box did not appear.'
+}
+
+# Codex and Claude processes started since $since. Their launcher may exit at once, so the
+# parent chain does not always lead back to Visual Studio.
+function Get-CliProcesses([datetime]$since) {
+    @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(codex|claude|node)' -and $_.CreationDate -ge $since })
+}
+
+# Review and Undo AI changes are items of the "More actions" popup, a separate window.
+function Find-MoreAction($instance, [string]$id) {
+    $element = Find-InProcessWindows $instance $id
+    if ($null -ne $element) { return $element }
+    $more = Find-Id $instance 'MoreActionsButton'
+    if ($null -eq $more -or -not $more.Current.IsEnabled) { return $null }
+    Invoke-Element $more
+    $script:moreAction = $null
+    try { Wait-Until { $script:moreAction = Find-InProcessWindows $instance $id; $null -ne $script:moreAction } 5 'not offered' } catch { }
+    return $script:moreAction
+}
+
+function Get-ComboItems($combo) {
+    $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    $listItem = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem)
+    $items = @($combo.FindAll('Descendants', $listItem))
+    if ($items.Count -eq 0) {
+        # The drop-down list may be exposed as its own popup window, outside the combo box.
+        $process = $combo.Current.ProcessId
+        $instance = [pscustomobject]@{ Process = Get-Process -Id $process }
+        $owner = New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $process)
+        foreach ($window in @(Get-DialogWindows $instance) + @($A::RootElement.FindAll('Children', $owner))) {
+            try {
+                if ([IntPtr]$window.Current.NativeWindowHandle -ne $instance.Process.MainWindowHandle) {
+                    $items += @($window.FindAll('Descendants', $listItem))
+                }
+            } catch { }
+            if ($items.Count -gt 0) { break }
+        }
+    }
+    return $items
+}
+function Close-Combo($combo) {
+    try { $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse() } catch { }
+}
+
+$reviewFile = 'projects\CleanLibrary\clean.cpp'
+# An obvious out-of-bounds read for the reviews.
+$reviewBug = @'
+// Expected: successful build, no errors or warnings.
+int AddCleanValues(int left, int right)
+{
+    int values[2] = { left, right };
+    int total = 0;
+    for (int index = 0; index <= 2; ++index)
+    {
+        total += values[index];
+    }
+    return total;
+}
+'@
+
 # Dialogs are separate top-level windows; search only this process, skipping windows that close.
 function Find-InProcessWindows($instance, [string]$id) {
     $windows = $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $instance.Process.Id)))
@@ -496,6 +640,26 @@ Add-Scenario 1 'Lecture solution / six projets / document actif' {
     'Solution, configuration, six projects and DebugSnapshot\main.cpp line 22 reported.'
 }
 
+Add-Scenario 32 'Accueil : solution, branche, version et fournisseur' {
+    param($vs)
+    Invoke-CppPilotCommand $vs 0x010A
+    # Home fills its texts after it opens.
+    Wait-Until { $text = Find-Id $vs 'HomeSolutionText'; $null -ne $text -and $text.Current.Name.Length -gt 0 } 20 'CppPilot Home did not show the solution.'
+    $solution = (Find-Id $vs 'HomeSolutionText').Current.Name
+    $branch = (Find-Id $vs 'HomeBranchText').Current.Name
+    $version = (Find-Id $vs 'HomeVersionText').Current.Name
+    # The CLI status is checked in the background after Home opens.
+    # Codex reports its sign-in state; Claude only that the CLI is ready.
+    $signedIn = [regex]::Escape((T 'Signed in')) + '|' + [regex]::Escape((T 'Claude CLI ready'))
+    Wait-Until { (Find-Id $vs 'HomeAgentCliStatusText').Current.Name -match $signedIn } 60 ('Home does not show the AI CLI as signed in: ' + (Find-Id $vs 'HomeAgentCliStatusText').Current.Name)
+    $status = (Find-Id $vs 'HomeAgentCliStatusText').Current.Name
+    $expectedVersion = ([version](Get-Item $library).VersionInfo.FileVersion).ToString(3)
+    Assert ($solution -match 'CppPilot\.ManualTests') ('Home shows another solution: ' + $solution)
+    Assert ($branch -match '\bmain\b') ('Home does not show the main branch: ' + $branch)
+    Assert ($version -match [regex]::Escape($expectedVersion)) ("Home does not show version ${expectedVersion}: " + $version)
+    "Home shows the solution, branch main, version $expectedVersion and a signed-in AI CLI ($status)."
+}
+
 Add-Scenario 2 "Refus d'autorisation : aucun build" {
     param($vs)
     $mark = Get-LogMark
@@ -539,6 +703,24 @@ Add-Scenario 4 'BrokenBuild : deux erreurs C2065' {
     'Two C2065 cards (scale.cpp, combine.cpp); verification on BrokenBuild only.'
 }
 
+Add-Scenario 33 "Ouvrir l'emplacement d'une erreur" {
+    param($vs)
+    $cards = @(Get-Cards $vs)
+    $index = -1
+    for ($i = 0; $i -lt $cards.Count; $i++) { if ($cards[$i].Heading -match '^C2065.*scale\.cpp') { $index = $i; break } }
+    Assert ($index -ge 0 -and $cards[$index].CanOpen) 'Run scenario 4 first: no scale.cpp card with Open location.'
+    $file = Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp'
+    # The comment at the top of the file also names the typo.
+    $line = (Select-String -Path $file -Pattern '^\s*[^/\s].*\bcout\b' | Select-Object -First 1).LineNumber
+    Invoke-Element (Find-AllId $vs 'OpenDiagnosticButton')[$index]
+    try {
+        Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 20 'scale.cpp was not opened.'
+        $current = $vs.Dte.ActiveDocument.Selection.CurrentLine
+        Assert ($current -eq $line) ("scale.cpp opened on line $current instead of $line.")
+    } finally { Close-Document $vs $file }
+    "scale.cpp opened on line $line, where the typo is."
+}
+
 Add-Scenario 5 'Correction individuelle et reconstruction ciblée' -Ai {
     param($vs)
     $card = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065.*scale\.cpp' })[0]
@@ -552,6 +734,21 @@ Add-Scenario 5 'Correction individuelle et reconstruction ciblée' -Ai {
     $status = @(Get-Cards $vs | Where-Object { $_.Heading -match 'scale\.cpp' })[0].Status
     Assert ($status -match [regex]::Escape((T 'Resolved'))) ('The scale.cpp card is not resolved: ' + $status)
     'scale.cpp fixed (count * 7) and verified by a BrokenBuild rebuild.'
+}
+
+Add-Scenario 34 'Relancer le build depuis la page des erreurs' {
+    param($vs)
+    # Offered after a verified fix that leaves errors: scenario 5 fixes scale.cpp only.
+    $button = Find-Id $vs 'RebuildAgainButton'
+    Assert ($null -ne $button -and $button.Current.IsEnabled) 'Run scenario 5 first: Rebuild again is not offered.'
+    $mark = Get-LogMark
+    Invoke-Element $button
+    $null = Wait-Operation $vs $mark 'RebuildAndRefreshAsync' 300 'Deny'
+    Assert ((Read-LogFrom $mark) -match 'Build started for projects\\BrokenBuild\\BrokenBuild\.vcxproj') 'Rebuild again did not rebuild BrokenBuild.'
+    $cards = @(Get-Cards $vs | Where-Object { $_.Heading -match 'combine\.cpp' })
+    Assert ($cards.Count -eq 1) ('Expected the remaining combine.cpp error after the rebuild, found: ' + ((@(Get-Cards $vs) | ForEach-Object Heading) -join ' / '))
+    Assert ($cards[0].Status -notmatch [regex]::Escape((T 'Resolved'))) ('The combine.cpp error is shown as resolved: ' + $cards[0].Status)
+    'BrokenBuild rebuilt; the remaining combine.cpp error is still listed (' + $cards[0].Status + ').'
 }
 
 Add-Scenario 6 'Fix all et reconstruction ciblée' -Ai {
@@ -616,6 +813,45 @@ Add-Scenario 28 'Correction guidée après changement de configuration' -Ai {
     } finally { Set-Configuration $vs 'Debug' 'x64' }
 }
 
+Add-Scenario 36 "Annulation d'une demande de chat" -Ai {
+    param($vs)
+    $mark = Get-LogMark
+    $since = Get-Date
+    Send-ChatMessage $vs -New 'Write a detailed 3000-word essay about the history of C++ compilers. Use no tool.'
+    Wait-Log $mark 'Operation started: SendChatMessageAsync' 30
+    try { Wait-Until { @(Get-CliProcesses $since).Count -gt 0 } 30 'not started' }
+    catch {
+        $created = @(Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $since } | ForEach-Object { $_.Name + '#' + $_.ProcessId })
+        throw ('The AI CLI did not start. Processes created since the request: ' + ($created -join ', '))
+    }
+    $started = @(Get-CliProcesses $since | ForEach-Object { [int]$_.ProcessId })
+    Start-Sleep -Seconds 3
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    Invoke-Element (Find-Id $vs 'CancelOperationButton')
+    Wait-Log $mark 'Operation cancelled: SendChatMessageAsync' 30
+    Wait-Until { @($started | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue }).Count -eq 0 } 20 `
+        ('The AI CLI kept running after Cancel: ' + ((Get-CliProcesses $since | ForEach-Object Name) -join ', '))
+    'Cancel stopped the chat request and its AI CLI processes after ' + [Math]::Round($timer.Elapsed.TotalSeconds, 1) + ' s.'
+}
+
+Add-Scenario 37 'Expliquer avec CppPilot' -Ai {
+    param($vs)
+    $file = Join-Path $vs.Workspace $reviewFile
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    try {
+        $selection = $vs.Dte.ActiveDocument.Selection
+        $selection.MoveToLineAndOffset(2, 1)
+        $selection.MoveToLineAndOffset(5, 2, $true)
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010C
+        $null = Wait-Operation $vs $mark 'SendChatMessageAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: SendChatMessageAsync') 'The explanation failed.'
+        $text = Get-ResultText $vs
+        Assert ($text -match 'AddCleanValues') ('The explanation does not discuss AddCleanValues: ' + $text.Substring(0, [Math]::Min(200, $text.Length)))
+    } finally { Close-Document $vs $file }
+    'The selected function was explained in a new chat conversation.'
+}
+
 Add-Scenario 8 'WarningBuild : C4100 et C4244' {
     param($vs)
     Invoke-ProjectBuild $vs 'WarningBuild'
@@ -677,6 +913,19 @@ Add-Scenario 26 'Corriger tous les avertissements (C4100)' -Ai {
     'Every warning resolved without pragma or /wd; a new compile reports none.'
 }
 
+Add-Scenario 40 "Relire les modifications de l'agent" -Ai {
+    param($vs)
+    $button = Find-MoreAction $vs 'ReviewAgentChangesButton'
+    Assert ($null -ne $button -and $button.Current.IsEnabled) 'Run scenario 26 first: Review AI changes is not offered.'
+    $mark = Get-LogMark
+    Invoke-Element $button
+    $null = Wait-Operation $vs $mark 'ReviewLatestAgentChangesAsync' 900 'Deny'
+    Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewLatestAgentChangesAsync') 'The review of the AI changes failed.'
+    $text = Get-ResultText $vs
+    Assert ($text -match 'warnings\.cpp|TruncateCount|unusedFlag') ('The review does not discuss the warning fixes: ' + $text.Substring(0, [Math]::Min(200, $text.Length)))
+    'The isolated AI changes to warnings.cpp were reviewed.'
+}
+
 Add-Scenario 9 'LinkerFailure : LNK2019 et LNK1120' {
     param($vs)
     Invoke-ProjectBuild $vs 'LinkerFailure'
@@ -704,6 +953,24 @@ Add-Scenario 27 'LinkerFailure : Tout corriger' -Ai {
     $run = Start-Process $exe.FullName -Wait -PassThru -WindowStyle Hidden
     Assert ($run.ExitCode -eq 0) ('LinkerFailure.exe exited with code ' + $run.ExitCode + '.')
     'DoubleValue defined (value * 2); LinkerFailure links and exits with code 0.'
+}
+
+Add-Scenario 35 'Builder la solution et vérifier' -Ai {
+    param($vs)
+    # The solution configuration builds only DebugSnapshot and CleanLibrary: break CleanLibrary.
+    $file = Join-Path $vs.Workspace $reviewFile
+    [IO.File]::WriteAllText($file, ((Get-Content $file -Raw) -replace 'left \+ right', 'left + rigth'))
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0100
+        $null = Wait-Operation $vs $mark 'CheckBuildAsync' 900 'Deny'
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Operation completed: CheckBuildAsync') 'Build Solution and Check Errors failed.'
+        Assert ($log -match 'Build started for solution') 'The whole solution was not built.'
+        $cards = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065.*clean\.cpp' })
+        Assert ($cards.Count -eq 1) ('Expected the C2065 card of clean.cpp, found: ' + ((@(Get-Cards $vs) | ForEach-Object Heading) -join ' / '))
+    } finally { Restore-Fixture $vs 'CleanLibrary' 'clean.cpp' }
+    'The solution was built and the clean.cpp error was listed with an explanation.'
 }
 
 Add-Scenario 10 'SlowBuild : annulation' {
@@ -953,6 +1220,28 @@ Add-Scenario 18 'DebugSnapshot : exception volontaire' -Ai {
     }
 }
 
+Add-Scenario 45 'Notifications de crash désactivées' {
+    param($vs)
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    foreach ($breakpoint in @($vs.Dte.Debugger.Breakpoints)) { $breakpoint.Delete() }
+    $previous = (Read-Preferences).CrashNotificationsEnabled
+    Update-Preferences @{ CrashNotificationsEnabled = $false }
+    try {
+        $vs.Dte.Solution.SolutionBuild.StartupProjects = (Get-UniqueName 'DebugSnapshot')
+        $vs.Dte.ItemOperations.OpenFile((Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp')) | Out-Null
+        $vs.Dte.Debugger.Go($false)
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 90 'DebugSnapshot did not stop at __debugbreak.'
+        Start-Sleep -Seconds 8
+        Assert ($null -eq (Find-Button $vs (T 'Analyze crash'))) 'The crash notification appeared although it is disabled.'
+    } finally {
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+        Update-Preferences @{ CrashNotificationsEnabled = $(if ($null -eq $previous) { $true } else { [bool]$previous }) }
+    }
+    'No crash notification at __debugbreak while notifications are disabled.'
+}
+
 Add-Scenario 20 'Isolation de deux instances' -Isolation {
     param($vs)
     $other = Start-Instance (New-Workspace)
@@ -1058,6 +1347,126 @@ Add-Scenario 31 'Outils Visual Studio absents quand le serveur est désactivé' 
     }
 }
 
+Add-Scenario 46 'Historique du chat : sélection et suppression' {
+    param($vs)
+    Invoke-CppPilotCommand $vs 0x0108
+    Wait-Until { $null -ne (Find-Id $vs 'ChatHistoryCombo') } 30 'AI Chat did not open.'
+    $combo = Find-Id $vs 'ChatHistoryCombo'
+    # The history loads after the chat opens.
+    $script:historyItems = @()
+    try { Wait-Until { $script:historyItems = @(Get-ComboItems $combo); Close-Combo $combo; $script:historyItems.Count -ge 2 } 15 'short history' } catch { }
+    $items = $script:historyItems
+    Assert ($items.Count -ge 2) ('Run the chat scenarios first: only ' + $items.Count + ' conversation(s) in the history.')
+    $before = Get-ResultText $vs
+    # The second most recent conversation was created by this run.
+    $items = @(Get-ComboItems $combo)
+    $items[1].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Close-Combo $combo
+    Wait-Until { (Get-ResultText $vs) -ne $before } 15 'Selecting another conversation did not show its transcript.'
+    $count = $items.Count
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-Id $vs 'DeleteChatButton'))
+    Confirm-MessageBox $vs
+    Wait-Until { @(Get-ComboItems (Find-Id $vs 'ChatHistoryCombo')).Count -eq $count - 1 } 15 'The conversation was not deleted.'
+    Close-Combo (Find-Id $vs 'ChatHistoryCombo')
+    "Another conversation was opened from the history, then deleted ($count -> $($count - 1))."
+}
+
+Add-Scenario 38 'Revue des modifications courantes' -Ai {
+    param($vs)
+    Save-GitCommit $vs.Workspace 'Before the review scenarios'
+    $file = Join-Path $vs.Workspace $reviewFile
+    Close-Document $vs $file
+    [IO.File]::WriteAllText($file, $reviewBug)
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x0104
+    $null = Wait-Operation $vs $mark 'ReviewCurrentChangesAsync' 900 'Deny'
+    Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewCurrentChangesAsync') 'The review failed.'
+    $text = Get-ResultText $vs
+    $excerpt = ($text -replace '\s+', ' ').Trim(); if ($excerpt.Length -gt 400) { $excerpt = $excerpt.Substring(0, 400) }
+    Assert ($text -match 'clean\.cpp') ('The review does not point to clean.cpp: ' + $excerpt)
+    Assert ($null -ne (Find-Id $vs 'FixReviewFindingsButton')) ('The review found nothing to fix in the out-of-bounds loop: ' + $excerpt)
+    'The out-of-bounds read in clean.cpp was reported, with a fix action.'
+}
+
+Add-Scenario 39 'Corriger les points de revue' -Ai {
+    param($vs)
+    $button = Find-Id $vs 'FixReviewFindingsButton'
+    Assert ($null -ne $button) 'Run scenario 38 first: no review findings to fix.'
+    # Committed first, so the AI change is isolated and can be undone.
+    Save-GitCommit $vs.Workspace 'Introduce the review bug'
+    $mark = Get-LogMark
+    Invoke-Element $button
+    $null = Wait-Operation $vs $mark 'FixReviewFindingsAsync' 900
+    Assert ((Read-LogFrom $mark) -match 'Operation completed: FixReviewFindingsAsync') 'Fixing the review findings failed.'
+    $source = Get-Content (Join-Path $vs.Workspace $reviewFile) -Raw
+    Assert ($source -notmatch '<=\s*2') ('The out-of-bounds loop is still there: ' + $source)
+    Assert ((Invoke-Git $vs.Workspace 'status', '--porcelain') -match 'clean\.cpp') 'clean.cpp was not changed.'
+    Assert ($null -ne (Find-MoreAction $vs 'UndoAgentChangesButton')) 'Undo AI changes is not offered after the fix.'
+    # Close the popup: an item found in a popup that closes later can no longer be clicked.
+    Invoke-Element (Find-Id $vs 'MoreActionsButton')
+    'The loop bound was fixed; Review and Undo AI changes are offered.'
+}
+
+Add-Scenario 41 "Annuler les modifications de l'agent" {
+    param($vs)
+    $button = Find-MoreAction $vs 'UndoAgentChangesButton'
+    Assert ($null -ne $button -and $button.Current.IsEnabled) 'Run scenario 39 first: Undo AI changes is not offered.'
+    $mark = Get-LogMark
+    # WPF queues the click, so the message box does not block this call.
+    Invoke-Element $button
+    Confirm-MessageBox $vs
+    $null = Wait-Operation $vs $mark 'UndoLatestAgentChangesAsync' 120 'Deny'
+    # Git may check the file out with the user's line endings: compare the lines only.
+    $committed = @(Invoke-Git $vs.Workspace 'show', ('HEAD:' + ($reviewFile -replace '\\', '/'))) -join "`n"
+    $current = @(Get-Content (Join-Path $vs.Workspace $reviewFile)) -join "`n"
+    Assert ($current -eq $committed) 'clean.cpp still differs from the commit before the AI fix.'
+    'Undo restored clean.cpp to its state before the AI fix.'
+}
+
+Add-Scenario 42 'Revue du fichier courant' -Ai {
+    param($vs)
+    $file = Join-Path $vs.Workspace $reviewFile
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0106
+        $null = Wait-Operation $vs $mark 'ReviewEntireCurrentFileAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewEntireCurrentFileAsync') 'The file review failed.'
+        Assert ($null -ne (Find-Id $vs 'FixReviewFindingsButton')) 'The file review did not report the committed out-of-bounds loop.'
+    } finally { Close-Document $vs $file }
+    'The whole clean.cpp was reviewed, including committed code: the out-of-bounds loop was reported.'
+}
+
+Add-Scenario 43 'Revue des modifications du fichier courant' -Ai {
+    param($vs)
+    $file = Join-Path $vs.Workspace $reviewFile
+    Close-Document $vs $file
+    Save-GitCommit $vs.Workspace 'Before the file changes review'
+    [IO.File]::WriteAllText($file, ($reviewBug -replace 'return total;', 'return total / (left - right);'))
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0107
+        $null = Wait-Operation $vs $mark 'ReviewCurrentFileChangesAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewCurrentFileChangesAsync') 'The file changes review failed.'
+        $text = Get-ResultText $vs
+        Assert ($text -match '(?i)zero|left\s*-\s*right|division|divide|divis') ('The review does not mention the new division by zero: ' + $text.Substring(0, [Math]::Min(300, $text.Length)))
+    } finally { Close-Document $vs $file }
+    'The uncommitted division by zero in clean.cpp was reported.'
+}
+
+Add-Scenario 44 'Revue de branche' -Ai {
+    param($vs)
+    Invoke-Git $vs.Workspace 'checkout', '-q', '-b', 'feature/review' | Out-Null
+    Save-GitCommit $vs.Workspace 'Divide the clean values'
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x0105
+    $null = Wait-Operation $vs $mark 'ReviewBranchChangesAsync' 900 'Deny'
+    Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewBranchChangesAsync') 'The branch review failed.'
+    Assert ((Get-ResultText $vs) -match 'clean\.cpp') 'The branch review does not point to clean.cpp.'
+    'feature/review was reviewed against main; clean.cpp was reported.'
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $selected = if ($Scenario -contains 'all') { $scenarios } else { $scenarios | Where-Object { $Scenario -contains [string]$_.Number } }
@@ -1068,6 +1477,7 @@ if (-not $activeProvider) { $activeProvider = 'Codex' }
 $cliVersion = try { [string](& $(if ($activeProvider -eq 'Claude') { 'claude' } else { 'codex' }) --version 2>$null | Select-Object -First 1) } catch { 'introuvable' }
 Write-Step "AI CLI: $activeProvider ($cliVersion)"
 $workspace = New-Workspace
+Initialize-GitWorkspace $workspace
 Write-Step "Workspace: $workspace"
 Write-Step 'Starting the experimental instance (do not type until the run ends)'
 $vs = Start-Instance $workspace
@@ -1108,7 +1518,10 @@ try {
     [IO.File]::WriteAllText($reportPath, $report.ToString(), (New-Object Text.UTF8Encoding $false))
     Write-Step "Report: $reportPath"
     if (-not $KeepOpen) {
-        try { if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }; $vs.Dte.Quit() } catch { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue }
+        try { if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }; $vs.Dte.Quit() } catch { }
+        # A dialog left open blocks Quit; an instance still running could save its preferences
+        # after they are restored.
+        if (-not $vs.Process.WaitForExit(60000)) { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue; $vs.Process.WaitForExit(10000) | Out-Null }
     }
     [CppPilot.ManualScenarios.RetryMessageFilter]::Revoke()
     Restore-Preferences

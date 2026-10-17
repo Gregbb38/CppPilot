@@ -943,45 +943,6 @@ namespace CppPilot
             return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
 
-        private static void TryKill(Process process)
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    // npm installations are commonly launched through claude.cmd. Killing only
-                    // cmd.exe leaves its Node child alive, holding the workspace and pipes open.
-                    // taskkill /T terminates the complete CLI tree on supported Windows hosts.
-                    var taskKillPath = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.System),
-                        "taskkill.exe");
-                    if (File.Exists(taskKillPath))
-                    {
-                        using (var treeKill = Process.Start(new ProcessStartInfo
-                        {
-                            FileName = taskKillPath,
-                            Arguments = "/PID " + process.Id + " /T /F",
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        }))
-                        {
-                            treeKill?.WaitForExit(2000);
-                        }
-                    }
-                    if (!process.HasExited && process.WaitForExit(2000))
-                    {
-                        return;
-                    }
-                    if (!process.HasExited)
-                    {
-                        process.Kill();
-                        process.WaitForExit(2000);
-                    }
-                }
-            }
-            catch
-            {
-            }
-        }
+        private static void TryKill(Process process) => AgentProcessTree.Kill(process);
     }
 }

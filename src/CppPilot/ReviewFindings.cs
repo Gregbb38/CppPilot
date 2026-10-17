@@ -36,14 +36,16 @@ namespace CppPilot
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         private static readonly Regex FindingStart = new Regex(
-            @"^\s*(?:[-*]\s+|\d+[.)]\s+)?(?:\*\*)?\[?P[0-3]\]?",
+            @"^\s*(?:[-*]\s+|\d+[.)]\s+|#{1,6}\s+)?(?:\*\*)?\[?P[0-3]\]?",
             RegexOptions.Compiled
                 | RegexOptions.CultureInvariant
                 | RegexOptions.IgnoreCase);
 
         // A bullet such as "- [P2] Title — [[file|76|1]]: explanation", with or without bold.
+        // Claude may write each finding as a heading, "### [P1] Title — `file:6`", with the
+        // explanation in the following paragraphs.
         private static readonly Regex FindingBullet = new Regex(
-            @"^\s*[-*]\s+(?:\*\*)?\[(?<priority>P[0-3])\](?:\*\*)?\s*(?<rest>.+)$",
+            @"^\s*(?:[-*]|#{1,6})\s+(?:\*\*)?\[(?<priority>P[0-3])\](?:\*\*)?\s*(?<rest>.+)$",
             RegexOptions.Compiled
                 | RegexOptions.CultureInvariant
                 | RegexOptions.IgnoreCase);

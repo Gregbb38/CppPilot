@@ -135,74 +135,88 @@ namespace CppPilot
                 var outputTask = DrainAsync(process.StandardOutput);
                 var errorTask = DrainAsync(process.StandardError);
                 ClientWebSocket? socket = null;
+                // Connecting and starting the thread must not wait forever on a CLI blocked by an
+                // update, a sign-in, or the network. The turn itself may legitimately run long.
+                var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                startup.CancelAfter(AgentProcessTree.StartupTimeout);
                 try
                 {
-                    socket = await ConnectAsync(endpoint, process, cancellationToken);
                     var approvedForOperation = new HashSet<string>(StringComparer.Ordinal);
                     var itemDetails = new Dictionary<string, string>(StringComparer.Ordinal);
                     long requestId = 1;
+                    string threadId;
+                    try
+                    {
+                        socket = await ConnectAsync(endpoint, process, startup.Token);
 
-                    await SendAsync(
-                        socket,
-                        CreateInitializeRequest(requestId),
-                        cancellationToken);
-                    await ReceiveResponseAsync(
-                        socket,
-                        requestId++,
-                        permissionRequested,
-                        approvedForOperation,
-                        progress,
-                        null,
-                        workingDirectory,
-                        itemDetails,
-                        cancellationToken);
-                    await SendAsync(socket, new JObject
-                    {
-                        ["method"] = "initialized"
-                    }, cancellationToken);
+                        await SendAsync(
+                            socket,
+                            CreateInitializeRequest(requestId),
+                            startup.Token);
+                        await ReceiveResponseAsync(
+                            socket,
+                            requestId++,
+                            permissionRequested,
+                            approvedForOperation,
+                            progress,
+                            null,
+                            workingDirectory,
+                            itemDetails,
+                            startup.Token);
+                        await SendAsync(socket, new JObject
+                        {
+                            ["method"] = "initialized"
+                        }, startup.Token);
 
-                    var threadMethod = string.IsNullOrWhiteSpace(sessionId)
-                        ? "thread/start"
-                        : "thread/resume";
-                    var threadParameters = new JObject
-                    {
-                        ["cwd"] = workingDirectory,
-                        ["approvalPolicy"] = "on-request",
-                        ["approvalsReviewer"] = "user",
-                        ["sandbox"] = sandbox,
-                        ["model"] = string.IsNullOrWhiteSpace(model)
-                            ? JValue.CreateNull()
-                            : new JValue(model)
-                    };
-                    if (string.IsNullOrWhiteSpace(sessionId))
-                    {
-                        threadParameters["ephemeral"] = !persistSession;
+                        var threadMethod = string.IsNullOrWhiteSpace(sessionId)
+                            ? "thread/start"
+                            : "thread/resume";
+                        var threadParameters = new JObject
+                        {
+                            ["cwd"] = workingDirectory,
+                            ["approvalPolicy"] = "on-request",
+                            ["approvalsReviewer"] = "user",
+                            ["sandbox"] = sandbox,
+                            ["model"] = string.IsNullOrWhiteSpace(model)
+                                ? JValue.CreateNull()
+                                : new JValue(model)
+                        };
+                        if (string.IsNullOrWhiteSpace(sessionId))
+                        {
+                            threadParameters["ephemeral"] = !persistSession;
+                        }
+                        else
+                        {
+                            threadParameters["threadId"] = sessionId;
+                        }
+
+                        await SendAsync(socket, new JObject
+                        {
+                            ["id"] = requestId,
+                            ["method"] = threadMethod,
+                            ["params"] = threadParameters
+                        }, startup.Token);
+                        var threadResponse = await ReceiveResponseAsync(
+                            socket,
+                            requestId++,
+                            permissionRequested,
+                            approvedForOperation,
+                            progress,
+                            null,
+                            workingDirectory,
+                            itemDetails,
+                            startup.Token);
+                        threadId = threadResponse["result"]?["thread"]?.Value<string>("id")
+                            ?? sessionId
+                            ?? throw new InvalidOperationException(
+                                "Codex app-server did not return a thread identifier.");
                     }
-                    else
+                    catch (Exception exception) when (startup.IsCancellationRequested
+                        && !cancellationToken.IsCancellationRequested
+                        && (exception is OperationCanceledException || exception is WebSocketException))
                     {
-                        threadParameters["threadId"] = sessionId;
+                        throw AgentProcessTree.CreateStartupTimeoutException("Codex CLI", "starting its app-server");
                     }
-
-                    await SendAsync(socket, new JObject
-                    {
-                        ["id"] = requestId,
-                        ["method"] = threadMethod,
-                        ["params"] = threadParameters
-                    }, cancellationToken);
-                    var threadResponse = await ReceiveResponseAsync(
-                        socket,
-                        requestId++,
-                        permissionRequested,
-                        approvedForOperation,
-                        progress,
-                        null,
-                        workingDirectory,
-                        itemDetails,
-                        cancellationToken);
-                    var threadId = threadResponse["result"]?["thread"]?.Value<string>("id")
-                        ?? sessionId
-                        ?? throw new InvalidOperationException(
-                            "Codex app-server did not return a thread identifier.");
 
                     var input = new JArray
                     {
@@ -288,12 +302,13 @@ namespace CppPilot
                 }
                 finally
                 {
+                    startup.Dispose();
                     if (socket != null)
                     {
                         socket.Dispose();
                     }
                     TryKill(process);
-                    await Task.WhenAll(outputTask, errorTask);
+                    await AgentProcessTree.WhenDrainedAsync(outputTask, errorTask);
                 }
             }
         }
@@ -895,18 +910,6 @@ namespace CppPilot
             }
         }
 
-        private static void TryKill(Process process)
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
-            }
-            catch
-            {
-            }
-        }
+        private static void TryKill(Process process) => AgentProcessTree.Kill(process);
     }
 }

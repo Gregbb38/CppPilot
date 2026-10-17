@@ -5,6 +5,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Newtonsoft.Json;
 
 namespace CppPilot
@@ -46,14 +47,21 @@ namespace CppPilot
         public bool VisualStudioMcpEnabled { get; set; } = true;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
+
+        // Defaults returned because the file could not be read; saving them would erase it.
+        [JsonIgnore]
+        internal bool NotLoaded { get; set; }
     }
 
     internal sealed class CppPilotPreferencesStore
     {
+        private const int MaximumFileAttempts = 5;
+        private const int FileRetryDelayMilliseconds = 20;
         private static readonly Regex CodexModelId = new Regex(
             @"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private readonly string path;
+        private readonly string mutexName;
 
         public CppPilotPreferencesStore(string? path = null)
         {
@@ -61,6 +69,11 @@ namespace CppPilot
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "CppPilot",
                 "preferences.json");
+            using (var sha = SHA256.Create())
+            {
+                var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(this.path).ToUpperInvariant()));
+                mutexName = @"Local\CppPilot.Preferences." + BitConverter.ToString(hash, 0, 12).Replace("-", string.Empty);
+            }
         }
 
         public bool GetVisualStudioMcpEnabled() => Load().VisualStudioMcpEnabled;
@@ -412,63 +425,167 @@ namespace CppPilot
             Save(preferences);
         }
 
+        // Every Visual Studio instance of the user shares this file, and several threads of one
+        // instance read it while another saves. A read that still fails after a few attempts
+        // returns defaults that must never be saved over the real file.
         internal CppPilotPreferences Load()
         {
-            try
-            {
-                if (!File.Exists(path))
-                {
-                    return new CppPilotPreferences();
-                }
+            return WithFileLock(LoadUnlocked);
+        }
 
-                return JsonConvert.DeserializeObject<CppPilotPreferences>(
-                        File.ReadAllText(path))
-                    ?? new CppPilotPreferences();
-            }
-            catch (Exception exception) when (
-                exception is IOException
-                || exception is UnauthorizedAccessException
-                || exception is JsonException)
+        // Serializes access across threads and Visual Studio instances: a reader must not see
+        // the file while it is being replaced.
+        private T WithFileLock<T>(Func<T> action)
+        {
+            using (var mutex = new Mutex(false, mutexName))
             {
-                CppPilotLog.Info("CppPilot ignored invalid local preferences.");
-                return new CppPilotPreferences();
+                var owned = false;
+                try
+                {
+                    try
+                    {
+                        owned = mutex.WaitOne(TimeSpan.FromSeconds(2));
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        owned = true;
+                    }
+
+                    // After a timeout, the retries below still protect the user's settings.
+                    return action();
+                }
+                finally
+                {
+                    if (owned)
+                    {
+                        mutex.ReleaseMutex();
+                    }
+                }
+            }
+        }
+
+        private CppPilotPreferences LoadUnlocked()
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    if (!File.Exists(path))
+                    {
+                        return new CppPilotPreferences();
+                    }
+
+                    string json;
+                    using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete))
+                    using (var reader = new StreamReader(stream))
+                    {
+                        json = reader.ReadToEnd();
+                    }
+                    return JsonConvert.DeserializeObject<CppPilotPreferences>(json)
+                        ?? new CppPilotPreferences();
+                }
+                catch (Exception exception) when (
+                    exception is IOException
+                    || exception is UnauthorizedAccessException
+                    || exception is JsonException)
+                {
+                    if (attempt < MaximumFileAttempts)
+                    {
+                        Thread.Sleep(FileRetryDelayMilliseconds * attempt);
+                        continue;
+                    }
+
+                    // A file that stays unreadable is kept; invalid JSON may be replaced.
+                    CppPilotLog.Info("CppPilot ignored invalid local preferences.");
+                    return new CppPilotPreferences { NotLoaded = !(exception is JsonException) };
+                }
             }
         }
 
         public void Clear()
         {
-            try
+            WithFileLock(() =>
             {
-                if (File.Exists(path))
+                try
                 {
-                    File.Delete(path);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
                 }
-            }
-            catch (Exception exception) when (
-                exception is IOException || exception is UnauthorizedAccessException)
-            {
-                CppPilotLog.Info("CppPilot could not clear local preferences.");
-            }
+                catch (Exception exception) when (
+                    exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    CppPilotLog.Info("CppPilot could not clear local preferences.");
+                }
+                return true;
+            });
         }
 
         private void Save(CppPilotPreferences preferences)
         {
-            try
-            {
-                var directory = Path.GetDirectoryName(path);
-                if (!string.IsNullOrWhiteSpace(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
+            WithFileLock(() => SaveUnlocked(preferences));
+        }
 
-                File.WriteAllText(
-                    path,
-                    JsonConvert.SerializeObject(preferences, Formatting.Indented));
-            }
-            catch (Exception exception) when (
-                exception is IOException || exception is UnauthorizedAccessException)
+        private bool SaveUnlocked(CppPilotPreferences preferences)
+        {
+            if (preferences.NotLoaded)
             {
-                CppPilotLog.Info("CppPilot could not save local preferences.");
+                CppPilotLog.Info("CppPilot did not save local preferences because they could not be read.");
+                return false;
+            }
+
+            var json = JsonConvert.SerializeObject(preferences, Formatting.Indented);
+            var directory = Path.GetDirectoryName(path);
+            var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(directory))
+                    {
+                        Directory.CreateDirectory(directory);
+                    }
+
+                    // Readers see the old or the new file, never a partially written one.
+                    File.WriteAllText(temporaryPath, json);
+                    if (File.Exists(path))
+                    {
+                        File.Replace(temporaryPath, path, null);
+                    }
+                    else
+                    {
+                        File.Move(temporaryPath, path);
+                    }
+                    return true;
+                }
+                catch (Exception exception) when (
+                    exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    if (attempt < MaximumFileAttempts)
+                    {
+                        Thread.Sleep(FileRetryDelayMilliseconds * attempt);
+                        continue;
+                    }
+
+                    CppPilotLog.Info("CppPilot could not save local preferences.");
+                    return false;
+                }
+                finally
+                {
+                    try
+                    {
+                        if (File.Exists(temporaryPath))
+                        {
+                            File.Delete(temporaryPath);
+                        }
+                    }
+                    catch (Exception exception) when (
+                        exception is IOException || exception is UnauthorizedAccessException)
+                    {
+                    }
+                }
             }
         }
 

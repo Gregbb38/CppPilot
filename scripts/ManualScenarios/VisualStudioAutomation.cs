@@ -13,6 +13,54 @@ namespace CppPilot.ManualScenarios
         [DllImport("ole32.dll")]
         private static extern int CreateBindCtx(int reserved, out IBindCtx context);
 
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+
+        private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int length);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDlgItem(IntPtr dialog, int controlId);
+
+        // Clicks a button of a visible message box of the process. Owned dialogs are top-level
+        // windows for Win32, while UI Automation may nest them deep under Visual Studio's main
+        // window, where searching takes minutes in Visual Studio 2019.
+        public static bool ClickDialogButton(int processId, int controlId)
+        {
+            var clicked = false;
+            EnumWindows((window, _) =>
+            {
+                int owner; // Windows PowerShell compiles C# 5: no out var.
+                GetWindowThreadProcessId(window, out owner);
+                var name = new System.Text.StringBuilder(64);
+                if (owner != processId || !IsWindowVisible(window)
+                    || GetClassName(window, name, name.Capacity) == 0 || name.ToString() != "#32770")
+                {
+                    return true;
+                }
+                var button = GetDlgItem(window, controlId);
+                if (button == IntPtr.Zero)
+                {
+                    return true;
+                }
+                const uint buttonClick = 0x00F5; // BM_CLICK
+                clicked = PostMessage(button, buttonClick, IntPtr.Zero, IntPtr.Zero);
+                return !clicked;
+            }, IntPtr.Zero);
+            return clicked;
+        }
+
         // Clicking a button that opens a modal dialog blocks until the dialog closes; click on a
         // worker thread so the script can drive the dialog.
         public static void InvokeLater(System.Windows.Automation.AutomationElement element)

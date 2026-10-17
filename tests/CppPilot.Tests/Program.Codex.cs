@@ -10,6 +10,47 @@ namespace CppPilot.Tests
 {
     internal static partial class Program
     {
+        // A Codex CLI waiting for an update or sign-in once kept a chat request running for
+        // almost 15 hours. Startup steps now give up with an explanation.
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "The synchronous console regression runner has no UI synchronization context.")]
+        private static void CodexStartupStepsDoNotWaitForever()
+        {
+            var directory = CreateTestDirectory();
+            var previousTimeout = AgentProcessTree.StartupTimeout;
+            try
+            {
+                var executable = Path.Combine(directory, "codex.cmd");
+                File.WriteAllText(executable, "@ping -n 60 127.0.0.1 >nul\r\n");
+                AgentProcessTree.StartupTimeout = TimeSpan.FromSeconds(2);
+                foreach (var step in new Func<Task>[]
+                {
+                    () => CodexCli.CheckAuthenticationAsync(executable, CancellationToken.None),
+                    () => CodexCli.CheckCompatibilityAsync(executable, CancellationToken.None)
+                })
+                {
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    string? message = null;
+                    try
+                    {
+                        step().GetAwaiter().GetResult();
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        message = exception.Message;
+                    }
+                    Assert(message != null && message.Contains("did not answer within 2 seconds"),
+                        "A Codex startup step that never answers did not time out: " + (message ?? "no error"));
+                    Assert(timer.Elapsed < TimeSpan.FromSeconds(20),
+                        "A Codex startup step took " + timer.Elapsed.TotalSeconds + " seconds to give up.");
+                }
+            }
+            finally
+            {
+                AgentProcessTree.StartupTimeout = previousTimeout;
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static void InvalidWindowsPathCharactersDoNotThrow()
         {
             var files = CodexCli.GetCommandFileNames(

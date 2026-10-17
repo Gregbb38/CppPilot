@@ -36,6 +36,65 @@ namespace CppPilot.Tests
             }
         }
 
+        // Several Visual Studio instances and threads share preferences.json. A read that fails
+        // must not lead to defaults being saved over the user's settings.
+        private static void PreferencesSurviveConcurrentAndLockedAccess()
+        {
+            var directory = CreateTestDirectory();
+            var path = Path.Combine(directory, "preferences.json");
+            try
+            {
+                var store = new CppPilotPreferencesStore(path);
+                store.SetTelemetryConsent(true);
+                store.SetUiLanguage("de");
+
+                using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    store.SetCrashNotificationsEnabled(false);
+                }
+                var afterLock = new CppPilotPreferencesStore(path);
+                AssertEqual("Enabled", afterLock.GetTelemetryConsent(),
+                    "Saving while the file was locked replaced the preferences with defaults.");
+                AssertEqual("de", afterLock.GetUiLanguage(),
+                    "Saving while the file was locked erased the language.");
+
+                // A second instance reads continuously while this one saves.
+                var failures = 0;
+                var stop = false;
+                var reader = new System.Threading.Thread(() =>
+                {
+                    var other = new CppPilotPreferencesStore(path);
+                    while (!System.Threading.Volatile.Read(ref stop))
+                    {
+                        if (other.GetUiLanguage() != "de")
+                        {
+                            System.Threading.Interlocked.Increment(ref failures);
+                        }
+                    }
+                });
+                reader.Start();
+                for (var index = 0; index < 200; index++)
+                {
+                    store.SetCrashNotificationsEnabled(index % 2 == 0);
+                }
+                System.Threading.Volatile.Write(ref stop, true);
+                reader.Join();
+                Assert(failures == 0, "A concurrent reader saw missing or partial preferences " + failures + " time(s).");
+                AssertEqual("Enabled", new CppPilotPreferencesStore(path).GetTelemetryConsent(),
+                    "Concurrent saves lost the telemetry consent.");
+                Assert(!Directory.GetFiles(directory, "*.tmp").Any(), "Saving left temporary preference files behind.");
+
+                File.WriteAllText(path, "{");
+                store.SetUiLanguage("it");
+                AssertEqual("it", new CppPilotPreferencesStore(path).GetUiLanguage(),
+                    "Invalid preferences could not be replaced by a new save.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
         private static void CodexModelPreferenceIsValidatedAndPersisted()
         {
             var directory = CreateTestDirectory();
