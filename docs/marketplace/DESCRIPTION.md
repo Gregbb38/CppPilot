@@ -6,7 +6,7 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.9.0
+## New in 1.9.1
 
 - An integrated Visual Studio MCP server lets Codex and Claude read your solution, projects, active document, Error List, Build output, and debugger state, and ask to build a project. Every build needs your approval in Visual Studio.
 - Share one external MCP server configuration between Codex and Claude.

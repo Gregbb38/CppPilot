@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.9.1 - 2026-10-19
 
 - Keep the user's preferences when several Visual Studio instances or threads
   read and save them at the same time. A failed read used to return defaults

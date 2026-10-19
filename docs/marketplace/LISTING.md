@@ -14,7 +14,7 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 
 Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
-## New in 1.9.0
+## New in 1.9.1
 
 - An integrated Visual Studio MCP server lets Codex and Claude read your solution, projects, active document, Error List, Build output, and debugger state, and ask to build a project. Every build needs your approval in Visual Studio.
 - Share one external MCP server configuration between Codex and Claude.

@@ -1,6 +1,6 @@
-# CppPilot 1.9.0
+# CppPilot 1.9.1
 
-CppPilot 1.9.0 connects Codex and Claude to Visual Studio itself through an
+CppPilot 1.9.1 connects Codex and Claude to Visual Studio itself through an
 integrated MCP server, brings the build-error workflow to warnings, and makes
 the interface faster, fully translated, and readable by screen readers.
 
@@ -45,6 +45,14 @@ the interface faster, fully translated, and readable by screen readers.
 - The MCP server stops accepting connections when it is disabled, even while a
   Codex or Claude process is still running, and connection files left by a
   Visual Studio crash are removed at the next start.
+- Settings are no longer lost when several Visual Studio instances use CppPilot
+  at the same time. A rare conflict could reset the provider, saved approvals,
+  and telemetry choice.
+- Reviews by Claude now show their findings as cards that **Fix review
+  findings** can correct.
+- CppPilot no longer waits forever for a Codex CLI that does not start, for
+  example while it waits for an update or a sign-in. It stops after 60 seconds
+  and explains what to do.
 
-CppPilot 1.9.0 supports Visual Studio 2022 and later. A separate package is
+CppPilot 1.9.1 supports Visual Studio 2022 and later. A separate package is
 available for Visual Studio 2019.
