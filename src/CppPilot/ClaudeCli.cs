@@ -321,6 +321,7 @@ namespace CppPilot
                     var output = new StringBuilder();
                     var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
                     string? startedSessionId = sessionId;
+                    var resultReceived = 0;
                     if (permissionRequested != null)
                     {
                         startedSessionId = await InitializeControlProtocolAsync(
@@ -348,6 +349,7 @@ namespace CppPilot
                             ProcessEvent(line, output, progress, ref startedSessionId);
                             if (IsResultEvent(line))
                             {
+                                Interlocked.Exchange(ref resultReceived, 1);
                                 process.StandardInput.Close();
                             }
                         }
@@ -359,12 +361,22 @@ namespace CppPilot
                     if (permissionRequested == null)
                     {
                         var bytes = new UTF8Encoding(false).GetBytes(prompt);
-                        await process.StandardInput.BaseStream.WriteAsync(
-                            bytes,
-                            0,
-                            bytes.Length,
-                            cancellationToken);
-                        process.StandardInput.Close();
+                        try
+                        {
+                            await process.StandardInput.BaseStream.WriteAsync(
+                                bytes,
+                                0,
+                                bytes.Length,
+                                cancellationToken);
+                            process.StandardInput.Close();
+                        }
+                        catch (Exception exception) when (
+                            (exception is ObjectDisposedException || exception is IOException)
+                            && Volatile.Read(ref resultReceived) == 1)
+                        {
+                            // Claude answered before the end of the prompt was written, and the
+                            // output reader already closed its input.
+                        }
                     }
                     else
                     {
