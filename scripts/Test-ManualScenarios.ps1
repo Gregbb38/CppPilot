@@ -736,7 +736,7 @@ Add-Scenario 5 'Correction individuelle et reconstruction ciblée' -Ai {
     'scale.cpp fixed (count * 7) and verified by a BrokenBuild rebuild.'
 }
 
-Add-Scenario 34 'Relancer le build depuis la page des erreurs' {
+Add-Scenario 34 'Relancer le build depuis la page des erreurs' -Ai {
     param($vs)
     # Offered after a verified fix that leaves errors: scenario 5 fixes scale.cpp only.
     $button = Find-Id $vs 'RebuildAgainButton'
@@ -1087,6 +1087,53 @@ Add-Scenario 47 'Dossier CMake ouvert sans solution' {
     'In a CMake folder, MCP and Build Solution and Check Errors explain how to build instead of failing.'
 }
 
+Add-Scenario 48 'Options de compilation d''un projet (project_settings)' {
+    param($vs)
+    # Visual Studio 2019 opens the test solution with Win32 active.
+    Set-Configuration $vs 'Debug' 'x64'
+    $settings = (Invoke-Mcp $vs 'project_settings' @{ projectUniqueName = (Get-UniqueName 'WarningBuild') }).Text | ConvertFrom-Json
+    Assert ($settings.configuration -eq 'Debug|x64') ('Wrong configuration: ' + $settings.configuration)
+    # Inherited from Common.props, with $(MSBuildThisFileDirectory) evaluated.
+    Assert (@($settings.compiler.preprocessorDefinitions) -contains 'CPPPILOT_FIXTURE_COMMON') ('Inherited definition missing: ' + (@($settings.compiler.preprocessorDefinitions) -join ';'))
+    $include = (Join-Path $vs.Workspace 'include').TrimEnd('\')
+    Assert (@($settings.compiler.additionalIncludeDirectories | ForEach-Object { $_.TrimEnd('\') }) -contains $include) ('Inherited include directory missing: ' + (@($settings.compiler.additionalIncludeDirectories) -join ';'))
+    Assert ($settings.compiler.languageStandard -eq 'stdcpp17' -and $settings.compiler.warningLevel -eq 'Level4') ('Wrong compiler settings: ' + ($settings.compiler | ConvertTo-Json -Compress))
+    Assert ($settings.general.platformToolset -match '^v\d+') ('No toolset: ' + $settings.general.platformToolset)
+    Assert (@($settings.directories.includePath).Count -gt 0) 'The system include path is missing.'
+    # The project configuration follows the active solution configuration.
+    Set-Configuration $vs 'Release' 'x64'
+    try {
+        $release = (Invoke-Mcp $vs 'project_settings' @{ projectUniqueName = (Get-UniqueName 'WarningBuild') }).Text | ConvertFrom-Json
+        Assert ($release.configuration -eq 'Release|x64' -and $release.compiler.runtimeLibrary -eq 'MultiThreadedDLL') ('Release settings: ' + $release.configuration + ' ' + $release.compiler.runtimeLibrary)
+    } finally { Set-Configuration $vs 'Debug' 'x64' }
+    $unknown = Invoke-Mcp $vs 'project_settings' @{ projectUniqueName = 'WarningBuild' }
+    Assert ($unknown.IsError -and $unknown.Text -match 'exact unique project name') ('Unexpected answer for an inexact name: ' + $unknown.Text)
+    "WarningBuild: inherited CPPPILOT_FIXTURE_COMMON and include directory, stdcpp17, Level4, $($settings.general.platformToolset); Release follows the active configuration."
+}
+
+Add-Scenario 49 'Options de compilation lues depuis le chat' -Ai {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    $mark = Get-LogMark
+    # The question does not name the tool: the agent must find it from its description.
+    Send-ChatMessage $vs -New ('Which preprocessor definitions, additional include directories and C++ language standard does ' +
+        'projects\WarningBuild\WarningBuild.vcxproj use in the active configuration, including values inherited from property sheets? ' +
+        'List each definition and directory exactly. Do not build anything and do not modify any file.')
+    $prompts = Wait-ChatEnd $vs $mark
+    $log = Read-LogFrom $mark
+    $answer = ((Get-ResultText $vs) -replace '\s+', ' ').Trim()
+    if ($answer.Length -gt 400) { $answer = $answer.Substring($answer.Length - 400) }
+    Assert ($log -match 'Visual Studio MCP tool called: project_settings') ('The agent did not read project_settings. Answer: ' + $answer)
+    Assert ($log -notmatch 'Build started for') 'A build was started for a read-only question.'
+    Assert ($prompts -eq 0) 'Reading the project settings asked for a permission.'
+    $text = Get-ResultText $vs
+    $include = [regex]::Escape((Join-Path $vs.Workspace 'include')) -replace '\\\\', '[\\/]{1,2}'
+    Assert ($text -match 'CPPPILOT_FIXTURE_COMMON') 'The answer does not list the inherited definition.'
+    Assert ($text -match $include) 'The answer does not list the inherited include directory.'
+    Assert ($text -match '(?i)c\+\+\s*17|stdcpp17') 'The answer does not give the C++ standard.'
+    'The agent found project_settings by itself and reported the inherited definition, include directory and C++17.'
+}
+
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
     param($vs)
     Start-Mcp $vs
@@ -1379,7 +1426,7 @@ Add-Scenario 31 'Outils Visual Studio absents quand le serveur est désactivé' 
     }
 }
 
-Add-Scenario 46 'Historique du chat : sélection et suppression' {
+Add-Scenario 46 'Historique du chat : sélection et suppression' -Ai {
     param($vs)
     Invoke-CppPilotCommand $vs 0x0108
     Wait-Until { $null -ne (Find-Id $vs 'ChatHistoryCombo') } 30 'AI Chat did not open.'
@@ -1439,7 +1486,7 @@ Add-Scenario 39 'Corriger les points de revue' -Ai {
     'The loop bound was fixed; Review and Undo AI changes are offered.'
 }
 
-Add-Scenario 41 "Annuler les modifications de l'agent" {
+Add-Scenario 41 "Annuler les modifications de l'agent" -Ai {
     param($vs)
     $button = Find-MoreAction $vs 'UndoAgentChangesButton'
     Assert ($null -ne $button -and $button.Current.IsEnabled) 'Run scenario 39 first: Undo AI changes is not offered.'

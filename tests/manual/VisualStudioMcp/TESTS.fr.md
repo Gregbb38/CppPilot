@@ -71,7 +71,13 @@ Les scénarios 22 à 46 complètent ce guide :
 - scénario 47 : le dossier `tests/manual/CMakeFolder` ouvert sans solution
   (mode « Ouvrir un dossier ») ; CppPilot explique comment compiler au lieu
   d'échouer. Non testé sous Visual Studio 2019, qui se fige à l'ouverture du
-  dossier par automation.
+  dossier par automation ;
+- scénario 48 : `project_settings` sur WarningBuild rapporte la définition
+  `CPPPILOT_FIXTURE_COMMON` et le dossier `include` hérités de `Common.props`,
+  C++17 et le niveau 4, puis suit le passage en Release ;
+- scénario 49 (IA) : une question dans le chat, sans nommer l'outil, doit
+  conduire l'agent à appeler `project_settings` et à citer la définition, le
+  dossier d'inclusion hérités et C++17.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

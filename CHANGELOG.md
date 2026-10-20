@@ -4,6 +4,11 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Add the `project_settings` MCP tool: the evaluated include directories,
+  preprocessor definitions, C and C++ standards, toolset, warnings, runtime, and
+  linked libraries of a C++ project in its active configuration, including
+  values inherited from property sheets. Agents no longer have to guess them
+  from `.vcxproj` files.
 - Explain how to build a folder opened without a solution, such as a CMake
   folder, instead of failing: `solution_info` and `build_status` describe the
   folder workspace, and `build_project` and **Build Solution and Check Errors**

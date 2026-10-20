@@ -45,9 +45,13 @@ on the first AI operation and connects that operation to the Visual Studio
 instance hosting CppPilot. Disable the checkbox to stop it and remove its
 temporary connection files.
 
-The integrated tools are `solution_info`, `project_list`, `document_active`,
-`errors_list`, `build_status`, `build_output`, `debugger_status`,
-`debugger_context`, and `build_project`. The debugger tools read bounded snapshots;
+The integrated tools are `solution_info`, `project_list`, `project_settings`,
+`document_active`, `errors_list`, `build_status`, `build_output`, `debugger_status`,
+`debugger_context`, and `build_project`. `project_settings` reads one C++ project in the
+configuration the active solution configuration builds, as its property pages evaluate it:
+include directories, preprocessor definitions, C and C++ standards, toolset, warnings,
+runtime, precompiled header, and linked libraries, with property sheets and macros
+resolved. Lists are limited to 200 entries. The debugger tools read bounded snapshots;
 they do not launch, resume, step, or evaluate arbitrary expressions. `build_project`
 requires an exact project unique name from `project_list`, asks for approval through
 CppPilot's permission UI, and starts only that project in the active configuration.

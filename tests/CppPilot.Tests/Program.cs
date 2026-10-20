@@ -138,6 +138,7 @@ namespace CppPilot.Tests
                 McpHttpUrlValidationRequiresHttpOrHttps,
                 VisualStudioMcpProtocolNegotiatesAndListsTools,
                 VisualStudioMcpRejectsInvalidCallsBeforeExecuting,
+                ProjectSettingsAreGroupedSplitAndBounded,
                 VisualStudioMcpToolFailuresRemainProtocolResults,
                 VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent,
                 VisualStudioMcpHostDeletesAbandonedSnapshots,

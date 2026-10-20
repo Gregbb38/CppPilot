@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
@@ -76,6 +77,8 @@ namespace CppPilot
                         return new JObject { ["available"] = true, ["snapshot"] = snapshot.Context };
                     case "build_project":
                         return await StartMcpProjectBuildAsync(arguments.Value<string>("projectUniqueName")!, linked.Token);
+                    case "project_settings":
+                        return ReadMcpProjectSettings(arguments.Value<string>("projectUniqueName")!);
                     default: throw new ArgumentException("Unknown Visual Studio MCP tool.");
                 }
             }
@@ -165,5 +168,77 @@ namespace CppPilot
             result.Add(new JObject { ["name"] = project.Name, ["uniqueName"] = project.UniqueName, ["kind"] = project.Kind });
         }
         private static string BoundMcpText(string text, int maximum) => text.Length <= maximum ? text : text.Substring(0, maximum);
+
+        // Reads the settings Visual Studio's property pages show for the project configuration that
+        // the active solution configuration builds. The VC project model is late-bound: its
+        // assembly version differs between Visual Studio 2019 and later versions.
+        private JObject ReadMcpProjectSettings(string uniqueName)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (buildService.GetStatus().IsFolderWorkspace)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(FolderWorkspaceNote));
+            var project = FindMcpProject(dte.Solution.Projects, uniqueName, 0)
+                ?? throw VisualStudioToolError.Mark(new ArgumentException("Use an exact unique project name from the current solution."));
+            if (!uniqueName.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase) || project.Object == null)
+                throw VisualStudioToolError.Mark(new ArgumentException("project_settings reads C++ projects (.vcxproj) only."));
+            var active = project.ConfigurationManager?.ActiveConfiguration;
+            var configurationName = active == null ? string.Empty : active.ConfigurationName + "|" + active.PlatformName;
+            dynamic? configuration = null;
+            dynamic configurations = ((dynamic)project.Object).Configurations;
+            for (var index = 1; index <= (int)configurations.Count; index++)
+            {
+                dynamic candidate = configurations.Item(index);
+                if (string.Equals((string)candidate.Name, configurationName, StringComparison.OrdinalIgnoreCase)) configuration = candidate;
+            }
+            if (configuration == null)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(
+                    "The project has no configuration matching the active solution configuration (" + configurationName + ")."));
+            var rules = configuration.Rules;
+            return VisualStudioProjectSettings.Create(uniqueName, configurationName, (rule, property) =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                try
+                {
+                    dynamic storage = rules.Item(rule);
+                    return (string?)storage.GetEvaluatedPropertyValue(property);
+                }
+                catch (Exception exception) when (exception is COMException
+                    || exception is Microsoft.CSharp.RuntimeBinder.RuntimeBinderException || exception is ArgumentException)
+                {
+                    // Rules and properties missing from this project type or Visual Studio version.
+                    return null;
+                }
+            });
+        }
+
+        private static Project? FindMcpProject(Projects projects, string uniqueName, int depth)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (depth > 16) return null;
+            for (var index = 1; index <= projects.Count; index++)
+            {
+                var found = FindMcpProject(projects.Item(index), uniqueName, depth);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static Project? FindMcpProject(Project project, string uniqueName, int depth)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (depth > 16) return null;
+            if (project.Kind == EnvDTE80.ProjectKinds.vsProjectKindSolutionFolder)
+            {
+                var items = project.ProjectItems;
+                for (var index = 1; items != null && index <= items.Count; index++)
+                {
+                    var child = items.Item(index)?.SubProject;
+                    var found = child == null ? null : FindMcpProject(child, uniqueName, depth + 1);
+                    if (found != null) return found;
+                }
+                return null;
+            }
+            return string.Equals(project.UniqueName, uniqueName, StringComparison.Ordinal) ? project : null;
+        }
     }
 }

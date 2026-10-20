@@ -56,6 +56,8 @@
 | Notifications de crash désactivées | | |
 | Historique du chat : sélection et suppression | | |
 | Dossier CMake ouvert sans solution | | |
+| Options de compilation d'un projet (project_settings) | | |
+| Options de compilation lues depuis le chat | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -75,8 +76,11 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 9 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 9,
+            Assert(tools.Count == 10 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 10,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
+            var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
+            Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
+                "project_settings does not require a project unique name.");
             Assert(!tools.Any(tool => tool.Value<string>("name") == "build_solution"), "MCP exposed a full solution build.");
             foreach (var tool in tools)
             {
@@ -86,6 +90,44 @@ namespace CppPilot.Tests
                 Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
                     "MCP tool schemas allow unexpected inputs.");
             }
+        }
+
+        // project_settings returns what Visual Studio's property pages evaluate, grouped and bounded.
+        private static void ProjectSettingsAreGroupedSplitAndBounded()
+        {
+            var values = new Dictionary<string, string>
+            {
+                ["ConfigurationGeneral.ConfigurationType"] = "Application",
+                ["ConfigurationGeneral.PlatformToolset"] = "v143",
+                ["CL.AdditionalIncludeDirectories"] = @"C:\work\include; ;C:\work\include;C:\Work\Include;C:\sdk\inc;",
+                ["CL.PreprocessorDefinitions"] = "_DEBUG;CPPPILOT_FIXTURE_COMMON;;",
+                ["CL.LanguageStandard"] = " stdcpp17 ",
+                ["Link.AdditionalDependencies"] = "kernel32.lib;" + string.Join(";", Enumerable.Range(0, 250).Select(index => "lib" + index + ".lib")),
+                ["Lib.AdditionalDependencies"] = "ignored.lib",
+                ["CL.AdditionalOptions"] = new string('x', 1500)
+            };
+            var settings = VisualStudioProjectSettings.Create(@"src\App.vcxproj", "Debug|x64",
+                (rule, property) => values.TryGetValue(rule + "." + property, out var value) ? value : null);
+            AssertEqual("Debug|x64", settings.Value<string>("configuration")!, "The configuration was not reported.");
+            AssertEqual("v143", settings["general"]!.Value<string>("platformToolset")!, "The toolset was not reported.");
+            Assert(settings["compiler"]!["additionalIncludeDirectories"]!.Values<string>().SequenceEqual(new[] { @"C:\work\include", @"C:\sdk\inc" }),
+                "Include directories were not split, trimmed, and deduplicated.");
+            Assert(settings["compiler"]!["preprocessorDefinitions"]!.Values<string>().SequenceEqual(new[] { "_DEBUG", "CPPPILOT_FIXTURE_COMMON" }),
+                "Preprocessor definitions were not split.");
+            AssertEqual("stdcpp17", settings["compiler"]!.Value<string>("languageStandard")!, "A single value was not trimmed.");
+            Assert(settings["linker"]!["additionalDependencies"]!.Count() == VisualStudioProjectSettings.MaximumListEntries
+                    && settings["linker"]!.Value<bool>("additionalDependenciesTruncated"),
+                "A long library list was not bounded and marked as truncated.");
+            Assert(settings["librarian"] == null, "An application reported librarian settings.");
+            Assert(settings["compiler"]!.Value<string>("additionalOptions")!.Length <= VisualStudioProjectSettings.MaximumValueCharacters + 3,
+                "A long value was not bounded.");
+            Assert(settings["compiler"]!["warningLevel"] == null, "A setting the project does not have was reported.");
+
+            values["ConfigurationGeneral.ConfigurationType"] = "StaticLibrary";
+            var library = VisualStudioProjectSettings.Create(@"src\Lib.vcxproj", "Debug|x64",
+                (rule, property) => values.TryGetValue(rule + "." + property, out var value) ? value : null);
+            Assert(library["linker"] == null && library["librarian"] != null,
+                "A static library did not report its librarian instead of the linker.");
         }
 
         [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
@@ -103,6 +145,8 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "build_project", ["arguments"] = new JObject() },
                 new JObject { ["name"] = "build_project", ["arguments"] = new JObject { ["projectUniqueName"] = "", ["extra"] = true } },
                 new JObject { ["name"] = "build_project", ["arguments"] = new JObject { ["projectUniqueName"] = new string('a', 1025) } },
+                new JObject { ["name"] = "project_settings", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "project_settings", ["arguments"] = new JObject { ["projectUniqueName"] = "a.vcxproj", ["configuration"] = "Release" } },
                 new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
                 new JObject { ["name"] = "debugger_context", ["arguments"] = new JArray() },
                 new JObject { ["name"] = new JObject() }

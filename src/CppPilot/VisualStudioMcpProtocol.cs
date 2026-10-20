@@ -26,6 +26,7 @@ namespace CppPilot
             {
                 ("solution_info", "Read the solution and active configuration in this Visual Studio instance."),
                 ("project_list", "List projects in the open solution, including their unique names."),
+                ("project_settings", "Read the evaluated settings of one C++ project (.vcxproj) in its active configuration: include directories, preprocessor definitions, C/C++ standard, toolset, warnings, runtime, and linked libraries, including values inherited from property sheets. Use an exact unique name from project_list."),
                 ("document_active", "Read the active editor document path and cursor location."),
                 ("errors_list", "Read up to 200 entries from Visual Studio's Error List."),
                 ("build_status", "Read the current build state and last build failure count (null until a build has completed)."),
@@ -36,6 +37,7 @@ namespace CppPilot
             })
             {
                 var build = item.Item1 == "build_project";
+                var project = TakesProject(item.Item1);
                 tools.Add(new JObject
                 {
                     ["name"] = item.Item1,
@@ -43,11 +45,11 @@ namespace CppPilot
                     ["inputSchema"] = new JObject
                     {
                         ["type"] = "object", ["additionalProperties"] = false,
-                        ["properties"] = build ? new JObject
+                        ["properties"] = project ? new JObject
                         {
                             ["projectUniqueName"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 }
                         } : new JObject(),
-                        ["required"] = build ? new JArray("projectUniqueName") : new JArray()
+                        ["required"] = project ? new JArray("projectUniqueName") : new JArray()
                     },
                     ["annotations"] = new JObject
                     {
@@ -58,6 +60,8 @@ namespace CppPilot
             }
             return tools;
         }
+
+        private static bool TakesProject(string? tool) => tool == "build_project" || tool == "project_settings";
 
         internal async Task<JObject?> HandleAsync(JObject request, CancellationToken cancellationToken)
         {
@@ -84,7 +88,7 @@ namespace CppPilot
                         ["protocolVersion"] = SupportsVersion(version) ? version : "2025-06-18",
                         ["capabilities"] = new JObject { ["tools"] = new JObject { ["listChanged"] = false } },
                         ["serverInfo"] = new JObject { ["name"] = ServerName, ["version"] = "1.0.0" },
-                        ["instructions"] = "These tools operate on the Visual Studio instance hosting CppPilot. Use project_list before build_project. Builds require approval; never build the entire solution through another tool."
+                        ["instructions"] = "These tools operate on the Visual Studio instance hosting CppPilot. Use project_list before build_project or project_settings. Read project_settings rather than guessing include directories, definitions, or libraries from .vcxproj files. Builds require approval; never build the entire solution through another tool."
                     };
                     break;
                 case "ping": result = new JObject(); break;
@@ -96,7 +100,7 @@ namespace CppPilot
                     if (parameters["arguments"] != null && !(parameters["arguments"] is JObject))
                         return Error(id, -32602, "Tool arguments must be an object.");
                     var arguments = parameters["arguments"] as JObject ?? new JObject();
-                    if (name == "build_project")
+                    if (TakesProject(name))
                     {
                         var project = arguments["projectUniqueName"];
                         if (arguments.Count != 1 || project?.Type != JTokenType.String

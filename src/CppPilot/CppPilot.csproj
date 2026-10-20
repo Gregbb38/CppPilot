@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectCapability Include="CreateVsixContainer" />
+    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Design" />
     <Reference Include="System.Net.Http" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
