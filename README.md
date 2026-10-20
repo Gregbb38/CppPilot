@@ -55,6 +55,14 @@ Use `build_status` and `build_output` afterward to inspect progress and results.
 There is no full-solution build tool. Approved project builds can build their
 dependencies according to Visual Studio's normal behavior.
 
+Folders opened without a solution (**File > Open > Folder**, for example CMake)
+are supported only for reading. Visual Studio reports neither their targets nor
+their build state to extensions, so `solution_info` and `build_status` describe the
+folder workspace, `build_project` and **Build Solution and Check Errors** explain how
+to build instead, and fixes need a manual rebuild. After **Build > Build All**,
+`errors_list`, `build_output`, **Check Last Build Errors**, and **Fix with CppPilot**
+work as with a solution.
+
 MCP and guided correction share the Error List reader. MCP displays up to 200
 entries of all severities; correction uses all error entries and deduplicates
 identical occurrences within a project. Crash analysis and MCP also share the

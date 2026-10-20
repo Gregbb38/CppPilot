@@ -21,12 +21,16 @@ namespace CppPilot
                 switch (name)
                 {
                     case "solution_info":
-                        return new JObject
+                        var workspace = buildService.GetStatus();
+                        var info = new JObject
                         {
                             ["isOpen"] = dte.Solution.IsOpen, ["path"] = dte.Solution.FullName,
-                            ["configuration"] = dte.Solution.IsOpen ? dte.Solution.SolutionBuild.ActiveConfiguration.Name : "",
+                            ["configuration"] = workspace.ConfigurationName,
+                            ["workspace"] = workspace.IsFolderWorkspace ? "folder" : "solution",
                             ["visualStudioVersion"] = dte.Version
                         };
+                        if (workspace.IsFolderWorkspace) info["note"] = FolderWorkspaceNote;
+                        return info;
                     case "project_list":
                         var projects = new JArray();
                         AppendMcpProjects(dte.Solution.Projects, projects, 0);
@@ -55,6 +59,7 @@ namespace CppPilot
                         return new JObject { ["items"] = errors, ["totalCount"] = diagnostics.TotalCount, ["truncated"] = diagnostics.Truncated };
                     case "build_status":
                         var status = buildService.GetStatus();
+                        if (status.IsFolderWorkspace) return new JObject { ["state"] = "unknown", ["note"] = FolderWorkspaceNote };
                         return new JObject
                         {
                             ["state"] = status.StateName,
@@ -79,6 +84,11 @@ namespace CppPilot
         // "Allow until this request ends" approvals, valid only for the chat operation that granted them.
         private readonly HashSet<string> mcpOperationApprovals = new HashSet<string>(StringComparer.Ordinal);
         private CancellationTokenSource? mcpApprovalOperation;
+
+        private const string FolderWorkspaceNote =
+            "Open Folder workspace, for example CMake: Visual Studio does not report its projects or build state "
+                + "to CppPilot, and build_project cannot build it. Ask the user to build with Build > Build All, "
+                + "then read errors_list and build_output.";
 
         private async Task<JToken> StartMcpProjectBuildAsync(string uniqueName, CancellationToken token)
         {

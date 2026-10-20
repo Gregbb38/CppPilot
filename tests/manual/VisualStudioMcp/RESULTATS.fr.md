@@ -55,6 +55,7 @@
 | Revue de branche | | |
 | Notifications de crash désactivées | | |
 | Historique du chat : sélection et suppression | | |
+| Dossier CMake ouvert sans solution | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -389,7 +389,7 @@ function Set-DebugArguments($instance, [string]$arguments) {
 # The workspace lives inside the CppPilot repository: its own repository keeps reviews and
 # AI fixes away from CppPilot's files.
 function Initialize-GitWorkspace([string]$workspace) {
-    Set-Content -Path (Join-Path $workspace '.gitignore') -Encoding ASCII -Value @('bin/', 'obj/', '.vs/', 'x64/', 'Win32/', 'Debug/', 'Release/', '*.user', 'external-mcp/', 'RESULTATS-auto.md')
+    Set-Content -Path (Join-Path $workspace '.gitignore') -Encoding ASCII -Value @('bin/', 'obj/', '.vs/', 'x64/', 'Win32/', 'Debug/', 'Release/', '*.user', 'external-mcp/', 'out/', 'RESULTATS-auto.md')
     Invoke-Git $workspace 'init', '-q', '-b', 'main' | Out-Null
     Save-GitCommit $workspace 'Test fixtures'
 }
@@ -1053,6 +1053,38 @@ Add-Scenario 15 "Changement de solution pendant l'autorisation" {
         $vs.Dte.Solution.Open((Join-Path $vs.Workspace 'CppPilot.ManualTests.sln'))
         Wait-Until { (Get-Projects $vs.Dte).Count -eq 6 } 120 'The test solution did not reload.'
     }
+}
+
+Add-Scenario 47 'Dossier CMake ouvert sans solution' {
+    param($vs)
+    if ($VisualStudio -eq '2019') {
+        # Visual Studio 2019 stops responding when File.OpenFolder opens this folder by automation.
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Visual Studio 2019 se fige à l''ouverture du dossier par automation (File.OpenFolder).' }
+    }
+    Start-Mcp $vs
+    $folder = Join-Path $vs.Workspace 'cmake'
+    if (-not (Test-Path $folder)) { Copy-Item (Join-Path $repositoryRoot 'tests\manual\CMakeFolder') $folder -Recurse }
+    try {
+        $vs.Dte.ExecuteCommand('File.OpenFolder', "`"$folder`"")
+        Wait-Until { $vs.Dte.Solution.FullName.TrimEnd('\') -eq $folder } 120 'The CMake folder did not open.'
+        $info = (Invoke-Mcp $vs 'solution_info').Text | ConvertFrom-Json
+        Assert ($info.workspace -eq 'folder' -and $info.note -match 'Build All') ('solution_info does not describe the folder workspace: ' + ($info | ConvertTo-Json -Compress))
+        $status = (Invoke-Mcp $vs 'build_status').Text | ConvertFrom-Json
+        Assert ($status.state -eq 'unknown') ('build_status reports a solution build state for a folder: ' + $status.state)
+        $mark = Get-LogMark
+        $build = Invoke-Mcp $vs 'build_project' @{ projectUniqueName = 'cmake_broken' }
+        Assert ($build.IsError -and $build.Text -match 'Build > Build All') ('build_project did not explain how to build the folder: ' + $build.Text)
+        Assert ($null -eq (Find-Button $vs (T 'Deny'))) 'Approval was requested for a build that cannot start.'
+        Invoke-CppPilotCommand $vs 0x0100
+        Wait-Log $mark 'Operation (completed|failed|cancelled): CheckBuildAsync' 60
+        Assert ((Read-LogFrom $mark) -notmatch 'Build started for') 'A build was started in the folder workspace.'
+        $expected = T 'This folder is open without a Visual Studio solution, as with CMake. CppPilot cannot start its builds: build it with Build > Build All, then use Check Last Build Errors.'
+        Assert ((Get-WindowText $vs).Contains($expected)) 'Build Solution and Check Errors did not explain how to build the folder.'
+    } finally {
+        $vs.Dte.Solution.Open((Join-Path $vs.Workspace 'CppPilot.ManualTests.sln'))
+        Wait-Until { (Get-Projects $vs.Dte).Count -eq 6 } 120 'The test solution did not reload.'
+    }
+    'In a CMake folder, MCP and Build Solution and Check Errors explain how to build instead of failing.'
 }
 
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {

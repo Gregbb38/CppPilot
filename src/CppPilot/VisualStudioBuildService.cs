@@ -16,6 +16,9 @@ namespace CppPilot
         internal bool IsRunning { get; set; }
         internal bool IsDebugging { get; set; }
         internal int? LastBuildFailures { get; set; }
+        // A folder opened without a solution, as with CMake: Visual Studio builds it without the
+        // solution build manager, so CppPilot can neither start nor follow those builds.
+        internal bool IsFolderWorkspace { get; set; }
     }
 
     internal sealed class VisualStudioBuildTarget
@@ -84,9 +87,15 @@ namespace CppPilot
             return string.Empty;
         }
 
+        internal const string FolderWorkspaceMessage =
+            "This folder is open without a Visual Studio solution, as with CMake. CppPilot cannot start "
+                + "its builds: build it with Build > Build All, then use Check Last Build Errors.";
+
         internal VisualStudioBuildTarget CaptureTarget(string? projectUniqueName = null)
         {
             var status = backend.GetStatus();
+            if (status.IsFolderWorkspace)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(FolderWorkspaceMessage));
             if (!status.SolutionOpen || string.IsNullOrWhiteSpace(status.SolutionPath)
                 || string.IsNullOrWhiteSpace(status.ConfigurationName))
                 throw VisualStudioToolError.Mark(new InvalidOperationException("CppPilot could not determine the solution build configuration."));

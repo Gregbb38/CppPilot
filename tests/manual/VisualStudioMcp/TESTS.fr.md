@@ -67,7 +67,11 @@ Les scénarios 22 à 46 complètent ce guide :
   annulation des modifications de l'IA, fichier courant, modifications du
   fichier courant, branche ;
 - divers : accueil, annulation d'une demande de chat, **Expliquer avec
-  CppPilot**, notifications de crash désactivées, historique du chat.
+  CppPilot**, notifications de crash désactivées, historique du chat ;
+- scénario 47 : le dossier `tests/manual/CMakeFolder` ouvert sans solution
+  (mode « Ouvrir un dossier ») ; CppPilot explique comment compiler au lieu
+  d'échouer. Non testé sous Visual Studio 2019, qui se fige à l'ouverture du
+  dossier par automation.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

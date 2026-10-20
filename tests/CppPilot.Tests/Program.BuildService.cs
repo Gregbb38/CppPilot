@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -93,6 +94,29 @@ namespace CppPilot.Tests
             var service = new VisualStudioBuildService(backend);
             service.StartBuild(service.CaptureTarget("src\\Library.vcxproj"), CancellationToken.None);
             Assert(backend.Started.Count == 1, "A project could not start its first build.");
+        }
+
+        // In an Open Folder (CMake) workspace, Visual Studio exposes no solution configuration:
+        // CppPilot explains how to build instead of failing with an internal message.
+        private static void FolderWorkspacesExplainHowToBuild()
+        {
+            var backend = new FakeBuildBackend();
+            backend.Status.SolutionPath = Path.GetTempPath();
+            backend.Status.ConfigurationName = string.Empty;
+            backend.Status.IsFolderWorkspace = true;
+            var service = new VisualStudioBuildService(backend);
+            foreach (var project in new[] { null, "cmake_broken" })
+            {
+                var error = ExpectBuildStateError(() => service.CaptureTarget(project));
+                Assert(error.Message == VisualStudioBuildService.FolderWorkspaceMessage && VisualStudioToolError.IsUserFacing(error),
+                    "A folder workspace build was refused without explaining how to build: " + error.Message);
+            }
+            Assert(backend.Started.Count == 0, "A build was started in a folder workspace.");
+            foreach (var language in new[] { "fr", "de", "it", "es" })
+            {
+                Assert(CppPilotLocalizer.Translations[language].ContainsKey(VisualStudioBuildService.FolderWorkspaceMessage),
+                    "The folder workspace message is not translated into " + language + ".");
+            }
         }
 
         private static void SharedBuildPreservesCapturedTargetAndExactProjectNames()

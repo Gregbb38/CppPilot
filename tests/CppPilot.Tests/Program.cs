@@ -156,6 +156,7 @@ namespace CppPilot.Tests
                 VisualStudioMcpShutdownCancelsPendingToolExecution,
                 VisualStudioMcpConcurrentSnapshotsAndRestartRotateCredentials,
                 SharedBuildPreservesCapturedTargetAndExactProjectNames,
+                FolderWorkspacesExplainHowToBuild,
                 SharedBuildDoesNotReadResultsBeforeCompletion,
                 SharedBuildRejectsChangedContextBeforeStarting,
                 SharedBuildLetsUserCommandsBuildWhileDebugging,

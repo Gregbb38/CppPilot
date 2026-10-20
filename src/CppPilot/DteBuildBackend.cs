@@ -40,6 +40,8 @@ namespace CppPilot
                 StateName = buildState.ToString(),
                 IsRunning = buildState == vsBuildState.vsBuildStateInProgress,
                 IsDebugging = debugger.GetMode() != dbgDebugMode.dbgDesignMode,
+                IsFolderWorkspace = solution.IsOpen && configuration == null
+                    && !string.IsNullOrEmpty(solution.FullName) && System.IO.Directory.Exists(solution.FullName),
                 LastBuildFailures = ReadLastBuildFailures(buildState, () =>
                 {
                     ThreadHelper.ThrowIfNotOnUIThread();

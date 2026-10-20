@@ -2,6 +2,16 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Explain how to build a folder opened without a solution, such as a CMake
+  folder, instead of failing: `solution_info` and `build_status` describe the
+  folder workspace, and `build_project` and **Build Solution and Check Errors**
+  ask to use **Build > Build All**, then **Check Last Build Errors**.
+- Ignore a closed Claude input once its answer has arrived, which made a
+  regression test fail intermittently.
+- Add `tests/manual/CMakeFolder` and scenario 47 for folder workspaces.
+
 ## 1.9.1 - 2026-10-19
 
 - Keep the user's preferences when several Visual Studio instances or threads
