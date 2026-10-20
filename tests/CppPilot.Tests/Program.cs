@@ -139,6 +139,7 @@ namespace CppPilot.Tests
                 VisualStudioMcpProtocolNegotiatesAndListsTools,
                 VisualStudioMcpRejectsInvalidCallsBeforeExecuting,
                 ProjectSettingsAreGroupedSplitAndBounded,
+                DocumentTextRangesAreBounded,
                 VisualStudioMcpToolFailuresRemainProtocolResults,
                 VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent,
                 VisualStudioMcpHostDeletesAbandonedSnapshots,

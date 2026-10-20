@@ -40,11 +40,22 @@ namespace CppPilot
                         var document = dte.ActiveDocument;
                         if (document == null) return new JObject { ["isOpen"] = false };
                         var selection = document.Selection as TextSelection;
-                        return new JObject
+                        var active = new JObject
                         {
                             ["isOpen"] = true, ["path"] = document.FullName,
-                            ["line"] = selection?.ActivePoint.Line ?? 0, ["column"] = selection?.ActivePoint.LineCharOffset ?? 0
+                            ["line"] = selection?.ActivePoint.Line ?? 0, ["column"] = selection?.ActivePoint.LineCharOffset ?? 0,
+                            ["saved"] = document.Saved
                         };
+                        if (selection != null && !selection.IsEmpty)
+                        {
+                            active["selection"] = VisualStudioDocumentText.Selection(
+                                selection.TopPoint.Line, selection.TopPoint.LineCharOffset,
+                                selection.BottomPoint.Line, selection.BottomPoint.LineCharOffset, selection.Text);
+                        }
+                        return active;
+                    case "document_text":
+                        return ReadMcpDocumentText(arguments.Value<string>("path"),
+                            arguments.Value<int?>("startLine"), arguments.Value<int?>("endLine"));
                     case "errors_list":
                         var errors = new JArray();
                         var diagnostics = diagnosticsService.ReadSnapshot(200);
@@ -209,6 +220,46 @@ namespace CppPilot
                     return null;
                 }
             });
+        }
+
+        // Reads the editor buffer, so unsaved changes are included. Only documents open in Visual
+        // Studio can be read: this is not a general file reader.
+        private JObject ReadMcpDocumentText(string? path, int? startLine, int? endLine)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            Document? document = null;
+            if (path == null)
+            {
+                document = dte.ActiveDocument;
+            }
+            else
+            {
+                string requested;
+                try { requested = System.IO.Path.GetFullPath(path); }
+                catch (Exception exception) when (exception is ArgumentException || exception is NotSupportedException
+                    || exception is System.IO.PathTooLongException) { requested = path; }
+                foreach (Document candidate in dte.Documents)
+                {
+                    if (string.Equals(candidate.FullName, requested, StringComparison.OrdinalIgnoreCase)) document = candidate;
+                }
+            }
+            if (document == null)
+                throw VisualStudioToolError.Mark(new ArgumentException(path == null
+                    ? "No document is active in the editor."
+                    : "path must be a document open in Visual Studio; read other files from disk."));
+            if (!(document.Object("TextDocument") is TextDocument text))
+                throw VisualStudioToolError.Mark(new ArgumentException("This document is not a text document."));
+            return VisualStudioDocumentText.Create(document.FullName, document.Saved, text.EndPoint.Line, startLine, endLine,
+                (first, last) =>
+                {
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    var start = text.StartPoint.CreateEditPoint();
+                    start.MoveToLineAndOffset(first, 1);
+                    var end = text.StartPoint.CreateEditPoint();
+                    end.MoveToLineAndOffset(last, 1);
+                    end.EndOfLine();
+                    return start.GetText(end);
+                });
         }
 
         private static Project? FindMcpProject(Projects projects, string uniqueName, int depth)

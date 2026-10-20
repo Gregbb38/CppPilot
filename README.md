@@ -46,8 +46,12 @@ instance hosting CppPilot. Disable the checkbox to stop it and remove its
 temporary connection files.
 
 The integrated tools are `solution_info`, `project_list`, `project_settings`,
-`document_active`, `errors_list`, `build_status`, `build_output`, `debugger_status`,
-`debugger_context`, and `build_project`. `project_settings` reads one C++ project in the
+`document_active`, `document_text`, `errors_list`, `build_status`, `build_output`,
+`debugger_status`, `debugger_context`, and `build_project`. `document_active` reports
+the active document, cursor, unsaved state, and selected text (up to 20000
+characters). `document_text` reads an open document as the editor shows it,
+including unsaved changes, 2000 lines at most per call; it never reads files that
+are not open in Visual Studio. `project_settings` reads one C++ project in the
 configuration the active solution configuration builds, as its property pages evaluate it:
 include directories, preprocessor definitions, C and C++ standards, toolset, warnings,
 runtime, precompiled header, and linked libraries, with property sheets and macros

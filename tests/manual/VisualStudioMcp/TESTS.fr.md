@@ -77,7 +77,14 @@ Les scénarios 22 à 46 complètent ce guide :
   C++17 et le niveau 4, puis suit le passage en Release ;
 - scénario 49 (IA) : une question dans le chat, sans nommer l'outil, doit
   conduire l'agent à appeler `project_settings` et à citer la définition, le
-  dossier d'inclusion hérités et C++17.
+  dossier d'inclusion hérités et C++17 ;
+- scénarios 50 et 51 : `clean.cpp` ouvert avec une première ligne non
+  enregistrée et la signature sélectionnée. `document_active` et
+  `document_text` lisent l'éditeur, pas le disque ; dans le chat (IA), l'agent
+  cite la ligne non enregistrée et explique la sélection ;
+- scénario 52 : aucun document ouvert, document enregistré sans sélection, et
+  un fichier de 2 500 lignes ouvert en arrière-plan, lu en deux pages par un
+  chemin écrit autrement (barres obliques, casse).
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

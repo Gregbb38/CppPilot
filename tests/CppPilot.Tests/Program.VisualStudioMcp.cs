@@ -76,7 +76,7 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 10 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 10,
+            Assert(tools.Count == 11 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 11,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
             var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
             Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
@@ -90,6 +90,69 @@ namespace CppPilot.Tests
                 Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
                     "MCP tool schemas allow unexpected inputs.");
             }
+        }
+
+        // document_text reads the editor buffer in bounded ranges; document_active reports the selection.
+        private static void DocumentTextRangesAreBounded()
+        {
+            var requested = new List<string>();
+            string Lines(int first, int last)
+            {
+                requested.Add(first + "-" + last);
+                return string.Join("\n", Enumerable.Range(first, last - first + 1).Select(line => "line " + line));
+            }
+
+            var whole = VisualStudioDocumentText.Create(@"C:\src\a.cpp", false, 3, null, null, Lines);
+            Assert(whole.Value<int>("startLine") == 1 && whole.Value<int>("endLine") == 3 && !whole.Value<bool>("saved")
+                    && whole.Value<string>("text") == "line 1\nline 2\nline 3" && !whole.Value<bool>("truncated"),
+                "A short document was not returned whole with its unsaved state.");
+
+            var range = VisualStudioDocumentText.Create(@"C:\src\a.cpp", true, 10, 4, 99, Lines);
+            Assert(range.Value<int>("startLine") == 4 && range.Value<int>("endLine") == 10 && !range.Value<bool>("truncated"),
+                "An end line past the document was not clamped.");
+
+            var large = VisualStudioDocumentText.Create(@"C:\src\big.cpp", true, 5000, 100, null, Lines);
+            Assert(large.Value<int>("endLine") == 100 + VisualStudioDocumentText.MaximumLines - 1
+                    && large.Value<bool>("truncated") && large.Value<int>("nextStartLine") == 100 + VisualStudioDocumentText.MaximumLines,
+                "A large document was not limited to a page of lines with the next start line.");
+
+            var wide = VisualStudioDocumentText.Create(@"C:\src\wide.cpp", true, 1, null, null, (_, __) => new string('x', 300_000));
+            Assert(wide.Value<string>("text")!.Length == VisualStudioDocumentText.MaximumCharacters && wide.Value<bool>("truncated")
+                    && wide["nextStartLine"] == null,
+                "A very long line was not bounded.");
+
+            ArgumentException? beyond = null;
+            try { VisualStudioDocumentText.Create(@"C:\src\a.cpp", true, 3, 4, null, Lines); }
+            catch (ArgumentException exception) { beyond = exception; }
+            Assert(beyond != null && VisualStudioToolError.IsUserFacing(beyond) && beyond.Message.Contains("3 lines"),
+                "A start line after the document did not explain the document length.");
+
+            var page = VisualStudioDocumentText.Create(@"C:\src\page.cpp", true, VisualStudioDocumentText.MaximumLines, null, null, Lines);
+            Assert(page.Value<int>("endLine") == VisualStudioDocumentText.MaximumLines && !page.Value<bool>("truncated") && page["nextStartLine"] == null,
+                "A document of exactly one page was reported as truncated.");
+
+            var lastPage = VisualStudioDocumentText.Create(@"C:\src\last.cpp", true, 3, 3, null, (_, __) => new string('y', 250_000));
+            Assert(lastPage.Value<bool>("truncated") && lastPage["nextStartLine"] == null,
+                "A truncated last line offered a next page that does not exist.");
+
+            var onlyEnd = VisualStudioDocumentText.Create(@"C:\src\a.cpp", true, 10, null, 2, Lines);
+            Assert(onlyEnd.Value<int>("startLine") == 1 && onlyEnd.Value<int>("endLine") == 2, "endLine alone did not read from the first line.");
+
+            var single = VisualStudioDocumentText.Create(@"C:\src\a.cpp", true, 10, 7, 7, Lines);
+            Assert(single.Value<string>("text") == "line 7", "A single-line range did not return that line only.");
+
+            var empty = VisualStudioDocumentText.Create(@"C:\src\empty.cpp", true, 0, null, null, (_, __) => string.Empty);
+            Assert(empty.Value<int>("lineCount") == 1 && empty.Value<string>("text") == string.Empty,
+                "An empty document was not read as one empty line.");
+
+            var multiline = VisualStudioDocumentText.Selection(3, 1, 5, 2, "int a;\r\nint b;\r\n}");
+            AssertEqual("int a;\r\nint b;\r\n}", multiline.Value<string>("text")!, "A multi-line selection lost its line breaks.");
+
+            var selection = VisualStudioDocumentText.Selection(2, 5, 4, 1, new string('s', 25_000));
+            Assert(selection.Value<int>("startLine") == 2 && selection.Value<int>("endColumn") == 1
+                    && selection.Value<string>("text")!.Length == VisualStudioDocumentText.MaximumSelectionCharacters
+                    && selection.Value<bool>("truncated"),
+                "A long selection was not bounded.");
         }
 
         // project_settings returns what Visual Studio's property pages evaluate, grouped and bounded.
@@ -147,6 +210,15 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "build_project", ["arguments"] = new JObject { ["projectUniqueName"] = new string('a', 1025) } },
                 new JObject { ["name"] = "project_settings", ["arguments"] = new JObject() },
                 new JObject { ["name"] = "project_settings", ["arguments"] = new JObject { ["projectUniqueName"] = "a.vcxproj", ["configuration"] = "Release" } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["path"] = 3 } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["path"] = " " } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["startLine"] = 0 } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["startLine"] = 9, ["endLine"] = 3 } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["startLine"] = "1" } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["encoding"] = "utf-8" } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["path"] = new string('a', 1025) } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["endLine"] = VisualStudioMcpProtocol.MaximumLineNumber + 1 } },
+                new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["startLine"] = 1.5 } },
                 new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
                 new JObject { ["name"] = "debugger_context", ["arguments"] = new JArray() },
                 new JObject { ["name"] = new JObject() }
@@ -160,6 +232,21 @@ namespace CppPilot.Tests
             var valid = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"build_project\",\"arguments\":{\"projectUniqueName\":\"src\\\\Library.vcxproj\"}}}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             Assert(executed == 1 && !valid["result"]!.Value<bool>("isError"), "An exact project call was rejected.");
+            var validDocumentCalls = new[]
+            {
+                "{}",
+                "{\"path\":\"C:\\\\src\\\\a.cpp\",\"startLine\":5,\"endLine\":5}",
+                "{\"endLine\":3}",
+                "{\"startLine\":" + VisualStudioMcpProtocol.MaximumLineNumber + "}",
+                "{\"path\":\"C:/src/A.CPP\"}"
+            };
+            foreach (var arguments in validDocumentCalls)
+            {
+                var call = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"document_text\",\"arguments\":" + arguments + "}}"),
+                    CancellationToken.None).GetAwaiter().GetResult()!;
+                Assert(call["result"] != null, "A valid document_text call was rejected: " + arguments);
+            }
+            Assert(executed == 1 + validDocumentCalls.Length, "Valid document_text calls did not reach Visual Studio.");
         }
 
         [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]

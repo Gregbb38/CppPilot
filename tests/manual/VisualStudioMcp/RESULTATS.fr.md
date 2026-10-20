@@ -58,6 +58,9 @@
 | Dossier CMake ouvert sans solution | | |
 | Options de compilation d'un projet (project_settings) | | |
 | Options de compilation lues depuis le chat | | |
+| Texte non enregistré et sélection (document_text) | | |
+| Code non enregistré et sélection lus depuis le chat | | |
+| document_text : documents ouverts, pagination et cas limites | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -1134,6 +1134,95 @@ Add-Scenario 49 'Options de compilation lues depuis le chat' -Ai {
     'The agent found project_settings by itself and reported the inherited definition, include directory and C++17.'
 }
 
+# Opens clean.cpp with an unsaved first line and line 3 (the function signature) selected.
+function Open-UnsavedSelection($vs) {
+    $file = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    Close-Document $vs $file
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    $document = $vs.Dte.ActiveDocument
+    $document.Object('TextDocument').StartPoint.CreateEditPoint().Insert("// CPPPILOT_UNSAVED_MARKER`r`n")
+    $document.Selection.MoveToLineAndOffset(3, 1)
+    $document.Selection.MoveToLineAndOffset(4, 1, $true)
+    return [pscustomobject]@{ File = $file; Document = $document }
+}
+function Close-WithoutSaving($editor) {
+    try { $editor.Document.Close(2) } catch { }  # vsSaveChangesNo
+}
+
+Add-Scenario 50 'Texte non enregistré et sélection (document_text)' {
+    param($vs)
+    $editor = Open-UnsavedSelection $vs
+    try {
+        $active = (Invoke-Mcp $vs 'document_active').Text | ConvertFrom-Json
+        Assert ($active.path -eq $editor.File -and $active.saved -eq $false) ('document_active does not report the unsaved document: ' + ($active | ConvertTo-Json -Compress))
+        Assert ($active.selection.startLine -eq 3 -and $active.selection.text -match 'int AddCleanValues') ('Wrong selection: ' + ($active.selection | ConvertTo-Json -Compress))
+        $text = (Invoke-Mcp $vs 'document_text').Text | ConvertFrom-Json
+        Assert ($text.saved -eq $false -and $text.text -match 'CPPPILOT_UNSAVED_MARKER') 'document_text does not return the unsaved editor text.'
+        Assert ((Get-Content $editor.File -Raw) -notmatch 'CPPPILOT_UNSAVED_MARKER') 'The unsaved line reached the disk.'
+        $line = (Invoke-Mcp $vs 'document_text' @{ path = $editor.File; startLine = 3; endLine = 3 }).Text | ConvertFrom-Json
+        Assert ($line.startLine -eq 3 -and $line.endLine -eq 3 -and $line.text.Trim() -eq 'int AddCleanValues(int left, int right)') ('Wrong line range: ' + $line.text)
+        $closed = Invoke-Mcp $vs 'document_text' @{ path = (Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp') }
+        Assert ($closed.IsError -and $closed.Text -match 'open in Visual Studio') ('A document that is not open was read: ' + $closed.Text)
+    } finally { Close-WithoutSaving $editor }
+    'document_active reports the unsaved document and the selection; document_text returns the editor text and line ranges.'
+}
+
+Add-Scenario 51 'Code non enregistré et sélection lus depuis le chat' -Ai {
+    param($vs)
+    $editor = Open-UnsavedSelection $vs
+    try {
+        $mark = Get-LogMark
+        # The question does not name the tools: the agent must use the editor, not the file on disk.
+        Send-ChatMessage $vs -New ('Explain the code I have selected in the editor, then quote exactly the first line of that file as it is in ' +
+            'the editor right now; I have not saved it. Do not modify any file and do not build.')
+        $prompts = Wait-ChatEnd $vs $mark
+        $log = Read-LogFrom $mark
+        $answer = Get-ResultText $vs
+        $excerpt = ($answer -replace '\s+', ' ').Trim(); if ($excerpt.Length -gt 300) { $excerpt = $excerpt.Substring($excerpt.Length - 300) }
+        Assert ($log -match 'Visual Studio MCP tool called: document_(active|text)') ('The agent did not read the editor. Answer: ' + $excerpt)
+        Assert ($answer -match 'CPPPILOT_UNSAVED_MARKER') ('The answer does not quote the unsaved first line. Answer: ' + $excerpt)
+        Assert ($answer -match 'AddCleanValues') ('The answer does not explain the selection. Answer: ' + $excerpt)
+        Assert ($prompts -eq 0 -and $log -notmatch 'Build started for') 'Reading the editor asked for a permission or started a build.'
+        Assert ((Get-Content $editor.File -Raw) -notmatch 'CPPPILOT_UNSAVED_MARKER') 'The file on disk was changed.'
+    } finally { Close-WithoutSaving $editor }
+    'The agent read the unsaved first line and explained the selection from the editor.'
+}
+
+Add-Scenario 52 'document_text : documents ouverts, pagination et cas limites' {
+    param($vs)
+    $vs.Dte.Documents.CloseAll(2)  # vsSaveChangesNo
+    $none = (Invoke-Mcp $vs 'document_active').Text | ConvertFrom-Json
+    Assert ($none.isOpen -eq $false) 'document_active reports a document although none is open.'
+    $noActive = Invoke-Mcp $vs 'document_text'
+    Assert ($noActive.IsError -and $noActive.Text -match 'No document is active') ('Unexpected answer without a document: ' + $noActive.Text)
+
+    # 2500 lines, no final line break: the editor has exactly 2500 lines.
+    $big = Join-Path $vs.Workspace 'projects\CleanLibrary\big_fixture.cpp'
+    [IO.File]::WriteAllText($big, ((1..2500 | ForEach-Object { "// line $_" }) -join "`r`n"))
+    $clean = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    try {
+        $vs.Dte.ItemOperations.OpenFile($big) | Out-Null
+        $vs.Dte.ItemOperations.OpenFile($clean) | Out-Null
+        $active = (Invoke-Mcp $vs 'document_active').Text | ConvertFrom-Json
+        Assert ($active.path -eq $clean -and $active.saved -eq $true -and $null -eq $active.selection) ('A saved document without selection: ' + ($active | ConvertTo-Json -Compress))
+
+        # An open document that is not active, named with forward slashes and another case.
+        $other = ($big -replace '\\', '/').ToUpperInvariant()
+        $first = (Invoke-Mcp $vs 'document_text' @{ path = $other }).Text | ConvertFrom-Json
+        Assert ($first.lineCount -eq 2500 -and $first.startLine -eq 1 -and $first.endLine -eq 2000 -and $first.truncated -and $first.nextStartLine -eq 2001) ('First page: ' + ($first | Select-Object lineCount, startLine, endLine, truncated, nextStartLine | ConvertTo-Json -Compress))
+        Assert (($first.text -split "`r?`n")[-1] -eq '// line 2000') 'The first page does not end at line 2000.'
+        $second = (Invoke-Mcp $vs 'document_text' @{ path = $other; startLine = 2001 }).Text | ConvertFrom-Json
+        Assert ($second.startLine -eq 2001 -and $second.endLine -eq 2500 -and -not $second.truncated) ('Second page: ' + ($second | Select-Object startLine, endLine, truncated | ConvertTo-Json -Compress))
+        Assert (($second.text -split "`r?`n")[0] -eq '// line 2001' -and ($second.text -split "`r?`n")[-1] -eq '// line 2500') 'The second page does not cover lines 2001 to 2500.'
+        $after = Invoke-Mcp $vs 'document_text' @{ path = $other; startLine = 2600 }
+        Assert ($after.IsError -and $after.Text -match '2500 lines') ('Unexpected answer after the end: ' + $after.Text)
+    } finally {
+        $vs.Dte.Documents.CloseAll(2)
+        Remove-Item $big -ErrorAction SilentlyContinue
+    }
+    'No document, saved document without selection, and a 2500-line background document read in two pages by another path spelling.'
+}
+
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
     param($vs)
     Start-Mcp $vs

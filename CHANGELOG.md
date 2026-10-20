@@ -4,6 +4,10 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Let agents read the editor rather than the disk: `document_active` now
+  reports unsaved changes and the selected text, and the new `document_text`
+  tool reads an open document as the editor shows it, including unsaved
+  changes, by line ranges.
 - Add the `project_settings` MCP tool: the evaluated include directories,
   preprocessor definitions, C and C++ standards, toolset, warnings, runtime, and
   linked libraries of a C++ project in its active configuration, including
