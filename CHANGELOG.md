@@ -4,6 +4,11 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Answer in the Visual Studio language: build error and warning explanations
+  and crash analyses explicitly asked for English, and fix summaries did not
+  name a language. Chat answers keep following the language of the message.
+- Show Markdown tables as aligned columns in results and chat instead of raw
+  `| a | b |` lines.
 - Add the `open_location` MCP tool, so agents can show code in the editor at a
   line and column. It refuses solution, project, and binary files, and keeps
   the position inside the document.

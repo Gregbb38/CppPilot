@@ -1270,6 +1270,41 @@ Add-Scenario 54 'Montrer du code depuis le chat' -Ai {
     "The agent opened scale.cpp on the ScaleCount definition (line $definition)."
 }
 
+# Counts common words of each language: an answer must use mostly the expected one.
+function Get-AnswerLanguage([string]$text) {
+    $words = @([regex]::Matches($text.ToLowerInvariant(), "\p{L}+") | ForEach-Object Value)
+    $scores = @{
+        en = @($words | Where-Object { $_ -in 'the', 'and', 'is', 'of', 'to', 'this', 'with', 'that', 'error', 'variable' }).Count
+        fr = @($words | Where-Object { $_ -in 'le', 'la', 'les', 'et', 'est', 'des', 'une', 'pour', 'erreur', 'dans' }).Count
+        de = @($words | Where-Object { $_ -in 'der', 'die', 'das', 'und', 'ist', 'nicht', 'mit', 'fehler', 'eine', 'wird' }).Count
+        it = @($words | Where-Object { $_ -in 'il', 'che', 'della', 'non', 'per', 'una', 'errore', 'sono', 'nel', 'questo' }).Count
+        es = @($words | Where-Object { $_ -in 'el', 'los', 'que', 'una', 'para', 'con', 'error', 'es', 'del', 'esta' }).Count
+    }
+    return ($scores.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
+}
+
+Add-Scenario 55 'Langue des réponses et tableaux' -Ai {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x0101
+    $null = Wait-Operation $vs $mark 'CheckLastBuildAsync' 600 'Deny'
+    $explanation = Get-ResultText $vs
+    $detected = Get-AnswerLanguage $explanation
+    Assert ($detected -eq $script:language) ("The build explanation is in $detected instead of $($script:language): " + $explanation.Substring(0, [Math]::Min(300, $explanation.Length)))
+
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ('Answer only with a Markdown table with the columns Project and Errors, and two rows: BrokenBuild with 2 ' +
+        'and LinkerFailure with 2. Use no tool.')
+    $null = Wait-ChatEnd $vs $mark
+    $chat = Get-ResultText $vs
+    Assert ($chat -notmatch '\|\s*:?-{3,}') ('The chat shows a raw Markdown table: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
+    Assert ($chat -match 'BrokenBuild\s{2,}2' -and $chat -match 'LinkerFailure\s{2}2') ('The table rows are not aligned: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
+    "The build explanation is in $($script:language), and the chat table is shown as aligned columns."
+}
+
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
     param($vs)
     Start-Mcp $vs

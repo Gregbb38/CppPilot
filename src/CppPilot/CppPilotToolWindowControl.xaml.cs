@@ -1283,6 +1283,14 @@ namespace CppPilot
                     paragraph.Inlines.Add(new LineBreak());
                 }
 
+                var tableLength = inCodeBlock ? 0 : MarkdownTables.Measure(lines, index);
+                if (tableLength > 0)
+                {
+                    AppendTable(paragraph.Inlines, lines.Skip(index).Take(tableLength).ToArray());
+                    index += tableLength - 1;
+                    continue;
+                }
+
                 if (inCodeBlock)
                 {
                     paragraph.Inlines.Add(new Run(line)
@@ -1420,11 +1428,26 @@ namespace CppPilot
                 .Replace('\r', '\n')
                 .Split('\n');
 
-            foreach (var originalLine in lines)
+            for (var index = 0; index < lines.Length; index++)
             {
+                var originalLine = lines[index];
                 if (originalLine.TrimStart().StartsWith("```", StringComparison.Ordinal))
                 {
                     inCodeBlock = !inCodeBlock;
+                    continue;
+                }
+
+                var tableLength = inCodeBlock ? 0 : MarkdownTables.Measure(lines, index);
+                if (tableLength > 0)
+                {
+                    var table = new Paragraph
+                    {
+                        FontFamily = new FontFamily("Consolas"),
+                        Margin = new Thickness(0, 4, 0, 8)
+                    };
+                    AppendTable(table.Inlines, lines.Skip(index).Take(tableLength).ToArray());
+                    document.Blocks.Add(table);
+                    index += tableLength - 1;
                     continue;
                 }
 
@@ -1464,6 +1487,21 @@ namespace CppPilot
                 }
 
                 document.Blocks.Add(paragraph);
+            }
+        }
+
+        // A Markdown table as aligned monospace lines, its header in bold.
+        private static void AppendTable(InlineCollection inlines, IReadOnlyList<string> tableLines)
+        {
+            var formatted = MarkdownTables.Format(tableLines);
+            for (var line = 0; line < formatted.Count; line++)
+            {
+                if (line > 0)
+                {
+                    inlines.Add(new LineBreak());
+                }
+                var run = new Run(formatted[line]) { FontFamily = new FontFamily("Consolas") };
+                inlines.Add(line == 0 ? (Inline)new Bold(run) : run);
             }
         }
 

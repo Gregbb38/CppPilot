@@ -88,7 +88,10 @@ Les scénarios 22 à 46 complètent ce guide :
 - scénarios 53 et 54 : `open_location` ouvre `combine.cpp` à la ligne et à la
   colonne demandées et refuse solution, projet, binaire et fichier absent ;
   dans le chat (IA), « montre-moi où est définie ScaleCount » place l'éditeur
-  sur la définition.
+  sur la définition ;
+- scénario 55 (IA) : l'explication de **Vérifier les erreurs du dernier
+  build** est dans la langue de Visual Studio, et un tableau demandé dans le
+  chat s'affiche en colonnes alignées, sans `|---|`.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

@@ -141,6 +141,8 @@ namespace CppPilot.Tests
                 ProjectSettingsAreGroupedSplitAndBounded,
                 DocumentTextRangesAreBounded,
                 OpenLocationRefusesUnsafeFilesAndClampsPositions,
+                MarkdownTablesAreAlignedInResultsAndChat,
+                OperationPromptsAnswerInTheInterfaceLanguage,
                 VisualStudioMcpToolFailuresRemainProtocolResults,
                 VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent,
                 VisualStudioMcpHostDeletesAbandonedSnapshots,
