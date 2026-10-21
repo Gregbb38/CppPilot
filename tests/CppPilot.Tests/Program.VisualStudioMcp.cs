@@ -76,7 +76,7 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 11 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 11,
+            Assert(tools.Count == 12 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 12,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
             var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
             Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
@@ -84,12 +84,38 @@ namespace CppPilot.Tests
             Assert(!tools.Any(tool => tool.Value<string>("name") == "build_solution"), "MCP exposed a full solution build.");
             foreach (var tool in tools)
             {
-                var readOnly = tool.Value<string>("name") != "build_project";
+                var toolName = tool.Value<string>("name");
+                var readOnly = toolName != "build_project" && toolName != "open_location";
                 Assert(tool["annotations"]!.Value<bool>("readOnlyHint") == readOnly,
                     "MCP gave incorrect read-only annotations to a tool.");
+                Assert(tool["annotations"]!.Value<bool>("destructiveHint") == (toolName == "build_project"),
+                    "MCP gave incorrect destructive annotations to a tool.");
                 Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
                     "MCP tool schemas allow unexpected inputs.");
             }
+        }
+
+        // open_location only shows text files, at a position kept inside the document.
+        private static void OpenLocationRefusesUnsafeFilesAndClampsPositions()
+        {
+            foreach (var path in new[] { @"C:\src\main.cpp", @"C:\src\shared.h", @"C:\src\Common.props", @"C:\src\Build.targets" })
+            {
+                Assert(VisualStudioOpenLocation.Validate(path) == null, "A text file was refused: " + path);
+            }
+            foreach (var path in new[]
+            {
+                @"src\main.cpp", @"C:\out\App.exe", @"C:\out\main.obj", @"C:\src\App.sln", @"C:\src\App.slnx",
+                @"C:\src\App.vcxproj", @"C:\src\Tool.csproj"
+            })
+            {
+                Assert(VisualStudioOpenLocation.Validate(path) != null, "An unsafe or relative path was accepted: " + path);
+            }
+
+            int Length(int line) => line == 3 ? 10 : 40;
+            Assert(VisualStudioOpenLocation.Clamp(null, null, 50, Length) == (1, 1), "A missing position did not open the first line.");
+            Assert(VisualStudioOpenLocation.Clamp(12, 7, 50, Length) == (12, 7), "A valid position was changed.");
+            Assert(VisualStudioOpenLocation.Clamp(999, 2, 50, Length) == (50, 2), "A line after the end was not moved to the last line.");
+            Assert(VisualStudioOpenLocation.Clamp(3, 99, 50, Length) == (3, 11), "A column after the end of the line was not clamped.");
         }
 
         // document_text reads the editor buffer in bounded ranges; document_active reports the selection.
@@ -219,6 +245,11 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["path"] = new string('a', 1025) } },
                 new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["endLine"] = VisualStudioMcpProtocol.MaximumLineNumber + 1 } },
                 new JObject { ["name"] = "document_text", ["arguments"] = new JObject { ["startLine"] = 1.5 } },
+                new JObject { ["name"] = "open_location", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["line"] = 3 } },
+                new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["line"] = 0 } },
+                new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["column"] = "2" } },
+                new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["select"] = true } },
                 new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
                 new JObject { ["name"] = "debugger_context", ["arguments"] = new JArray() },
                 new JObject { ["name"] = new JObject() }
@@ -247,6 +278,9 @@ namespace CppPilot.Tests
                 Assert(call["result"] != null, "A valid document_text call was rejected: " + arguments);
             }
             Assert(executed == 1 + validDocumentCalls.Length, "Valid document_text calls did not reach Visual Studio.");
+            var open = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"open_location\",\"arguments\":{\"path\":\"C:\\\\src\\\\a.cpp\",\"line\":12,\"column\":3}}}"),
+                CancellationToken.None).GetAwaiter().GetResult()!;
+            Assert(open["result"] != null && executed == 2 + validDocumentCalls.Length, "A valid open_location call was rejected.");
         }
 
         [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]

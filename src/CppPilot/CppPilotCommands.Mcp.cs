@@ -90,6 +90,8 @@ namespace CppPilot
                         return await StartMcpProjectBuildAsync(arguments.Value<string>("projectUniqueName")!, linked.Token);
                     case "project_settings":
                         return ReadMcpProjectSettings(arguments.Value<string>("projectUniqueName")!);
+                    case "open_location":
+                        return OpenMcpLocation(arguments.Value<string>("path")!, arguments.Value<int?>("line"), arguments.Value<int?>("column"));
                     default: throw new ArgumentException("Unknown Visual Studio MCP tool.");
                 }
             }
@@ -260,6 +262,35 @@ namespace CppPilot
                     end.EndOfLine();
                     return start.GetText(end);
                 });
+        }
+
+        // Shows a location in the text editor; the position is kept inside the document.
+        private JObject OpenMcpLocation(string path, int? line, int? column)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var refused = VisualStudioOpenLocation.Validate(path);
+            if (refused != null) throw VisualStudioToolError.Mark(new ArgumentException(refused));
+            var fullPath = System.IO.Path.GetFullPath(path);
+            if (!System.IO.File.Exists(fullPath))
+                throw VisualStudioToolError.Mark(new ArgumentException("The file does not exist: " + fullPath));
+            var window = dte.ItemOperations.OpenFile(fullPath, EnvDTE.Constants.vsViewKindTextView);
+            window.Activate();
+            var document = dte.ActiveDocument;
+            if (!(document?.Object("TextDocument") is TextDocument text) || !(document.Selection is TextSelection selection))
+                throw VisualStudioToolError.Mark(new ArgumentException("The file was opened, but not as a text document."));
+            var position = VisualStudioOpenLocation.Clamp(line, column, text.EndPoint.Line, requestedLine =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                var point = text.StartPoint.CreateEditPoint();
+                point.MoveToLineAndOffset(requestedLine, 1);
+                return point.LineLength;
+            });
+            selection.MoveToLineAndOffset(position.Line, position.Column, Extend: false);
+            return new JObject
+            {
+                ["opened"] = true, ["path"] = document.FullName,
+                ["line"] = position.Line, ["column"] = position.Column
+            };
         }
 
         private static Project? FindMcpProject(Projects projects, string uniqueName, int depth)

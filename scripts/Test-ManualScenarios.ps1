@@ -1223,6 +1223,53 @@ Add-Scenario 52 'document_text : documents ouverts, pagination et cas limites' {
     'No document, saved document without selection, and a 2500-line background document read in two pages by another path spelling.'
 }
 
+Add-Scenario 53 'Ouvrir un emplacement (open_location)' {
+    param($vs)
+    $file = Join-Path $vs.Workspace 'projects\BrokenBuild\combine.cpp'
+    Close-Document $vs $file
+    try {
+        $opened = (Invoke-Mcp $vs 'open_location' @{ path = $file; line = 3; column = 5 }).Text | ConvertFrom-Json
+        Assert ($opened.opened -and $opened.line -eq 3 -and $opened.column -eq 5) ('Unexpected answer: ' + ($opened | ConvertTo-Json -Compress))
+        Assert ($vs.Dte.ActiveDocument.FullName -eq $file) ('The active document is ' + $vs.Dte.ActiveDocument.FullName)
+        $selection = $vs.Dte.ActiveDocument.Selection
+        Assert ($selection.CurrentLine -eq 3 -and $selection.CurrentColumn -eq 5) ("The cursor is on $($selection.CurrentLine):$($selection.CurrentColumn) instead of 3:5.")
+        $lines = $vs.Dte.ActiveDocument.Object('TextDocument').EndPoint.Line
+        $last = (Invoke-Mcp $vs 'open_location' @{ path = $file; line = 999 }).Text | ConvertFrom-Json
+        Assert ($last.line -eq $lines -and $vs.Dte.ActiveDocument.Selection.CurrentLine -eq $lines) ("A line after the end did not open line $lines.")
+        foreach ($refused in @(
+            @((Join-Path $vs.Workspace 'CppPilot.ManualTests.sln'), 'Solution and project'),
+            @((Join-Path $vs.Workspace 'projects\BrokenBuild\BrokenBuild.vcxproj'), 'Solution and project'),
+            @((Join-Path $vs.Workspace 'missing.cpp'), 'does not exist'),
+            @('C:\Windows\notepad.exe', 'Binary'))) {
+            $answer = Invoke-Mcp $vs 'open_location' @{ path = $refused[0] }
+            Assert ($answer.IsError -and $answer.Text -match $refused[1]) ("$($refused[0]) was not refused: " + $answer.Text)
+        }
+        $projects = @(Get-Projects $vs.Dte | Where-Object { $_.Kind -ne '{66A2671D-8FB5-11D2-AA7E-00C04F688DDE}' })
+        Assert ($projects.Count -eq 6 -and $vs.Dte.Solution.FullName -eq (Join-Path $vs.Workspace 'CppPilot.ManualTests.sln')) ('Refusing a solution file changed the loaded solution: ' + (($projects | ForEach-Object Name) -join ', '))
+    } finally { Close-Document $vs $file }
+    'combine.cpp opened at 3:5, a line after the end moved to the last line; solution, project, binary and missing files refused.'
+}
+
+Add-Scenario 54 'Montrer du code depuis le chat' -Ai {
+    param($vs)
+    $file = Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp'
+    Close-Document $vs $file
+    $vs.Dte.ItemOperations.OpenFile((Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp')) | Out-Null
+    $definition = (Select-String -Path $file -Pattern '^\s*int\s+ScaleCount\s*\(' | Select-Object -First 1).LineNumber
+    try {
+        $mark = Get-LogMark
+        Send-ChatMessage $vs -New 'Show me in the Visual Studio editor where the function ScaleCount is defined. Do not modify any file and do not build.'
+        $prompts = Wait-ChatEnd $vs $mark
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Visual Studio MCP tool called: open_location') 'The agent did not open the location.'
+        Assert ($vs.Dte.ActiveDocument.FullName -eq $file) ('The active document is ' + $vs.Dte.ActiveDocument.FullName)
+        $line = $vs.Dte.ActiveDocument.Selection.CurrentLine
+        Assert ([Math]::Abs($line - $definition) -le 1) ("The editor shows line $line instead of the definition on line $definition.")
+        Assert ($prompts -eq 0 -and $log -notmatch 'Build started for') 'Showing code asked for a permission or started a build.'
+    } finally { $vs.Dte.Documents.CloseAll(2) }
+    "The agent opened scale.cpp on the ScaleCount definition (line $definition)."
+}
+
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
     param($vs)
     Start-Mcp $vs

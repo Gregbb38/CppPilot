@@ -84,7 +84,11 @@ Les scénarios 22 à 46 complètent ce guide :
   cite la ligne non enregistrée et explique la sélection ;
 - scénario 52 : aucun document ouvert, document enregistré sans sélection, et
   un fichier de 2 500 lignes ouvert en arrière-plan, lu en deux pages par un
-  chemin écrit autrement (barres obliques, casse).
+  chemin écrit autrement (barres obliques, casse) ;
+- scénarios 53 et 54 : `open_location` ouvre `combine.cpp` à la ligne et à la
+  colonne demandées et refuse solution, projet, binaire et fichier absent ;
+  dans le chat (IA), « montre-moi où est définie ScaleCount » place l'éditeur
+  sur la définition.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

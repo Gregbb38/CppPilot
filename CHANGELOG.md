@@ -4,6 +4,9 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Add the `open_location` MCP tool, so agents can show code in the editor at a
+  line and column. It refuses solution, project, and binary files, and keeps
+  the position inside the document.
 - Let agents read the editor rather than the disk: `document_active` now
   reports unsaved changes and the selected text, and the new `document_text`
   tool reads an open document as the editor shows it, including unsaved

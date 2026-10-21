@@ -103,10 +103,6 @@ namespace CppPilot
             && FixState != DiagnosticFixState.Verifying
             && FixState != DiagnosticFixState.Resolved;
         // Linker diagnostics point at binaries, which the code editor cannot show.
-        private static readonly HashSet<string> BinaryExtensions = new HashSet<string>(
-            new[] { ".exe", ".dll", ".lib", ".obj", ".pdb", ".ilk", ".exp", ".pch", ".idb", ".res" },
-            StringComparer.OrdinalIgnoreCase);
-
         public bool CanOpenLocation
         {
             get
@@ -114,7 +110,7 @@ namespace CppPilot
                 try
                 {
                     return Path.IsPathRooted(Diagnostic.FilePath)
-                        && !BinaryExtensions.Contains(Path.GetExtension(Diagnostic.FilePath));
+                        && !VisualStudioOpenLocation.BinaryExtensions.Contains(Path.GetExtension(Diagnostic.FilePath));
                 }
                 catch (ArgumentException)
                 {

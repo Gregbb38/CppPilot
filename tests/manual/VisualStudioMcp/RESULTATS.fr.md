@@ -61,6 +61,8 @@
 | Texte non enregistré et sélection (document_text) | | |
 | Code non enregistré et sélection lus depuis le chat | | |
 | document_text : documents ouverts, pagination et cas limites | | |
+| Ouvrir un emplacement (open_location) | | |
+| Montrer du code depuis le chat | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -34,6 +34,7 @@ namespace CppPilot
                 ("build_output", "Read the last 32000 characters of the Build output pane."),
                 ("debugger_status", "Read the debugger mode without changing execution."),
                 ("debugger_context", "Read a bounded call stack and locals snapshot while paused; does not evaluate arbitrary expressions."),
+                ("open_location", "Open a file in the Visual Studio editor at a 1-based line and column, to show the user a location. Use it only when the user wants to see code in the editor. Does not change files; solution, project, and binary files are refused."),
                 ("build_project", "Request approval in Visual Studio, then start building one project by its exact unique name. Never builds the whole solution. Poll build_status for completion.")
             })
             {
@@ -45,7 +46,8 @@ namespace CppPilot
                     ["inputSchema"] = InputSchema(item.Item1),
                     ["annotations"] = new JObject
                     {
-                        ["readOnlyHint"] = !build, ["destructiveHint"] = build,
+                        // open_location changes the editor, not files.
+                        ["readOnlyHint"] = !build && item.Item1 != "open_location", ["destructiveHint"] = build,
                         ["idempotentHint"] = !build, ["openWorldHint"] = false
                     }
                 });
@@ -71,6 +73,13 @@ namespace CppPilot
                 properties["path"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
                 properties["startLine"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
                 properties["endLine"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
+            }
+            else if (tool == "open_location")
+            {
+                properties["path"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
+                properties["line"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
+                properties["column"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
+                required.Add("path");
             }
             return new JObject
             {
@@ -104,6 +113,20 @@ namespace CppPilot
                 var start = arguments["startLine"];
                 var end = arguments["endLine"];
                 return start != null && end != null && (long)end < (long)start ? "endLine must not be before startLine." : null;
+            }
+            if (tool == "open_location")
+            {
+                var path = arguments["path"];
+                if (path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)path) || ((string)path!).Length > 1024)
+                    return "open_location requires the absolute path of a file.";
+                foreach (var property in arguments.Properties())
+                {
+                    if (property.Name == "path") continue;
+                    if ((property.Name != "line" && property.Name != "column") || property.Value.Type != JTokenType.Integer
+                        || (long)property.Value < 1 || (long)property.Value > MaximumLineNumber)
+                        return "open_location accepts a path and a 1-based line and column.";
+                }
+                return null;
             }
             return arguments.Count != 0 ? "This tool accepts no arguments." : null;
         }
