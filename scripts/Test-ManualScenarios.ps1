@@ -32,7 +32,7 @@ if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
 }
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Net.Http
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Net.Http, System.Windows.Forms
 Add-Type -Path (Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
 $A = [Windows.Automation.AutomationElement]
 $CommandSet = '{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}'
@@ -145,6 +145,20 @@ function Get-Projects($dte) {
 
 function Invoke-CppPilotCommand($instance, [int]$id) {
     $instance.Dte.ExecuteCommand($instance.Dte.Commands.Item($CommandSet, $id).Name)
+}
+
+# For commands that show a modal message box: DTE.ExecuteCommand would wait until it closes,
+# so another process runs the command while this one answers the message box.
+function Start-CppPilotCommandDetached($instance, [int]$id) {
+    $name = $instance.Dte.Commands.Item($CommandSet, $id).Name
+    $runner = Join-Path $env:TEMP ('cpppilot-command-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    Set-Content -Path $runner -Encoding UTF8 -Value @"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -Path '$(Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs')' -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
+[CppPilot.ManualScenarios.RetryMessageFilter]::Register()
+[CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($($instance.Process.Id)).ExecuteCommand('$name')
+"@
+    Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"") -WindowStyle Hidden | Out-Null
 }
 
 # Selects the project in Solution Explorer like a click (its DTE object is not reachable from PowerShell).
@@ -440,14 +454,17 @@ function Get-DialogWindows($instance) {
 }
 
 # Answers Yes in a Visual Studio message box (IDYES is control 6).
-function Confirm-MessageBox($instance, [int]$seconds = 20) {
-    $yes = @(New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, '6'))
-    foreach ($name in 'Yes', '&Yes', 'Oui', '&Oui', 'Ja', '&Ja', 'Sì', '&Sì', 'Sí', '&Sí') { $yes += New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+# -Ok answers an information message box (IDOK, or the single button of MB_OK) instead.
+function Confirm-MessageBox($instance, [int]$seconds = 20, [switch]$Ok) {
+    $ids = if ($Ok) { 1, 2 } else { , 6 }
+    $names = if ($Ok) { , 'OK' } else { 'Yes', '&Yes', 'Oui', '&Oui', 'Ja', '&Ja', 'Sì', '&Sì', 'Sí', '&Sí' }
+    $yes = @($ids | ForEach-Object { New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, [string]$_) })
+    foreach ($name in $names) { $yes += New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name) }
     $yesCondition = New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$yes)
     Wait-Until {
         # Visual Studio 2019 shows a Win32 dialog, found at once; UI Automation can take minutes
         # there. Visual Studio 2026 shows a WPF message box that only UI Automation finds.
-        if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($instance.Process.Id, 6)) { return $true }
+        foreach ($id in $ids) { if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($instance.Process.Id, $id)) { return $true } }
         foreach ($window in (Get-DialogWindows $instance)) {
             $button = $null
             try { $button = $window.FindFirst('Descendants', $yesCondition) } catch { }
@@ -481,6 +498,43 @@ function Find-MoreAction($instance, [string]$id) {
     $script:moreAction = $null
     try { Wait-Until { $script:moreAction = Find-InProcessWindows $instance $id; $null -ne $script:moreAction } 5 'not offered' } catch { }
     return $script:moreAction
+}
+
+# Every item of a virtualized list, including those scrolled out of view.
+function Get-AllListItems($list) {
+    $container = $list.GetCurrentPattern([Windows.Automation.ItemContainerPattern]::Pattern)
+    $items = New-Object Collections.Generic.List[object]
+    $item = $null
+    while ($true) {
+        $item = $container.FindItemByProperty($item, $null, $null)
+        if ($null -eq $item) { break }
+        $virtualized = $null
+        if ($item.TryGetCurrentPattern([Windows.Automation.VirtualizedItemPattern]::Pattern, [ref]$virtualized)) { try { $virtualized.Realize() } catch { } }
+        $items.Add($item)
+    }
+    return $items
+}
+
+# The element that can be clicked for a label: the label itself, or an inline link inside it.
+function Find-Clickable($instance, [string]$label) {
+    $named = (Get-Window $instance).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::NameProperty, $label)))
+    foreach ($element in $named) {
+        if ($element.Current.IsEnabled -and [bool]$element.GetCurrentPropertyValue($A::IsInvokePatternAvailableProperty)) { return $element }
+        $inner = $element.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::IsInvokePatternAvailableProperty, $true)))
+        if ($null -ne $inner) { return $inner }
+    }
+    return $null
+}
+
+# Closes AI CLI Settings when a scenario failed with the modal dialog still open.
+function Close-AgentSettings($instance) {
+    $checkBox = Find-InProcessWindows $instance 'VisualStudioMcpCheckBox'
+    if ($null -eq $checkBox) { return }
+    $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($checkBox)
+    while ($null -ne $dialog -and $dialog.Current.ControlType -ne [Windows.Automation.ControlType]::Window) {
+        $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($dialog)
+    }
+    try { $dialog.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close() } catch { }
 }
 
 function Get-ComboItems($combo) {
@@ -536,26 +590,41 @@ function Find-InProcessWindows($instance, [string]$id) {
     return $null
 }
 
-# Opens AI CLI Settings (a modal dialog), sets the integrated MCP option and saves.
-function Set-IntegratedMcp($instance, [bool]$enabled) {
+# AI CLI Settings is a modal dialog: open it from Home, then click on a worker thread.
+function Open-AgentSettings($instance) {
     Invoke-CppPilotCommand $instance 0x010A
     Wait-Until { $null -ne (Find-Id $instance 'HomeAgentCliSettingsButton') } 20 'CppPilot Home did not open.'
     [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-Id $instance 'HomeAgentCliSettingsButton'))
+    Wait-AgentSettings $instance
+}
+# The dialog also reopens by itself after a revocation.
+function Wait-AgentSettings($instance) {
     Wait-Until {
-        $script:dialogCheckBox = (Find-InProcessWindows $instance 'VisualStudioMcpCheckBox')
-        $null -ne $script:dialogCheckBox
+        $script:settingsCheckBox = (Find-InProcessWindows $instance 'VisualStudioMcpCheckBox')
+        $null -ne $script:settingsCheckBox
     } 30 'AI CLI Settings did not open.'
-    $checkBox = $script:dialogCheckBox
-    $toggle = $checkBox.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
-    if (($toggle.Current.ToggleState -eq 'On') -ne $enabled) { $toggle.Toggle() }
-    $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($checkBox)
+    $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($script:settingsCheckBox)
     while ($null -ne $dialog -and $dialog.Current.ControlType -ne [Windows.Automation.ControlType]::Window) {
         $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($dialog)
     }
+    return $dialog
+}
+function Find-InDialog($dialog, [string]$id) {
+    $dialog.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, $id)))
+}
+function Save-AgentSettings($instance, $dialog) {
     $save = $dialog.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::NameProperty, (T 'Save settings'))))
     Assert ($null -ne $save) 'The Save settings button was not found.'
     [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater($save)
     Wait-Until { $null -eq (Find-InProcessWindows $instance 'VisualStudioMcpCheckBox') } 30 'AI CLI Settings did not close after saving.'
+}
+
+# Opens AI CLI Settings (a modal dialog), sets the integrated MCP option and saves.
+function Set-IntegratedMcp($instance, [bool]$enabled) {
+    $dialog = Open-AgentSettings $instance
+    $toggle = (Find-InDialog $dialog 'VisualStudioMcpCheckBox').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+    if (($toggle.Current.ToggleState -eq 'On') -ne $enabled) { $toggle.Toggle() }
+    Save-AgentSettings $instance $dialog
 }
 
 function Get-OperationTitle($instance) { $title = Find-Id $instance 'OperationTitleText'; if ($title) { $title.Current.Name } else { '' } }
@@ -784,6 +853,43 @@ Add-Scenario 7 'Correction depuis le chat MCP' -Ai {
     'The agent fixed both typos and built BrokenBuild through MCP.'
 }
 
+Add-Scenario 61 'Annuler une correction en cours' -Ai {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x010B
+    Wait-Log $mark 'Operation completed: OpenErrorFixPickerAsync' 60
+    $card = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065.*scale\.cpp' })[0]
+    Assert ($null -ne $card) 'No scale.cpp card after building BrokenBuild.'
+    $since = Get-Date
+    $mark = Get-LogMark
+    Invoke-Element $card.FixButton
+    Wait-Log $mark 'Operation started: FixSelectedDiagnosticAsync' 30
+    Wait-Until { @(Get-CliProcesses $since).Count -gt 0 } 60 'The AI CLI did not start for the fix.'
+    $started = @(Get-CliProcesses $since | ForEach-Object { [int]$_.ProcessId })
+    Start-Sleep -Seconds 2
+    Invoke-Element (Find-Id $vs 'CancelOperationButton')
+    Wait-Log $mark 'Operation cancelled: FixSelectedDiagnosticAsync' 30
+    Wait-Until { @($started | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue }).Count -eq 0 } 20 'The AI CLI kept running after Cancel.'
+    Assert ((Read-LogFrom $mark) -notmatch 'Build started for') 'A verification build started after the fix was cancelled.'
+    'Cancel stopped the fix and its AI CLI; no verification build was started.'
+}
+
+Add-Scenario 62 'Autorisation valable pour toute la demande' -Ai {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ('Use build_project to build projects\CleanLibrary\CleanLibrary.vcxproj and wait for it with build_status. ' +
+        'When it has finished, build the same project a second time the same way. Report both results. Do not modify any file.')
+    $prompts = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+    $builds = [regex]::Matches((Read-LogFrom $mark), 'Build started for projects\\CleanLibrary\\CleanLibrary\.vcxproj').Count
+    Assert ($builds -ge 2) "The agent built CleanLibrary $builds time(s) instead of twice."
+    Assert ($prompts -eq 1) "Allow until this request ends was asked $prompts times for the same project."
+    "Two CleanLibrary builds in one request needed a single approval."
+}
+
 Add-Scenario 28 'Correction guidée après changement de configuration' -Ai {
     param($vs)
     Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
@@ -868,6 +974,24 @@ Add-Scenario 8 'WarningBuild : C4100 et C4244' {
         return 'C4100 and C4244 in the Build output and shown as warning cards.'
     }
     'C4100 and C4244 in the Build output (cards need -IncludeAi).'
+}
+
+Add-Scenario 63 "Ouvrir l'emplacement d'un avertissement" -Ai {
+    param($vs)
+    $cards = @(Get-Cards $vs)
+    $index = -1
+    for ($i = 0; $i -lt $cards.Count; $i++) { if ($cards[$i].Heading -match 'C4244') { $index = $i; break } }
+    Assert ($index -ge 0 -and $cards[$index].CanOpen) 'Run scenario 8 with -IncludeAi first: no C4244 card with Open location.'
+    $file = Join-Path $vs.Workspace 'projects\WarningBuild\warnings.cpp'
+    $line = (Select-String -Path $file -Pattern 'int count = preciseCount' | Select-Object -First 1).LineNumber
+    Close-Document $vs $file
+    Invoke-Element (Find-AllId $vs 'OpenDiagnosticButton')[$index]
+    try {
+        Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 20 'warnings.cpp was not opened.'
+        $current = $vs.Dte.ActiveDocument.Selection.CurrentLine
+        Assert ($current -eq $line) ("warnings.cpp opened on line $current instead of $line.")
+    } finally { Close-Document $vs $file }
+    "warnings.cpp opened on line $line, where the conversion warning is."
 }
 
 # Neither a pragma nor a project option may hide a warning.
@@ -1364,6 +1488,131 @@ Add-Scenario 24 'Autorisation permanente du projet' {
         Wait-Until { -not (Test-BuildRunning $vs) } 120 'The second CleanLibrary build did not finish.'
         'Always allow saved the permission; the next request built CleanLibrary without a prompt.'
     } finally { Remove-NewGrants }
+}
+
+Add-Scenario 56 'Copier le résultat' {
+    param($vs)
+    Start-Mcp $vs
+    Invoke-CppPilotCommand $vs 0x0108
+    Wait-Until { $null -ne (Find-Id $vs 'ChatInput') } 30 'AI Chat did not open.'
+    $line = ((Get-ResultText $vs) -split "`r?`n" | ForEach-Object { $_.Trim() } | Sort-Object Length -Descending | Select-Object -First 1)
+    Assert ($line.Length -gt 0) 'The chat transcript is empty.'
+    # The clipboard is shared with the user's session: put its text back afterwards.
+    $previous = [Windows.Forms.Clipboard]::GetText()
+    try {
+        [Windows.Forms.Clipboard]::Clear()
+        $copy = Find-MoreAction $vs 'CopyButton'
+        Assert ($null -ne $copy) 'Copy result is not offered for the chat transcript.'
+        Invoke-Element $copy
+        Wait-Until { [Windows.Forms.Clipboard]::GetText().Contains($line) } 10 ('The clipboard does not hold the transcript: ' + [Windows.Forms.Clipboard]::GetText())
+    } finally { if ($previous) { [Windows.Forms.Clipboard]::SetText($previous) } else { [Windows.Forms.Clipboard]::Clear() } }
+    'Copy result put the chat transcript on the clipboard.'
+}
+
+Add-Scenario 57 'Détails d''une demande d''autorisation' {
+    param($vs)
+    $call = Start-McpCall $vs 'build_project' @{ projectUniqueName = (Get-UniqueName 'CleanLibrary') }
+    Wait-PermissionPrompt $vs
+    try {
+        $link = Find-Clickable $vs (T 'View details')
+        Assert ($null -ne $link) 'The permission prompt has no clickable View details link.'
+        # UI Automation names the details window after its first heading, not its title.
+        $before = @(Get-DialogWindows $vs | ForEach-Object { $_.Current.NativeWindowHandle })
+        Invoke-Element $link
+        Wait-Until { $script:details = @(Get-DialogWindows $vs | Where-Object { $before -notcontains $_.Current.NativeWindowHandle })[0]; $null -ne $script:details } 20 `
+            'The permission details window did not open.'
+        $texts = @($script:details.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join "`n"
+        $value = $null
+        foreach ($edit in $script:details.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::IsValuePatternAvailableProperty, $true)))) {
+            if ($edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { $texts += "`n" + $value.Current.Value }
+        }
+        Assert ($texts -match 'CleanLibrary' -and $texts.Contains((T 'build a project'))) ('The details do not describe the build request: ' + $texts.Substring(0, [Math]::Min(300, $texts.Length)))
+        $script:details.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+    } finally {
+        $deny = Find-Button $vs (T 'Deny')
+        if ($null -ne $deny) { Invoke-Element $deny }
+    }
+    Assert ((Wait-McpCall $call).Text -match '"started":false') 'The build started after viewing the details and denying.'
+    'View details showed the CleanLibrary build request; denying afterwards started no build.'
+}
+
+Add-Scenario 58 'Révoquer une autorisation permanente' {
+    param($vs)
+    try {
+        $call = Start-McpCall $vs 'build_project' @{ projectUniqueName = (Get-UniqueName 'CleanLibrary') }
+        Wait-PermissionPrompt $vs
+        Invoke-Element (Find-AlwaysAllowButton $vs)
+        Assert ((Wait-McpCall $call).Text -match '"started":true') 'The first build did not start.'
+        Wait-Until { -not (Test-BuildRunning $vs) } 120 'The CleanLibrary build did not finish.'
+        $grants = @((Read-Preferences).PersistentPermissions | Where-Object { $_ })
+        $index = -1
+        for ($i = 0; $i -lt $grants.Count; $i++) { if ($initialGrants -notcontains $grants[$i].OperationKeyHash) { $index = $i } }
+        Assert ($index -ge 0) 'The persistent permission was not saved.'
+
+        $dialog = Open-AgentSettings $vs
+        $items = @(Get-AllListItems (Find-InDialog $dialog 'PersistentPermissionsListBox'))
+        Assert ($items.Count -eq $grants.Count) ("AI CLI Settings lists $($items.Count) permission(s) instead of $($grants.Count).")
+        $items[$index].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InDialog $dialog 'RevokePermissionButton'))
+        # The dialog closes, applies the revocation and opens again with the updated list.
+        Wait-Until { @((Read-Preferences).PersistentPermissions | Where-Object { $_ -and $initialGrants -notcontains $_.OperationKeyHash }).Count -eq 0 } 20 'The permission was not revoked.'
+        Start-Sleep -Seconds 1
+        Save-AgentSettings $vs (Wait-AgentSettings $vs)
+
+        $again = Start-McpCall $vs 'build_project' @{ projectUniqueName = (Get-UniqueName 'CleanLibrary') }
+        Wait-PermissionPrompt $vs
+        Submit-PermissionPrompt $vs 'Deny'
+        Assert ((Wait-McpCall $again).Text -match '"started":false') 'The build started after the permission was revoked.'
+    } finally {
+        Close-AgentSettings $vs
+        Remove-NewGrants
+    }
+    'A permission revoked in AI CLI Settings is asked for again.'
+}
+
+Add-Scenario 59 'Changer de fournisseur dans les paramètres' {
+    param($vs)
+    $current = (Read-Preferences).AgentProvider
+    if (-not $current) { $current = 'Codex' }
+    $other = if ($current -eq 'Claude') { 'Codex' } else { 'Claude' }
+    try {
+        $dialog = Open-AgentSettings $vs
+        $combo = Find-InDialog $dialog 'ProviderComboBox'
+        $item = @(Get-ComboItems $combo | Where-Object { $_.Current.Name -match $other })[0]
+        Assert ($null -ne $item) "AI CLI Settings does not offer $other."
+        $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Close-Combo $combo
+        Save-AgentSettings $vs $dialog
+        Assert ((Read-Preferences).AgentProvider -eq $other) ("The provider was not saved as $other.")
+        Invoke-CppPilotCommand $vs 0x010A
+        $expected = if ($other -eq 'Claude') { T 'Claude CLI ready' } else { T 'Signed in' }
+        Wait-Until { (Find-Id $vs 'HomeAgentCliStatusText').Current.Name -match [regex]::Escape($expected) } 60 ("Home does not show ${other}: " + (Find-Id $vs 'HomeAgentCliStatusText').Current.Name)
+    } finally {
+        Close-AgentSettings $vs
+        Update-Preferences @{ AgentProvider = $current; AgentProviderSelected = $true }
+    }
+    "The provider was switched to $other in AI CLI Settings and Home followed; $current was restored."
+}
+
+Add-Scenario 60 'Sélection trop grande pour Expliquer' {
+    param($vs)
+    $file = Join-Path $vs.Workspace 'projects\CleanLibrary\large_selection.cpp'
+    [IO.File]::WriteAllText($file, ((1..450 | ForEach-Object { "int Value$_ = $_;" }) -join "`r`n"))
+    try {
+        $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+        $selection = $vs.Dte.ActiveDocument.Selection
+        $selection.MoveToLineAndOffset(1, 1)
+        $selection.MoveToLineAndOffset(450, 1, $true)
+        $mark = Get-LogMark
+        Start-CppPilotCommandDetached $vs 0x010C
+        Confirm-MessageBox $vs 30 -Ok
+        Start-Sleep -Seconds 2
+        Assert ((Read-LogFrom $mark) -notmatch 'Operation started: (OpenChatAsync|SendChatMessageAsync)') 'A too large selection was sent to the AI.'
+    } finally {
+        $vs.Dte.Documents.CloseAll(2)
+        Remove-Item $file -ErrorAction SilentlyContinue
+    }
+    'A 450-line selection showed the size limit and sent nothing to the AI.'
 }
 
 Add-Scenario 16 'DebugSnapshot : pile et valeurs attendues' {

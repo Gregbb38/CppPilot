@@ -64,6 +64,14 @@
 | Ouvrir un emplacement (open_location) | | |
 | Montrer du code depuis le chat | | |
 | Langue des réponses et tableaux | | |
+| Copier le résultat | | |
+| Détails d'une demande d'autorisation | | |
+| Révoquer une autorisation permanente | | |
+| Changer de fournisseur dans les paramètres | | |
+| Sélection trop grande pour Expliquer | | |
+| Annuler une correction en cours | | |
+| Autorisation valable pour toute la demande | | |
+| Ouvrir l'emplacement d'un avertissement | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -91,7 +91,14 @@ Les scénarios 22 à 46 complètent ce guide :
   sur la définition ;
 - scénario 55 (IA) : l'explication de **Vérifier les erreurs du dernier
   build** est dans la langue de Visual Studio, et un tableau demandé dans le
-  chat s'affiche en colonnes alignées, sans `|---|`.
+  chat s'affiche en colonnes alignées, sans `|---|` ;
+- scénarios 56 à 60 : **Copier le résultat**, fenêtre de détails d'une demande
+  d'autorisation, révocation d'une autorisation permanente dans les paramètres,
+  changement de fournisseur, sélection de plus de 400 lignes refusée par
+  **Expliquer avec CppPilot** ;
+- scénarios 61 à 63 (IA) : annulation d'une correction en cours, une seule
+  autorisation pour deux builds d'une même demande, **Ouvrir l'emplacement**
+  sur une carte d'avertissement.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.
