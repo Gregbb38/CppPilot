@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.10.0 - 2026-10-21
 
 - Answer in the Visual Studio language: build error and warning explanations
   and crash analyses explicitly asked for English, and fix summaries did not
@@ -28,6 +28,10 @@ All notable changes to CppPilot are documented here.
 - Ignore a closed Claude input once its answer has arrived, which made a
   regression test fail intermittently.
 - Add `tests/manual/CMakeFolder` and scenario 47 for folder workspaces.
+- Extend `scripts/Test-ManualScenarios.ps1` to 63 scenarios: the new MCP tools,
+  answer language and tables, Copy result, permission details and revocation,
+  provider switching, the Explain selection limit, cancelling a running fix,
+  and one approval for several builds in a request.
 
 ## 1.9.1 - 2026-10-19
 

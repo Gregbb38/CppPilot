@@ -14,14 +14,14 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
-## Nouveautés de la version 1.9.1
+## Nouveautés de la version 1.10.0
 
-- Un serveur MCP Visual Studio intégré permet à Codex et Claude de lire votre solution, vos projets, le document actif, la liste d'erreurs, la sortie Build et l'état du débogueur, et de demander le build d'un projet. Chaque build demande votre accord dans Visual Studio.
-- Partagez une même configuration de serveurs MCP externes entre Codex et Claude.
-- **Vérifier les avertissements du dernier build** affiche une carte par avertissement avec **Corriger** et **Corriger tous les avertissements**, chaque correction étant vérifiée par un rebuild.
-- Suivez la durée et la dernière ligne de la sortie Build pendant les builds de vérification.
-- **Corriger avec CppPilot** s'ouvre sans figer Visual Studio, et les erreurs de l'éditeur de liens affichent leur code LNK.
-- Le menu Extensions et les derniers messages de l'interface sont traduits, et les lecteurs d'écran peuvent lire toutes les pages de résultats.
+- Codex et Claude lisent les options avec lesquelles vos projets C++ sont compilés : dossiers d'inclusion, définitions, norme C++, toolset et bibliothèques, y compris les valeurs héritées des feuilles de propriétés.
+- L'IA lit le code tel qu'il est dans l'éditeur, modifications non enregistrées et sélection comprises.
+- Demandez à l'IA de vous montrer du code : elle ouvre le fichier dans l'éditeur à la bonne ligne.
+- Les explications d'erreurs et d'avertissements de build, les analyses de crash et les résumés de correction sont rédigés dans la langue de Visual Studio.
+- Les tableaux des réponses de l'IA s'affichent en colonnes alignées.
+- Un dossier ouvert sans solution, comme un dossier CMake, explique comment compiler au lieu d'afficher une erreur interne.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 

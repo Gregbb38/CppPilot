@@ -6,14 +6,14 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.9.1
+## New in 1.10.0
 
-- An integrated Visual Studio MCP server lets Codex and Claude read your solution, projects, active document, Error List, Build output, and debugger state, and ask to build a project. Every build needs your approval in Visual Studio.
-- Share one external MCP server configuration between Codex and Claude.
-- **Check Last Build Warnings** shows one card per warning with **Fix** and **Fix all warnings**, each verified by a rebuild.
-- See the running time and latest Build output line of verification builds.
-- **Fix with CppPilot** opens without freezing Visual Studio, and linker errors show their LNK code.
-- The Extensions menu and the remaining interface messages are translated, and screen readers can read every result page.
+- Codex and Claude can read the settings your C++ projects are built with: include directories, definitions, C++ standard, toolset, and libraries, including values inherited from property sheets.
+- The AI reads code as it is in the editor, including unsaved changes and your selection.
+- Ask the AI to show you code: it opens the file in the editor at the right line.
+- Build error and warning explanations, crash analyses, and fix summaries are written in the language of Visual Studio.
+- Tables in AI answers are shown as aligned columns.
+- Folders opened without a solution, such as CMake folders, explain how to build instead of showing an internal error.
 
 ## Fix C++ build errors
 
