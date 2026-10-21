@@ -19,6 +19,11 @@ namespace CppPilot
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             currentDebuggerBreakReason = reason;
+            // A crash dump being opened is analyzed at once; no notification is needed.
+            if (openingCrashDump)
+            {
+                return;
+            }
             if (!ShouldOfferCrashNotification(
                     preferencesStore.GetCrashNotificationsEnabled(),
                     reason,

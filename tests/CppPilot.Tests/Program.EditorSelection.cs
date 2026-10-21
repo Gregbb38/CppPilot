@@ -141,7 +141,7 @@ namespace CppPilot.Tests
                 .Concat(table.Descendants(ns + "Menu")
                     .Where(menu => (string?)menu.Attribute("id") != "CppPilotMenu"))
                 .ToArray();
-            Assert(items.Length == 15, "The Extensions menu items changed; review their translations.");
+            Assert(items.Length == 16, "The Extensions menu items changed; review their translations.");
             foreach (var item in items)
             {
                 var id = (string?)item.Attribute("id") ?? string.Empty;

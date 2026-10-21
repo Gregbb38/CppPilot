@@ -43,6 +43,8 @@ namespace CppPilot
         public bool AgentProviderSelected { get; set; }
         public string UiLanguage { get; set; } = string.Empty;
         public bool CrashNotificationsEnabled { get; set; } = true;
+        public List<string> CrashDumpSymbolFolders { get; set; } = new List<string>();
+        public CrashDumpSymbolBackup? CrashDumpSymbolBackup { get; set; }
         public string McpConfigurationPath { get; set; } = string.Empty;
         public bool VisualStudioMcpEnabled { get; set; } = true;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
@@ -232,6 +234,42 @@ namespace CppPilot
         public bool GetCrashNotificationsEnabled()
         {
             return Load().CrashNotificationsEnabled;
+        }
+
+        // The symbol folders of the last crash dump analysis, offered again next time.
+        public IReadOnlyList<string> GetCrashDumpSymbolFolders()
+        {
+            return (Load().CrashDumpSymbolFolders ?? new List<string>())
+                .Where(folder => !string.IsNullOrWhiteSpace(folder))
+                .Take(20)
+                .ToArray();
+        }
+
+        public void SetCrashDumpSymbolFolders(IEnumerable<string> folders)
+        {
+            var preferences = Load();
+            preferences.CrashDumpSymbolFolders = folders.Take(20).ToList();
+            Save(preferences);
+        }
+
+        public CrashDumpSymbolBackup? GetCrashDumpSymbolBackup() => Load().CrashDumpSymbolBackup;
+
+        public void SetCrashDumpSymbolBackup(CrashDumpSymbolBackup backup)
+        {
+            var preferences = Load();
+            preferences.CrashDumpSymbolBackup = backup;
+            Save(preferences);
+        }
+
+        public void ClearCrashDumpSymbolBackup()
+        {
+            var preferences = Load();
+            if (preferences.CrashDumpSymbolBackup == null)
+            {
+                return;
+            }
+            preferences.CrashDumpSymbolBackup = null;
+            Save(preferences);
         }
 
         public void SetCrashNotificationsEnabled(bool enabled)

@@ -37,6 +37,7 @@ namespace CppPilot
         public const int HomeCommandId = 0x010A;
         public const int FixSelectedDiagnosticCommandId = 0x010B;
         public const int ExplainSelectionCommandId = 0x010C;
+        public const int AnalyzeCrashDumpCommandId = 0x010D;
         public const int BuildCheckMenuId = 0x1050;
         public const int ReviewMenuId = 0x1070;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
@@ -153,6 +154,16 @@ namespace CppPilot
             };
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
+            debuggerEvents.OnEnterDesignMode += OnEnterDesignMode;
+            try
+            {
+                RestoreInterruptedCrashDumpSymbols();
+            }
+            catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException
+                || exception is InvalidOperationException)
+            {
+                CppPilotLog.Error("CppPilot could not restore the symbol path of an interrupted crash dump session.", exception);
+            }
             solutionEvents = dte.Events.SolutionEvents;
             solutionEvents.Opened += OnSolutionOpened;
             // Submenus have no handler; registering them lets Visual Studio read their
@@ -336,6 +347,24 @@ namespace CppPilot
             explainSelectionCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(explainSelectionCommand, HasActiveCppDocument(dte));
             commandService.AddCommand(explainSelectionCommand);
+
+            // Accepts "dump|folder;folder" as an argument, for automation; otherwise asks.
+            var analyzeCrashDumpCommand = new OleMenuCommand(
+                (_, args) =>
+                {
+                    userCommandInvoked = true;
+                    var argument = (args as OleMenuCmdEventArgs)?.InValue as string;
+                    _ = package.JoinableTaskFactory.RunAsync(
+                        () => RunOperationAsync(
+                            () => AnalyzeCrashDumpAsync(argument),
+                            operationName: nameof(AnalyzeCrashDumpAsync)));
+                },
+                new CommandID(CommandSet, AnalyzeCrashDumpCommandId));
+            analyzeCrashDumpCommand.Text = CppPilotLocalizer.Text("Analyze Crash Dump...");
+            analyzeCrashDumpCommand.ParametersDescription = "$";
+            analyzeCrashDumpCommand.BeforeQueryStatus += (_, __) =>
+                SetCommandAvailability(analyzeCrashDumpCommand, activeOperationCancellation == null);
+            commandService.AddCommand(analyzeCrashDumpCommand);
 
             var agentCliSettingsCommand = new OleMenuCommand(
                 (_, __) =>

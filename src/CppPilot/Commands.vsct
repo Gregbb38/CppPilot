@@ -104,6 +104,19 @@
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
+              id="AnalyzeCrashDumpCommand"
+              priority="0x0305"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <CommandFlag>AllowParams</CommandFlag>
+        <Strings>
+          <ButtonText>Analyze Crash Dump...</ButtonText>
+          <ToolTipText>Open a crash dump with your symbol folders and analyze the crash with the selected AI CLI</ToolTipText>
+          <CommandName>AnalyzeCrashDump</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
               id="CodexSettingsCommand"
               priority="0x0310"
               type="Button">
@@ -238,6 +251,7 @@
       <IDSymbol name="HomeCommand" value="0x010A" />
       <IDSymbol name="FixSelectedDiagnosticCommand" value="0x010B" />
       <IDSymbol name="ExplainSelectionCommand" value="0x010C" />
+      <IDSymbol name="AnalyzeCrashDumpCommand" value="0x010D" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

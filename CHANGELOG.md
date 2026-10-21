@@ -2,7 +2,21 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.10.0 - 2026-10-21
+## 1.11.0 - 2026-10-21
+
+- Add **Analyze Crash Dump...**: choose a dump file and the folders that contain
+  its `.pdb` files; CppPilot opens the dump in the native debugger with these
+  symbols and runs the crash analysis on the recorded exception. The debugger
+  symbol path is restored when debugging stops, and the folders are remembered.
+- Restore the debugger symbol path at once when a dump cannot be opened, and
+  after a Visual Studio crash during a dump session, only for the same Visual
+  Studio settings and once that instance has ended.
+- Add `tests/manual/CrashDump`, a program that writes its own dump on a null
+  pointer read, and scenarios 64 to 69: analysis by argument and from
+  the dialog, refusal while debugging, a cancelled dialog, a missing symbol
+  folder, and an unreadable dump.
+
+## 1.10.0 - 2026-10-21 (not published)
 
 - Answer in the Visual Studio language: build error and warning explanations
   and crash analyses explicitly asked for English, and fix summaries did not

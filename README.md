@@ -244,6 +244,21 @@ using both the debugger snapshot and the analysis. CppPilot does not resume the
 debugger or run a build afterward; the developer rebuilds and restarts the affected
 target to verify the correction.
 
+### Crash dumps
+
+**Extensions > CppPilot > Analyze Crash Dump...** asks for a dump file (`.dmp`,
+`.mdmp`, or `.hdmp`) and the folders that contain the `.pdb` files of the program and
+its DLLs, one per line. CppPilot adds these folders in front of the debugger symbol
+path, opens the dump in the native debugger, waits until Visual Studio stops on the
+recorded exception, and runs the same crash analysis from the dump's call stack,
+arguments, and local variables. The symbol path is restored when debugging stops,
+including the enabled state of each existing entry, and the folders are offered
+again next time. The integrated MCP debugger tools also work on the open dump. Stop
+any debugging session before analyzing a dump.
+
+For automation, the command accepts `dump|folder;folder` as an argument, for example
+`Extensions.CppPilot.AnalyzeCrashDump "C:\dumps\app.dmp|C:\build\bin"`.
+
 CppPilot can analyze a manual project or library build without starting another
 build:
 

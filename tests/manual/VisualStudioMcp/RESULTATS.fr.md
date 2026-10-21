@@ -72,6 +72,12 @@
 | Annuler une correction en cours | | |
 | Autorisation valable pour toute la demande | | |
 | Ouvrir l'emplacement d'un avertissement | | |
+| Analyser un dump de crash | | |
+| Analyser un dump depuis la fenêtre de choix | | |
+| Dump refusé pendant un débogage | | |
+| Fenêtre de dump annulée | | |
+| Dossier de symboles inexistant | | |
+| Dump illisible : chemin des symboles rétabli | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

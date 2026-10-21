@@ -149,14 +149,15 @@ function Invoke-CppPilotCommand($instance, [int]$id) {
 
 # For commands that show a modal message box: DTE.ExecuteCommand would wait until it closes,
 # so another process runs the command while this one answers the message box.
-function Start-CppPilotCommandDetached($instance, [int]$id) {
+function Start-CppPilotCommandDetached($instance, [int]$id, [string]$argument = '') {
     $name = $instance.Dte.Commands.Item($CommandSet, $id).Name
+    $argumentLiteral = $argument.Replace("'", "''")
     $runner = Join-Path $env:TEMP ('cpppilot-command-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     Set-Content -Path $runner -Encoding UTF8 -Value @"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Path '$(Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs')' -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
-[CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($($instance.Process.Id)).ExecuteCommand('$name')
+[CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($($instance.Process.Id)).ExecuteCommand('$name', '$argumentLiteral')
 "@
     Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$runner`"") -WindowStyle Hidden | Out-Null
 }
@@ -1439,6 +1440,150 @@ Add-Scenario 55 'Langue des réponses et tableaux' -Ai {
     Assert ($chat -notmatch '\|\s*:?-{3,}') ('The chat shows a raw Markdown table: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
     Assert ($chat -match 'BrokenBuild\s{2,}2' -and $chat -match 'LinkerFailure\s{2}2') ('The table rows are not aligned: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
     "The build explanation is in $($script:language), and the chat table is shown as aligned columns."
+}
+
+# Builds tests/manual/CrashDump with this Visual Studio and runs it: it writes its own dump.
+function New-CrashDump($vs) {
+    $folder = Join-Path $vs.Workspace 'crashdump'
+    if (-not (Test-Path $folder)) { Copy-Item (Join-Path $repositoryRoot 'tests\manual\CrashDump') $folder -Recurse }
+    $msbuild = & $vswhere -version $range -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+    & $msbuild (Join-Path $folder 'CrashDump.vcxproj') /p:Configuration=Debug /p:Platform=x64 /v:quiet /nologo | Out-Null
+    Assert ($LASTEXITCODE -eq 0) 'The CrashDump fixture did not build.'
+    $dump = Join-Path $folder 'crash.dmp'
+    Remove-Item $dump -ErrorAction SilentlyContinue
+    $run = Start-Process (Join-Path $folder 'bin\CrashDump.exe') -ArgumentList "`"$dump`"" -Wait -PassThru -WindowStyle Hidden
+    Assert ($run.ExitCode -eq -1073741819 -and (Test-Path $dump)) ('CrashDump did not write its dump (exit code ' + $run.ExitCode + ').')
+    return [pscustomobject]@{ Dump = $dump; Symbols = (Join-Path $folder 'bin') }
+}
+
+Add-Scenario 64 'Analyser un dump de crash' -Ai {
+    param($vs)
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    $crash = New-CrashDump $vs
+    $mark = Get-LogMark
+    $vs.Dte.ExecuteCommand($vs.Dte.Commands.Item($CommandSet, 0x010D).Name, "$($crash.Dump)|$($crash.Symbols)")
+    try {
+        $null = Wait-Operation $vs $mark 'AnalyzeCrashDumpAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCrashDumpAsync') ('The dump analysis failed: ' + (Get-WindowText $vs).Substring(0, 300))
+        Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'The debugger is not paused in the dump.'
+        $frames = $vs.Dte.Debugger.CurrentThread.StackFrames
+        $names = @(for ($i = 1; $i -le [Math]::Min(8, $frames.Count); $i++) { $frames.Item($i).FunctionName }) -join ' / '
+        Assert ($names -match 'ComputeTotal' -and $names -match 'RunOrders') ('The symbols were not loaded: ' + $names)
+        $text = Get-ResultText $vs
+        Assert ($text -match 'ComputeTotal' -and $text -match '(?i)null|nullptr|0xC0000005|access violation|violation d') ('The analysis does not describe the null pointer read: ' + $text.Substring(0, [Math]::Min(300, $text.Length)))
+    } finally {
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    }
+    Wait-Log $mark 'Debugger symbol path restored' 15
+    'The dump opened in the native debugger with the fixture symbols, the null pointer read in ComputeTotal was analyzed, and the symbol path was restored.'
+}
+
+Add-Scenario 65 'Analyser un dump depuis la fenêtre de choix' -Ai {
+    param($vs)
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    $crash = New-CrashDump $vs
+    $mark = Get-LogMark
+    # The dialog is modal: another process runs the command while this one fills it in.
+    Start-CppPilotCommandDetached $vs 0x010D
+    Wait-Until { $null -ne (Find-InProcessWindows $vs 'DumpPathTextBox') } 30 'The crash dump dialog did not open.'
+    $dumpBox = Find-InProcessWindows $vs 'DumpPathTextBox'
+    $symbolsBox = Find-InProcessWindows $vs 'SymbolFoldersTextBox'
+    try {
+        $offered = $symbolsBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+        $dumpBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue((Join-Path $vs.Workspace 'missing.dmp'))
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InProcessWindows $vs 'AnalyzeDumpButton'))
+        Wait-Until { $errorLabel = Find-InProcessWindows $vs 'DumpErrorText'; $null -ne $errorLabel -and $errorLabel.Current.Name -eq (T 'The crash dump file does not exist.') } 10 'The dialog did not explain that the dump is missing.'
+        $dumpBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($crash.Dump)
+        $symbolsBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($crash.Symbols)
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InProcessWindows $vs 'AnalyzeDumpButton'))
+        $null = Wait-Operation $vs $mark 'AnalyzeCrashDumpAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCrashDumpAsync') 'The dump analysis started from the dialog failed.'
+        Assert ((Get-ResultText $vs) -match 'ComputeTotal') 'The analysis started from the dialog does not discuss ComputeTotal.'
+    } finally {
+        $cancel = Find-InProcessWindows $vs 'CancelDumpButton'
+        if ($null -ne $cancel) { [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater($cancel) }
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    }
+    $remembered = if ($offered.Trim().TrimEnd('\') -eq $crash.Symbols.TrimEnd('\')) { 'the symbol folder of the previous analysis was offered' } else { 'no previous symbol folder was offered' }
+    "The dialog refused a missing dump, then analyzed the fixture dump; $remembered."
+}
+
+function Invoke-CrashDumpCommand($vs, [string]$argument) {
+    $vs.Dte.ExecuteCommand($vs.Dte.Commands.Item($CommandSet, 0x010D).Name, $argument)
+}
+
+Add-Scenario 66 'Dump refusé pendant un débogage' {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    Invoke-ProjectBuild $vs 'DebugSnapshot'
+    $file = Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp'
+    $vs.Dte.Solution.SolutionBuild.StartupProjects = (Get-UniqueName 'DebugSnapshot')
+    $vs.Dte.Debugger.Breakpoints.Add('', $file, (Select-String -Path $file -Pattern 'if \(raiseException\)').LineNumber) | Out-Null
+    $vs.Dte.Debugger.Go($false)
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 90 'DebugSnapshot did not stop at the breakpoint.'
+    try {
+        $mark = Get-LogMark
+        Invoke-CrashDumpCommand $vs (Join-Path $vs.Workspace 'any.dmp')
+        Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync' 30
+        Assert ((Read-LogFrom $mark) -notmatch 'Opening a crash dump') 'A dump was opened during a debugging session.'
+        Assert ((Get-WindowText $vs).Contains((T 'Stop the current debugging session before analyzing a crash dump.'))) 'The refusal was not explained.'
+    } finally {
+        $vs.Dte.Debugger.Stop($true)
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+        foreach ($breakpoint in @($vs.Dte.Debugger.Breakpoints)) { $breakpoint.Delete() }
+    }
+    'During a debugging session, Analyze Crash Dump explains to stop debugging first and opens nothing.'
+}
+
+Add-Scenario 67 'Fenêtre de dump annulée' {
+    param($vs)
+    $mark = Get-LogMark
+    Start-CppPilotCommandDetached $vs 0x010D
+    Wait-Until { $null -ne (Find-InProcessWindows $vs 'CancelDumpButton') } 30 'The crash dump dialog did not open.'
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InProcessWindows $vs 'CancelDumpButton'))
+    Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync' 30
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'Operation completed: AnalyzeCrashDumpAsync' -and $log -notmatch 'Opening a crash dump|symbol folders added') 'Cancelling the dialog opened a dump or changed the symbol path.'
+    Assert ($vs.Dte.Debugger.CurrentMode -eq 1) 'Cancelling the dialog started debugging.'
+    'Cancelling the dialog opened nothing and left the symbol path unchanged.'
+}
+
+Add-Scenario 68 'Dossier de symboles inexistant' {
+    param($vs)
+    $crash = New-CrashDump $vs
+    $missing = Join-Path $vs.Workspace 'no-symbols-here'
+    $mark = Get-LogMark
+    Invoke-CrashDumpCommand $vs "$($crash.Dump)|$missing"
+    Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync' 30
+    Assert ((Read-LogFrom $mark) -notmatch 'Opening a crash dump|symbol folders added') 'A dump was opened with a missing symbol folder.'
+    $expected = (T 'A symbol folder does not exist') + ': ' + $missing
+    Assert ((Get-WindowText $vs).Contains($expected)) ('The message does not name the missing folder in the interface language: ' + $expected)
+    'A missing symbol folder is refused with a translated message that keeps its path.'
+}
+
+Add-Scenario 69 'Dump illisible : chemin des symboles rétabli' {
+    param($vs)
+    $folder = Join-Path $vs.Workspace 'broken-dump'
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    $dump = Join-Path $folder 'broken.dmp'
+    [IO.File]::WriteAllText($dump, 'This is not a crash dump.')
+    $mark = Get-LogMark
+    Start-CppPilotCommandDetached $vs 0x010D "$dump|$folder"
+    # Visual Studio may report the unreadable file in a message box.
+    Wait-Until {
+        try { Confirm-MessageBox $vs 1 -Ok } catch { }
+        (Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync'
+    } 240 'The analysis of an unreadable dump did not end.'
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true); Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.' }
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'symbol folders added') 'The symbol folders were not added before opening the dump.'
+    Wait-Log $mark 'Debugger symbol path restored' 15
+    Assert ((Read-Preferences).CrashDumpSymbolBackup -eq $null) 'The saved symbol path was not cleared after restoring it.'
+    'An unreadable dump failed, and the symbol path and its saved copy were restored at once.'
 }
 
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {

@@ -75,6 +75,7 @@ namespace CppPilot.Tests
             var expected = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["AnalyzeCurrentCrashAsync"] = "crash",
+                ["AnalyzeCrashDumpAsync"] = "crash",
                 ["FixCrashAsync"] = "crash",
                 ["CheckBuildAsync"] = "build",
                 ["CheckLastBuildAsync"] = "build",

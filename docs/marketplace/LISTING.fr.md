@@ -14,8 +14,9 @@ CppPilot intègre des workflows C++ assistés par IA directement dans Visual Stu
 
 Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
 
-## Nouveautés de la version 1.10.0
+## Nouveautés de la version 1.11.0
 
+- Analysez les dumps de crash : choisissez un dump et les dossiers de ses fichiers `.pdb`, CppPilot l'ouvre dans le débogueur natif et explique le crash.
 - Codex et Claude lisent les options avec lesquelles vos projets C++ sont compilés : dossiers d'inclusion, définitions, norme C++, toolset et bibliothèques, y compris les valeurs héritées des feuilles de propriétés.
 - L'IA lit le code tel qu'il est dans l'éditeur, modifications non enregistrées et sélection comprises.
 - Demandez à l'IA de vous montrer du code : elle ouvre le fichier dans l'éditeur à la bonne ligne.

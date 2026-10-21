@@ -130,7 +130,10 @@ namespace CppPilot
                 var progress = CreateOperationProgress(view);
                 latestAgentChanges = null;
                 view.HideAgentChangesReview();
+                // Each step is logged: a request that never answers shows where it stopped.
+                var snapshotTimer = System.Diagnostics.Stopwatch.StartNew();
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
+                CppPilotLog.Info("Chat phase capture Git state completed in " + snapshotTimer.Elapsed + ".");
                 var chatPrompt = await Task.Run(
                     () => ChatFileAttachments.AddToPrompt(
                         prompt,
@@ -140,6 +143,7 @@ namespace CppPilot
                 var chatModel = await Task.Run(
                     () => preferencesStore.GetAgentModel(conversation.Provider),
                     CurrentOperationToken).ConfigureAwait(false);
+                CppPilotLog.Info("Chat phase starting " + conversation.Provider + ".");
                 var turn = await agentCli.ChatAsync(
                     chatPrompt,
                     chatSessionId,

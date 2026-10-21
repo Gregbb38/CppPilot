@@ -98,7 +98,20 @@ Les scénarios 22 à 46 complètent ce guide :
   **Expliquer avec CppPilot** ;
 - scénarios 61 à 63 (IA) : annulation d'une correction en cours, une seule
   autorisation pour deux builds d'une même demande, **Ouvrir l'emplacement**
-  sur une carte d'avertissement.
+  sur une carte d'avertissement ;
+- scénarios 64 et 65 (IA) : `tests/manual/CrashDump` est compilé puis lancé et
+  écrit son propre dump sur une lecture de pointeur nul. **Analyser un dump de
+  crash** ouvre ce dump dans le débogueur avec les symboles du programme,
+  l'analyse cite `ComputeTotal`, et le chemin des symboles est rétabli à
+  l'arrêt du débogage. Le scénario 65 passe par la fenêtre de choix et vérifie
+  le refus d'un dump inexistant ;
+- scénarios 66 à 69 : refus pendant un débogage, fenêtre annulée, dossier de
+  symboles inexistant (message traduit avec son chemin) et dump illisible, après
+  lequel le chemin des symboles est rétabli aussitôt.
+
+Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
+(Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >
+Analyser un dump de crash...** avec `crash.dmp` et le dossier `bin`.
 
 Les vérifications visuelles (lisibilité, traductions, rendu) restent à faire à
 la main.

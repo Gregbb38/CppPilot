@@ -345,6 +345,17 @@ namespace CppPilot
                 canFix: false);
         }
 
+        public void ShowOpeningCrashDump(string fileName)
+        {
+            operationContext = "Debugger";
+            ClearDiagnostics();
+            ShowState(
+                "Opening the crash dump in the debugger...",
+                CppPilotLocalizer.Format("Loading {0} and its symbols. Visual Studio stops on the recorded exception.", fileName),
+                isBusy: true,
+                canFix: false);
+        }
+
         public void ShowAnalyzingCrash()
         {
             operationContext = "Debugger";

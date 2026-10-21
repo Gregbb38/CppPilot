@@ -6,8 +6,9 @@ CppPilot brings build diagnostics, Git reviews, native crash analysis, and a per
 
 CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
 
-## New in 1.10.0
+## New in 1.11.0
 
+- Analyze crash dumps: choose a dump and the folders of its `.pdb` files, and CppPilot opens it in the native debugger and explains the crash.
 - Codex and Claude can read the settings your C++ projects are built with: include directories, definitions, C++ standard, toolset, and libraries, including values inherited from property sheets.
 - The AI reads code as it is in the editor, including unsaved changes and your selection.
 - Ask the AI to show you code: it opens the file in the editor at the right line.
