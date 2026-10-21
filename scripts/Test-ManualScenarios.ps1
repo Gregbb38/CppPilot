@@ -312,6 +312,8 @@ function Send-ChatMessage($instance, [string]$text, [switch]$New) {
         # A new conversation: earlier answers must not stand in for the tools under test.
         $button = Find-Id $instance 'NewChatButton'
         if ($null -ne $button -and $button.Current.IsEnabled) { Invoke-Element $button; Start-Sleep -Seconds 1 }
+        # Visual Studio 2019 rebuilds the input box after a new conversation.
+        Wait-Until { $null -ne (Find-Id $instance 'ChatInput') } 30 'The chat input did not come back after New chat.'
     }
     (Find-Id $instance 'ChatInput').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text)
     Invoke-Element (Find-Id $instance 'SendChatButton')
@@ -490,14 +492,24 @@ function Get-CliProcesses([datetime]$since) {
 
 # Review and Undo AI changes are items of the "More actions" popup, a separate window.
 function Find-MoreAction($instance, [string]$id) {
-    $element = Find-InProcessWindows $instance $id
-    if ($null -ne $element) { return $element }
     $more = Find-Id $instance 'MoreActionsButton'
-    if ($null -eq $more -or -not $more.Current.IsEnabled) { return $null }
+    if ($null -eq $more -or -not $more.Current.IsEnabled) { return Find-VisibleInProcess $instance $id }
+    # A popup left open by an earlier scenario holds stale items: close it, then open it again.
+    # A closed popup can stay in the tree, so only a visible item means it is open.
+    if ($null -ne (Find-VisibleInProcess $instance $id)) {
+        Invoke-Element $more
+        try { Wait-Until { $null -eq (Find-VisibleInProcess $instance $id) } 5 'still open' } catch { }
+    }
     Invoke-Element $more
     $script:moreAction = $null
-    try { Wait-Until { $script:moreAction = Find-InProcessWindows $instance $id; $null -ne $script:moreAction } 5 'not offered' } catch { }
+    try { Wait-Until { $script:moreAction = Find-VisibleInProcess $instance $id; $null -ne $script:moreAction } 5 'not offered' } catch { }
     return $script:moreAction
+}
+
+function Find-VisibleInProcess($instance, [string]$id) {
+    $element = Find-InProcessWindows $instance $id
+    try { if ($null -ne $element -and -not $element.Current.IsOffscreen -and -not $element.Current.BoundingRectangle.IsEmpty) { return $element } } catch { }
+    return $null
 }
 
 # Every item of a virtualized list, including those scrolled out of view.
@@ -1495,16 +1507,22 @@ Add-Scenario 56 'Copier le résultat' {
     Start-Mcp $vs
     Invoke-CppPilotCommand $vs 0x0108
     Wait-Until { $null -ne (Find-Id $vs 'ChatInput') } 30 'AI Chat did not open.'
-    $line = ((Get-ResultText $vs) -split "`r?`n" | ForEach-Object { $_.Trim() } | Sort-Object Length -Descending | Select-Object -First 1)
+    # Opening the chat renders the transcript progressively: wait until it no longer changes.
+    $script:transcript = ''
+    Wait-Until { $previous = $script:transcript; Start-Sleep -Milliseconds 700; $script:transcript = Get-ResultText $vs; $script:transcript.Length -gt 20 -and $script:transcript -eq $previous } 30 'The chat transcript did not settle.'
+    $line = ($script:transcript -split "`r?`n" | ForEach-Object { $_.Trim() } | Sort-Object Length -Descending | Select-Object -First 1)
     Assert ($line.Length -gt 0) 'The chat transcript is empty.'
     # The clipboard is shared with the user's session: put its text back afterwards.
     $previous = [Windows.Forms.Clipboard]::GetText()
     try {
         [Windows.Forms.Clipboard]::Clear()
-        $copy = Find-MoreAction $vs 'CopyButton'
-        Assert ($null -ne $copy) 'Copy result is not offered for the chat transcript.'
-        Invoke-Element $copy
-        Wait-Until { [Windows.Forms.Clipboard]::GetText().Contains($line) } 10 ('The clipboard does not hold the transcript: ' + [Windows.Forms.Clipboard]::GetText())
+        # A second attempt if the first click reached a popup that was closing.
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $copy = Find-MoreAction $vs 'CopyButton'
+            Assert ($null -ne $copy) 'Copy result is not offered for the chat transcript.'
+            Invoke-Element $copy
+            try { Wait-Until { [Windows.Forms.Clipboard]::GetText().Contains($line) } 5 'empty'; break } catch { if ($attempt -eq 2) { throw ('The clipboard does not hold the transcript: ' + [Windows.Forms.Clipboard]::GetText()) } }
+        }
     } finally { if ($previous) { [Windows.Forms.Clipboard]::SetText($previous) } else { [Windows.Forms.Clipboard]::Clear() } }
     'Copy result put the chat transcript on the clipboard.'
 }
@@ -1576,13 +1594,17 @@ Add-Scenario 59 'Changer de fournisseur dans les paramètres' {
     if (-not $current) { $current = 'Codex' }
     $other = if ($current -eq 'Claude') { 'Codex' } else { 'Claude' }
     try {
-        $dialog = Open-AgentSettings $vs
-        $combo = Find-InDialog $dialog 'ProviderComboBox'
-        $item = @(Get-ComboItems $combo | Where-Object { $_.Current.Name -match $other })[0]
-        Assert ($null -ne $item) "AI CLI Settings does not offer $other."
-        $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        Close-Combo $combo
-        Save-AgentSettings $vs $dialog
+        # Visual Studio 2019 may ignore a selection in the drop-down list: try the dialog twice.
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            $dialog = Open-AgentSettings $vs
+            $combo = Find-InDialog $dialog 'ProviderComboBox'
+            $item = @(Get-ComboItems $combo | Where-Object { $_.Current.Name -match $other })[0]
+            Assert ($null -ne $item) "AI CLI Settings does not offer $other."
+            $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            Close-Combo $combo
+            Save-AgentSettings $vs $dialog
+            if ((Read-Preferences).AgentProvider -eq $other) { break }
+        }
         Assert ((Read-Preferences).AgentProvider -eq $other) ("The provider was not saved as $other.")
         Invoke-CppPilotCommand $vs 0x010A
         $expected = if ($other -eq 'Claude') { T 'Claude CLI ready' } else { T 'Signed in' }
