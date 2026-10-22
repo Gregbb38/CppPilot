@@ -147,6 +147,14 @@ namespace CppPilot.Tests
                 CrashDumpSymbolFoldersKeepTheExistingSettings,
                 CrashDumpMessagesAreTranslatedWithTheirPath,
                 InterruptedCrashDumpSessionsAreRestoredSafely,
+                SolutionFilesAreParsedWithLines,
+                ProjectFilesAreParsedWithConditions,
+                ProjectAnalysisFindsTheFixtureDefects,
+                ProjectAnalysisFindsPerformanceAndModernization,
+                ProjectAnalysisUsesEvaluatedValues,
+                ProjectAnalysisFindingsUseReviewCards,
+                ProjectAnalysisReadsSlnxWithVisualStudioMappings,
+                ProjectAnalysisPromptKeepsDataSeparate,
                 VisualStudioMcpToolFailuresRemainProtocolResults,
                 VisualStudioMcpReturnsCppPilotErrorMessagesToTheAgent,
                 VisualStudioMcpHostDeletesAbandonedSnapshots,
@@ -499,13 +507,19 @@ namespace CppPilot.Tests
             }
         }
 
-        private static void AssertEqual(string expected, string actual, string message)
+        private static void AssertEqual(string expected, string? actual, string message)
         {
             if (!string.Equals(expected, actual, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
                     message + " Expected '" + expected + "', got '" + actual + "'.");
             }
+        }
+
+        private static void AssertEqual(int expected, int actual, string message)
+        {
+            AssertEqual(expected.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                actual.ToString(System.Globalization.CultureInfo.InvariantCulture), message);
         }
 
         private sealed class ImmediateProgress<T> : IProgress<T>

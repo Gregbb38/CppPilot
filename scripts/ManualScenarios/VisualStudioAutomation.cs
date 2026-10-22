@@ -33,6 +33,46 @@ namespace CppPilot.ManualScenarios
         [DllImport("user32.dll")]
         private static extern IntPtr GetDlgItem(IntPtr dialog, int controlId);
 
+        [DllImport("user32.dll")]
+        private static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int length);
+
+        // Clicks a Win32 button of any visible window of the process by its text, ignoring the
+        // '&' of an access key, for dialogs whose buttons UI Automation does not expose.
+        public static bool ClickButtonByText(int processId, string[] texts)
+        {
+            var clicked = false;
+            EnumWindows((window, _) =>
+            {
+                int owner;
+                GetWindowThreadProcessId(window, out owner);
+                if (owner != processId || !IsWindowVisible(window))
+                {
+                    return true;
+                }
+                EnumChildWindows(window, (child, __) =>
+                {
+                    var text = new System.Text.StringBuilder(128);
+                    GetWindowText(child, text, text.Capacity);
+                    var label = text.ToString().Replace("&", string.Empty);
+                    foreach (var expected in texts)
+                    {
+                        if (IsWindowVisible(child) && string.Equals(label, expected, StringComparison.OrdinalIgnoreCase))
+                        {
+                            const uint buttonClick = 0x00F5; // BM_CLICK
+                            clicked = PostMessage(child, buttonClick, IntPtr.Zero, IntPtr.Zero);
+                            return false;
+                        }
+                    }
+                    return true;
+                }, IntPtr.Zero);
+                return !clicked;
+            }, IntPtr.Zero);
+            return clicked;
+        }
+
         // Clicks a button of a visible message box of the process. Owned dialogs are top-level
         // windows for Win32, while UI Automation may nest them deep under Visual Studio's main
         // window, where searching takes minutes in Visual Studio 2019.

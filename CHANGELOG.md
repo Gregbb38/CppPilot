@@ -4,6 +4,15 @@ All notable changes to CppPilot are documented here.
 
 ## 1.11.0 - 2026-10-21
 
+- Add **Project & Solution** to the CppPilot menu and to the Solution Explorer
+  context menus: **Analyze Solution**, **Analyze Selected Project**, and **Build
+  Performance and Modernization**. CppPilot reads the `.sln` or `.slnx` and
+  `.vcxproj` files with the values Visual Studio evaluates for every
+  configuration, finds inconsistent, accidental, slow, or outdated settings at
+  their line, and the selected AI CLI confirms and explains them as review
+  findings that **Fix review findings** can correct.
+- Add `tests/manual/ProjectAnalysis`, a solution with deliberate configuration
+  defects, and scenarios 70 to 74.
 - Add **Analyze Crash Dump...**: choose a dump file and the folders that contain
   its `.pdb` files; CppPilot opens the dump in the native debugger with these
   symbols and runs the crash analysis on the recorded exception. The debugger

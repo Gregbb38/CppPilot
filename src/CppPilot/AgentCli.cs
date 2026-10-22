@@ -186,6 +186,26 @@ namespace CppPilot
                 requireCommandSandboxHelper: true);
         }
 
+        public async Task<string> AnalyzeProjectConfigurationAsync(
+            string scope,
+            bool performance,
+            string candidateFindings,
+            string settings,
+            string responseLanguage,
+            string workingDirectory,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken)
+        {
+            return await ExecuteAsync(
+                AgentPrompts.CreateProjectAnalysisPrompt(scope, performance, candidateFindings, settings, responseLanguage),
+                "read-only",
+                CppPilotLocalizer.Text("{0} returned no review findings."),
+                workingDirectory,
+                progress,
+                cancellationToken,
+                requireCommandSandboxHelper: true);
+        }
+
         public async Task<string> ReviewFileChangesAsync(
             string relativePath,
             string patch,

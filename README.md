@@ -3,7 +3,8 @@
 CppPilot is a Visual Studio extension that assists C++ development with a locally
 installed AI CLI: OpenAI's Codex CLI or Anthropic's Claude Code CLI. It provides
 build diagnostics and fixes, Git reviews, commit-message drafts, crash analysis,
-and a persistent AI chat inside Visual Studio.
+project and solution configuration checks, and a persistent AI chat inside Visual
+Studio.
 
 Choose the provider under **Extensions > CppPilot > AI CLI Settings...**. Every
 CppPilot feature works with either provider; this document says "AI CLI" when a
@@ -304,6 +305,44 @@ Navigable MSVC locations are inserted directly into the matching points of the
 AI summary. Select a linked `file (line,column)` reference to open the source at
 that position. Diagnostics not mentioned in the summary are appended as clickable
 bullets, while linker errors without a source location remain text-only.
+
+## Project and solution analysis
+
+**Extensions > CppPilot > Project & Solution** checks how a solution and its C++
+projects are configured. The same commands are under **CppPilot** in the Solution
+Explorer context menu of the solution and of a project.
+
+- **Analyze Solution** checks the whole solution: solution configurations that skip
+  a project or build another configuration of it (Release building Debug), static
+  libraries linked with a different runtime library (LNK2038), projects with
+  different toolsets, character sets, C++ standards, or Windows SDKs, two projects
+  writing the same output file or sharing an intermediate directory, references
+  to projects outside the solution, and the project checks below for every project.
+- **Analyze Selected Project** checks one project: list settings such as
+  `AdditionalIncludeDirectories` that drop inherited values because they do not end
+  with `%(AdditionalIncludeDirectories)`, `IncludePath` or `LibraryPath` replacing
+  the Visual Studio directories, absolute paths, files compiled with their own
+  runtime library or standard, Release builds with the debug runtime or `_DEBUG`,
+  precompiled headers used but never created, settings that differ between
+  configurations, and low warning levels. Solution findings that concern the
+  project are included.
+- **Build Performance and Modernization** looks for settings that slow the build
+  down (no `/MP`, no precompiled header in a large project, whole program
+  optimization or no incremental linking in Debug, unoptimized Release) and
+  outdated ones (toolsets older than v142, Windows 8.1 SDK, C++14, conformance mode
+  off, `/Gm`, multi-byte character set). From the Solution Explorer context menu it
+  checks the selected projects; otherwise the whole solution.
+
+CppPilot reads the `.sln` or `.slnx` file and the `.vcxproj` files, together with
+the values Visual Studio evaluates for every configuration, so settings inherited
+from property sheets count. These deterministic checks give each candidate its
+file and line; the selected AI CLI then verifies them against the files, drops
+intentional ones, explains the others, and may add what the checks missed. Results
+are review findings: open their location, and use **Fix review findings** to let
+the AI CLI correct the project files. The analysis itself never changes a file.
+
+`tests/manual/ProjectAnalysis` is a solution with deliberate defects for trying the
+commands.
 
 ## Visual Studio Error List
 

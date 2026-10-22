@@ -7,6 +7,14 @@ about.
 
 ## What's new
 
+- **Project and solution analysis.** Right-click the solution or a project and
+  choose **CppPilot > Analyze Solution**, **Analyze Selected Project**, or **Build
+  Performance and Modernization**. CppPilot finds settings that are inconsistent
+  (Release building a Debug project, mismatched runtime libraries, shared
+  intermediate directories), accidental (include directories that drop inherited
+  values, absolute paths, per-file overrides), slow (no parallel compilation, no
+  incremental linking), or outdated, with the line to change. The AI confirms and
+  explains each one, and can fix the project files for you.
 - **Crash dump analysis.** Choose **Analyze Crash Dump...**, pick a dump file and
   the folders that contain the program's `.pdb` files. CppPilot opens the dump in
   the native debugger with these symbols and explains the crash from the recorded

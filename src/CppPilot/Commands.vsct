@@ -21,6 +21,12 @@
       <Group guid="guidCppPilotCommandSet" id="EditorSelectionGroup" priority="0x0050">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
       </Group>
+      <Group guid="guidCppPilotCommandSet" id="ProjectAnalysisCommandsGroup" priority="0x0100">
+        <Parent guid="guidCppPilotCommandSet" id="ProjectAnalysisMenu" />
+      </Group>
+      <Group guid="guidCppPilotCommandSet" id="SolutionExplorerGroup" priority="0x0700">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNNODE" />
+      </Group>
     </Groups>
 
     <Menus>
@@ -54,6 +60,27 @@
         <Strings>
           <ButtonText>Review</ButtonText>
           <CommandName>Review</CommandName>
+        </Strings>
+      </Menu>
+      <Menu guid="guidCppPilotCommandSet"
+            id="ProjectAnalysisMenu"
+            priority="0x0250"
+            type="Menu">
+        <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Project &amp; Solution</ButtonText>
+          <CommandName>Project &amp; Solution</CommandName>
+        </Strings>
+      </Menu>
+      <Menu guid="guidCppPilotCommandSet"
+            id="SolutionExplorerMenu"
+            priority="0x0100"
+            type="Menu">
+        <Parent guid="guidCppPilotCommandSet" id="SolutionExplorerGroup" />
+        <Strings>
+          <ButtonText>CppPilot</ButtonText>
+          <CommandName>CppPilot</CommandName>
         </Strings>
       </Menu>
     </Menus>
@@ -206,6 +233,45 @@
         </Strings>
       </Button>
       <Button guid="guidCppPilotCommandSet"
+              id="AnalyzeSolutionCommand"
+              priority="0x0100"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ProjectAnalysisCommandsGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Analyze Solution</ButtonText>
+          <ToolTipText>Check the solution and its C++ projects for inconsistent or accidental settings with the selected AI CLI</ToolTipText>
+          <CommandName>AnalyzeSolution</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="AnalyzeSelectedProjectCommand"
+              priority="0x0110"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ProjectAnalysisCommandsGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Analyze Selected Project</ButtonText>
+          <ToolTipText>Check the settings of the selected C++ project with the selected AI CLI</ToolTipText>
+          <CommandName>AnalyzeSelectedProject</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
+              id="AnalyzeBuildPerformanceCommand"
+              priority="0x0120"
+              type="Button">
+        <Parent guid="guidCppPilotCommandSet" id="ProjectAnalysisCommandsGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>TextChanges</CommandFlag>
+        <Strings>
+          <ButtonText>Build Performance and Modernization</ButtonText>
+          <ToolTipText>Find settings that slow the build down or are outdated, in the projects selected in Solution Explorer or the whole solution</ToolTipText>
+          <CommandName>AnalyzeBuildPerformance</CommandName>
+        </Strings>
+      </Button>
+      <Button guid="guidCppPilotCommandSet"
               id="ExplainSelectionCommand"
               priority="0x0100"
               type="Button">
@@ -226,6 +292,18 @@
                       priority="0x0300">
       <Parent guid="guidSHLMainMenu" id="IDG_VS_ERRORLIST" />
     </CommandPlacement>
+    <!-- The project commands also appear under CppPilot in the Solution Explorer context menus
+         of the solution and of a project. -->
+    <CommandPlacement guid="guidCppPilotCommandSet"
+                      id="SolutionExplorerGroup"
+                      priority="0x0700">
+      <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_PROJNODE" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidCppPilotCommandSet"
+                      id="ProjectAnalysisCommandsGroup"
+                      priority="0x0100">
+      <Parent guid="guidCppPilotCommandSet" id="SolutionExplorerMenu" />
+    </CommandPlacement>
   </CommandPlacements>
 
   <Symbols>
@@ -238,6 +316,10 @@
       <IDSymbol name="ReviewMenu" value="0x1070" />
       <IDSymbol name="ReviewCommandsGroup" value="0x1080" />
       <IDSymbol name="EditorSelectionGroup" value="0x1090" />
+      <IDSymbol name="ProjectAnalysisMenu" value="0x10A0" />
+      <IDSymbol name="ProjectAnalysisCommandsGroup" value="0x10B0" />
+      <IDSymbol name="SolutionExplorerGroup" value="0x10C0" />
+      <IDSymbol name="SolutionExplorerMenu" value="0x10D0" />
       <IDSymbol name="ExplainBuildErrorsCommand" value="0x0100" />
       <IDSymbol name="CheckLastBuildErrorsCommand" value="0x0101" />
       <IDSymbol name="CheckSelectedProjectErrorsCommand" value="0x0102" />
@@ -252,6 +334,9 @@
       <IDSymbol name="FixSelectedDiagnosticCommand" value="0x010B" />
       <IDSymbol name="ExplainSelectionCommand" value="0x010C" />
       <IDSymbol name="AnalyzeCrashDumpCommand" value="0x010D" />
+      <IDSymbol name="AnalyzeSolutionCommand" value="0x010E" />
+      <IDSymbol name="AnalyzeSelectedProjectCommand" value="0x010F" />
+      <IDSymbol name="AnalyzeBuildPerformanceCommand" value="0x0110" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

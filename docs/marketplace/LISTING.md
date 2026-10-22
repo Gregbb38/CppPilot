@@ -17,6 +17,7 @@ Choose the Codex CLI or Claude Code CLI installed on your computer and use your 
 ## New in 1.11.0
 
 - Analyze crash dumps: choose a dump and the folders of its `.pdb` files, and CppPilot opens it in the native debugger and explains the crash.
+- Analyze your solution and projects: right-click them to find inconsistent, accidental, slow, or outdated build settings, each with the line to change, explained and fixable by the AI.
 - Codex and Claude can read the settings your C++ projects are built with: include directories, definitions, C++ standard, toolset, and libraries, including values inherited from property sheets.
 - The AI reads code as it is in the editor, including unsaved changes and your selection.
 - Ask the AI to show you code: it opens the file in the editor at the right line.

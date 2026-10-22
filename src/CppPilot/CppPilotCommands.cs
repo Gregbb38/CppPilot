@@ -38,8 +38,12 @@ namespace CppPilot
         public const int FixSelectedDiagnosticCommandId = 0x010B;
         public const int ExplainSelectionCommandId = 0x010C;
         public const int AnalyzeCrashDumpCommandId = 0x010D;
+        public const int AnalyzeSolutionCommandId = 0x010E;
+        public const int AnalyzeSelectedProjectCommandId = 0x010F;
+        public const int AnalyzeBuildPerformanceCommandId = 0x0110;
         public const int BuildCheckMenuId = 0x1050;
         public const int ReviewMenuId = 0x1070;
+        public const int ProjectAnalysisMenuId = 0x10A0;
         public static readonly Guid CommandSet = new Guid("c5c49e45-18c6-4cfa-9bb7-c2e7b46f8fa6");
         private const string VisualCppProjectKind =
             "{BC8A1FFA-BEE3-4634-8014-F334798102B3}";
@@ -171,7 +175,8 @@ namespace CppPilot
             foreach (var submenu in new[]
             {
                 new KeyValuePair<int, string>(BuildCheckMenuId, "Build & Check"),
-                new KeyValuePair<int, string>(ReviewMenuId, "Review")
+                new KeyValuePair<int, string>(ReviewMenuId, "Review"),
+                new KeyValuePair<int, string>(ProjectAnalysisMenuId, "Project & Solution")
             })
             {
                 commandService.AddCommand(new OleMenuCommand(null, new CommandID(CommandSet, submenu.Key))
@@ -365,6 +370,32 @@ namespace CppPilot
             analyzeCrashDumpCommand.BeforeQueryStatus += (_, __) =>
                 SetCommandAvailability(analyzeCrashDumpCommand, activeOperationCancellation == null);
             commandService.AddCommand(analyzeCrashDumpCommand);
+
+            foreach (var (id, text, run, available) in new (int, string, Func<Task<bool>>, Func<bool>)[]
+            {
+                (AnalyzeSolutionCommandId, "Analyze Solution",
+                    () => RunOperationAsync(AnalyzeSolutionAsync),
+                    () => HasOpenSolution(dte)),
+                (AnalyzeSelectedProjectCommandId, "Analyze Selected Project",
+                    () => RunOperationAsync(AnalyzeSelectedProjectAsync),
+                    () => TryGetSelectedProject(dte, out var project) && IsCppProject(project)),
+                (AnalyzeBuildPerformanceCommandId, "Build Performance and Modernization",
+                    () => RunOperationAsync(AnalyzeBuildPerformanceAsync),
+                    () => HasOpenSolution(dte))
+            })
+            {
+                var projectCommand = new OleMenuCommand(
+                    (_, __) =>
+                    {
+                        userCommandInvoked = true;
+                        _ = package.JoinableTaskFactory.RunAsync(run);
+                    },
+                    new CommandID(CommandSet, id));
+                projectCommand.Text = CppPilotLocalizer.Text(text);
+                projectCommand.BeforeQueryStatus += (_, __) =>
+                    SetCommandAvailability(projectCommand, available());
+                commandService.AddCommand(projectCommand);
+            }
 
             var agentCliSettingsCommand = new OleMenuCommand(
                 (_, __) =>

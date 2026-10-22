@@ -78,6 +78,11 @@
 | Fenêtre de dump annulée | | |
 | Dossier de symboles inexistant | | |
 | Dump illisible : chemin des symboles rétabli | | |
+| Analyse de solution : contrôles et valeurs évaluées | | |
+| Analyse du projet sélectionné | | |
+| Performances et modernisation : sélection ou solution | | |
+| Analyse de solution par l'IA | | |
+| Corriger les points de l'analyse de projet | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

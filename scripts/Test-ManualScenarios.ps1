@@ -1586,6 +1586,182 @@ Add-Scenario 69 'Dump illisible : chemin des symboles rétabli' {
     'An unreadable dump failed, and the symbol path and its saved copy were restored at once.'
 }
 
+# ---------------------------------------------------------------- project analysis
+# tests\manual\ProjectAnalysis has deliberate defects (see its README). The scenarios open a copy,
+# then reopen the test solution.
+function Open-ProjectAnalysisSolution($vs) {
+    $folder = Join-Path $vs.Workspace 'project-analysis'
+    if (-not (Test-Path $folder)) { Copy-Item (Join-Path $repositoryRoot 'tests\manual\ProjectAnalysis') $folder -Recurse }
+    $vs.Dte.Solution.Open((Join-Path $folder 'ProjectAnalysis.sln'))
+    try { Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 3 } 120 'The ProjectAnalysis solution did not open.' }
+    catch {
+        $names = @(Get-DialogWindows $vs | ForEach-Object { $_.Current.Name }) -join ' | '
+        throw ('The ProjectAnalysis solution did not open: ' + $vs.Dte.Solution.FullName + ', ' + (Get-Projects $vs.Dte).Count + ' projects (' + ((Get-Projects $vs.Dte | ForEach-Object { $_.UniqueName }) -join ', ') + '). Dialogs: ' + $names)
+    }
+    return $folder
+}
+function Close-ProjectAnalysisSolution($vs) {
+    Reset-State $vs
+    $vs.Dte.Solution.Open((Join-Path $vs.Workspace 'CppPilot.ManualTests.sln'))
+    Wait-Until { (Get-Projects $vs.Dte).Count -eq 6 } 120 'The test solution did not reload.'
+}
+# Runs a project analysis command until its candidates are logged, then cancels the AI step.
+function Get-ProjectAnalysisCandidates($vs, [int]$command, [string]$operation) {
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs $command
+    Wait-Log $mark 'Project analysis: \d+ candidate' 120
+    $line = ((Read-LogFrom $mark) -split "`n" | Where-Object { $_ -match 'Project analysis: \d+ candidate' } | Select-Object -First 1)
+    Wait-Until { $cancel = Find-Id $vs 'CancelOperationButton'; $null -ne $cancel -and $cancel.Current.IsEnabled } 30 'The analysis cannot be cancelled.'
+    Invoke-Element (Find-Id $vs 'CancelOperationButton')
+    Wait-Log $mark "Operation (cancelled|completed): $operation" 60
+    return $line
+}
+# Answers Visual Studio's prompt to reload projects changed on disk.
+function Confirm-ProjectReload($vs, [int]$seconds = 30) {
+    # A changed project asks to reload all; a changed solution file asks to reload the solution.
+    $names = 'Reload All', '&Reload All', 'Recharger tout', '&Recharger tout', 'Tout recharger', '&Tout recharger', 'Reload', '&Reload', 'Recharger', '&Recharger'
+    $conditions = @($names | ForEach-Object { New-Object Windows.Automation.PropertyCondition($A::NameProperty, $_) })
+    $condition = New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$conditions)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $seconds) {
+        if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickButtonByText($vs.Process.Id, [string[]]('Reload All', 'Recharger tout', 'Tout recharger', 'Reload', 'Recharger'))) { return $true }
+        # A Win32 dialog in Visual Studio 2019, a WPF dialog or an info bar of the main window later.
+        foreach ($window in @(Get-DialogWindows $vs) + @(Get-Window $vs)) {
+            $button = $null
+            try { $button = $window.FindFirst('Descendants', $condition) } catch { }
+            if ($null -ne $button) { try { Invoke-Element $button; return $true } catch { } }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Select-SolutionExplorerProject($vs, [string]$name) {
+    $vs.Dte.Windows.Item('{3AE79031-E1BC-11D0-8F78-00A0C9110057}').Activate()
+    $treeItem = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::TreeItem)
+    $script:projectItem = $null
+    $script:treeNames = @()
+    try { Wait-Until {
+        $nodes = @((Get-Window $vs).FindAll('Descendants', $treeItem))
+        $script:treeNames = @($nodes | ForEach-Object { $_.Current.Name })
+        $script:projectItem = $nodes | Where-Object { $_.Current.Name -eq $name -or $_.Current.Name -like "$name *" } | Select-Object -First 1
+        if ($null -eq $script:projectItem) {
+            # The solution node can be collapsed after the solution is opened by automation.
+            foreach ($node in $nodes) {
+                $expand = $null
+                if ($node.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$expand) -and $expand.Current.ExpandCollapseState -eq 'Collapsed') { $expand.Expand() }
+            }
+        }
+        $null -ne $script:projectItem
+    } 20 "$name is not visible in Solution Explorer." } catch { throw ("$name is not visible in Solution Explorer. Tree items: " + ($script:treeNames -join ' | ')) }
+    $script:projectItem.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Wait-Until { $vs.Dte.SelectedItems.Count -eq 1 -and $vs.Dte.SelectedItems.Item(1).Project.UniqueName -eq "$name\$name.vcxproj" } 10 "$name could not be selected."
+}
+
+Add-Scenario 70 'Analyse de solution : contrôles et valeurs évaluées' {
+    param($vs)
+    $null = Open-ProjectAnalysisSolution $vs
+    try {
+        $line = Get-ProjectAnalysisCandidates $vs 0x010E 'AnalyzeSolutionAsync'
+        Assert ($line -match 'in 3 projects, 3 with evaluated settings') ('Evaluated settings were not read for every project: ' + $line)
+        foreach ($expected in 'Solution configuration builds another project configuration @ ProjectAnalysis.sln:28',
+            'Linked projects use different runtime libraries @ Core.vcxproj:48',
+            'Two projects share an intermediate directory @ Tools.vcxproj:33',
+            'Project reference outside the solution @ App.vcxproj:68',
+            'AdditionalIncludeDirectories replaces inherited values @ App.vcxproj:39',
+            'Release build defines _DEBUG @ App.vcxproj:51',
+            'File compiled with its own RuntimeLibrary @ Tools.vcxproj:52') {
+            Assert ($line.Contains($expected)) ("Missing candidate '$expected': " + $line)
+        }
+        # Evaluated values must not add findings the files contradict.
+        foreach ($unexpected in 'Two projects build the same output file', 'Project missing from a solution configuration', 'Release build uses the debug runtime') {
+            Assert (-not $line.Contains($unexpected)) ("Unexpected candidate '$unexpected': " + $line)
+        }
+    } finally { Close-ProjectAnalysisSolution $vs }
+    'The solution analysis read the evaluated settings of the three projects and found the deliberate defects at their lines.'
+}
+
+Add-Scenario 71 'Analyse du projet sélectionné' {
+    param($vs)
+    $null = Open-ProjectAnalysisSolution $vs
+    try {
+        Select-SolutionExplorerProject $vs 'App'
+        $line = Get-ProjectAnalysisCandidates $vs 0x010F 'AnalyzeSelectedProjectAsync'
+        Assert ($line -match 'in 1 projects') ('The analysis was not limited to App: ' + $line)
+        Assert ($line.Contains('Linked projects use different runtime libraries') -and $line.Contains('Release build defines _DEBUG')) ('Findings about App are missing: ' + $line)
+        Assert (-not $line.Contains('Two projects share an intermediate directory') -and -not $line.Contains('Tools.vcxproj')) ('Findings about other projects were included: ' + $line)
+        Assert ((Get-WindowText $vs) -match 'App') 'The result does not name the project.'
+    } finally { Close-ProjectAnalysisSolution $vs }
+    'Analyze Selected Project kept the findings of App, including the runtime mismatch with Core, and nothing about Tools.'
+}
+
+Add-Scenario 72 'Performances et modernisation : sélection ou solution' {
+    param($vs)
+    $null = Open-ProjectAnalysisSolution $vs
+    try {
+        # From the Solution Explorer context menu: the selected project only.
+        Select-SolutionExplorerProject $vs 'Tools'
+        $line = Get-ProjectAnalysisCandidates $vs 0x0110 'AnalyzeBuildPerformanceAsync'
+        Assert ($line -match 'in 1 projects') ('The analysis was not limited to the selected project: ' + $line)
+        foreach ($expected in 'Whole program optimization in a Debug build @ Tools.vcxproj:36', 'Incremental linking is off in a Debug build @ Tools.vcxproj:37', 'Conformance mode is off @ Tools.vcxproj:42') {
+            Assert ($line.Contains($expected)) ("Missing candidate '$expected': " + $line)
+        }
+        # From the Extensions menu, with another window active: the whole solution.
+        $vs.Dte.Windows.Item('{34E76E81-EE4A-11D0-AE2E-00A0C90FFFC3}').Activate()
+        $line = Get-ProjectAnalysisCandidates $vs 0x0110 'AnalyzeBuildPerformanceAsync'
+        Assert ($line -match 'in 3 projects') ('The whole solution was not analyzed: ' + $line)
+        Assert ($line.Contains('Parallel compilation is off @ App.vcxproj') -and $line.Contains('Multi-byte character set @ Core.vcxproj:23')) ('Solution-wide performance findings are missing: ' + $line)
+    } finally { Close-ProjectAnalysisSolution $vs }
+    'Build Performance and Modernization analyzed the project selected in Solution Explorer, otherwise the whole solution.'
+}
+
+Add-Scenario 73 'Analyse de solution par l''IA' -Ai {
+    param($vs)
+    $null = Open-ProjectAnalysisSolution $vs
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010E
+        $null = Wait-Operation $vs $mark 'AnalyzeSolutionAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeSolutionAsync') 'The solution analysis failed.'
+        $text = Get-ResultText $vs
+        $excerpt = $text.Substring(0, [Math]::Min(600, $text.Length))
+        Assert ($text -match 'Tools' -and $text -match 'Core') ('The analysis does not mention the deliberate defects: ' + $excerpt)
+        $fix = Find-Id $vs 'FixReviewFindingsButton'
+        Assert ($null -ne $fix -and $fix.Current.IsEnabled) ('The analysis shows no finding to fix: ' + $excerpt)
+        Assert ((Get-WindowText $vs) -match 'ProjectAnalysis\.sln') 'The result does not name the solution.'
+    } finally { Close-ProjectAnalysisSolution $vs }
+    'The AI confirmed the solution findings, shown as review cards that can be fixed.'
+}
+
+Add-Scenario 74 'Corriger les points de l''analyse de projet' -Ai {
+    param($vs)
+    $folder = Open-ProjectAnalysisSolution $vs
+    try {
+        Select-SolutionExplorerProject $vs 'App'
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010F
+        $null = Wait-Operation $vs $mark 'AnalyzeSelectedProjectAsync' 900 'Deny'
+        $fix = Find-Id $vs 'FixReviewFindingsButton'
+        Assert ($null -ne $fix -and $fix.Current.IsEnabled) 'The project analysis shows no finding to fix.'
+        $before = Get-Content (Join-Path $folder 'App\App.vcxproj') -Raw
+        $mark = Get-LogMark
+        Invoke-Element $fix
+        $null = Wait-Operation $vs $mark 'FixReviewFindingsAsync' 900
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: FixReviewFindingsAsync') 'Fixing the findings failed.'
+        $after = Get-Content (Join-Path $folder 'App\App.vcxproj') -Raw
+        Assert ($after -ne $before) 'The fix did not change App.vcxproj.'
+        [xml]$after | Out-Null
+        Assert ($after -notmatch '_DEBUG;NDEBUG') 'The fix kept _DEBUG in the Release definitions of App.'
+        # Visual Studio may ask to reload the changed project or solution; it does not always.
+        $null = Confirm-ProjectReload $vs 15
+        Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 3 } 60 'The project did not reload.'
+    } finally {
+        try { Close-ProjectAnalysisSolution $vs } catch { Write-Host ('    Close failed: ' + $_) }
+        Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    'Fix review findings corrected App.vcxproj, which is still valid XML, and the solution still loads its three projects.'
+}
+
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {
     param($vs)
     Start-Mcp $vs

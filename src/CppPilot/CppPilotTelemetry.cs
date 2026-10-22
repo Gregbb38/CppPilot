@@ -82,7 +82,8 @@ namespace CppPilot
                 || operationName.IndexOf("Warning", StringComparison.OrdinalIgnoreCase) >= 0
                 || operationName.IndexOf("Diagnostic", StringComparison.OrdinalIgnoreCase) >= 0
                 || operationName.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0
-                || operationName.IndexOf("SelectedProject", StringComparison.OrdinalIgnoreCase) >= 0) return "build";
+                || operationName.IndexOf("SelectedProject", StringComparison.OrdinalIgnoreCase) >= 0
+                || operationName.IndexOf("Solution", StringComparison.OrdinalIgnoreCase) >= 0) return "build";
             return "settings";
         }
 

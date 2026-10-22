@@ -107,7 +107,17 @@ Les scénarios 22 à 46 complètent ce guide :
   le refus d'un dump inexistant ;
 - scénarios 66 à 69 : refus pendant un débogage, fenêtre annulée, dossier de
   symboles inexistant (message traduit avec son chemin) et dump illisible, après
-  lequel le chemin des symboles est rétabli aussitôt.
+  lequel le chemin des symboles est rétabli aussitôt ;
+- scénarios 70 à 72 : la solution `tests/manual/ProjectAnalysis`, aux défauts
+  volontaires, est ouverte. **Analyser la solution** lit les valeurs évaluées
+  des trois projets et trouve chaque défaut à sa ligne ; **Analyser le projet
+  sélectionné** sur App garde le conflit de runtime avec Core et rien sur
+  Tools ; **Performances et modernisation** analyse le projet sélectionné dans
+  l'Explorateur de solutions, sinon toute la solution. L'étape IA est annulée
+  dès que les candidats sont relevés ;
+- scénarios 73 et 74 (IA) : l'IA confirme les points de la solution sous forme
+  de cartes de revue, puis **Corriger les points de revue** modifie
+  `App.vcxproj`, qui reste un XML valide ; le script accepte la demande de rechargement de Visual Studio si elle apparaît.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

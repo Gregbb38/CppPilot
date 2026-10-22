@@ -139,9 +139,9 @@ namespace CppPilot.Tests
             XNamespace ns = "http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable";
             var items = table.Descendants(ns + "Button")
                 .Concat(table.Descendants(ns + "Menu")
-                    .Where(menu => (string?)menu.Attribute("id") != "CppPilotMenu"))
+                    .Where(menu => (string?)menu.Attribute("id") != "CppPilotMenu" && (string?)menu.Attribute("id") != "SolutionExplorerMenu"))
                 .ToArray();
-            Assert(items.Length == 16, "The Extensions menu items changed; review their translations.");
+            Assert(items.Length == 20, "The Extensions menu items changed; review their translations.");
             foreach (var item in items)
             {
                 var id = (string?)item.Attribute("id") ?? string.Empty;
@@ -155,7 +155,8 @@ namespace CppPilot.Tests
                 }
             }
             var package = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "CppPilot", "CppPilotCommands.cs"));
-            Assert(package.Contains("BuildCheckMenuId, \"Build & Check\"") && package.Contains("ReviewMenuId, \"Review\""),
+            Assert(package.Contains("BuildCheckMenuId, \"Build & Check\"") && package.Contains("ReviewMenuId, \"Review\"")
+                && package.Contains("ProjectAnalysisMenuId, \"Project & Solution\""),
                 "The translated submenus are not registered with Visual Studio.");
             var symbols = table.Descendants(ns + "IDSymbol")
                 .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Attribute("value")!);
@@ -163,6 +164,8 @@ namespace CppPilot.Tests
                 "The Build & Check submenu ID differs between the command table and the package.");
             AssertEqual("0x" + CppPilotCommands.ReviewMenuId.ToString("X4"), symbols["ReviewMenu"],
                 "The Review submenu ID differs between the command table and the package.");
+            AssertEqual("0x" + CppPilotCommands.ProjectAnalysisMenuId.ToString("X4"), symbols["ProjectAnalysisMenu"],
+                "The Project & Solution submenu ID differs between the command table and the package.");
         }
 
         private static void ExplanationHistoryKeepsFiveUnfollowedExplanations()
