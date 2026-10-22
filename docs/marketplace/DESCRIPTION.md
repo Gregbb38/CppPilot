@@ -1,116 +1,121 @@
-# CppPilot
+# CppPilot 1.11.0
 
-**Codex or Claude-powered C++ workflows, directly inside Visual Studio.**
+Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 
-CppPilot brings build diagnostics, Git reviews, native crash analysis, and a persistent development chat together in one Visual Studio extension. Choose a locally installed **Codex CLI** or **Claude Code CLI** and use your existing account and configuration without leaving the IDE.
+CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose and fix MSVC build errors and warnings, review local Git changes before committing, investigate native crashes and crash dumps, check how your solution and projects are configured, and use a persistent development chat without leaving the IDE.
 
-CppPilot detects both CLIs, automatically selects the only available provider, and keeps your provider and model preferences separate when both are installed.
+Choose the locally installed Codex CLI or Claude Code CLI and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
 
 ## New in 1.11.0
 
-- Analyze crash dumps: choose a dump and the folders of its `.pdb` files, and CppPilot opens it in the native debugger and explains the crash.
-- Continue any result in AI Chat: ask follow-up questions about an error, a review, or a crash analysis without copying it.
-- Analyze your solution and projects: right-click them to find inconsistent, accidental, slow, or outdated build settings, each with the line to change, explained and fixable by the AI.
-- Codex and Claude can read the settings your C++ projects are built with: include directories, definitions, C++ standard, toolset, and libraries, including values inherited from property sheets.
-- The AI reads code as it is in the editor, including unsaved changes and your selection.
-- Ask the AI to show you code: it opens the file in the editor at the right line.
+### Analyze crash dumps
+
+Choose **Analyze Crash Dump...**, pick a `.dmp` file and the folders that contain the program's `.pdb` files. CppPilot opens the dump in the native debugger with these symbols and explains the crash from the recorded call stack, arguments, and local variables.
+
+Your debugger symbol path is restored when debugging stops, even if the dump cannot be opened, and the symbol folders are remembered for next time.
+
+### Analyze your solution and projects
+
+Right-click the solution or a project in Solution Explorer and choose **CppPilot > Analyze Solution**, **Analyze Selected Project**, or **Build Performance and Modernization**. The same commands are under **Extensions > CppPilot > Project & Solution**.
+
+CppPilot reads the `.sln` or `.slnx` file and the `.vcxproj` files, together with the values Visual Studio evaluates for every configuration, including property sheets. It finds settings that are:
+
+- inconsistent: a Release configuration that builds a Debug project, static libraries linked with a different runtime library (LNK2038), different toolsets or C++ standards, two projects sharing an intermediate directory or writing the same output;
+- accidental: include directories or definitions that drop inherited values, absolute paths, files compiled with their own settings, `_DEBUG` in Release;
+- slow: no parallel compilation, no precompiled header in a large project, whole program optimization or no incremental linking in Debug;
+- outdated: old toolsets, the Windows 8.1 SDK, C++14, conformance mode off.
+
+Each finding points to the line to change. The AI confirms and explains it, and **Fix review findings** can correct the project files. The analysis itself never changes a file.
+
+### Continue any result in chat
+
+Every result—an error explanation, a review, a crash analysis, a project analysis—now offers **Continue in chat**. It opens a new conversation that already knows the result, so you can ask follow-up questions without copying anything.
+
+### The AI sees more of Visual Studio
+
+- **Project settings:** Codex and Claude read the include directories, preprocessor definitions, C and C++ standards, toolset, warning settings, runtime, and linked libraries of a C++ project as Visual Studio evaluates them, including values inherited from property sheets.
+- **The editor, not just the disk:** the AI sees whether the active document has unsaved changes and what you have selected, and reads open documents as the editor shows them.
+- **Show me the code:** ask the AI to show you a function or an error, and it opens the file at the right line. It never changes files this way.
+
+### Also improved
+
 - Build error and warning explanations, crash analyses, and fix summaries are written in the language of Visual Studio.
-- Tables in AI answers are shown as aligned columns.
-- Folders opened without a solution, such as CMake folders, explain how to build instead of showing an internal error.
+- Tables in AI answers are shown as aligned columns in results and in the chat.
+- In a folder opened without a solution, such as a CMake folder, CppPilot explains how to build with **Build > Build All** and then check the errors.
+- A button in AI Chat brings you back to the latest message in a long conversation.
+- Review findings whose location the AI writes as a Markdown link are shown with a clean title and a clickable location.
+- **CppPilot no longer includes telemetry**, not even optional: it sends nothing to its publisher.
 
-## Fix C++ build errors
+## Visual Studio integration for Codex and Claude
 
-Turn Visual Studio build diagnostics into focused corrections:
+An integrated MCP server gives both providers access to the open solution, its projects and their build settings, the active document and selection, the Error List, Build output, and bounded debugger snapshots. The AI can open a file at a given line and request a build of one project.
 
-- Open the same error workspace from the **Error List**, the latest **Build** output, or a CppPilot build command.
-- Review every detected compiler, linker, or MSBuild error on one page.
-- Fix a single diagnostic with its dedicated **Fix** button.
-- Use **Fix all errors** for a progressive, multi-pass correction.
-- Automatically rebuild the relevant C++ project when Visual Studio can determine the build scope.
-- Follow each error through its ready, correcting, verifying, resolved, or still-present state.
-- Open supported source, project, `.props`, and `.targets` locations directly.
+No additional extension or configuration is required. You can disable the integrated server in AI CLI Settings, and select one external MCP JSON configuration file shared between Codex and Claude.
 
-CppPilot supports common MSVC diagnostics such as `Cxxxx`, `LNKxxxx`, and `MSBxxxx` errors.
+AI-requested project builds use CppPilot's approval controls: allow a build once, until the current request ends, or always for that project. CppPilot refuses builds that cannot start, such as while another build is running or while you are debugging, and checks that the solution, configuration, and platform have not changed before starting an approved build.
 
-## Review changes before committing
+## Build diagnostics and fixes
 
-Run **Review with CppPilot** directly from the Visual Studio **Git Changes** window. CppPilot examines staged, unstaged, and untracked changes with repository context, then presents concise findings with clickable file and line references.
+Open the same diagnostic workflow from the Error List, the latest Build output, or a CppPilot build command.
 
-When a review identifies an actionable issue, you can ask the selected AI provider to correct the findings using a dedicated fix action. You can also review the current file, the changes in the current file, or a branch against its detected parent branch.
+Fix one diagnostic at a time or use **Fix all errors** for progressive, multi-pass correction. CppPilot rebuilds the relevant C++ project when Visual Studio can identify its build scope and tracks each diagnostic through ready, correcting, verifying, resolved, or still-present states.
 
-## Analyze native crashes
+**Check Last Build Warnings** displays one card per warning, with **Open location** and **Fix** actions, plus **Fix all warnings**. Each fix is verified by rebuilding the warning's project, and the AI is instructed to correct the underlying issue without disabling the warning.
 
-When Visual Studio breaks on a supported native exception, assertion, or debug break, CppPilot can display a non-modal analysis notification. The analysis uses bounded debugger context, including the active location, call stack, arguments, and local variables, to help identify the likely root cause.
+Supported diagnostics include common MSVC compiler, linker, and MSBuild errors, including `Cxxxx`, `LNKxxxx`, and `MSBxxxx`. Supported source, project, props, and targets locations are clickable.
 
-Crash analysis starts in read-only mode. You remain in control and explicitly choose whether the selected provider should apply a proposed correction. Notifications can be disabled directly from the notification or from CppPilot settings.
+## Git reviews
 
-## Chat with project context
+Start **Review with CppPilot** directly from the Git Changes window to review staged, unstaged, and untracked changes.
 
-Use the persistent development chat with Codex or Claude to explore code, ask technical questions, investigate logs, or implement a feature in the current workspace. Right-click selected C++ code to have it explained, with its file and lines included automatically. Conversation sessions remain separated by provider.
+You can also review the current file, changes in the current file, or a branch against its detected parent branch.
 
-- Resume conversations across Visual Studio sessions.
-- Attach source files, text files, logs, and images with the file picker.
-- Drag files from Windows Explorer directly into the chat.
-- Paste images from the clipboard.
-- Cancel long-running operations and follow compact progress updates.
+Findings appear as cards with a translated priority, a clear title, a clickable location, and an explanation. Use **Fix review findings** to send validated findings back to the selected provider for focused correction.
 
-## Choose your provider, language, and model
+## Native crash analysis
 
-Select **Codex** or **Claude** in CppPilot settings. If only one compatible CLI is installed, CppPilot selects it automatically. If a CLI is missing, CppPilot links to the provider's official installation instructions or lets you locate an existing executable; it never downloads or runs an installer.
+When Visual Studio breaks on a supported native exception, assertion, or debug break, CppPilot can offer a non-modal crash analysis. The same analysis runs on crash dumps.
 
-CppPilot follows the Visual Studio interface language by default. The interface is available in:
+It captures bounded debugger context—including the active location, call stack, arguments, and local variables—and asks the selected provider to identify the likely root cause.
 
-- English
-- French
-- German
-- Italian
-- Spanish
+Analysis starts read-only. You decide whether to apply the proposed correction. Crash notifications can be disabled from the notification itself or from settings.
 
-Unsupported languages fall back to English, and a manual language override is available in settings.
+## Development chat
 
-Codex can use its configured default, a model advertised by the signed-in account, or an exact model ID. Claude can use its default or a separately configured model ID. The active provider and model apply consistently to build diagnostics, reviews, crash analysis, fixes, and chat.
+Use Codex or Claude for questions, exploration, and implementation work in the current workspace.
 
-## Approve actions without leaving Visual Studio
+- Right-click C++ code and choose **Explain with CppPilot** to open an explanation and potential bugs in a new conversation.
+- Continue any CppPilot result in a new conversation.
+- Drag files from Solution Explorer into chat, or paste files and images.
+- Resume conversations saved locally and kept separate by provider.
+- Keep a separate model preference for Codex and Claude.
+- Follow compact progress updates and cancel long-running work.
 
-When Codex or Claude needs to run a command, change files, or request additional access, CppPilot displays a non-modal Visual Studio notification. You can:
+## Permissions you control
 
-- review the complete command, affected paths, working directory, and reason;
-- allow the action once;
-- allow the same request until the current operation ends; or
-- remember the displayed tool, tool group, executable, or exact request in the current repository or working folder; or
-- deny it.
+When a CLI requests permission to run commands, change files, or access additional resources, CppPilot displays a non-modal Visual Studio notification.
 
-Remembered permissions can be reviewed, revoked individually, or cleared from **AI CLI Settings**. CppPilot stores only a permission fingerprint and its scope, never the raw command text. Permission requests are queued, closing a request denies it, and the bounded decision history stays in memory only. Read-only workflows continue to block file edits.
+Review the affected paths, working directory, and reason, then allow once, allow until the operation ends, remember the permission for the current repository or working folder, or deny.
 
-## Safety, privacy, and control
+Remembered permissions are manageable from AI CLI Settings. CppPilot stores permission fingerprints and scopes, never raw command text. The integrated Visual Studio tools do not trigger unnecessary provider approval prompts; external MCP servers retain each provider's approval controls.
 
-- Analysis workflows remain read-only and deny file-editing tools.
-- File modifications require an explicit write-capable action and any requested approval.
-- CLI actions that require additional access are presented for approval inside Visual Studio.
-- CppPilot runs your locally installed Codex or Claude CLI with your own authentication and configuration.
-- Code and context required by an operation may be transmitted by the selected CLI to OpenAI or Anthropic.
-- CppPilot has no telemetry: it sends nothing to its publisher.
+## Languages and requirements
 
-CppPilot is open source and distributed under the [MIT License](https://github.com/Gregbb38/CppPilot/blob/main/LICENSE).
+CppPilot follows the Visual Studio interface language and supports English, French, German, Italian, and Spanish. English is the fallback, and you can override the language in settings.
 
-## Requirements
+Requirements:
 
-- Visual Studio 2022 or later with the **MSVC C++ x64/x86 build tools**.
-- For Visual Studio 2019, install the separate **CppPilot for Visual Studio 2019** package.
-- Either a compatible [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) installation authenticated with `codex login`, or a compatible [Claude Code CLI](https://code.claude.com/docs/en/overview) installation authenticated with your Claude account.
+- Visual Studio 2022 or later with the MSVC C++ x64/x86 build tools.
+- Codex CLI authenticated with `codex login`, or Claude Code CLI authenticated with your Claude account.
+- A complete Windows Codex bundle for Codex fix and review actions.
 - Git for Git review features.
 
-CppPilot validates the CLI capabilities it needs instead of requiring one exact CLI version. A complete Windows Codex bundle is required for Codex fix and review actions.
+A separate CppPilot package is available for Visual Studio 2019.
 
-## Get started
+## Privacy and licensing
 
-1. Install the CppPilot VSIX that matches your Visual Studio version.
-2. Open **Extensions > CppPilot > Home**.
-3. Select Codex or Claude and verify the detected CLI in **AI CLI Settings**.
-4. Open a C++ solution and choose a build check, Git review, crash analysis, or chat workflow.
+CppPilot runs your locally installed Codex or Claude CLI under your own authentication and configuration. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic.
 
-## Source code and support
+CppPilot itself has no telemetry and sends nothing to its publisher. Conversations, preferences, and logs stay on your computer.
 
-CppPilot is developed in the open. View the source code, report a problem, or suggest a feature on [GitHub](https://github.com/Gregbb38/CppPilot).
-
-> CppPilot is an independent open-source extension and is not an official Microsoft, OpenAI, or Anthropic product.
+CppPilot is open source under the MIT License. It is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.
