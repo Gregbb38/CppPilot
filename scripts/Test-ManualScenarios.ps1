@@ -1632,7 +1632,7 @@ function Open-ProjectAnalysisSolution($vs) {
 function Close-ProjectAnalysisSolution($vs) {
     Reset-State $vs
     $vs.Dte.Solution.Open((Join-Path $vs.Workspace 'CppPilot.ManualTests.sln'))
-    Wait-Until { (Get-Projects $vs.Dte).Count -eq 6 } 120 'The test solution did not reload.'
+    Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 6 } 120 'The test solution did not reload.'
 }
 # Runs a project analysis command until its candidates are logged, then cancels the AI step.
 function Get-ProjectAnalysisCandidates($vs, [int]$command, [string]$operation) {
