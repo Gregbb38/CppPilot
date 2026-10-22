@@ -50,6 +50,11 @@ namespace CppPilot
                 | RegexOptions.CultureInvariant
                 | RegexOptions.IgnoreCase);
 
+        // A Markdown link, which the AI may use to write a location: [file:6](D:/repo/file:6).
+        private static readonly Regex MarkdownLink = new Regex(
+            @"\[(?<text>[^\[\]\r\n]+)\]\((?<target>[^()\s]+)\)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         private static readonly char[] TitleTrailers = { ' ', '-', ':', ',', '.', '(', '—', '–' };
         private static readonly char[] ExplanationLeaders = { ' ', '-', ':', ',', ')', '.', '—', '–' };
 
@@ -85,7 +90,7 @@ namespace CppPilot
                 return false;
             }
 
-            var rest = bullet.Groups["rest"].Value.Trim();
+            var rest = UnwrapLocationLinks(bullet.Groups["rest"].Value.Trim());
             var marker = LocationMarker.Match(rest);
             var fileLine = FileLine.Match(rest);
             var location = marker.Success && (!fileLine.Success || marker.Index <= fileLine.Index)
@@ -122,6 +127,23 @@ namespace CppPilot
                 location?.Value ?? string.Empty,
                 explanation.TrimStart(ExplanationLeaders).Trim());
             return true;
+        }
+
+        // Keeps only the location of a Markdown link that points to a file and line, so that the
+        // link is read as the finding's location rather than split into title and explanation.
+        private static string UnwrapLocationLinks(string text)
+        {
+            return MarkdownLink.Replace(text, link =>
+            {
+                var label = link.Groups["text"].Value.Trim('`', ' ');
+                var target = link.Groups["target"].Value;
+                if (FileLine.IsMatch(label))
+                {
+                    return label;
+                }
+
+                return FileLine.IsMatch(target) ? target : link.Value;
+            });
         }
 
         private static void SplitTitleAndExplanation(string text, out string title, out string explanation)

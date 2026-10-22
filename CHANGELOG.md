@@ -4,6 +4,11 @@ All notable changes to CppPilot are documented here.
 
 ## 1.11.0 - 2026-10-21
 
+- Show review findings whose location the AI wrote as a Markdown link
+  (`[file.cpp:6](D:/repo/file.cpp:6)`) with a clean title and a clickable
+  location, instead of splitting the link between them.
+- Add `scripts/New-MarketplaceScreenshots.ps1`, which takes the Marketplace
+  screenshots from the real extension in an experimental instance.
 - Remove telemetry: the optional anonymous telemetry, its invitation, the
   **Anonymous telemetry...** menu item, the stored consent, and the build-time
   connection string. CppPilot sends nothing to its publisher.

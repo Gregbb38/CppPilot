@@ -45,6 +45,29 @@ namespace CppPilot.Tests
                     && bold.Explanation == "The handle is never closed.",
                 "A bold finding with a file:line location was not split correctly.");
 
+            // Codex may write the location as a Markdown link to the file.
+            Assert(ReviewFindings.TryParse(
+                    "- [P1] Fix the out-of-bounds array access — [projects/CleanLibrary/clean.cpp:6]"
+                        + "(D:/work/projects/CleanLibrary/clean.cpp:6). The condition `index <= 2` runs a third iteration.",
+                    out var linked)
+                    && linked!.Title == "Fix the out-of-bounds array access"
+                    && linked.Location == "projects/CleanLibrary/clean.cpp:6"
+                    && linked.Explanation == "The condition `index <= 2` runs a third iteration.",
+                "A location written as a Markdown link was split into the title and the explanation.");
+            Assert(ReviewFindings.TryParse(
+                    "- [P2] Unchecked result — [`loader.cpp`](src/loader.cpp:12): the handle is never closed.",
+                    out var targetOnly)
+                    && targetOnly!.Title == "Unchecked result"
+                    && targetOnly.Location == "src/loader.cpp:12"
+                    && targetOnly.Explanation == "the handle is never closed.",
+                "A Markdown link whose target holds the line was not read as the location.");
+            Assert(ReviewFindings.TryParse(
+                    "- [P3] See [the guide](https://example.com/guide) for `src/a.cpp:4`. Details follow.",
+                    out var webLink)
+                    && webLink!.Location == "`src/a.cpp:4`"
+                    && webLink.Title.Contains("[the guide](https://example.com/guide)"),
+                "A Markdown link that is not a location was changed.");
+
             Assert(ReviewFindings.TryParse("- [p3] Prefer const. The value never changes.", out var plain)
                     && plain!.Priority == "P3"
                     && plain.Title == "Prefer const"

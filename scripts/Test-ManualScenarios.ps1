@@ -14,7 +14,16 @@
     [string]$VisualStudio = '2026',
     # AI CLI used by CppPilot during the run; the previous choice is restored at the end.
     [ValidateSet('Codex', 'Claude')]
-    [string]$Provider
+    [string]$Provider,
+    # Captures the Marketplace screenshots into this folder instead of running the scenarios.
+    [string]$Screenshots,
+    # Visual Studio and CppPilot interface language for the run, such as en; its language pack
+    # must be installed. The CppPilot choice is restored at the end.
+    [ValidateSet('', 'en', 'fr', 'de', 'it', 'es')]
+    [string]$Language = '',
+    # Size of the Visual Studio window in the screenshots, in pixels.
+    [int]$ScreenshotWidth = 1600,
+    [int]$ScreenshotHeight = 900
 )
 
 # Drives a Visual Studio experimental instance through the manual scenarios of
@@ -110,7 +119,12 @@ function Skip-FirstLaunch($process) {
 
 function Start-Instance([string]$workspace) {
     $solution = Join-Path $workspace 'CppPilot.ManualTests.sln'
-    $process = Start-Process -FilePath $devenv -ArgumentList @("`"$solution`"", '/rootsuffix', 'Exp') -PassThru
+    $arguments = @("`"$solution`"", '/rootsuffix', 'Exp')
+    if ($Language) {
+        $lcid = @{ en = 1033; fr = 1036; de = 1031; it = 1040; es = 3082 }[$Language]
+        $arguments += @('/LCID', [string]$lcid)
+    }
+    $process = Start-Process -FilePath $devenv -ArgumentList $arguments -PassThru
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $dte = $null
     while ($null -eq $dte -and $timer.Elapsed.TotalSeconds -lt 180) {
@@ -702,8 +716,8 @@ function Invoke-Mcp($instance, [string]$tool, [hashtable]$arguments = @{}) {
 
 # ---------------------------------------------------------------- scenarios
 $scenarios = New-Object Collections.Generic.List[object]
-function Add-Scenario([int]$number, [string]$title, [scriptblock]$body, [switch]$Ai, [switch]$Isolation, [string]$Manual) {
-    $scenarios.Add([pscustomobject]@{ Number = $number; Title = $title; Body = $body; Ai = [bool]$Ai; Isolation = [bool]$Isolation; Manual = $Manual })
+function Add-Scenario([int]$number, [string]$title, [scriptblock]$body, [switch]$Ai, [switch]$Isolation, [string]$Manual, [switch]$Screenshot) {
+    $scenarios.Add([pscustomobject]@{ Number = $number; Title = $title; Body = $body; Ai = [bool]$Ai; Isolation = [bool]$Isolation; Manual = $Manual; Screenshot = [bool]$Screenshot })
 }
 
 Add-Scenario 1 'Lecture solution / six projets / document actif' {
@@ -2383,11 +2397,201 @@ Add-Scenario 44 'Revue de branche' -Ai {
     'feature/review was reviewed against main; clean.cpp was reported.'
 }
 
+# ---------------------------------------------------------------- Marketplace screenshots
+# Run with -Screenshots <folder>: each scenario below leaves Visual Studio on a real CppPilot
+# result, then saves the window. The window has the same size in every image.
+# $hidden: an element whose rows, with $hiddenMargin pixels around them, are left out of the
+# image, such as a block with a local path.
+function Save-Screenshot($vs, [string]$name, $dialog = $null, $hidden = $null, [int]$hiddenMargin = 4) {
+    $vs.Process.Refresh()
+    $handle = if ($null -ne $dialog) { [IntPtr]$dialog.Current.NativeWindowHandle } else { $vs.Process.MainWindowHandle }
+    if ($null -eq $dialog) {
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($handle, $ScreenshotWidth, $ScreenshotHeight)
+        Set-CppPilotWindowPlacement $vs
+    } else {
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($handle)
+    }
+    # Let Visual Studio lay out and repaint after the resize.
+    Start-Sleep -Seconds 2
+    $path = Join-Path $Screenshots $name
+    if ($null -ne $hidden) {
+        $band = $hidden.Current.BoundingRectangle
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::CaptureWindowWithoutBand($handle, $path, [int]$band.Top - $hiddenMargin, [int]$band.Bottom + $hiddenMargin)
+    } else {
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::CaptureWindow($handle, $path)
+    }
+    return $path
+}
+# The CppPilot window floats over the right part of Visual Studio, beside the code it talks
+# about. Docked, Visual Studio would give it a thin strip at the bottom.
+function Set-CppPilotWindowPlacement($vs) {
+    $button = Find-Id $vs 'MoreActionsButton'
+    if ($null -eq $button) { return }
+    # Focusing the button scrolls the page to it: keep the position the result was shown at.
+    $page = Find-Id $vs 'PageScrollViewer'
+    $scroll = $null
+    if ($null -ne $page) { [void]$page.TryGetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll) }
+    $offset = if ($null -ne $scroll) { $scroll.Current.VerticalScrollPercent } else { -1 }
+    try {
+        $button.SetFocus()
+        Start-Sleep -Milliseconds 300
+        # A no-op when it already floats; otherwise Visual Studio remembers it docked.
+        try { $vs.Dte.ExecuteCommand('Window.Float') } catch { }
+        Start-Sleep -Milliseconds 500
+        $vs.Process.Refresh()
+        $main = [Windows.Automation.AutomationElement]::FromHandle($vs.Process.MainWindowHandle).Current.BoundingRectangle
+        $floating = Get-DialogWindows $vs | Where-Object { $_.Current.Name -like 'CppPilot*' -and $_.Current.Name -notlike 'CppPilot:*' } | Select-Object -First 1
+        if ($null -eq $floating) { return }
+        $left = [int]($main.Left + $main.Width * 0.42)
+        $top = [int]($main.Top + 70)
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow([IntPtr]$floating.Current.NativeWindowHandle,
+            $left, $top, [int]($main.Right - $left - 12), [int]($main.Bottom - $top - 34))
+        Start-Sleep -Milliseconds 500
+        # Move the focus off the button, whose tooltip would show in the image.
+        $document = Find-Id $vs 'ResultDocument'
+        if ($null -ne $document) { try { $document.SetFocus() } catch { } }
+        if ($null -ne $scroll -and $offset -ge 0) { $scroll.SetScrollPercent(-1, $offset); Start-Sleep -Milliseconds 300 }
+    } catch { Write-Host ('    The CppPilot window could not be placed: ' + $_.Exception.Message) }
+}
+# Visual Studio's exception bubble covers the code in the debugger: click its Close button.
+function Close-ExceptionHelper($vs) {
+    $window = Get-Window $vs
+    $title = $window.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'Exception Unhandled')))
+    for ($container = $title; $null -ne $container; $container = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($container)) {
+        $close = $container.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+            (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
+            (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'Close')))))
+        if ($null -ne $close) { Invoke-Element $close; Start-Sleep -Milliseconds 500; return }
+    }
+    $vs.Process.Refresh()
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($vs.Process.MainWindowHandle)
+    $vs.Dte.ActiveDocument.Activate()
+    [Windows.Forms.SendKeys]::SendWait('{ESC}')
+}
+function Show-ScreenshotWindow($vs) {
+    $vs.Process.Refresh()
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($vs.Process.MainWindowHandle, $ScreenshotWidth, $ScreenshotHeight)
+}
+
+Add-Scenario 101 'Capture : accueil CppPilot' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    Invoke-CppPilotCommand $vs 0x010A
+    $signedIn = [regex]::Escape((T 'Signed in')) + '|' + [regex]::Escape((T 'Claude CLI ready'))
+    Wait-Until { $status = Find-Id $vs 'HomeAgentCliStatusText'; $null -ne $status -and $status.Current.Name -match $signedIn } 60 'Home does not show a ready AI CLI.'
+    Save-Screenshot $vs '01-home.png'
+}
+
+Add-Scenario 102 'Capture : erreurs de build expliquées' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    Set-Configuration $vs 'Debug' 'x64'
+    Restore-Fixture $vs 'BrokenBuild' 'scale.cpp', 'combine.cpp'
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $file = Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp'
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0101
+        $null = Wait-Operation $vs $mark 'CheckLastBuildAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: CheckLastBuildAsync') 'The build check failed.'
+        Save-Screenshot $vs '02-build-errors.png'
+    } finally { Close-Document $vs $file }
+}
+
+Add-Scenario 103 'Capture : revue avant commit' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    Save-GitCommit $vs.Workspace 'Before the review screenshot'
+    $file = Join-Path $vs.Workspace $reviewFile
+    Close-Document $vs $file
+    [IO.File]::WriteAllText($file, $reviewBug)
+    try {
+        $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0104
+        $null = Wait-Operation $vs $mark 'ReviewCurrentChangesAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewCurrentChangesAsync') 'The review failed.'
+        Save-Screenshot $vs '03-review.png'
+    } finally {
+        Close-Document $vs $file
+        Invoke-Git $vs.Workspace 'checkout', '--', ($reviewFile -replace '\\', '/') | Out-Null
+    }
+}
+
+Add-Scenario 104 'Capture : explication dans le chat' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    $file = Join-Path $vs.Workspace $reviewFile
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    try {
+        $selection = $vs.Dte.ActiveDocument.Selection
+        $selection.MoveToLineAndOffset(2, 1)
+        $selection.MoveToLineAndOffset(5, 2, $true)
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010C
+        $null = Wait-Operation $vs $mark 'SendChatMessageAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: SendChatMessageAsync') 'The explanation failed.'
+        Save-Screenshot $vs '04-chat.png'
+    } finally { Close-Document $vs $file }
+}
+
+Add-Scenario 105 'Capture : analyse de dump' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    $crash = New-CrashDump $vs
+    $mark = Get-LogMark
+    Invoke-CrashDumpCommand $vs "$($crash.Dump)|$($crash.Symbols)"
+    try {
+        $null = Wait-Operation $vs $mark 'AnalyzeCrashDumpAsync' 600 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCrashDumpAsync') 'The dump analysis failed.'
+        Close-ExceptionHelper $vs
+        Save-Screenshot $vs '05-crash-analysis.png'
+    } finally {
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    }
+}
+
+Add-Scenario 106 'Capture : analyse de solution' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    $null = Open-ProjectAnalysisSolution $vs
+    try {
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010E
+        $null = Wait-Operation $vs $mark 'AnalyzeSolutionAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeSolutionAsync') 'The solution analysis failed.'
+        Save-Screenshot $vs '06-project-analysis.png'
+    } finally { Close-ProjectAnalysisSolution $vs }
+}
+
+Add-Scenario 107 'Capture : réglages du CLI IA' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    $dialog = Open-AgentSettings $vs
+    try {
+        # The CLI block shows its local path, which names the Windows user: its frame is left out.
+        $status = Find-InDialog $dialog 'StatusText'
+        $frame = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($status)
+        if ($null -eq $frame -or $frame.Current.BoundingRectangle.Height -gt 4 * $status.Current.BoundingRectangle.Height) { $frame = $status }
+        Save-Screenshot $vs '07-settings.png' $dialog $frame 14
+    } finally { Close-AgentSettings $vs }
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$selected = if ($Scenario -contains 'all') { $scenarios } else { $scenarios | Where-Object { $Scenario -contains [string]$_.Number } }
+# Screenshots are taken by their own scenarios, which call the AI CLI for real results.
+$candidates = @($scenarios | Where-Object { $_.Screenshot -eq [bool]$Screenshots })
+if ($Screenshots) { $IncludeAi = $true; New-Item -ItemType Directory -Force -Path $Screenshots | Out-Null }
+$selected = if ($Scenario -contains 'all') { $candidates } else { $candidates | Where-Object { $Scenario -contains [string]$_.Number } }
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
 if ($Provider) { Update-Preferences @{ AgentProvider = $Provider; AgentProviderSelected = $true } }
+if ($Language) { Update-Preferences @{ UiLanguage = $Language } }
+# Persistent permissions name local folders: none are shown in screenshots. Like every
+# preference, they are restored at the end.
+if ($Screenshots) { Update-Preferences @{ PersistentPermissions = @() } }
 $activeProvider = (Read-Preferences).AgentProvider
 if (-not $activeProvider) { $activeProvider = 'Codex' }
 $cliVersion = try { [string](& $(if ($activeProvider -eq 'Claude') { 'claude' } else { 'codex' }) --version 2>$null | Select-Object -First 1) } catch { 'introuvable' }

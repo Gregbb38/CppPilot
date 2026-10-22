@@ -48,6 +48,99 @@ namespace CppPilot.ManualScenarios
             SetProcessDPIAware();
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out NativeRect value, int size);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr window, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
+
+        // Restores the window at the top left of the screen with the given size, in front.
+        public static void PrepareWindow(IntPtr window, int width, int height)
+        {
+            const int restore = 9; // SW_RESTORE
+            const uint showWindow = 0x0040; // SWP_SHOWWINDOW
+            ShowWindow(window, restore);
+            SetWindowPos(window, IntPtr.Zero, 0, 0, width, height, showWindow);
+            SetForegroundWindow(window);
+        }
+
+        // Moves a window, for example a floating tool window, without changing its z-order.
+        public static void PlaceWindow(IntPtr window, int x, int y, int width, int height)
+        {
+            const uint noZOrder = 0x0004; // SWP_NOZORDER
+            const uint showWindow = 0x0040; // SWP_SHOWWINDOW
+            SetWindowPos(window, IntPtr.Zero, x, y, width, height, noZOrder | showWindow);
+        }
+
+        public static void BringToFront(IntPtr window)
+        {
+            SetForegroundWindow(window);
+        }
+
+        // Saves the visible part of a window as PNG. The extended frame bounds leave out the
+        // invisible resize borders that GetWindowRect includes on Windows 10 and later.
+        public static void CaptureWindow(IntPtr window, string path)
+        {
+            CaptureWindowWithoutBand(window, path, 0, 0);
+        }
+
+        // Same, leaving out the horizontal band between two screen rows, for example a block
+        // that shows a local path: the parts above and below it are joined.
+        public static void CaptureWindowWithoutBand(IntPtr window, string path, int bandTop, int bandBottom)
+        {
+            const int extendedFrameBounds = 9; // DWMWA_EXTENDED_FRAME_BOUNDS
+            NativeRect rect;
+            if (DwmGetWindowAttribute(window, extendedFrameBounds, out rect, Marshal.SizeOf(typeof(NativeRect))) != 0)
+            {
+                GetWindowRect(window, out rect);
+            }
+            var width = rect.Right - rect.Left;
+            var height = rect.Bottom - rect.Top;
+            using (var bitmap = new System.Drawing.Bitmap(width, height))
+            {
+                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, new System.Drawing.Size(width, height));
+                }
+                var top = Math.Max(0, Math.Min(height, bandTop - rect.Top));
+                var bottom = Math.Max(top, Math.Min(height, bandBottom - rect.Top));
+                if (bottom <= top)
+                {
+                    bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                    return;
+                }
+                using (var joined = new System.Drawing.Bitmap(width, height - (bottom - top)))
+                {
+                    using (var graphics = System.Drawing.Graphics.FromImage(joined))
+                    {
+                        graphics.DrawImage(bitmap, new System.Drawing.Rectangle(0, 0, width, top),
+                            new System.Drawing.Rectangle(0, 0, width, top), System.Drawing.GraphicsUnit.Pixel);
+                        graphics.DrawImage(bitmap, new System.Drawing.Rectangle(0, top, width, height - bottom),
+                            new System.Drawing.Rectangle(0, bottom, width, height - bottom), System.Drawing.GraphicsUnit.Pixel);
+                    }
+                    joined.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        }
+
         // Luminance (0 dark to 1 light) of a grid of screen points over a rectangle.
         public static double[] SampleLuminance(int left, int top, int width, int height, int columns, int rows)
         {
