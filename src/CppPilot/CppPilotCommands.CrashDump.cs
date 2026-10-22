@@ -72,7 +72,9 @@ namespace CppPilot
                     openingCrashDump = false;
                 }
 
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                // Visual Studio switched to its Debug window layout when the dump opened, which
+                // hides the window shown before: show it again in that layout.
+                view = await ShowToolWindowAsync("CppPilot Crash Analysis");
                 view.ShowAnalyzingCrash();
                 var workingDirectory = GetWorkingDirectory(dte);
                 latestWorkingDirectory = workingDirectory;
@@ -89,6 +91,7 @@ namespace CppPilot
                 latestCrashAnalysis = analysis;
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                view = await ShowToolWindowAsync();
                 view.ShowCrashAnalysis(analysis);
             }
             catch (OperationCanceledException)

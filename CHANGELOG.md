@@ -17,6 +17,8 @@ All notable changes to CppPilot are documented here.
   its `.pdb` files; CppPilot opens the dump in the native debugger with these
   symbols and runs the crash analysis on the recorded exception. The debugger
   symbol path is restored when debugging stops, and the folders are remembered.
+  The CppPilot window shows itself again in the Debug window layout, so the
+  analysis is visible while the dump is open.
 - Restore the debugger symbol path at once when a dump cannot be opened, and
   after a Visual Studio crash during a dump session, only for the same Visual
   Studio settings and once that instance has ended.

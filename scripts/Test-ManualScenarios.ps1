@@ -1467,6 +1467,9 @@ Add-Scenario 64 'Analyser un dump de crash' -Ai {
         $null = Wait-Operation $vs $mark 'AnalyzeCrashDumpAsync' 600 'Deny'
         Assert ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCrashDumpAsync') ('The dump analysis failed: ' + (Get-WindowText $vs).Substring(0, 300))
         Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'The debugger is not paused in the dump.'
+        # The Debug window layout replaced the one CppPilot was shown in: it must show itself again.
+        $document = Find-Id $vs 'ResultDocument'
+        Assert ($null -ne $document -and -not $document.Current.IsOffscreen) 'The CppPilot window is hidden while the dump is debugged.'
         $frames = $vs.Dte.Debugger.CurrentThread.StackFrames
         $names = @(for ($i = 1; $i -le [Math]::Min(8, $frames.Count); $i++) { $frames.Item($i).FunctionName }) -join ' / '
         Assert ($names -match 'ComputeTotal' -and $names -match 'RunOrders') ('The symbols were not loaded: ' + $names)
