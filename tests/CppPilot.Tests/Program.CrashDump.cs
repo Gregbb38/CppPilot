@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -33,6 +34,33 @@ namespace CppPilot.Tests
                 var error = invalid.Validate(File, Folder);
                 Assert(error != null && CppPilotLocalizer.Translations["fr"].ContainsKey(error.Split(':')[0]),
                     "An invalid request was accepted or its message is not translated: " + invalid.DumpPath);
+            }
+        }
+
+        // The dump dialog is built in code: it must take the Visual Studio theme like the XAML dialogs.
+        private static void CrashDumpDialogFollowsTheVisualStudioTheme()
+        {
+            RunOnStaThread(() =>
+            {
+                var dialog = new CrashDumpDialog(@"C:\dumpspp.dmp", new[] { @"C:uildin" }, () => null);
+                Assert(dialog.ReadLocalValue(System.Windows.Controls.Control.BackgroundProperty).GetType().Name == "ResourceReferenceExpression",
+                    "The dialog background does not follow the Visual Studio theme.");
+                var buttons = FindVisualChildren<System.Windows.Controls.Button>(dialog.Content as System.Windows.DependencyObject).ToList();
+                Assert(buttons.Count == 4 && buttons.All(button => button.Style != null && button.Style.TargetType == typeof(System.Windows.Controls.Button)),
+                    "The dialog buttons do not use the CppPilot button styles.");
+                var boxes = FindVisualChildren<System.Windows.Controls.TextBox>(dialog.Content as System.Windows.DependencyObject).ToList();
+                Assert(boxes.Count == 2 && boxes.All(box => box.ReadLocalValue(System.Windows.Controls.Control.BackgroundProperty).GetType().Name == "ResourceReferenceExpression"),
+                    "The dialog text boxes do not follow the Visual Studio theme.");
+            });
+        }
+
+        private static IEnumerable<T> FindVisualChildren<T>(System.Windows.DependencyObject? parent) where T : System.Windows.DependencyObject
+        {
+            if (parent == null) yield break;
+            foreach (var child in System.Windows.LogicalTreeHelper.GetChildren(parent).OfType<System.Windows.DependencyObject>())
+            {
+                if (child is T match) yield return match;
+                foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
             }
         }
 

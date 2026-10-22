@@ -420,7 +420,14 @@ include the contents of text, code, configuration, and log files with the next
 message. Attachments also work on resumed sessions. Codex CLI provides native
 image input; with Claude, CppPilot grants access to the attachment folders so
 Claude can open the images. CppPilot adds text-file contents to the prompt sent
-through standard input.
+through standard input. When you scroll up in a long conversation, the arrow
+button at the bottom right brings you back to the latest message.
+
+Every finished result (build error and warning explanations, reviews, crash and
+dump analyses, project analyses, fix summaries, and errors) offers **Continue in
+chat**. It opens a new conversation that starts with the result and keeps its
+title; the first message you send gives the result to the AI CLI, which can also
+read the code and use the Visual Studio tools for details the result leaves out.
 
 After a chat turn or fix action changes repository files, CppPilot offers
 **Review AI changes**. Files that were clean before the action are reviewed as

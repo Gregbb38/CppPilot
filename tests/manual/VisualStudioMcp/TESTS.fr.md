@@ -104,7 +104,9 @@ Les scénarios 22 à 46 complètent ce guide :
   crash** ouvre ce dump dans le débogueur avec les symboles du programme,
   l'analyse cite `ComputeTotal`, et le chemin des symboles est rétabli à
   l'arrêt du débogage. Le scénario 65 passe par la fenêtre de choix et vérifie
-  le refus d'un dump inexistant ;
+  le refus d'un dump inexistant, ainsi que le thème de la fenêtre de choix :
+  son fond et ses champs, mesurés à l'écran, ont la luminosité du fond de la
+  fenêtre CppPilot ;
 - scénarios 66 à 69 : refus pendant un débogage, fenêtre annulée, dossier de
   symboles inexistant (message traduit avec son chemin) et dump illisible, après
   lequel le chemin des symboles est rétabli aussitôt ;
@@ -117,7 +119,11 @@ Les scénarios 22 à 46 complètent ce guide :
   dès que les candidats sont relevés ;
 - scénarios 73 et 74 (IA) : l'IA confirme les points de la solution sous forme
   de cartes de revue, puis **Corriger les points de revue** modifie
-  `App.vcxproj`, qui reste un XML valide ; le script accepte la demande de rechargement de Visual Studio si elle apparaît.
+  `App.vcxproj`, qui reste un XML valide ; le script accepte la demande de rechargement de Visual Studio si elle apparaît ;
+- scénarios 75 et 76 : un dump refusé affiche un résultat sans appeler l'IA.
+  **Poursuivre dans le chat** ouvre une nouvelle conversation qui commence par
+  ce résultat ; la première question (IA, scénario 76) est répondue à partir de
+  ce résultat.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

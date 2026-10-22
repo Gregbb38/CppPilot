@@ -7,6 +7,9 @@ about.
 
 ## What's new
 
+- **Continue in chat.** Every result (an error explanation, a review, a crash
+  analysis...) now has **Continue in chat**: ask follow-up questions in a new
+  conversation that already knows the result.
 - **Project and solution analysis.** Right-click the solution or a project and
   choose **CppPilot > Analyze Solution**, **Analyze Selected Project**, or **Build
   Performance and Modernization**. CppPilot finds settings that are inconsistent

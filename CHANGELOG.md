@@ -4,6 +4,11 @@ All notable changes to CppPilot are documented here.
 
 ## 1.11.0 - 2026-10-21
 
+- Add **Continue in chat** to every finished result: it opens a new AI Chat
+  conversation that starts with the result, and the first message hands the
+  result to the AI CLI so follow-up questions need no copying.
+- Add a button to AI Chat that scrolls to the latest message when you have
+  scrolled up in a long conversation.
 - Add **Project & Solution** to the CppPilot menu and to the Solution Explorer
   context menus: **Analyze Solution**, **Analyze Selected Project**, and **Build
   Performance and Modernization**. CppPilot reads the `.sln` or `.slnx` and
@@ -19,6 +24,7 @@ All notable changes to CppPilot are documented here.
   symbol path is restored when debugging stops, and the folders are remembered.
   The CppPilot window shows itself again in the Debug window layout, so the
   analysis is visible while the dump is open.
+  The dump and symbol folder window follows the Visual Studio theme.
 - Restore the debugger symbol path at once when a dump cannot be opened, and
   after a Visual Studio crash during a dump session, only for the same Visual
   Studio settings and once that instance has ended.

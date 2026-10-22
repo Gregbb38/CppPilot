@@ -17,6 +17,7 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 ## Nouveautés de la version 1.11.0
 
 - Analysez les dumps de crash : choisissez un dump et les dossiers de ses fichiers `.pdb`, CppPilot l'ouvre dans le débogueur natif et explique le crash.
+- Poursuivez n'importe quel résultat dans le chat IA : posez d'autres questions sur une erreur, une revue ou une analyse de crash sans rien copier.
 - Analysez votre solution et vos projets : un clic droit trouve les réglages de build incohérents, accidentels, lents ou obsolètes, chacun avec la ligne à modifier, expliqués et corrigeables par l'IA.
 - Codex et Claude lisent les options avec lesquelles vos projets C++ sont compilés : dossiers d'inclusion, définitions, norme C++, toolset et bibliothèques, y compris les valeurs héritées des feuilles de propriétés.
 - L'IA lit le code tel qu'il est dans l'éditeur, modifications non enregistrées et sélection comprises.

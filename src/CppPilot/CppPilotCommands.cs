@@ -789,6 +789,7 @@ namespace CppPilot
             window.Control.UndoAgentChangesRequested =
                 () => RunOperationAsync(UndoLatestAgentChangesAsync);
             window.Control.FixCrashRequested = () => RunOperationAsync(FixCrashAsync);
+            window.Control.ContinueInChatRequested = ContinueInChatAsync;
             window.Control.ChatPromptRequested = RunChatOperationAsync;
             window.Control.NewChatRequested = StartNewChatAsync;
             window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;

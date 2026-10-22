@@ -39,6 +39,43 @@ namespace CppPilot.ManualScenarios
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int length);
 
+        [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        // UI Automation then reports physical pixels, the coordinates of a screen capture.
+        public static void EnableDpiAwareness()
+        {
+            SetProcessDPIAware();
+        }
+
+        // Luminance (0 dark to 1 light) of a grid of screen points over a rectangle.
+        public static double[] SampleLuminance(int left, int top, int width, int height, int columns, int rows)
+        {
+            var values = new System.Collections.Generic.List<double>();
+            if (width <= 0 || height <= 0)
+            {
+                return values.ToArray();
+            }
+            using (var bitmap = new System.Drawing.Bitmap(width, height))
+            {
+                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.CopyFromScreen(left, top, 0, 0, new System.Drawing.Size(width, height));
+                }
+                for (var row = 0; row < rows; row++)
+                {
+                    for (var column = 0; column < columns; column++)
+                    {
+                        var x = (int)((column + 0.5) * width / columns);
+                        var y = (int)((row + 0.5) * height / rows);
+                        var color = bitmap.GetPixel(x, y);
+                        values.Add((0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0);
+                    }
+                }
+            }
+            return values.ToArray();
+        }
+
         // Clicks a Win32 button of any visible window of the process by its text, ignoring the
         // '&' of an access key, for dialogs whose buttons UI Automation does not expose.
         public static bool ClickButtonByText(int processId, string[] texts)

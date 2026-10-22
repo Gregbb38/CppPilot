@@ -72,6 +72,9 @@ namespace CppPilot
 
         internal const string ExplanationOrigin = "explanation";
 
+        // Set for conversations started by Continue in chat from an operation result.
+        internal const string FollowUpOrigin = "follow-up";
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         [JsonIgnore]

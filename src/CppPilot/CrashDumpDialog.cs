@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.VisualStudio.Shell;
 
 namespace CppPilot
 {
@@ -26,8 +27,17 @@ namespace CppPilot
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            // The same Visual Studio theme colors and CppPilot styles as the XAML dialogs.
+            var assembly = typeof(CrashDumpDialog).Assembly.GetName().Name;
+            Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("/" + assembly + ";component/CppPilotStyles.xaml", UriKind.Relative)
+            });
+            SetResourceReference(BackgroundProperty, VsBrushes.WindowKey);
+            SetResourceReference(ForegroundProperty, VsBrushes.WindowTextKey);
 
             dumpPathBox = new TextBox { Text = dumpPath ?? string.Empty, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(4) };
+            ApplyTheme(dumpPathBox);
             AutomationProperties.SetAutomationId(dumpPathBox, "DumpPathTextBox");
             AutomationProperties.SetName(dumpPathBox, CppPilotLocalizer.Text("Crash dump file"));
             var browseDump = CreateButton("Browse...", "BrowseDumpButton", BrowseDump);
@@ -43,13 +53,15 @@ namespace CppPilot
                 Margin = new Thickness(0, 0, 8, 0),
                 Padding = new Thickness(4)
             };
+            ApplyTheme(symbolFoldersBox);
             AutomationProperties.SetAutomationId(symbolFoldersBox, "SymbolFoldersTextBox");
             AutomationProperties.SetName(symbolFoldersBox, CppPilotLocalizer.Text("Symbol folders"));
             var addFolder = CreateButton("Add folder...", "AddSymbolFolderButton", AddFolder);
 
             errorText = new TextBlock
             {
-                Foreground = Brushes.Firebrick,
+                // Readable on the light and the dark themes.
+                Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x4F, 0x4F)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 10, 0, 0),
                 Visibility = Visibility.Collapsed
@@ -58,6 +70,7 @@ namespace CppPilot
 
             var analyze = CreateButton("Analyze", "AnalyzeDumpButton", Analyze);
             analyze.IsDefault = true;
+            analyze.SetResourceReference(StyleProperty, "CppPilotSharedPrimaryButtonStyle");
             var cancel = CreateButton("Cancel", "CancelDumpButton", () => DialogResult = false);
             cancel.IsCancel = true;
             cancel.Margin = new Thickness(8, 0, 0, 0);
@@ -72,9 +85,9 @@ namespace CppPilot
                 Text = CppPilotLocalizer.Text(
                     "Use the folders that contain the .pdb files of the program and its DLLs. CppPilot adds them to the debugger symbol path until debugging stops."),
                 TextWrapping = TextWrapping.Wrap,
-                Opacity = 0.75,
                 Margin = new Thickness(0, 6, 0, 0)
             });
+            ((TextBlock)layout.Children[layout.Children.Count - 1]).SetResourceReference(StyleProperty, "CppPilotMutedTextStyle");
             layout.Children.Add(errorText);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             buttons.Children.Add(analyze);
@@ -93,9 +106,18 @@ namespace CppPilot
         private static Button CreateButton(string text, string automationId, Action click)
         {
             var button = new Button { Content = CppPilotLocalizer.Text(text), MinWidth = 104, Padding = new Thickness(10, 4, 10, 4), VerticalAlignment = VerticalAlignment.Top };
+            button.SetResourceReference(StyleProperty, "CppPilotSharedButtonStyle");
             AutomationProperties.SetAutomationId(button, automationId);
             button.Click += (_, __) => click();
             return button;
+        }
+
+        private static void ApplyTheme(TextBox box)
+        {
+            box.SetResourceReference(BackgroundProperty, VsBrushes.WindowKey);
+            box.SetResourceReference(ForegroundProperty, VsBrushes.WindowTextKey);
+            box.SetResourceReference(BorderBrushProperty, VsBrushes.ControlOutlineKey);
+            box.SetResourceReference(TextBox.CaretBrushProperty, VsBrushes.WindowTextKey);
         }
 
         private static Grid Row(UIElement input, UIElement button)

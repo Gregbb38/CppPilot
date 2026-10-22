@@ -134,6 +134,15 @@ namespace CppPilot
                 var snapshotTimer = System.Diagnostics.Stopwatch.StartNew();
                 var snapshot = await TryCaptureWorkspaceSnapshotAsync(workingDirectory);
                 CppPilotLog.Info("Chat phase capture Git state completed in " + snapshotTimer.Elapsed + ".");
+                // A new Continue in chat session starts from the result it continues.
+                var followUp = string.Equals(conversation.Origin, ChatConversation.FollowUpOrigin, StringComparison.Ordinal)
+                    && string.IsNullOrEmpty(chatSessionId)
+                    ? conversation.Messages.FirstOrDefault(message => message.Author == AgentPrompts.FollowUpAuthor)
+                    : null;
+                if (followUp != null)
+                {
+                    prompt = AgentPrompts.CreateFollowUpPrompt(followUp.Text, prompt);
+                }
                 var chatPrompt = await Task.Run(
                     () => ChatFileAttachments.AddToPrompt(
                         prompt,
@@ -214,7 +223,9 @@ namespace CppPilot
                     message.Author,
                     "You",
                     StringComparison.OrdinalIgnoreCase));
-            if (firstPrompt != null)
+            // A follow-up keeps the title of the result it continues.
+            if (firstPrompt != null
+                && !string.Equals(conversation.Origin, ChatConversation.FollowUpOrigin, StringComparison.Ordinal))
             {
                 conversation.Title = CreateChatTitle(firstPrompt.Text, conversation.Origin);
             }

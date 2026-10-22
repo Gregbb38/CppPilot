@@ -75,6 +75,10 @@ namespace CppPilot
         {
             InitializeComponent();
             CppPilotLocalizer.Apply(this);
+            // The button only shows an arrow: screen readers read this name.
+            System.Windows.Automation.AutomationProperties.SetName(
+                ScrollToBottomButton,
+                CppPilotLocalizer.Text("Scroll to the latest message"));
             var version = typeof(CppPilotToolWindowControl).Assembly.GetName().Version;
             HomeVersionText.Text = version == null
                 ? CppPilotLocalizer.Text("Version unknown")
@@ -99,6 +103,9 @@ namespace CppPilot
         public Func<Task>? ReviewAgentChangesRequested { get; set; }
         public Func<Task>? UndoAgentChangesRequested { get; set; }
         public Func<Task>? FixCrashRequested { get; set; }
+
+        // Opens AI Chat on the displayed result: operation title, then result text.
+        internal Func<string, string, Task>? ContinueInChatRequested { get; set; }
         public Func<
             string,
             IReadOnlyList<string>,
@@ -143,6 +150,7 @@ namespace CppPilot
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             CancelOperationButton.Visibility = Visibility.Collapsed;
             CopyButton.Visibility = Visibility.Collapsed;
+            ContinueInChatButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             ReviewAgentChangesButton.Visibility = Visibility.Collapsed;
             UndoAgentChangesButton.Visibility = Visibility.Collapsed;
@@ -469,6 +477,7 @@ namespace CppPilot
             UpdateChatHistoryList(activeConversation.Id, conversations);
 
             ActivityIndicator.Visibility = Visibility.Collapsed;
+            ContinueInChatButton.Visibility = Visibility.Collapsed;
             FixBuildErrorsButton.Visibility = Visibility.Collapsed;
             FixReviewFindingsButton.Visibility = Visibility.Collapsed;
             FixCrashButton.Visibility = Visibility.Collapsed;
@@ -842,6 +851,7 @@ namespace CppPilot
 
             UpdateOperationMetadata();
             chatMode = false;
+            UpdateScrollToBottomButton();
             chatBusy = false;
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
@@ -866,6 +876,13 @@ namespace CppPilot
             CopyButton.Visibility = string.IsNullOrWhiteSpace(result)
                 ? Visibility.Collapsed
                 : Visibility.Visible;
+            // Every finished result can be discussed further, except a cancelled operation.
+            ContinueInChatButton.Visibility = isBusy
+                || string.IsNullOrWhiteSpace(result)
+                || operationState == "Cancelled"
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+            ContinueInChatButton.IsEnabled = true;
         }
 
         private void UpdateOperationMetadata()
@@ -1099,6 +1116,27 @@ namespace CppPilot
             bool wasNearBottom)
         {
             return !sameConversation || wasNearBottom;
+        }
+
+        private void PageScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            UpdateScrollToBottomButton();
+        }
+
+        private void UpdateScrollToBottomButton()
+        {
+            ScrollToBottomButton.Visibility = chatMode
+                && PageScrollViewer.ScrollableHeight > 0
+                && !IsPageNearBottom()
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void ScrollToBottomButton_Click(object sender, RoutedEventArgs e)
+        {
+            PageScrollViewer.ScrollToEnd();
+            ScrollToBottomButton.Visibility = Visibility.Collapsed;
+            ChatInput.Focus();
         }
 
         private void PageScrollViewer_PreviewMouseDown(
@@ -2644,6 +2682,46 @@ namespace CppPilot
                     CopyButton.Content = CppPilotLocalizer.Text("Copy failed");
                 }
             }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD100:Avoid async void methods",
+            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
+        private async void ContinueInChatButton_Click(object sender, RoutedEventArgs e)
+        {
+            var handler = ContinueInChatRequested;
+            var result = new TextRange(
+                ResultDocument.Document.ContentStart,
+                ResultDocument.Document.ContentEnd).Text.Trim();
+            if (handler == null || result.Length == 0)
+            {
+                return;
+            }
+
+            ContinueInChatButton.IsEnabled = false;
+            var title = OperationTitleText.Text;
+            await RunUiActionAsync("Continue in chat", () => handler(title, result));
+        }
+
+        // Starts the conversation with the result it continues; the user writes the next message.
+        internal async Task ShowChatFollowUpAsync(string title, string result)
+        {
+            var message = new ChatHistoryMessage
+            {
+                Author = AgentPrompts.FollowUpAuthor,
+                Text = AgentPrompts.CreateFollowUpMessage(title, result)
+            };
+            chatMessages.Add(message);
+            TrimChatMessagesInMemory();
+            AppendChatMessageIncrementally(message);
+            var transcriptChanged = ChatTranscriptChanged;
+            if (transcriptChanged != null)
+            {
+                await transcriptChanged(chatMessages.Select(CloneChatMessage).ToArray());
+            }
+
+            ChatInput.Focus();
         }
 
         private void CopyDiagnosticsButton_Click(object sender, RoutedEventArgs e)

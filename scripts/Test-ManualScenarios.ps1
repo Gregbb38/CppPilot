@@ -32,8 +32,9 @@ if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
 }
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Net.Http, System.Windows.Forms
-Add-Type -Path (Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Net.Http, System.Windows.Forms, System.Drawing
+Add-Type -Path (Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, System.Drawing
+[CppPilot.ManualScenarios.VisualStudioAutomation]::EnableDpiAwareness()
 $A = [Windows.Automation.AutomationElement]
 $CommandSet = '{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}'
 $results = New-Object Collections.Generic.List[object]
@@ -154,8 +155,8 @@ function Start-CppPilotCommandDetached($instance, [int]$id, [string]$argument = 
     $argumentLiteral = $argument.Replace("'", "''")
     $runner = Join-Path $env:TEMP ('cpppilot-command-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     Set-Content -Path $runner -Encoding UTF8 -Value @"
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Path '$(Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs')' -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type -Path '$(Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs')' -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, System.Drawing
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
 [CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($($instance.Process.Id)).ExecuteCommand('$name', '$argumentLiteral')
 "@
@@ -1488,6 +1489,7 @@ Add-Scenario 65 'Analyser un dump depuis la fenêtre de choix' -Ai {
     if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
     Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
     $crash = New-CrashDump $vs
+    $themeReference = Get-ThemeReference $vs
     $mark = Get-LogMark
     # The dialog is modal: another process runs the command while this one fills it in.
     Start-CppPilotCommandDetached $vs 0x010D
@@ -1495,6 +1497,7 @@ Add-Scenario 65 'Analyser un dump depuis la fenêtre de choix' -Ai {
     $dumpBox = Find-InProcessWindows $vs 'DumpPathTextBox'
     $symbolsBox = Find-InProcessWindows $vs 'SymbolFoldersTextBox'
     try {
+        Assert-FollowsVisualStudioTheme $vs $dumpBox $themeReference
         $offered = $symbolsBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
         $dumpBox.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue((Join-Path $vs.Workspace 'missing.dmp'))
         [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InProcessWindows $vs 'AnalyzeDumpButton'))
@@ -1513,6 +1516,29 @@ Add-Scenario 65 'Analyser un dump depuis la fenêtre de choix' -Ai {
     }
     $remembered = if ($offered.Trim().TrimEnd('\') -eq $crash.Symbols.TrimEnd('\')) { 'the symbol folder of the previous analysis was offered' } else { 'no previous symbol folder was offered' }
     "The dialog refused a missing dump, then analyzed the fixture dump; $remembered."
+}
+
+# CppPilot windows use the Visual Studio window background (VsBrushes.WindowKey). It is measured
+# on CppPilot Home, as the median luminance around its solution text, before a dialog covers it.
+function Get-ThemeReference($vs) {
+    Invoke-CppPilotCommand $vs 0x010A
+    Wait-Until { $text = Find-Id $vs 'HomeSolutionText'; $null -ne $text -and $text.Current.Name.Length -gt 0 } 30 'CppPilot Home did not open.'
+    Start-Sleep -Milliseconds 500
+    $rect = (Find-Id $vs 'HomeSolutionText').Current.BoundingRectangle
+    return Get-Median ([CppPilot.ManualScenarios.VisualStudioAutomation]::SampleLuminance([int]$rect.Left - 20, [int]$rect.Top - 20, [int]$rect.Width + 40, [int]$rect.Height + 40, 12, 6))
+}
+function Get-Median($values) { $sorted = @($values | Sort-Object); return $sorted[[int][Math]::Floor($sorted.Count / 2)] }
+
+# The dialog around $element and the element itself have the Visual Studio window background:
+# sampled in the margin left of $element and inside it, both match $reference.
+function Assert-FollowsVisualStudioTheme($vs, $element, [double]$reference) {
+    Start-Sleep -Milliseconds 500
+    $box = $element.Current.BoundingRectangle
+    $dialog = Get-Median ([CppPilot.ManualScenarios.VisualStudioAutomation]::SampleLuminance([int]$box.Left - 12, [int]$box.Top + 2, 6, [Math]::Max(4, [int]$box.Height - 4), 3, 3))
+    $field = Get-Median ([CppPilot.ManualScenarios.VisualStudioAutomation]::SampleLuminance([int]$box.Right - 40, [int]$box.Top + 4, 24, [Math]::Max(4, [int]$box.Height - 8), 4, 2))
+    $details = 'CppPilot window {0:N2}, dialog {1:N2}, input field {2:N2}' -f $reference, $dialog, $field
+    Assert ([Math]::Abs($dialog - $reference) -lt 0.12 -and [Math]::Abs($field - $reference) -lt 0.12) ('The dialog does not follow the Visual Studio theme: ' + $details)
+    Write-Host ('    Theme: ' + $details)
 }
 
 function Invoke-CrashDumpCommand($vs, [string]$argument) {
@@ -1763,6 +1789,51 @@ Add-Scenario 74 'Corriger les points de l''analyse de projet' -Ai {
         Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
     }
     'Fix review findings corrected App.vcxproj, which is still valid XML, and the solution still loads its three projects.'
+}
+
+# ---------------------------------------------------------------- continue in chat
+# A refused dump gives a result without calling the AI CLI.
+function Show-ContinuableResult($vs) {
+    $missing = Join-Path $vs.Workspace 'missing.dmp'
+    $mark = Get-LogMark
+    Invoke-CrashDumpCommand $vs $missing
+    Wait-Log $mark 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync' 30
+    $expected = T 'The crash dump file does not exist.'
+    Assert ((Get-WindowText $vs).Contains($expected)) 'The refused dump was not explained.'
+    return $expected
+}
+function Start-ContinueInChat($vs) {
+    $button = Find-Id $vs 'ContinueInChatButton'
+    Assert ($null -ne $button -and -not $button.Current.IsOffscreen -and $button.Current.IsEnabled) 'Continue in chat is not offered on the result.'
+    Invoke-Element $button
+    Wait-Until { $null -ne (Find-Id $vs 'ChatInput') } 30 'AI Chat did not open from the result.'
+}
+
+Add-Scenario 75 'Poursuivre un résultat dans le chat' {
+    param($vs)
+    $expected = Show-ContinuableResult $vs
+    Start-ContinueInChat $vs
+    Wait-Until { (Get-WindowText $vs).Contains($expected) } 15 'The new conversation does not start with the result.'
+    $combo = Find-Id $vs 'ChatHistoryCombo'
+    Assert ($null -ne $combo) 'The conversation list is missing.'
+    Invoke-CppPilotCommand $vs 0x010A
+    $button = Find-Id $vs 'ContinueInChatButton'
+    Assert ($null -eq $button -or $button.Current.IsOffscreen) 'Continue in chat stays on Home.'
+    'Continue in chat opened a new conversation that starts with the displayed result.'
+}
+
+Add-Scenario 76 'Question de suite sur un résultat' -Ai {
+    param($vs)
+    $expected = Show-ContinuableResult $vs
+    Start-ContinueInChat $vs
+    $mark = Get-LogMark
+    (Find-Id $vs 'ChatInput').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Repeat the error message of this result word for word, in its original language, and nothing else.')
+    Invoke-Element (Find-Id $vs 'SendChatButton')
+    $null = Wait-ChatEnd $vs $mark
+    $text = Get-WindowText $vs
+    # Once in the result the conversation starts with, once in the answer.
+    Assert (([regex]::Matches($text, [regex]::Escape($expected))).Count -ge 2) ('The answer does not use the result it continues: ' + $text.Substring([Math]::Max(0, $text.Length - 600)))
+    'The first question of the follow-up conversation was answered from the result it continues.'
 }
 
 Add-Scenario 22 'Sécurité HTTP du serveur MCP' {

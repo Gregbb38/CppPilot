@@ -55,6 +55,25 @@ namespace CppPilot
                     CppPilotLocalizer.Language));
         }
 
+        // Opens a new AI Chat conversation that starts from the displayed operation result.
+        private async Task ContinueInChatAsync(string title, string result)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+            if (!await RunOperationAsync(
+                    () => OpenChatAsync(
+                        startNewConversation: true,
+                        origin: ChatConversation.FollowUpOrigin),
+                    operationName: nameof(OpenChatAsync))
+                || activeChatConversation == null)
+            {
+                return;
+            }
+
+            activeChatConversation.Title = CreateChatTitle(title);
+            var view = await ShowToolWindowAsync("CppPilot Chat");
+            await view.ShowChatFollowUpAsync(title, result);
+        }
+
         private static EditorSelection? TryCaptureSelection(DTE2 dte)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

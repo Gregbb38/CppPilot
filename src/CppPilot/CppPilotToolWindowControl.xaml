@@ -198,6 +198,7 @@
                       CanContentScroll="False"
                       PreviewMouseDown="PageScrollViewer_PreviewMouseDown"
                       PreviewMouseWheel="PageScrollViewer_PreviewMouseWheel"
+                      ScrollChanged="PageScrollViewer_ScrollChanged"
                       Focusable="False">
             <Grid Margin="0,0,14,0">
                 <Grid.RowDefinitions>
@@ -694,6 +695,20 @@
             </Grid>
         </ScrollViewer>
 
+        <!-- Over the chat, when the latest messages are below the visible part. -->
+        <Button x:Name="ScrollToBottomButton"
+                Grid.Row="1"
+                Style="{StaticResource CppPilotButtonStyle}"
+                MinWidth="36"
+                Padding="8,4"
+                Margin="0,0,28,12"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Content="↓"
+                ToolTip="Scroll to the latest message"
+                Click="ScrollToBottomButton_Click"
+                Visibility="Collapsed" />
+
         <WrapPanel x:Name="ActionBar"
                    Grid.Row="2"
                    Margin="0,8,8,8"
@@ -772,6 +787,14 @@
                     </StackPanel>
                 </Border>
             </Popup>
+            <Button x:Name="ContinueInChatButton"
+                    Style="{StaticResource CppPilotButtonStyle}"
+                    MinWidth="112"
+                    Margin="0,0,8,0"
+                    Content="Continue in chat"
+                    ToolTip="Ask follow-up questions about this result in AI Chat"
+                    Click="ContinueInChatButton_Click"
+                    Visibility="Collapsed" />
             <Button x:Name="FixReviewFindingsButton"
                     Style="{StaticResource CppPilotPrimaryButtonStyle}"
                     MinWidth="150"
