@@ -15,7 +15,7 @@ While developing, run only the regression tests whose names contain a given text
 (case-insensitive, comma-separated), or list every test name:
 
 ```powershell
-dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release -- --only Usage,Telemetry
+dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release -- --only Usage,Crash
 dotnet run --project tests/CppPilot.Tests/CppPilot.Tests.csproj -c Release -- --list
 ```
 

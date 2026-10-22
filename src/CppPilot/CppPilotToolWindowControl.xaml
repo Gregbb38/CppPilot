@@ -444,7 +444,7 @@
 
                 <TextBlock Opacity="0.68"
                            TextWrapping="Wrap"
-                           Text="Analysis runs through the selected AI CLI in read-only mode. File modifications require an explicit fix action. Anonymous telemetry is optional and can be reviewed under More actions." />
+                           Text="Analysis runs through the selected AI CLI in read-only mode. File modifications require an explicit fix action." />
             </StackPanel>
         </Border>
 
@@ -767,11 +767,6 @@
                                 Content="Clear local data..."
                                 ToolTip="Delete local conversations, pasted images, undo backups, preferences, and CppPilot logs"
                                 Click="ClearLocalDataButton_Click" />
-                        <Button x:Name="TelemetrySettingsMenuItem"
-                                Style="{StaticResource CppPilotMenuItemStyle}"
-                                Content="Anonymous telemetry..."
-                                ToolTip="Review or change anonymous telemetry consent"
-                                Click="TelemetrySettingsButton_Click" />
                         <Border Height="1" Margin="0,3"
                                 Background="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}" />
                         <Button x:Name="SendFeedbackMenuItem"

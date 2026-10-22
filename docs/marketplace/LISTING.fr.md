@@ -73,7 +73,7 @@ Les autorisations mémorisées peuvent être consultées, révoquées individuel
 
 ## Confidentialité et contrôle
 
-CppPilot exécute le Codex CLI ou le Claude Code CLI installé localement avec votre authentification et votre configuration. Le code et le contexte nécessaires à une opération peuvent être transmis par le CLI sélectionné à OpenAI ou Anthropic. La télémétrie facultative de CppPilot est désactivée par défaut et n’inclut jamais le code source, les prompts, les réponses, les chemins, les sorties de build, les données Git, les images, les données du débogueur, les identifiants de compte ou les jetons.
+CppPilot exécute le Codex CLI ou le Claude Code CLI installé localement avec votre authentification et votre configuration. Le code et le contexte nécessaires à une opération peuvent être transmis par le CLI sélectionné à OpenAI ou Anthropic. CppPilot lui-même n’a aucune télémétrie et n’envoie rien à son éditeur.
 
 CppPilot est open source et distribué sous licence MIT.
 

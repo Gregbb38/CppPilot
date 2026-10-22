@@ -15,8 +15,6 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    env:
-      CPPPILOT_TELEMETRY_CONNECTION_STRING: ${{ secrets.CPPPILOT_TELEMETRY_CONNECTION_STRING }}
 
     steps:
       - name: Check out source

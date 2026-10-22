@@ -4,6 +4,9 @@ All notable changes to CppPilot are documented here.
 
 ## 1.11.0 - 2026-10-21
 
+- Remove telemetry: the optional anonymous telemetry, its invitation, the
+  **Anonymous telemetry...** menu item, the stored consent, and the build-time
+  connection string. CppPilot sends nothing to its publisher.
 - Add **Continue in chat** to every finished result: it opens a new AI Chat
   conversation that starts with the result, and the first message hands the
   result to the AI CLI so follow-up questions need no copying.

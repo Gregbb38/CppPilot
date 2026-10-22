@@ -643,11 +643,6 @@ The Visual Studio 2022+ package can be built with:
 dotnet build src\CppPilot\CppPilot.csproj -c Release
 ```
 
-Publisher telemetry remains inactive unless the build environment defines
-`CPPPILOT_TELEMETRY_CONNECTION_STRING`. Store this value in the GitHub Actions
-secret with the same name or in a temporary local environment variable; never
-commit the connection string to the repository.
-
 The Visual Studio 2019 package uses SDK 16.x packaging tasks and must be built
 with full-framework MSBuild from a current Visual Studio installation rather
 than `dotnet build`:
@@ -678,15 +673,7 @@ diff of that file.
 
 ## Privacy
 
-CppPilot offers optional anonymous telemetry, disabled by default and enabled only
-after explicit consent. It reports only coarse feature usage, completion outcome,
-duration range, sanitized technical failures, extension version, Visual Studio
-family (`vs2019`, `vs2022`, `vs2026`, or `unknown`), and the selected AI CLI
-provider with its installation/authentication/compatibility status. It never
-includes code, prompts, responses, paths, build output, Git data, images, debugger
-data, account identifiers, or tokens. The choice can be changed under
-**More > Anonymous telemetry...** and is removed by **Clear local data**. Builds
-without a configured Application Insights endpoint cannot send telemetry.
+CppPilot has no telemetry: it sends nothing to its publisher.
 
 CppPilot starts the locally installed AI CLI under the user's own authentication
 and configuration. Prompts, build diagnostics, Git changes, source context,

@@ -1,39 +1,12 @@
 # CppPilot Privacy Notice
 
-Last updated: October 5, 2026
+Last updated: October 22, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user.
-CppPilot includes optional, publisher-operated anonymous telemetry. It is disabled
-by default and sends nothing unless the user explicitly selects **Enable anonymous
-telemetry**. Builds without a configured telemetry endpoint do not show the choice
-and cannot send telemetry.
-
-## Optional anonymous telemetry
-
-When enabled, CppPilot sends small custom events to Microsoft Application Insights:
-
-- operation category (`build`, `review`, `chat`, `crash`, or `settings`), completion
-  outcome, coarse duration range, extension version, and coarse Visual Studio family
-  (`vs2019`, `vs2022`, `vs2026`, or `unknown`);
-- technical failure category and HRESULT, without the exception message or stack;
-- selected AI CLI provider (`codex` or `claude`) and coarse state: found, missing,
-  or incomplete; signed in, sign-in required, or unknown; supported or unsupported;
-  and sandbox helper available, missing, or not required.
-
-CppPilot does not attach a stable user or device identifier. It does not send
-prompts, AI CLI responses, source code, diffs, build output, file paths, branch,
-project or solution names, images, call stacks, variables, model names, AI CLI
-installation paths, account details, email addresses, organizations, credentials,
-or tokens. Standard network metadata such as IP address may be processed by
-Microsoft while delivering telemetry, subject to Microsoft Azure's terms.
-
-The one-time consent choice is stored in the local preferences file. It can be
-changed at any time under **More > Anonymous telemetry...**. **Clear local data**
-also removes the choice and disables further telemetry until consent is given
-again. Telemetry delivery failures are ignored and never block a CppPilot action.
-Event retention is controlled by the publisher's Application Insights resource
-and will be kept no longer than necessary to measure adoption and diagnose defects.
+CppPilot has no telemetry: it sends no usage, failure, or status data to its
+publisher or to any other service. Earlier versions offered optional anonymous
+telemetry; it was removed in version 1.11.0.
 
 ## Data processed by the selected AI CLI
 
@@ -63,15 +36,14 @@ optional external MCP configuration as well as this temporary token. They are
 deleted when the server is disabled, local data is cleared, or Visual Studio
 shuts down normally. Files left behind by a Visual Studio crash are deleted the
 next time CppPilot starts, and their old endpoint and token are never reused.
-Tokens are not stored in preferences or telemetry.
+Tokens are not stored in preferences.
 
 CppPilot stores the following data under `%LocalAppData%\CppPilot`:
 
 - up to 50 chat conversation records in `chat-history.json`, including local paths
   of explicitly attached files, with an atomic backup;
 - bitmap images pasted into chat in the `chat-images` directory;
-- a small `preferences.json` file containing local telemetry consent, Home display
-  state, the selected AI CLI provider and models, the interface language, the
+- a small `preferences.json` file containing the Home display state, the selected AI CLI provider and models, the interface language, the
   crash-notification setting, and remembered permissions (provider, project
   folder, a short action label, and a hash of the approved request, without the
   raw command text);

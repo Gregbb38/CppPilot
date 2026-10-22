@@ -34,8 +34,6 @@ namespace CppPilot
 
     internal sealed class CppPilotPreferences
     {
-        public string TelemetryConsent { get; set; } = "Unknown";
-        public bool TelemetryInvitationShown { get; set; }
         public string HomeVersionSeen { get; set; } = string.Empty;
         public string CodexModel { get; set; } = string.Empty;
         public string ClaudeModel { get; set; } = string.Empty;
@@ -102,25 +100,6 @@ namespace CppPilot
             var preferences = Load();
             preferences.McpConfigurationPath = configurationPath;
             Save(preferences);
-        }
-
-        public string GetTelemetryConsent()
-        {
-            return GetNormalizedTelemetryConsent(Load());
-        }
-
-        public bool ShouldInviteForTelemetry()
-        {
-            var preferences = Load();
-            if (preferences.TelemetryInvitationShown
-                || GetNormalizedTelemetryConsent(preferences) != "Unknown")
-            {
-                return false;
-            }
-
-            preferences.TelemetryInvitationShown = true;
-            Save(preferences);
-            return true;
         }
 
         public string GetCodexModel()
@@ -430,14 +409,6 @@ namespace CppPilot
             return string.IsNullOrEmpty(model) || CodexModelId.IsMatch(model);
         }
 
-        public void SetTelemetryConsent(bool enabled)
-        {
-            var preferences = Load();
-            preferences.TelemetryConsent = enabled ? "Enabled" : "Disabled";
-            preferences.TelemetryInvitationShown = true;
-            Save(preferences);
-        }
-
         public bool ShouldShowHome(string version)
         {
             if (string.IsNullOrWhiteSpace(version))
@@ -625,14 +596,6 @@ namespace CppPilot
                     }
                 }
             }
-        }
-
-        private static string GetNormalizedTelemetryConsent(CppPilotPreferences preferences)
-        {
-            return preferences.TelemetryConsent == "Enabled"
-                || preferences.TelemetryConsent == "Disabled"
-                ? preferences.TelemetryConsent
-                : "Unknown";
         }
     }
 }

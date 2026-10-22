@@ -8,7 +8,6 @@
     <AssemblyName>CppPilot</AssemblyName>
     <Version>1.11.0</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <CppPilotTelemetryConnectionString Condition="'$(CppPilotTelemetryConnectionString)' == ''">$(CPPPILOT_TELEMETRY_CONNECTION_STRING)</CppPilotTelemetryConnectionString>
 
     <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>
     <GeneratePkgDefFile>true</GeneratePkgDefFile>
@@ -25,10 +24,6 @@
     <Reference Include="System.Net.Http" />
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
       <_Parameter1>CppPilot.Tests</_Parameter1>
-    </AssemblyAttribute>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>CppPilotTelemetryConnectionString</_Parameter1>
-      <_Parameter2>$(CppPilotTelemetryConnectionString)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 

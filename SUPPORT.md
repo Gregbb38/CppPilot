@@ -16,7 +16,5 @@ Report reproducible bugs through the CppPilot **Report issue** button or at
 <https://github.com/Gregbb38/CppPilot/issues>. Product suggestions and general
 comments can be sent with **Send feedback**.
 
-CppPilot's optional anonymous telemetry is disabled until explicit consent and
-contains only coarse usage, sanitized failure, and AI CLI status events. Logs,
-conversations, code, prompts, paths, and build content remain local unless the user
-explicitly includes them in a report. See [PRIVACY.md](PRIVACY.md).
+CppPilot has no telemetry. Logs, conversations, code, prompts, paths, and build
+content remain local unless the user explicitly includes them in a report. See [PRIVACY.md](PRIVACY.md).

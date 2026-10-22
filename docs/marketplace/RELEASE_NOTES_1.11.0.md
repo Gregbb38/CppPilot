@@ -36,6 +36,8 @@ about.
 
 ## What's improved
 
+- CppPilot no longer includes telemetry, not even optional: it sends nothing to
+  its publisher.
 - Explanations of build errors and warnings, crash analyses, and fix summaries
   are now written in the language of Visual Studio. They were often in English.
 - Tables in AI answers are shown as aligned columns in results and in the chat,

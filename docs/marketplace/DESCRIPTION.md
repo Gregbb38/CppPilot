@@ -89,8 +89,7 @@ Remembered permissions can be reviewed, revoked individually, or cleared from **
 - CLI actions that require additional access are presented for approval inside Visual Studio.
 - CppPilot runs your locally installed Codex or Claude CLI with your own authentication and configuration.
 - Code and context required by an operation may be transmitted by the selected CLI to OpenAI or Anthropic.
-- Optional CppPilot telemetry is disabled by default.
-- Telemetry never includes source code, prompts, responses, file paths, build output, Git data, images, debugger data, account identifiers, or authentication tokens.
+- CppPilot has no telemetry: it sends nothing to its publisher.
 
 CppPilot is open source and distributed under the [MIT License](https://github.com/Gregbb38/CppPilot/blob/main/LICENSE).
 

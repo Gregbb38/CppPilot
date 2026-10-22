@@ -308,10 +308,8 @@ namespace CppPilot.Tests
             {
                 var none = CancellationToken.None;
                 var marker = Path.Combine(FakeCliDirectory(), "calls.log.signed-in");
-                var statuses = new List<string>();
                 var prompts = 0;
                 cli.ProviderProvider = () => AgentCliProvider.Codex;
-                cli.StatusObserved = status => statuses.Add(DescribeStatus(status));
                 cli.AuthenticationRequiredHandler = (executable, _) =>
                 {
                     prompts++;
@@ -328,9 +326,6 @@ namespace CppPilot.Tests
                     AssertEqual("1", prompts.ToString(), "Codex sign-in was not requested exactly once.");
                     Assert(readCalls().Single().Prompt.Contains("DIAG-SIGNIN"),
                         "The request was not sent after sign-in.");
-                    Assert(statuses.Contains("codex/found/sign_in_required/supported/available")
-                            && statuses.Last() == "codex/found/signed_in/supported/available",
-                        "Codex sign-in states were not reported: " + string.Join(" | ", statuses));
 
                     cli.ExplainAsync("DIAG-SIGNED-IN", work, null, none).GetAwaiter().GetResult();
                     AssertEqual("1", prompts.ToString(), "A signed-in Codex CLI asked to sign in again.");
@@ -364,8 +359,6 @@ namespace CppPilot.Tests
             UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
             {
                 var none = CancellationToken.None;
-                var statuses = new List<string>();
-                cli.StatusObserved = status => statuses.Add(DescribeStatus(status));
                 using (new FakeCliMode(FakeAgentCli.IncompatibleMode))
                 {
                     cli.ProviderProvider = () => AgentCliProvider.Codex;
@@ -385,8 +378,6 @@ namespace CppPilot.Tests
                         "An incompatible Codex CLI was not reported with its missing capability: " + error);
                     AssertEqual("0", readCalls().Count.ToString(),
                         "A request was sent to an incompatible Codex CLI.");
-                    AssertEqual("codex/found/unknown/unsupported/available", statuses.LastOrDefault() ?? "(none)",
-                        "The incompatible Codex CLI was not reported to telemetry.");
 
                     cli.ProviderProvider = () => AgentCliProvider.Claude;
                     AssertEqual("claude response",
@@ -394,8 +385,6 @@ namespace CppPilot.Tests
                         "An incompatible Codex CLI blocked a Claude request.");
                     AssertEqual("claude", readCalls().Single().Cli,
                         "The Claude request did not reach Claude.");
-                    AssertEqual("claude/found/unknown/supported/not_required", statuses.Last(),
-                        "The Claude CLI status was not reported to telemetry.");
                 }
             });
         }
@@ -635,12 +624,6 @@ namespace CppPilot.Tests
                     }
                 }
             });
-        }
-
-        private static string DescribeStatus(AgentCliTelemetryStatus status)
-        {
-            return status.Provider + "/" + status.Installation + "/" + status.Authentication + "/"
-                + status.Compatibility + "/" + status.SandboxHelper;
         }
 
         private static string FakeCliDirectory()

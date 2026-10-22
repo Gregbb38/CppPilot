@@ -91,7 +91,6 @@ namespace CppPilot
         private readonly DebuggerEvents debuggerEvents;
         private readonly SolutionEvents solutionEvents;
         private CrashAnalysisInfoBar? crashInfoBar;
-        private TelemetryConsentInfoBar? telemetryConsentInfoBar;
         private AgentPermissionInfoBar? agentPermissionInfoBar;
         private AgentPermissionDetailsWindow? agentPermissionDetailsWindow;
         private readonly AgentPermissionRequestQueue agentPermissionQueue =
@@ -129,15 +128,6 @@ namespace CppPilot
                 CppPilotLocalizer.Configure(0, selectedUiLanguage);
                 CppPilotLog.Error("CppPilot could not read the Visual Studio UI language.", exception);
             }
-            try
-            {
-                CppPilotTelemetry.SetVisualStudioVersion(dte.Version);
-            }
-            catch (Exception exception)
-            {
-                CppPilotTelemetry.SetVisualStudioVersion(null);
-                CppPilotLog.Error("CppPilot could not identify the Visual Studio family.", exception);
-            }
             diagnosticsService = new VisualStudioDiagnosticsService(new DteDiagnosticsBackend(dte));
             debuggerService = new VisualStudioDebuggerService(new DteDebuggerBackend(dte));
             buildService = new VisualStudioBuildService(new DteBuildBackend(dte, debuggerService));
@@ -152,9 +142,7 @@ namespace CppPilot
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
-                    preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled()),
-                StatusObserved = status =>
-                    CppPilotTelemetry.TrackAgentCliStatus(preferencesStore, status)
+                    preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
@@ -470,7 +458,7 @@ namespace CppPilot
             }
 
             // Lambdas compile to generated method names, so their callers pass a stable name
-            // for logs and telemetry classification.
+            // for the log.
             operationName ??= operation.Method.Name;
             var operationTimer = Stopwatch.StartNew();
             var operationOutcome = "completed";
@@ -537,11 +525,6 @@ namespace CppPilot
                             + " ("
                             + operationTimer.Elapsed
                             + ").");
-                    CppPilotTelemetry.TrackOperation(
-                        preferencesStore,
-                        operationName,
-                        operationOutcome,
-                        operationTimer.Elapsed);
                     var wasCancelled = cancellation.IsCancellationRequested
                         && !package.DisposalToken.IsCancellationRequested;
                     activeOperationCancellation = null;
@@ -551,65 +534,8 @@ namespace CppPilot
                     {
                         toolWindowControl?.ShowCancelled();
                     }
-
-                    if (operationOutcome == "completed"
-                        && !cancellation.IsCancellationRequested
-                        && IsTelemetryEligibleOperation(operationName)
-                        && CppPilotTelemetry.IsConfigured
-                        && preferencesStore.ShouldInviteForTelemetry())
-                    {
-                        await ShowTelemetryInvitationAsync();
-                    }
                 }
             }
-        }
-
-        private async Task ShowTelemetryInvitationAsync()
-        {
-            try
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                var factory = await package.GetServiceAsync(typeof(SVsInfoBarUIFactory))
-                    as IVsInfoBarUIFactory;
-                var shell = await package.GetServiceAsync(typeof(SVsShell)) as IVsShell;
-                if (factory == null || shell == null) return;
-                ErrorHandler.ThrowOnFailure(shell.GetProperty(
-                    (int)__VSSPROPID7.VSSPROPID_MainWindowInfoBarHost, out var hostObject));
-                if (!(hostObject is IVsInfoBarHost host)) return;
-
-                var model = new InfoBarModel(
-                    CppPilotLocalizer.Text("Help improve CppPilot by sharing anonymous usage, technical failures, and AI CLI status. No code, prompts, paths, or build output are collected."),
-                    new IVsInfoBarActionItem[]
-                    {
-                        new InfoBarButton(CppPilotLocalizer.Text("Enable anonymous telemetry")),
-                        new InfoBarButton(CppPilotLocalizer.Text("No thanks")),
-                        new InfoBarButton(CppPilotLocalizer.Text("Privacy details"))
-                    },
-                    KnownMonikers.StatusInformation,
-                    isCloseButtonVisible: true);
-                var element = factory.CreateInfoBar(model);
-                telemetryConsentInfoBar = new TelemetryConsentInfoBar(
-                    enabled => preferencesStore.SetTelemetryConsent(enabled));
-                telemetryConsentInfoBar.Attach(element);
-                host.AddInfoBar(element);
-            }
-            catch (Exception exception)
-            {
-                CppPilotLog.Error("CppPilot could not display the telemetry choice.", exception);
-            }
-        }
-
-        // Opening settings or the chat is not a completed task worth a consent invitation.
-        internal static bool IsTelemetryEligibleOperation(string operationName)
-        {
-            return !string.Equals(
-                    operationName,
-                    nameof(ConfigureAgentCliAsync),
-                    StringComparison.Ordinal)
-                && !string.Equals(
-                    operationName,
-                    nameof(OpenChatAsync),
-                    StringComparison.Ordinal);
         }
 
         private IProgress<string> CreateOperationProgress(
@@ -810,7 +736,6 @@ namespace CppPilot
             window.Control.OpenDiagnosticRequested = OpenDiagnosticAsync;
             window.Control.CancelRequested = CancelCurrentOperationAsync;
             window.Control.ClearLocalDataRequested = ClearLocalDataAsync;
-            window.Control.TelemetrySettingsRequested = ConfigureTelemetryAsync;
             window.Control.HomeCheckBuildRequested =
                 () => RunOperationAsync(CheckLastBuildAsync);
             window.Control.HomeReviewRequested =
@@ -843,48 +768,9 @@ namespace CppPilot
             return window.Control;
         }
 
-        private async Task ConfigureTelemetryAsync()
-        {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-            if (!CppPilotTelemetry.IsConfigured)
-            {
-                VsShellUtilities.ShowMessageBox(
-                    package,
-                    CppPilotLocalizer.Text("Anonymous telemetry is not configured in this CppPilot build, so no usage data is sent."),
-                    CppPilotLocalizer.Text("CppPilot: Anonymous Telemetry"),
-                    OLEMSGICON.OLEMSGICON_INFO,
-                    OLEMSGBUTTON.OLEMSGBUTTON_OK,
-                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
-                return;
-            }
-
-            var current = preferencesStore.GetTelemetryConsent();
-            var result = VsShellUtilities.ShowMessageBox(
-                package,
-                CppPilotLocalizer.Format(
-                    "Current setting: {0}\n\n"
-                        + "Share anonymous feature category, completion outcome, coarse duration, technical error category/HRESULT, and AI CLI status?\n\n"
-                        + "No code, prompts, responses, paths, project names, build output, Git data, images, call stacks, variables, account identifiers, or tokens are collected.\n\n"
-                        + "Choose Yes to enable, No to disable, or Cancel to keep the current setting.",
-                    current),
-                CppPilotLocalizer.Text("CppPilot: Anonymous Telemetry"),
-                OLEMSGICON.OLEMSGICON_INFO,
-                OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
-                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_THIRD);
-            if (result == (int)VSConstants.MessageBoxResult.IDYES)
-            {
-                preferencesStore.SetTelemetryConsent(true);
-            }
-            else if (result == (int)VSConstants.MessageBoxResult.IDNO)
-            {
-                preferencesStore.SetTelemetryConsent(false);
-            }
-        }
-
         private async Task ShowExceptionAsync(Exception exception)
         {
             activeOperationHadError = true;
-            CppPilotTelemetry.TrackFailure(preferencesStore, exception);
             CppPilotLog.Error("A CppPilot operation failed.", exception);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (toolWindowControl != null)

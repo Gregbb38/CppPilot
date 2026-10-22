@@ -10,7 +10,6 @@
     <Version>1.11.0</Version>
     <DefineConstants>$(DefineConstants);VS2019</DefineConstants>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <CppPilotTelemetryConnectionString Condition="'$(CppPilotTelemetryConnectionString)' == ''">$(CPPPILOT_TELEMETRY_CONNECTION_STRING)</CppPilotTelemetryConnectionString>
     <OutputPath>bin\$(Configuration)\$(TargetFramework)\</OutputPath>
     <OutDir>$(OutputPath)</OutDir>
     <IntermediateOutputPath>obj\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
@@ -35,10 +34,6 @@
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Design" />
     <Reference Include="System.Net.Http" />
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>CppPilotTelemetryConnectionString</_Parameter1>
-      <_Parameter2>$(CppPilotTelemetryConnectionString)</_Parameter2>
-    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>

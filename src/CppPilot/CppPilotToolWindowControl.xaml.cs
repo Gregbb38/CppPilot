@@ -122,7 +122,6 @@ namespace CppPilot
         internal Func<Task>? RebuildRequested { get; set; }
         public Func<Task>? CancelRequested { get; set; }
         public Func<Task>? ClearLocalDataRequested { get; set; }
-        public Func<Task>? TelemetrySettingsRequested { get; set; }
         public Func<Task>? HomeCheckBuildRequested { get; set; }
         public Func<Task>? HomeReviewRequested { get; set; }
         public Func<Task>? HomeChatRequested { get; set; }
@@ -223,7 +222,6 @@ namespace CppPilot
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ClearLocalDataMenuItem.IsEnabled = !active;
-            TelemetrySettingsMenuItem.IsEnabled = !active;
             OperationHomeButton.IsEnabled = !active;
             ChatHomeButton.IsEnabled = !active;
             ErrorSelectionPanel.IsEnabled = !active;
@@ -2750,20 +2748,6 @@ namespace CppPilot
             if (handler != null)
             {
                 await RunUiActionAsync("Clear local data", handler);
-            }
-        }
-
-        [SuppressMessage(
-            "Usage",
-            "VSTHRD100:Avoid async void methods",
-            Justification = "WPF Click event handlers must return void; the awaited operation handles its errors.")]
-        private async void TelemetrySettingsButton_Click(object sender, RoutedEventArgs e)
-        {
-            MoreActionsPopup.IsOpen = false;
-            var handler = TelemetrySettingsRequested;
-            if (handler != null)
-            {
-                await RunUiActionAsync("Anonymous telemetry", handler);
             }
         }
 

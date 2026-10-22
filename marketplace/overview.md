@@ -41,13 +41,7 @@ installed CLI is incompatible.
 
 ## Security and privacy
 
-CppPilot offers minimal anonymous telemetry only after explicit opt-in. It reports
-coarse feature usage, sanitized technical failures, Visual Studio family
-(`vs2019`, `vs2022`, `vs2026`, or `unknown`), and the selected AI CLI provider
-and status, never code, prompts, responses, paths, build output, Git or debugger
-data, images, files, or account identifiers. The choice is available under
-**More > Anonymous telemetry...** and **Clear local data** removes it. Builds
-without a configured endpoint send nothing. Requested task context is passed to
+CppPilot has no telemetry and sends nothing to its publisher. Requested task context is passed to
 the locally installed AI CLI and may be transmitted to OpenAI (Codex) or
 Anthropic (Claude) under the user's account and configuration. Conversation
 history, pasted images, preferences, and diagnostic logs are stored locally

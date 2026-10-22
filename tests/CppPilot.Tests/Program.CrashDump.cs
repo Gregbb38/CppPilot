@@ -101,7 +101,7 @@ namespace CppPilot.Tests
             try
             {
                 var store = new CppPilotPreferencesStore(Path.Combine(directory, "preferences.json"));
-                store.SetTelemetryConsent(true);
+                store.SetUiLanguage("fr");
                 store.SetCrashDumpSymbolFolders(new[] { @"C:\build\bin", @"D:\pdb" });
                 store.SetCrashDumpSymbolBackup(backup);
                 var reloaded = new CppPilotPreferencesStore(Path.Combine(directory, "preferences.json"));
@@ -112,7 +112,7 @@ namespace CppPilot.Tests
                     "The symbol settings backup was not saved.");
                 reloaded.ClearCrashDumpSymbolBackup();
                 Assert(new CppPilotPreferencesStore(Path.Combine(directory, "preferences.json")).GetCrashDumpSymbolBackup() == null
-                        && reloaded.GetTelemetryConsent() == "Enabled",
+                        && reloaded.GetUiLanguage() == "fr",
                     "Clearing the backup kept it or lost other preferences.");
             }
             finally

@@ -17,7 +17,7 @@ namespace CppPilot.Tests
                 var store = new CppPilotPreferencesStore(preferencesPath);
                 store.SetCodexModel("team/review-model");
                 store.SetUiLanguage("fr");
-                store.SetTelemetryConsent(true);
+                store.SetVisualStudioMcpEnabled(false);
                 store.SetCrashNotificationsEnabled(false);
 
                 var reloaded = new CppPilotPreferencesStore(preferencesPath);
@@ -25,8 +25,8 @@ namespace CppPilot.Tests
                     "Saving crash preferences erased the 1.3 model setting.");
                 AssertEqual("fr", reloaded.GetUiLanguage(),
                     "Saving crash preferences erased the 1.5 language setting.");
-                AssertEqual("Enabled", reloaded.GetTelemetryConsent(),
-                    "Saving crash preferences erased telemetry consent.");
+                Assert(!reloaded.GetVisualStudioMcpEnabled(),
+                    "Saving crash preferences re-enabled the integrated MCP server.");
                 Assert(!reloaded.GetCrashNotificationsEnabled(),
                     "The 1.6 crash preference was not retained with other settings.");
             }
@@ -45,7 +45,7 @@ namespace CppPilot.Tests
             try
             {
                 var store = new CppPilotPreferencesStore(path);
-                store.SetTelemetryConsent(true);
+                store.SetVisualStudioMcpEnabled(false);
                 store.SetUiLanguage("de");
 
                 using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
@@ -53,7 +53,7 @@ namespace CppPilot.Tests
                     store.SetCrashNotificationsEnabled(false);
                 }
                 var afterLock = new CppPilotPreferencesStore(path);
-                AssertEqual("Enabled", afterLock.GetTelemetryConsent(),
+                Assert(!afterLock.GetVisualStudioMcpEnabled(),
                     "Saving while the file was locked replaced the preferences with defaults.");
                 AssertEqual("de", afterLock.GetUiLanguage(),
                     "Saving while the file was locked erased the language.");
@@ -80,8 +80,8 @@ namespace CppPilot.Tests
                 System.Threading.Volatile.Write(ref stop, true);
                 reader.Join();
                 Assert(failures == 0, "A concurrent reader saw missing or partial preferences " + failures + " time(s).");
-                AssertEqual("Enabled", new CppPilotPreferencesStore(path).GetTelemetryConsent(),
-                    "Concurrent saves lost the telemetry consent.");
+                Assert(!new CppPilotPreferencesStore(path).GetVisualStudioMcpEnabled(),
+                    "Concurrent saves lost the integrated MCP server setting.");
                 Assert(!Directory.GetFiles(directory, "*.tmp").Any(), "Saving left temporary preference files behind.");
 
                 File.WriteAllText(path, "{");
@@ -394,16 +394,14 @@ namespace CppPilot.Tests
                     preferencesPath,
                     "{\"SuccessfulOperations\":4,\"RemovedLegacySetting\":true}");
                 var store = new CppPilotPreferencesStore(preferencesPath);
-                AssertEqual("Unknown", store.GetTelemetryConsent(),
-                    "Legacy preferences unexpectedly enabled telemetry.");
                 AssertEqual(string.Empty, store.GetCodexModel(),
                     "Legacy preferences unexpectedly selected a Codex model.");
                 AssertEqual(string.Empty, store.GetUiLanguage(),
                     "Legacy preferences unexpectedly selected an interface language.");
                 Assert(store.GetCrashNotificationsEnabled(),
                     "Legacy preferences unexpectedly disabled crash notifications.");
-                store.SetTelemetryConsent(true);
-                AssertEqual("Enabled", store.GetTelemetryConsent(),
+                store.SetUiLanguage("es");
+                AssertEqual("es", store.GetUiLanguage(),
                     "New preferences could not replace the legacy preference format.");
             }
             finally
@@ -420,8 +418,8 @@ namespace CppPilot.Tests
             {
                 File.WriteAllText(preferencesPath, "{not valid json");
                 var preferences = new CppPilotPreferencesStore(preferencesPath).Load();
-                AssertEqual("Unknown", preferences.TelemetryConsent,
-                    "Corrupt preferences did not recover to telemetry disabled by default.");
+                AssertEqual(string.Empty, preferences.UiLanguage,
+                    "Corrupt preferences did not recover to the defaults.");
             }
             finally
             {

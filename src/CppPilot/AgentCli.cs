@@ -31,8 +31,6 @@ namespace CppPilot
             set;
         }
 
-        public Action<AgentCliTelemetryStatus>? StatusObserved { get; set; }
-
         public Func<string?>? ModelOverrideProvider { get; set; }
 
         public Func<string?>? ProviderProvider { get; set; }
@@ -287,7 +285,6 @@ namespace CppPilot
                 }
                 catch (FileNotFoundException exception)
                 {
-                    ReportClaudeStatus("missing", "unknown");
                     var selected = MissingClaudeExecutableHandler == null
                         ? null
                         : await MissingClaudeExecutableHandler(
@@ -321,7 +318,6 @@ namespace CppPilot
                 {
                     throw new InvalidOperationException("Claude did not return a session identifier for the chat.");
                 }
-                ReportClaudeStatus("found", "supported");
                 return turn;
             }
             var response = await ExecuteAsync(
@@ -492,7 +488,6 @@ namespace CppPilot
                 }
                 catch (FileNotFoundException exception)
                 {
-                    ReportClaudeStatus("missing", "unknown");
                     var selected = MissingClaudeExecutableHandler == null
                         ? null
                         : await MissingClaudeExecutableHandler(
@@ -520,7 +515,6 @@ namespace CppPilot
                         permissionRequested: PermissionRequestedHandler,
                         mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
                 }
-                ReportClaudeStatus("found", "supported");
                 return result.Response;
             }
 
@@ -545,17 +539,6 @@ namespace CppPilot
             }
             catch (FileNotFoundException exception)
             {
-                var fallbackInstallation = requiresSandboxHelper
-                    ? await CodexCli.FindInstallationAsync(
-                        requiresSandboxHelper: false,
-                        forceRefresh: false,
-                        cancellationToken)
-                    : null;
-                StatusObserved?.Invoke(new AgentCliTelemetryStatus
-                {
-                    Installation = fallbackInstallation == null ? "missing" : "incomplete",
-                    SandboxHelper = fallbackInstallation == null ? "unknown" : "missing"
-                });
                 var handler = MissingExecutableHandler;
                 if (handler == null)
                 {
@@ -589,24 +572,12 @@ namespace CppPilot
                 cancellationToken);
             if (!compatibility.IsSupported)
             {
-                ReportStatus(installation, "unknown", "unsupported", requiresSandboxHelper);
                 throw new InvalidOperationException(compatibility.GetErrorMessage());
             }
 
-            bool authenticated;
-            try
-            {
-                authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
-            }
-            catch
-            {
-                ReportStatus(installation, "check_failed", "supported", requiresSandboxHelper);
-                throw;
-            }
-
+            var authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
             if (!authenticated)
             {
-                ReportStatus(installation, "sign_in_required", "supported", requiresSandboxHelper);
                 var handler = AuthenticationRequiredHandler;
                 if (handler == null
                     || !await handler(executable, cancellationToken))
@@ -614,16 +585,7 @@ namespace CppPilot
                     throw new OperationCanceledException(cancellationToken);
                 }
 
-                try
-                {
-                    authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
-                }
-                catch
-                {
-                    ReportStatus(installation, "check_failed", "supported", requiresSandboxHelper);
-                    throw;
-                }
-
+                authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
                 if (!authenticated)
                 {
                     throw new InvalidOperationException(
@@ -631,8 +593,6 @@ namespace CppPilot
                         + "Run codex login in a terminal and try again.");
                 }
             }
-
-            ReportStatus(installation, "signed_in", "supported", requiresSandboxHelper);
 
             var modelOverride = (explicitModelOverride ?? ModelOverrideProvider?.Invoke())?.Trim();
             CodexCli.ReportProgress(
@@ -682,34 +642,6 @@ namespace CppPilot
                 AgentCliProvider.Normalize(providerOverride ?? configuredProvider),
                 AgentCliProvider.Claude,
                 StringComparison.Ordinal);
-        }
-
-        private void ReportClaudeStatus(string installation, string compatibility)
-        {
-            StatusObserved?.Invoke(new AgentCliTelemetryStatus
-            {
-                Provider = "claude",
-                Installation = installation,
-                Authentication = "unknown",
-                Compatibility = compatibility,
-                SandboxHelper = "not_required"
-            });
-        }
-
-        private void ReportStatus(CodexInstallationInfo? installation,
-            string authentication, string compatibility, bool requiresSandboxHelper)
-        {
-            StatusObserved?.Invoke(new AgentCliTelemetryStatus
-            {
-                Installation = installation == null ? "missing" : "found",
-                Authentication = authentication,
-                Compatibility = compatibility,
-                SandboxHelper = installation == null
-                    ? "unknown"
-                    : installation.HasSandboxHelper
-                        ? "available"
-                        : requiresSandboxHelper ? "missing" : "not_required"
-            });
         }
     }
 
