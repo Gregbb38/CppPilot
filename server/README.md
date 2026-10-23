@@ -59,7 +59,9 @@ on the loopback interface.
 2. In `appsettings.json`, set each plan's `Model` to a model available to the API key.
    Fill in `Prices` for each of these models from OpenAI's current price list. Without a
    price, the service refuses requests for that model (`503`) instead of serving them
-   unmetered.
+   unmetered. The prices in `appsettings.json` are OpenAI's Standard-tier prices for
+   requests of up to 272K input tokens, as published on 2026-10-23
+   (https://developers.openai.com/api/docs/pricing). Longer requests cost more.
 3. Run it behind HTTPS.
 
 ## Prototype limits / next steps
