@@ -32,6 +32,18 @@ namespace CppPilot.Tests
                 "CppPilot Cloud tokens are not limited to one printable ASCII word.");
         }
 
+        private static void CloudUsageShowsSmallPercentages()
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            string Format(decimal used, decimal limit) =>
+                new CppPilotCloudAccount { UsedUsd = used, LimitUsd = limit }.FormatUsedPercent(culture);
+            AssertEqual("0", Format(0, 15), "Unused CppPilot Cloud allowance was not shown as 0 %.");
+            AssertEqual("< 0.1", Format(0.001m, 15), "A first small action was shown as 0 %.");
+            AssertEqual("0.3", Format(0.045m, 15), "A small CppPilot Cloud usage lost its decimal.");
+            AssertEqual("42", Format(6.3m, 15), "A large CppPilot Cloud usage was not rounded.");
+            AssertEqual("100", Format(20, 15), "Usage over the allowance was not capped at 100 %.");
+        }
+
         private static void CloudTokenIsEncryptedInPreferences()
         {
             var directory = CreateTestDirectory();

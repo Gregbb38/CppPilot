@@ -170,9 +170,18 @@ namespace CppPilot
             }
         }
 
-        internal int UsedPercent => LimitUsd <= 0
-            ? 100
-            : (int)Math.Min(100, Math.Round(UsedUsd * 100 / LimitUsd));
+        // One decimal below 10 %, so that the first actions of a month do not read as 0 %.
+        internal string FormatUsedPercent(IFormatProvider culture)
+        {
+            var percent = LimitUsd <= 0 ? 100 : Math.Min(100, UsedUsd * 100 / LimitUsd);
+            if (percent > 0 && percent < 0.1m)
+            {
+                return "< " + 0.1m.ToString("0.0", culture);
+            }
+            return percent < 10
+                ? Math.Round(percent, 1).ToString("0.#", culture)
+                : Math.Round(percent).ToString("0", culture);
+        }
     }
 
     internal static class CppPilotCloudClient

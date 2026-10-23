@@ -538,7 +538,7 @@ namespace CppPilot
                     : CppPilotLocalizer.Format(
                         "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used",
                         account.Plan,
-                        account.UsedPercent);
+                        account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture));
             }
             catch (Exception exception) when (
                 exception is InvalidOperationException || exception is HttpRequestException
