@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Specialized;
-using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -71,9 +70,9 @@ namespace CppPilot
 
         // Codex otherwise reads the provider from the user's config.toml and would sign in
         // with ChatGPT. The token travels in the environment, never on the command line.
-        // The separate Codex home has no Windows sandbox setting: without one Codex falls back
-        // to blocking every command, and the unelevated sandbox cannot protect .git inside a
-        // writable workspace. The elevated sandbox asks once for administrator approval.
+        // A Codex home without a Windows sandbox setting blocks every command, and the
+        // unelevated sandbox cannot protect .git inside a writable workspace. The elevated
+        // sandbox asks once for administrator approval.
         internal string CreateCodexArguments()
         {
             var provider = "{name = " + TomlString("CppPilot Cloud")
@@ -88,22 +87,13 @@ namespace CppPilot
                     "windows.sandbox=" + TomlString("elevated"));
         }
 
-        // A separate Codex home keeps the user's own Codex configuration, sign-in, and
-        // sessions apart from CppPilot Cloud sessions.
+        // Codex keeps its usual home. The elevated sandbox stores the passwords of its
+        // machine-wide Windows accounts in the Codex home that set it up, so a second home
+        // would reset them for the other one and ask for administrator approval again each
+        // time CppPilot and the user's own Codex alternate.
         internal void ApplyEnvironment(StringDictionary environment)
         {
-            var home = GetCodexHome();
-            Directory.CreateDirectory(home);
-            environment["CODEX_HOME"] = home;
             environment[TokenEnvironmentVariable] = Token;
-        }
-
-        internal static string GetCodexHome()
-        {
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "CppPilot",
-                "cloud-codex-home");
         }
 
         internal static string ProtectToken(string token)

@@ -10,14 +10,21 @@ codex -c model_provider="cpppilot-cloud"
       app-server ...
 ```
 
-CppPilot also passes `-c windows.sandbox="elevated"`. The separate Codex home has no
-Windows sandbox setting. Without one, Codex blocks every shell command. The unelevated
-sandbox refuses a writable workspace that contains a protected `.git` folder. The elevated
-sandbox asks once for administrator approval (UAC) for that Codex home.
+CppPilot also passes `-c windows.sandbox="elevated"`. A Codex home without a Windows
+sandbox setting blocks every shell command. The unelevated sandbox refuses a writable
+workspace that contains a protected `.git` folder. The elevated sandbox asks once for
+administrator approval (UAC).
+
+Codex keeps its usual home (`~/.codex`). The elevated sandbox creates machine-wide Windows
+accounts and stores their passwords in the Codex home that set it up. A separate home for
+CppPilot Cloud would reset those passwords for the user's own Codex, and the other way
+round, with a new UAC prompt at each switch. The `-c` overrides take precedence over the
+user's `config.toml` without changing it; Codex 0.163 activates profiles only through
+`--profile`, which CppPilot never passes. CppPilot Cloud conversations therefore appear
+in the user's Codex history, and the user's own MCP servers are loaded as usual.
 
 The token is passed in the `CPPPILOT_CLOUD_TOKEN` environment variable, never on the
-command line. `CODEX_HOME` is set to `%LOCALAPPDATA%\CppPilot\cloud-codex-home`, so the
-user's own Codex configuration and sign-in are left alone. The user turns the mode on
+command line. The user turns the mode on
 under **AI CLI Settings > CppPilot Cloud > Sign in...**. The token is encrypted with
 DPAPI in `preferences.json`. Changing the service address signs out, so that a token is
 never sent to another server.

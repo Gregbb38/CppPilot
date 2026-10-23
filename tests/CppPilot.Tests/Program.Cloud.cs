@@ -134,9 +134,9 @@ namespace CppPilot.Tests
                         && call.Arguments.Contains("windows.sandbox=\\\"elevated\\\""),
                     "Codex did not receive the CppPilot Cloud provider: " + call.Arguments);
                 Assert(call.Arguments.Contains(" token=cpk_test_token ")
-                        && call.Arguments.Contains(" home=" + CppPilotCloudSettings.GetCodexHome()
-                            .Replace("\\", "\\\\")),
-                    "Codex did not receive the CppPilot Cloud token and home: " + call.Arguments);
+                        && call.Arguments.Contains(" home=" + (Environment.GetEnvironmentVariable("CODEX_HOME") ?? string.Empty)
+                            .Replace("\\", "\\\\") + "\""),
+                    "Codex did not receive the CppPilot Cloud token, or its Codex home changed: " + call.Arguments);
                 Assert(!call.Arguments.Contains("codex-model"),
                     "A local model choice overrode the CppPilot Cloud plan: " + call.Arguments);
                 Assert(!Environment.CommandLine.Contains("cpk_test_token"),
