@@ -33,6 +33,23 @@ namespace CppPilot
                 }
 
                 string? executable;
+                if (setupDialog.Choice == CodexSetupChoice.Cloud)
+                {
+                    if (await EnsureCloudReadyAsync(null, cancellationToken))
+                    {
+                        preferencesStore.SetAgentProvider(AgentCliProvider.Codex);
+                        var installation = await CodexCli.FindInstallationAsync(
+                            requiresSandboxHelper,
+                            forceRefresh: true,
+                            cancellationToken);
+                        if (installation != null)
+                        {
+                            return installation.Executable;
+                        }
+                    }
+                    continue;
+                }
+
                 if (setupDialog.Choice == CodexSetupChoice.Install)
                 {
                     toolWindowControl?.AppendActivity(
@@ -585,13 +602,23 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             var confirmation = VsShellUtilities.ShowMessageBox(
                 package,
-                CppPilotLocalizer.Text("Codex CLI is installed but is not authenticated.\n\n"
-                    + "Sign in now? Codex will open the ChatGPT authentication flow "
-                    + "in your browser."),
+                CppPilotLocalizer.Text("Codex CLI is installed but is not signed in to ChatGPT.\n\n"
+                    + "Yes: sign in with your ChatGPT account in the browser.\n"
+                    + "No: use CppPilot Cloud instead, with no OpenAI account (free plan available).\n"
+                    + "Cancel: stop this operation."),
                 CppPilotLocalizer.Text("CppPilot: Codex Sign In"),
                 OLEMSGICON.OLEMSGICON_INFO,
-                OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
                 OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
+            if (confirmation == (int)VSConstants.MessageBoxResult.IDNO)
+            {
+                if (await EnsureCloudReadyAsync(null, cancellationToken))
+                {
+                    return true;
+                }
+                activeOperationCancellation?.Cancel();
+                return false;
+            }
             if (confirmation != (int)VSConstants.MessageBoxResult.IDYES)
             {
                 activeOperationCancellation?.Cancel();
@@ -739,7 +766,7 @@ namespace CppPilot
         // Signs in like a device authorization: the browser page shows the same code as this
         // message, and CppPilot polls until the emailed link is confirmed, expires, or the
         // operation is cancelled.
-        private async Task SignInToCloudAsync(string endpoint, CancellationToken cancellationToken)
+        private async Task<bool> SignInToCloudAsync(string endpoint, CancellationToken cancellationToken)
         {
             try
             {
@@ -764,7 +791,7 @@ namespace CppPilot
                         preferencesStore.SetCloudSignIn(endpoint, result.Value.Token, result.Value.Email);
                         toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
                             "Signed in to CppPilot Cloud as {0}.", result.Value.Email));
-                        return;
+                        return true;
                     }
                     if (DateTime.UtcNow > deadline)
                     {
@@ -779,7 +806,85 @@ namespace CppPilot
                     CppPilotLocalizer.Format("CppPilot could not sign in to CppPilot Cloud.\n\n{0}",
                         CppPilotLocalizer.Text(CloudFailureMessage(exception))),
                     OLEMSGICON.OLEMSGICON_WARNING);
+                return false;
             }
+        }
+
+        // The user's own Codex or Claude plan is used up: CppPilot Cloud can run the request.
+        private Task<bool> OfferCloudForUsageLimitAsync(string provider, CancellationToken cancellationToken)
+        {
+            return EnsureCloudReadyAsync(
+                CppPilotLocalizer.Format(
+                    "Your {0} plan has reached its usage limit.\n\nContinue with CppPilot Cloud? It includes its own AI allowance, with a free plan to start. CppPilot Cloud then stays on for Codex until you turn it off in AI CLI Settings.",
+                    provider),
+                cancellationToken);
+        }
+
+        // Prepares CppPilot Cloud for the current request: sign-in when needed, then the official
+        // Codex CLI when no complete one is installed. An offer, when given, is asked first.
+        private async Task<bool> EnsureCloudReadyAsync(string? offer, CancellationToken cancellationToken)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (offer != null && VsShellUtilities.ShowMessageBox(
+                    package,
+                    offer,
+                    CppPilotLocalizer.Text("CppPilot Cloud"),
+                    OLEMSGICON.OLEMSGICON_QUERY,
+                    OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return false;
+            }
+            var endpoint = preferencesStore.GetCloudEndpoint();
+            if (preferencesStore.GetCloudSignIn() == null
+                && !await SignInToCloudAsync(endpoint, cancellationToken))
+            {
+                return false;
+            }
+            preferencesStore.SetCloudSettings(true, endpoint);
+            if (await CodexCli.FindInstallationAsync(requiresSandboxHelper: true, forceRefresh: true, cancellationToken) != null)
+            {
+                return true;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (VsShellUtilities.ShowMessageBox(
+                    package,
+                    CppPilotLocalizer.Format(
+                        "CppPilot Cloud runs the official Codex CLI, which is not installed.\n\nDownload Codex {0} from OpenAI's GitHub releases (about {1} MB)? CppPilot verifies every file against its expected checksum and runs no installer.",
+                        CodexDownload.Version,
+                        CodexDownload.DownloadBytes / 1_000_000),
+                    CppPilotLocalizer.Text("CppPilot Cloud"),
+                    OLEMSGICON.OLEMSGICON_QUERY,
+                    OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return false;
+            }
+            try
+            {
+                await CodexDownload.DownloadAsync(
+                    new Progress<string>(line => toolWindowControl?.AppendActivity(line)),
+                    cancellationToken);
+            }
+            catch (Exception exception) when (
+                exception is InvalidOperationException || exception is HttpRequestException
+                || exception is IOException || exception is UnauthorizedAccessException
+                || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format("CppPilot could not download Codex.\n\n{0}",
+                        CppPilotLocalizer.Text(exception is InvalidOperationException
+                            ? exception.Message
+                            : "Check your internet connection and try again.")),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+                return false;
+            }
+            CodexCli.ClearInstallationCache();
+            toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
+                "Codex {0} downloaded and verified.", CodexDownload.Version));
+            return true;
         }
 
         private async Task OpenCloudBillingAsync(CancellationToken cancellationToken)

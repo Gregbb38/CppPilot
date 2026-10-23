@@ -10,14 +10,15 @@ Choose the provider under **Extensions > CppPilot > AI CLI Settings...**. Every
 CppPilot feature works with either provider; this document says "AI CLI" when a
 behavior applies to both, and names Codex or Claude only where they differ.
 
-If the selected CLI is missing, CppPilot offers its provider's official installation
-guide or lets the user select an existing executable. CppPilot never downloads or
-executes an installer. Codex selections are stored in `CPPPILOT_CODEX_PATH`; Claude
-selections are stored in `CPPPILOT_CLAUDE_PATH`.
+If the selected CLI is missing, CppPilot offers CppPilot Cloud first, then its
+provider's official installation guide, or lets the user select an existing
+executable. CppPilot never runs an installer. Codex selections are stored in
+`CPPPILOT_CODEX_PATH`; Claude selections are stored in `CPPPILOT_CLAUDE_PATH`.
 
-Before every Codex operation, CppPilot runs `codex login status`. It reports
-missing and incomplete installations separately. If credentials are missing, the
-user can confirm **Sign In** to start the official `codex login` browser flow;
+Before every Codex operation, CppPilot runs `codex login status`, except with
+CppPilot Cloud. It reports missing and incomplete installations separately. If
+credentials are missing, the user can confirm **Sign In** to start the official
+`codex login` browser flow, or choose CppPilot Cloud instead;
 CppPilot verifies authentication again before continuing. Claude Code
 authentication is managed by Claude Code itself: when it reports that it is not
 signed in, CppPilot asks you to run `claude` in a terminal, complete sign-in, and
@@ -27,6 +28,27 @@ Long-running builds, Git inspections, reviews, fixes, chat turns, setup, and
 sign-in operations display a **Cancel** button. Cancellation terminates the active
 AI CLI or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
+
+## CppPilot Cloud (preview)
+
+CppPilot Cloud runs Codex without an OpenAI account: the user signs in with an email
+link, and the AI included in the CppPilot Cloud plan answers (a free plan, and a paid
+Pro plan). CppPilot offers it when:
+
+- no Codex CLI is installed (**Codex CLI Setup > Use CppPilot Cloud**);
+- Codex is installed but not signed in to ChatGPT (**No** in the sign-in prompt);
+- the user's own ChatGPT or Claude plan reports that its usage limit is reached. When
+  the user accepts, CppPilot runs the same request again through CppPilot Cloud.
+
+When no complete Codex CLI is installed, CppPilot asks before downloading the official
+Codex CLI from OpenAI's GitHub releases (about 130 MB, into
+`%LOCALAPPDATA%\CppPilot\codex\<version>`). The version and the SHA-256 of every
+archive are fixed in CppPilot (`CodexDownload.cs`); a file that does not match is
+rejected, and no installer runs. A Codex the user installed stays preferred.
+
+The account, plans, and the service are described in [server/README.md](server/README.md).
+Settings: **AI CLI Settings > CppPilot Cloud** (sign in, upgrade or manage, account,
+sign out).
 
 ## Release validation
 

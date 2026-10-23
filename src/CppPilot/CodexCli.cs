@@ -537,6 +537,12 @@ namespace CppPilot
                         "npm package",
                         HasWindowsSandboxHelper(path))));
             }
+            // Last: an installation the user made stays preferred over the Codex CppPilot
+            // downloaded for CppPilot Cloud.
+            if (!string.IsNullOrWhiteSpace(localApplicationData))
+            {
+                Add(CodexDownload.GetExecutable(localApplicationData), "CppPilot download");
+            }
 
             return candidates;
         }

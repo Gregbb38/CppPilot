@@ -6,7 +6,8 @@ namespace CppPilot
     {
         Cancel,
         Install,
-        Select
+        Select,
+        Cloud
     }
 
     public partial class CodexSetupDialog : Window
@@ -17,14 +18,17 @@ namespace CppPilot
             CppPilotLocalizer.Apply(this);
             if (!string.IsNullOrWhiteSpace(details))
             {
-                SetupDescription.Text = details
-                    + "\n\n"
-                    + CppPilotLocalizer.Text(
-                        "Install Codex with the official OpenAI installer, or select an existing codex.exe.");
+                SetupDescription.Text = details;
             }
         }
 
         public CodexSetupChoice Choice { get; private set; }
+
+        private void CloudButton_Click(object sender, RoutedEventArgs e)
+        {
+            Choice = CodexSetupChoice.Cloud;
+            DialogResult = true;
+        }
 
         private void InstallButton_Click(object sender, RoutedEventArgs e)
         {

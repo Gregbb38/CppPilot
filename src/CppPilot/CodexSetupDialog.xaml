@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vsshell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
         Title="CppPilot: Codex CLI Setup"
-        Width="540"
+        Width="560"
         SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
@@ -22,6 +22,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
@@ -30,30 +31,51 @@
             <TextBlock x:Name="SetupDescription"
                        Margin="0,10,0,0"
                        Style="{StaticResource CppPilotMutedTextStyle}"
-                       Text="CppPilot could not find a complete Codex CLI installation. Open the official OpenAI installation guide, or select an existing codex.exe." />
-            <TextBlock Margin="0,8,0,0"
-                       Style="{StaticResource CppPilotMutedTextStyle}"
-                       Text="CppPilot does not download or execute the installer. Installation remains under your control in the browser." />
+                       Text="CppPilot could not find a complete Codex CLI installation." />
         </StackPanel>
 
         <Border Grid.Row="1"
                 Margin="0,16,0,0"
                 Style="{StaticResource CppPilotCardStyle}">
-            <TextBlock TextWrapping="Wrap"
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold"
+                           Text="Use CppPilot Cloud: no installation or OpenAI account needed" />
+                <TextBlock Margin="0,6,0,0"
+                           TextWrapping="Wrap"
+                           Text="Sign in with your email address. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and uses the AI included in your plan. Start with the free plan; upgrade to Pro for daily use." />
+                <Button x:Name="CloudButton"
+                        Margin="0,12,0,0"
+                        MinWidth="160"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
+                        Content="Use CppPilot Cloud"
+                        IsDefault="True"
+                        Click="CloudButton_Click" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="2" Margin="0,16,0,0">
+            <TextBlock FontWeight="SemiBold"
+                       Text="Or use your own OpenAI account" />
+            <TextBlock Margin="0,6,0,0"
+                       Style="{StaticResource CppPilotMutedTextStyle}"
+                       TextWrapping="Wrap"
+                       Text="Install Codex with the official OpenAI installer, or select an existing codex.exe. CppPilot never runs an installer itself." />
+            <TextBlock Margin="0,6,0,0"
+                       TextWrapping="Wrap"
                        FontFamily="Consolas"
                        FontSize="11"
                        Text="https://developers.openai.com/codex/cli/#getting-started" />
-        </Border>
+        </StackPanel>
 
-        <StackPanel Grid.Row="2"
+        <StackPanel Grid.Row="3"
                     Margin="0,20,0,0"
                     HorizontalAlignment="Right"
                     Orientation="Horizontal">
             <Button MinWidth="132"
                     Margin="0,0,8,0"
-                    Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
                     Content="Open install guide"
-                    IsDefault="True"
                     Click="InstallButton_Click" />
             <Button MinWidth="126"
                     Margin="0,0,8,0"

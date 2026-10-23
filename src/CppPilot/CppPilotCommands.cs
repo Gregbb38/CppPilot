@@ -142,6 +142,7 @@ namespace CppPilot
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 CloudSettingsProvider = preferencesStore.GetCloudSettings,
+                UsageLimitReachedHandler = OfferCloudForUsageLimitAsync,
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
                     preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };

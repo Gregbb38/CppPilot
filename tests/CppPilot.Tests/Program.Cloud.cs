@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -61,6 +62,172 @@ namespace CppPilot.Tests
                     && !CppPilotCloudClient.IsBrowserUrl("file:///C:/Windows/System32/calc.exe")
                     && !CppPilotCloudClient.IsBrowserUrl("account"),
                 "CppPilot would open a page from CppPilot Cloud that is neither HTTPS nor local.");
+        }
+
+        // A gzip-compressed tar with optional pax header, as OpenAI publishes each executable.
+        private static byte[] CreateTarGz(byte[] content, bool paxHeader)
+        {
+            byte[] Header(string name, long size, char type)
+            {
+                var header = new byte[512];
+                System.Text.Encoding.ASCII.GetBytes(name).CopyTo(header, 0);
+                System.Text.Encoding.ASCII.GetBytes(Convert.ToString(size, 8).PadLeft(11, '0') + "\0").CopyTo(header, 124);
+                header[156] = (byte)type;
+                return header;
+            }
+
+            using (var buffer = new MemoryStream())
+            {
+                using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
+                {
+                    void Entry(string name, byte[] data, char type)
+                    {
+                        gzip.Write(Header(name, data.Length, type), 0, 512);
+                        gzip.Write(data, 0, data.Length);
+                        var padding = (512 - data.Length % 512) % 512;
+                        gzip.Write(new byte[padding], 0, padding);
+                    }
+
+                    if (paxHeader)
+                    {
+                        Entry("PaxHeaders/codex.exe", System.Text.Encoding.ASCII.GetBytes("30 mtime=1792735000.000000000\n"), 'x');
+                    }
+                    Entry("../../outside/codex-x86_64-pc-windows-msvc.exe", content, '0');
+                    gzip.Write(new byte[1024], 0, 1024);
+                }
+                return buffer.ToArray();
+            }
+        }
+
+        private static void CodexDownloadExtractsOnlyItsExecutable()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var content = System.Text.Encoding.ASCII.GetBytes("MZ fake codex " + new string('x', 1500));
+                foreach (var pax in new[] { false, true })
+                {
+                    var destination = Path.Combine(directory, "codex-" + pax + ".exe");
+                    using (var archive = new MemoryStream(CreateTarGz(content, pax)))
+                    {
+                        CodexDownload.ExtractSingleFile(archive, destination);
+                    }
+                    Assert(File.ReadAllBytes(destination).SequenceEqual(content),
+                        "The Codex executable was not extracted from its release archive.");
+                }
+                Assert(!Directory.Exists(Path.Combine(directory, "..", "outside")),
+                    "A name inside the Codex archive chose where the file was written.");
+
+                var rejected = false;
+                try
+                {
+                    using (var archive = new MemoryStream(CreateTarGz(Array.Empty<byte>(), false).Take(40).ToArray()))
+                    {
+                        CodexDownload.ExtractSingleFile(archive, Path.Combine(directory, "broken.exe"));
+                    }
+                }
+                catch (Exception exception) when (exception is InvalidOperationException || exception is InvalidDataException
+                    || exception is EndOfStreamException)
+                {
+                    rejected = true;
+                }
+                Assert(rejected, "A truncated Codex archive was accepted.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        private static void DownloadedCodexIsFoundLast()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var localAppData = Path.Combine(directory, "LocalAppData");
+                var downloaded = CodexDownload.GetExecutable(localAppData);
+                var native = Path.Combine(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe");
+                foreach (var executable in new[] { downloaded, native })
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+                    File.WriteAllText(executable, string.Empty);
+                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "codex-windows-sandbox-setup.exe"), string.Empty);
+                }
+                var installations = CodexCli.FindKnownWindowsInstallations(directory, localAppData, Path.Combine(directory, "AppData"));
+                AssertEqual("CppPilot download", installations.Last().Source,
+                    "The Codex downloaded by CppPilot is not detected, or not last.");
+                AssertEqual(native, CodexCli.SelectPreferredInstallation(installations, requiresSandboxHelper: true)?.Executable ?? "null",
+                    "The Codex downloaded by CppPilot was preferred over the user's own installation.");
+                Assert(CodexDownload.Files.All(file => file.Sha256.Length == 64 && file.Asset.EndsWith(".tar.gz", StringComparison.Ordinal))
+                        && CodexDownload.Files.Select(file => file.FileName)
+                            .SequenceEqual(new[] { "codex.exe", "codex-windows-sandbox-setup.exe", "codex-command-runner.exe" }),
+                    "The Codex download does not pin every file it needs.");
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliOffersCloudWhenThePlanIsUsedUp()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                CppPilotCloudSettings? cloud = null;
+                var offers = new List<string>();
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                cli.CloudSettingsProvider = () => cloud;
+                cli.UsageLimitReachedHandler = (provider, _) =>
+                {
+                    offers.Add(provider);
+                    cloud = new CppPilotCloudSettings("http://127.0.0.1:5080/v1", "cpk_test_token");
+                    return Task.FromResult(true);
+                };
+                using (new FakeCliMode(FakeAgentCli.UsageLimitMode))
+                {
+                    AssertEqual("codex response",
+                        cli.ExplainAsync("DIAG-LIMIT", work, null, none).GetAwaiter().GetResult(),
+                        "A request was not run again through CppPilot Cloud after the plan was used up.");
+                }
+                AssertEqual("Codex", string.Join(",", offers), "CppPilot Cloud was not offered exactly once.");
+                var calls = readCalls();
+                AssertEqual("2", calls.Count.ToString(), "The request was not sent again after the offer.");
+                Assert(!calls[0].Arguments.Contains("provider=") && calls[1].Arguments.Contains("provider="),
+                    "The second request did not use CppPilot Cloud.");
+
+                // Declining keeps the original error; other failures never offer CppPilot Cloud.
+                cloud = null;
+                offers.Clear();
+                cli.UsageLimitReachedHandler = (provider, _) =>
+                {
+                    offers.Add(provider);
+                    return Task.FromResult(false);
+                };
+                foreach (var mode in new[] { FakeAgentCli.UsageLimitMode, FakeAgentCli.FailedTurnMode })
+                {
+                    string? error = null;
+                    using (new FakeCliMode(mode))
+                    {
+                        try
+                        {
+                            cli.ExplainAsync("DIAG-DECLINED", work, null, none).GetAwaiter().GetResult();
+                        }
+                        catch (InvalidOperationException exception)
+                        {
+                            error = exception.Message;
+                        }
+                    }
+                    Assert(error != null, "A failed request reported success in mode " + mode + ".");
+                    readCalls();
+                }
+                AssertEqual("Codex", string.Join(",", offers),
+                    "CppPilot Cloud was offered for a failure that is not a used-up plan.");
+            });
         }
 
         private static void CloudTokenIsEncryptedInPreferences()

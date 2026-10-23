@@ -37,6 +37,10 @@ namespace CppPilot
         public Func<string?>? McpConfigurationPathProvider { get; set; }
         public Func<CppPilotCloudSettings?>? CloudSettingsProvider { get; set; }
 
+        // Called when the user's own Codex or Claude plan reached its usage limit, with the
+        // provider name. True when CppPilot Cloud is ready to run the same request instead.
+        public Func<string, CancellationToken, Task<bool>>? UsageLimitReachedHandler { get; set; }
+
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
 
@@ -464,6 +468,57 @@ namespace CppPilot
             string? explicitModelOverride = null,
             string? explicitProviderOverride = null)
         {
+            try
+            {
+                return await ExecuteOnceAsync(prompt, sandbox, emptyOutputMessage, workingDirectory,
+                    progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
+                    appServerSessionId, appServerImagePaths, persistAppServerSession,
+                    explicitModelOverride, explicitProviderOverride);
+            }
+            catch (Exception exception) when (
+                IsUsageLimit(exception)
+                && UsageLimitReachedHandler != null
+                && CloudSettingsProvider?.Invoke() == null
+                && !cancellationToken.IsCancellationRequested)
+            {
+                var provider = UsesClaude(explicitProviderOverride) ? AgentCliProvider.Claude : AgentCliProvider.Codex;
+                if (!await UsageLimitReachedHandler(provider, cancellationToken))
+                {
+                    throw;
+                }
+                // CppPilot Cloud runs Codex, which also resumes a Codex chat from the same history.
+                return await ExecuteOnceAsync(prompt, sandbox, emptyOutputMessage, workingDirectory,
+                    progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
+                    appServerSessionId, appServerImagePaths, persistAppServerSession,
+                    explicitModelOverride: null, explicitProviderOverride: AgentCliProvider.Codex);
+            }
+        }
+
+        // The messages Codex and Claude Code show when a ChatGPT or Claude plan is used up.
+        internal static bool IsUsageLimit(Exception exception)
+        {
+            var message = exception.Message ?? string.Empty;
+            return message.IndexOf("usage limit", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("limit reached", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("rate limit", StringComparison.OrdinalIgnoreCase) >= 0
+                || message.IndexOf("insufficient_quota", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private async Task<string> ExecuteOnceAsync(
+            string prompt,
+            string sandbox,
+            string emptyOutputMessage,
+            string workingDirectory,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken,
+            bool requireCommandSandboxHelper,
+            Action<string>? threadStarted,
+            string? appServerSessionId,
+            IReadOnlyList<string>? appServerImagePaths,
+            bool persistAppServerSession,
+            string? explicitModelOverride,
+            string? explicitProviderOverride)
+        {
             // Empty-output messages are templates that name the provider actually used.
             emptyOutputMessage = string.Format(
                 CultureInfo.CurrentCulture,
@@ -589,7 +644,10 @@ namespace CppPilot
                     throw new OperationCanceledException(cancellationToken);
                 }
 
-                authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
+                // The user may have chosen CppPilot Cloud instead of signing in.
+                cloud = CloudSettingsProvider?.Invoke();
+                authenticated = cloud != null
+                    || await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
                 if (!authenticated)
                 {
                     throw new InvalidOperationException(

@@ -24,6 +24,8 @@ namespace CppPilot.Tests
         internal const string OutdatedProtocolMode = "outdated-protocol";
         internal const string ApprovalMode = "approval";
         internal const string FailedTurnMode = "failed-turn";
+        // Fails like a used-up ChatGPT plan, unless CppPilot Cloud provides the model.
+        internal const string UsageLimitMode = "usage-limit";
         internal const string InterruptedTurnMode = "interrupted-turn";
         internal const string UnresponsiveMode = "unresponsive";
         internal const string EmptyResponseMode = "empty-response";
@@ -235,16 +237,23 @@ namespace CppPilot.Tests
                             SendAgentMessage(stream, "msg-answer", reply.Substring(0, 5), null);
                             SendAgentMessage(stream, "msg-answer", reply.Substring(5), reply);
                         }
+                        var limited = mode == UsageLimitMode
+                            && !mcpOverrides.Any(item => item.StartsWith("provider=", StringComparison.Ordinal));
                         var turn = new JObject
                         {
                             ["id"] = "turn-1",
-                            ["status"] = mode == FailedTurnMode
+                            ["status"] = mode == FailedTurnMode || limited
                                 ? "failed"
                                 : mode == InterruptedTurnMode ? "interrupted" : "completed"
                         };
-                        if (mode == FailedTurnMode)
+                        if (mode == FailedTurnMode || limited)
                         {
-                            turn["error"] = new JObject { ["message"] = "The model is overloaded." };
+                            turn["error"] = new JObject
+                            {
+                                ["message"] = limited
+                                    ? "You've hit your usage limit. Try again later."
+                                    : "The model is overloaded."
+                            };
                         }
 
                         Send(stream, new JObject
