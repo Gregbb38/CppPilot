@@ -41,7 +41,7 @@ Pro plan). CppPilot offers it when:
   the user accepts, CppPilot runs the same request again through CppPilot Cloud.
 
 When no complete Codex CLI is installed, CppPilot asks before downloading the official
-Codex CLI from OpenAI's GitHub releases (about 130 MB, into
+Codex CLI from OpenAI's GitHub releases (about 170 MB, into
 `%LOCALAPPDATA%\CppPilot\codex\<version>`). The version and the SHA-256 of the
 package are fixed in CppPilot (`CodexDownload.cs`): OpenAI's complete Codex package,
 with its code-mode host, ripgrep, and sandbox helpers. A package that does not match is
