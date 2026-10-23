@@ -103,7 +103,8 @@ namespace CppPilot.Tests
                 Assert(call.Arguments.Contains("model_provider=\\\"cpppilot-cloud\\\"")
                         && call.Arguments.Contains("base_url = \\\"http://127.0.0.1:5080/v1\\\"")
                         && call.Arguments.Contains("env_key = \\\"CPPPILOT_CLOUD_TOKEN\\\"")
-                        && call.Arguments.Contains("wire_api = \\\"responses\\\""),
+                        && call.Arguments.Contains("wire_api = \\\"responses\\\"")
+                        && call.Arguments.Contains("windows.sandbox=\\\"elevated\\\""),
                     "Codex did not receive the CppPilot Cloud provider: " + call.Arguments);
                 Assert(call.Arguments.Contains(" token=cpk_test_token ")
                         && call.Arguments.Contains(" home=" + CppPilotCloudSettings.GetCodexHome()

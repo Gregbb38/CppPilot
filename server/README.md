@@ -10,6 +10,11 @@ codex -c model_provider="cpppilot-cloud"
       app-server ...
 ```
 
+CppPilot also passes `-c windows.sandbox="elevated"`. The separate Codex home has no
+Windows sandbox setting. Without one, Codex blocks every shell command. The unelevated
+sandbox refuses a writable workspace that contains a protected `.git` folder. The elevated
+sandbox asks once for administrator approval (UAC) for that Codex home.
+
 The token is passed in the `CPPPILOT_CLOUD_TOKEN` environment variable, never on the
 command line. `CODEX_HOME` is set to `%LOCALAPPDATA%\CppPilot\cloud-codex-home`, so the
 user's own Codex configuration and sign-in are left alone. The user turns the mode on
@@ -63,6 +68,25 @@ on the loopback interface.
    requests of up to 272K input tokens, as published on 2026-10-23
    (https://developers.openai.com/api/docs/pricing). Longer requests cost more.
 3. Run it behind HTTPS.
+
+## Measured cost per action (2026-10-23)
+
+These costs were measured with Codex 0.163 and CppPilot's own prompts, on a 6-file C++
+project with build errors. Each action is one Codex turn; a turn can make several
+requests.
+
+| Action | free (`gpt-6-luna`, low effort) | pro (`gpt-6.1-sol`) |
+|---|---|---|
+| Explain build errors | $0.0014 (1 request) | $0.027 (1 request) |
+| Fix build errors | $0.0022 (5 requests) | $0.037 (4 requests) |
+| Review current changes | $0.0021 (4 requests) | $0.033 (4 requests) |
+| Commit message | $0.0011 (1 request) | $0.023 (1 request) |
+| Chat question | $0.0016 (3 requests) | $0.029 (3 requests) |
+
+Each request carries about 11.4K input tokens of Codex instructions. In a multi-request
+turn, most of that input is cached. Both models found both injected review bugs. The free
+model guessed an ambiguous fix, against CppPilot's instructions; the pro model asked for
+the decision. Real solutions are larger than this test project, so expect higher costs.
 
 ## Prototype limits / next steps
 

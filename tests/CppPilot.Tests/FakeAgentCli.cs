@@ -78,7 +78,8 @@ namespace CppPilot.Tests
                 {
                     mcpOverrides.Add(argv[index + 1]);
                 }
-                else if (argv[index + 1].StartsWith("model_provider", StringComparison.Ordinal))
+                else if (argv[index + 1].StartsWith("model_provider", StringComparison.Ordinal)
+                    || argv[index + 1].StartsWith("windows.sandbox=", StringComparison.Ordinal))
                 {
                     providerOverrides.Add(argv[index + 1]);
                 }

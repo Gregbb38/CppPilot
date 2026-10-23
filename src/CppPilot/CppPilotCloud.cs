@@ -71,6 +71,9 @@ namespace CppPilot
 
         // Codex otherwise reads the provider from the user's config.toml and would sign in
         // with ChatGPT. The token travels in the environment, never on the command line.
+        // The separate Codex home has no Windows sandbox setting: without one Codex falls back
+        // to blocking every command, and the unelevated sandbox cannot protect .git inside a
+        // writable workspace. The elevated sandbox asks once for administrator approval.
         internal string CreateCodexArguments()
         {
             var provider = "{name = " + TomlString("CppPilot Cloud")
@@ -80,7 +83,9 @@ namespace CppPilot
             return " -c " + AgentMcpConfiguration.QuoteWindowsArgument(
                     "model_provider=" + TomlString(ProviderId))
                 + " -c " + AgentMcpConfiguration.QuoteWindowsArgument(
-                    "model_providers." + ProviderId + "=" + provider);
+                    "model_providers." + ProviderId + "=" + provider)
+                + " -c " + AgentMcpConfiguration.QuoteWindowsArgument(
+                    "windows.sandbox=" + TomlString("elevated"));
         }
 
         // A separate Codex home keeps the user's own Codex configuration, sign-in, and
