@@ -66,6 +66,7 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
         email = account.Email,
         plan = account.Plan,
         model = plan.Model,
+        chat = plan.Chat,
         subscription = account.SubscriptionStatus,
         used_usd = Math.Round(usage.CostUsd, 4),
         limit_usd = plan.MonthlyLimitUsd,
@@ -505,6 +506,13 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     }
 
     var plan = options.Plans[account.Plan];
+    // CppPilot names the action in a header of the Codex provider it configures: chat turns
+    // are refused when the plan does not include the chat.
+    if (!plan.Chat && string.Equals(context.Request.Headers["X-CppPilot-Action"], "chat", StringComparison.Ordinal))
+    {
+        return Error(StatusCodes.Status403Forbidden, "cpppilot_chat_not_included",
+            "The AI chat is not included in the " + account.Plan + " plan of CppPilot Cloud.");
+    }
     var month = AccountStore.CurrentMonth(DateTimeOffset.UtcNow);
     if (store.GetUsage(account.Id, month).CostUsd >= plan.MonthlyLimitUsd)
     {

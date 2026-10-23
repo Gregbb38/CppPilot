@@ -56,6 +56,8 @@ namespace CppPilot.Tests
                 "The CppPilot Cloud account page was not read.");
             Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\"}")?.EndsAt == null,
                 "A running CppPilot Cloud plan reported an end.");
+            Assert(account?.Chat == true && CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"chat\":false}")?.Chat == false,
+                "Whether the CppPilot Cloud plan includes the chat was not read.");
             Assert(CppPilotCloudClient.IsBrowserUrl("https://api.cpppilot.com/account")
                     && CppPilotCloudClient.IsBrowserUrl("http://127.0.0.1:5080/account")
                     && !CppPilotCloudClient.IsBrowserUrl("http://api.cpppilot.com/account")
@@ -239,6 +241,39 @@ namespace CppPilot.Tests
             });
         }
 
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliKeepsChatToPlansThatIncludeIt()
+        {
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                var chatIncluded = false;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                cli.CloudSettingsProvider = () => new CppPilotCloudSettings("http://127.0.0.1:5080/v1", "cpk_test_token");
+                cli.CloudChatAllowedProvider = (_, __) => Task.FromResult(chatIncluded);
+                string? error = null;
+                try
+                {
+                    cli.ChatAsync("CHAT-CLOUD", null, Array.Empty<string>(), work, null, none).GetAwaiter().GetResult();
+                }
+                catch (InvalidOperationException exception)
+                {
+                    error = exception.Message;
+                }
+                Assert(error != null && error.Contains("not included"),
+                    "A chat turn ran on a CppPilot Cloud plan without the chat: " + error);
+                AssertEqual("0", readCalls().Count.ToString(), "A chat turn was sent although the plan excludes the chat.");
+
+                chatIncluded = true;
+                cli.ChatAsync("CHAT-CLOUD", null, Array.Empty<string>(), work, null, none).GetAwaiter().GetResult();
+                Assert(readCalls().Single().Arguments.Contains("\\\"X-CppPilot-Action\\\" = \\\"chat\\\""),
+                    "A chat turn did not tell CppPilot Cloud that it is a chat.");
+            });
+        }
+
         private static void CloudTokenIsEncryptedInPreferences()
         {
             var directory = CreateTestDirectory();
@@ -326,7 +361,8 @@ namespace CppPilot.Tests
                         && call.Arguments.Contains("base_url = \\\"http://127.0.0.1:5080/v1\\\"")
                         && call.Arguments.Contains("env_key = \\\"CPPPILOT_CLOUD_TOKEN\\\"")
                         && call.Arguments.Contains("wire_api = \\\"responses\\\"")
-                        && call.Arguments.Contains("windows.sandbox=\\\"elevated\\\""),
+                        && call.Arguments.Contains("windows.sandbox=\\\"elevated\\\"")
+                        && call.Arguments.Contains("\\\"X-CppPilot-Action\\\" = \\\"task\\\""),
                     "Codex did not receive the CppPilot Cloud provider: " + call.Arguments);
                 Assert(call.Arguments.Contains(" token=cpk_test_token ")
                         && call.Arguments.Contains(" home=" + (Environment.GetEnvironmentVariable("CODEX_HOME") ?? string.Empty)

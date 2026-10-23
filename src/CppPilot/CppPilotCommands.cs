@@ -143,6 +143,8 @@ namespace CppPilot
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 CloudSettingsProvider = preferencesStore.GetCloudSettings,
                 UsageLimitReachedHandler = OfferCloudForUsageLimitAsync,
+                CloudChatAllowedProvider = async (settings, cancellationToken) =>
+                    (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.Chat ?? true,
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
                     preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };

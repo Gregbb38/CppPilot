@@ -34,6 +34,9 @@ each request it:
 
 - authenticates the CppPilot token (only its SHA-256 hash is stored);
 - refuses the request with `402` once the plan's monthly allowance, in US dollars, is used up;
+- refuses chat turns with `403` when the plan does not include the chat (`Chat: false`).
+  CppPilot names the action in the `X-CppPilot-Action` header (`chat` or `task`) of the
+  provider it configures, and checks the plan before a chat turn so that nothing is sent;
 - replaces the model with the plan's model, applies the plan's reasoning effort, and removes
   `service_tier` so a client cannot request priority pricing;
 - limits each account to `MaximumConcurrentRequests` concurrent requests;
@@ -129,6 +132,17 @@ The service tests run with `dotnet test CppPilot.Cloud.Tests`.
    (https://developers.openai.com/api/docs/pricing). Longer requests cost more.
 3. Run it behind HTTPS.
 
+## Plans
+
+| Plan | Price (incl. VAT) | Model | Monthly allowance | Chat |
+|---|---|---|---|---|
+| free | 0 EUR | `gpt-6-luna`, low effort | 0.10 USD (about 40 actions) | no |
+| pro | 10 EUR per month | `gpt-6.1-sol` | 4.00 USD (about 65 actions on a large solution) | no |
+
+10 EUR including 20 % VAT nets about 7.45 EUR (about 8 USD) after Paddle's fee, so a
+pro subscriber who uses the whole allowance leaves about half. The price is set in Paddle;
+the model, allowance, and chat flag in `appsettings.json`.
+
 ## Measured cost per action (2026-10-23)
 
 These costs were measured with Codex 0.163 and CppPilot's own prompts, on a 6-file C++
@@ -147,6 +161,18 @@ Each request carries about 11.4K input tokens of Codex instructions. In a multi-
 turn, most of that input is cached. Both models found both injected review bugs. The free
 model guessed an ambiguous fix, against CppPilot's instructions; the pro model asked for
 the decision. Real solutions are larger than this test project, so expect higher costs.
+
+On a 645,000-line C++ solution (2,612 files), with the complete Codex 0.164 package:
+
+| Action | free | pro |
+|---|---|---|
+| Explain build errors | $0.0015 | $0.031 |
+| Fix build errors | $0.0030 | $0.080 |
+| Review current changes | $0.0025 | $0.070 |
+| Commit message | $0.0014 | $0.028 |
+| Chat question | $0.0031 | $0.080 |
+
+Both models fixed both build errors and found both review bugs on that solution.
 
 ## Prototype limits / next steps
 

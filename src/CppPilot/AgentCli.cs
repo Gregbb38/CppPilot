@@ -41,6 +41,9 @@ namespace CppPilot
         // provider name. True when CppPilot Cloud is ready to run the same request instead.
         public Func<string, CancellationToken, Task<bool>>? UsageLimitReachedHandler { get; set; }
 
+        // Whether the CppPilot Cloud plan of these settings includes the AI chat.
+        public Func<CppPilotCloudSettings, CancellationToken, Task<bool>>? CloudChatAllowedProvider { get; set; }
+
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
 
@@ -325,6 +328,15 @@ namespace CppPilot
                 }
                 return turn;
             }
+            // CppPilot Cloud plans may exclude the chat: nothing is sent then.
+            var cloud = UsesClaude(providerOverride) ? null : CloudSettingsProvider?.Invoke();
+            if (cloud != null && CloudChatAllowedProvider != null
+                && !await CloudChatAllowedProvider(cloud, cancellationToken))
+            {
+                throw new InvalidOperationException(CppPilotLocalizer.Text(
+                    "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. "
+                    + "To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account."));
+            }
             var response = await ExecuteAsync(
                 prompt,
                 "workspace-write",
@@ -475,8 +487,10 @@ namespace CppPilot
                     appServerSessionId, appServerImagePaths, persistAppServerSession,
                     explicitModelOverride, explicitProviderOverride);
             }
+            // Chat turns are not offered CppPilot Cloud: its plans do not include the chat.
             catch (Exception exception) when (
                 IsUsageLimit(exception)
+                && !persistAppServerSession
                 && UsageLimitReachedHandler != null
                 && CloudSettingsProvider?.Invoke() == null
                 && !cancellationToken.IsCancellationRequested)

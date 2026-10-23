@@ -33,6 +33,9 @@ public sealed class PlanOptions
     public string Model { get; set; } = string.Empty;
     public string? ReasoningEffort { get; set; }
     public decimal MonthlyLimitUsd { get; set; }
+
+    // Whether the AI chat of CppPilot is included; the other actions always are.
+    public bool Chat { get; set; } = true;
 }
 
 public sealed class ModelPrice

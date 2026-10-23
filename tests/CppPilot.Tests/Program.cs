@@ -379,6 +379,7 @@ namespace CppPilot.Tests
                 CodexDownloadExtractsOnlyInsideItsFolder,
                 DownloadedCodexIsFoundLast,
                 AgentCliOffersCloudWhenThePlanIsUsedUp,
+                AgentCliKeepsChatToPlansThatIncludeIt,
                 CloudTokenIsEncryptedInPreferences,
                 AgentCliRoutesCodexThroughCloud,
                 EditorSelectionIsNormalized,

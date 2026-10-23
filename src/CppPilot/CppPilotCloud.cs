@@ -73,12 +73,16 @@ namespace CppPilot
         // A Codex home without a Windows sandbox setting blocks every command, and the
         // unelevated sandbox cannot protect .git inside a writable workspace. The elevated
         // sandbox asks once for administrator approval.
-        internal string CreateCodexArguments()
+        // The action header lets the service apply the plan to chat turns: Codex sends it with
+        // every request of this app-server.
+        internal string CreateCodexArguments(bool chat = false)
         {
             var provider = "{name = " + TomlString("CppPilot Cloud")
                 + ", base_url = " + TomlString(Endpoint)
                 + ", env_key = " + TomlString(TokenEnvironmentVariable)
-                + ", wire_api = " + TomlString("responses") + "}";
+                + ", wire_api = " + TomlString("responses")
+                + ", http_headers = {" + TomlString("X-CppPilot-Action") + " = "
+                + TomlString(chat ? "chat" : "task") + "}}";
             return " -c " + AgentMcpConfiguration.QuoteWindowsArgument(
                     "model_provider=" + TomlString(ProviderId))
                 + " -c " + AgentMcpConfiguration.QuoteWindowsArgument(
@@ -135,6 +139,9 @@ namespace CppPilot
         public string Email { get; set; } = string.Empty;
         public string Plan { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
+
+        // Whether the plan includes the AI chat.
+        public bool Chat { get; set; } = true;
         public decimal UsedUsd { get; set; }
         public decimal LimitUsd { get; set; }
         public DateTimeOffset? ResetsAt { get; set; }
@@ -153,6 +160,7 @@ namespace CppPilot
                     Email = (string?)value["email"] ?? string.Empty,
                     Plan = (string?)value["plan"] ?? string.Empty,
                     Model = (string?)value["model"] ?? string.Empty,
+                    Chat = (bool?)value["chat"] ?? true,
                     UsedUsd = (decimal?)value["used_usd"] ?? 0,
                     LimitUsd = (decimal?)value["limit_usd"] ?? 0,
                     ResetsAt = (DateTimeOffset?)value["resets_at"],

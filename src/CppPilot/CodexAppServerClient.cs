@@ -109,7 +109,7 @@ namespace CppPilot
             {
                 FileName = executable,
                 Arguments = AgentMcpConfiguration.CreateCodexArguments(mcpConfigurationPath)
-                    + (cloud?.CreateCodexArguments() ?? string.Empty)
+                    + (cloud?.CreateCodexArguments(chat: persistSession) ?? string.Empty)
                     + " app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
