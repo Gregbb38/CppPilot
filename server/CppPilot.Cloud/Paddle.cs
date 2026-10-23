@@ -126,10 +126,12 @@ public static class PaddleWebhook
 public sealed class PaddleClient
 {
     private readonly HttpClient http;
+    private readonly ILogger<PaddleClient> logger;
 
-    public PaddleClient(HttpClient http, PaddleOptions options)
+    public PaddleClient(HttpClient http, PaddleOptions options, ILogger<PaddleClient> logger)
     {
         this.http = http;
+        this.logger = logger;
         http.BaseAddress = new Uri(options.ApiBaseUrl);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
     }
@@ -142,6 +144,10 @@ public sealed class PaddleClient
             "subscriptions/" + Uri.EscapeDataString(subscriptionId) + "/cancel",
             new StringContent(body, Encoding.UTF8, "application/json"),
             cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            await LogFailureAsync("cancel a subscription", response, cancellationToken);
+        }
         return response.IsSuccessStatusCode;
     }
 
@@ -156,10 +162,27 @@ public sealed class PaddleClient
             cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
+            await LogFailureAsync("create a customer portal session", response, cancellationToken);
             return null;
         }
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         return document.RootElement.GetProperty("data").GetProperty("urls")
             .GetProperty("general").GetProperty("overview").GetString();
+    }
+
+    // Paddle's error code says why, for example forbidden when the API key lacks a permission.
+    private async Task LogFailureAsync(string action, HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string? code = null;
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            code = document.RootElement.GetProperty("error").GetProperty("code").GetString();
+        }
+        catch (Exception exception) when (exception is JsonException || exception is KeyNotFoundException
+            || exception is InvalidOperationException)
+        {
+        }
+        logger.LogError("Paddle could not {Action}: HTTP {Status}, error {Code}.", action, (int)response.StatusCode, code ?? "unknown");
     }
 }

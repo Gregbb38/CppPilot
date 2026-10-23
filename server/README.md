@@ -80,8 +80,9 @@ not accounts or tokens.
    price. Set `Cloud:Paddle:ProPriceId` to its `pri_...` ID.
 2. Create a client-side token and set `Cloud:Paddle:ClientToken` (`test_...` in sandbox,
    `live_...` in production). Set `Cloud:Paddle:Environment` to `sandbox` or `live`.
-3. Create an API key with the `customer_portal_session.write` permission. Put it in the
-   `PADDLE_API_KEY` environment variable.
+3. Create an API key with the `customer_portal_session.write` permission (subscription
+   management link) and the `subscription.write` permission (an account deleted with a
+   running subscription cancels it). Put it in the `PADDLE_API_KEY` environment variable.
 4. Create a notification destination for `<PublicUrl>/paddle/webhook` with the
    `subscription.*` events. Put its secret key (`pdl_ntfset_...`) in
    `PADDLE_WEBHOOK_SECRET`.
