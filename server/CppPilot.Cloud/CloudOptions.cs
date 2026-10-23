@@ -1,0 +1,48 @@
+namespace CppPilot.Cloud;
+
+public sealed class CloudOptions
+{
+    public string DataDirectory { get; set; } = "data";
+    public UpstreamOptions Upstream { get; set; } = new();
+    public Dictionary<string, PlanOptions> Plans { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // Prices in US dollars per million tokens, by model. They must follow the provider's price
+    // list: a request for a model without a price is refused rather than given away.
+    public Dictionary<string, ModelPrice> Prices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    // Requests that may run at the same time for one account.
+    public int MaximumConcurrentRequests { get; set; } = 2;
+    public long MaximumRequestBytes { get; set; } = 16 * 1024 * 1024;
+}
+
+public sealed class UpstreamOptions
+{
+    public string BaseUrl { get; set; } = "https://api.openai.com/v1";
+
+    // Read from the OPENAI_API_KEY environment variable when empty; never committed.
+    public string ApiKey { get; set; } = string.Empty;
+}
+
+public sealed class PlanOptions
+{
+    public string Model { get; set; } = string.Empty;
+    public string? ReasoningEffort { get; set; }
+    public decimal MonthlyLimitUsd { get; set; }
+}
+
+public sealed class ModelPrice
+{
+    public decimal InputPerMillion { get; set; }
+    public decimal CachedInputPerMillion { get; set; }
+    public decimal OutputPerMillion { get; set; }
+
+    public decimal Cost(TokenUsage usage)
+    {
+        var cached = Math.Min(usage.CachedInputTokens, usage.InputTokens);
+        return ((usage.InputTokens - cached) * InputPerMillion
+            + cached * CachedInputPerMillion
+            + usage.OutputTokens * OutputPerMillion) / 1_000_000m;
+    }
+}
+
+public readonly record struct TokenUsage(long InputTokens, long CachedInputTokens, long OutputTokens);

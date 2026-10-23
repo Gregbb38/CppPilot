@@ -100,7 +100,8 @@ namespace CppPilot
                 permissionRequested,
             IProgress<string>? progress,
             CancellationToken cancellationToken,
-            string? mcpConfigurationPath = null)
+            string? mcpConfigurationPath = null,
+            CppPilotCloudSettings? cloud = null)
         {
             var port = ReserveLoopbackPort();
             var endpoint = new Uri("ws://127.0.0.1:" + port + "/");
@@ -108,6 +109,7 @@ namespace CppPilot
             {
                 FileName = executable,
                 Arguments = AgentMcpConfiguration.CreateCodexArguments(mcpConfigurationPath)
+                    + (cloud?.CreateCodexArguments() ?? string.Empty)
                     + " app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
@@ -123,6 +125,7 @@ namespace CppPilot
                 startInfo.EnvironmentVariables["PATH"] = executableDirectory + Path.PathSeparator
                     + (startInfo.EnvironmentVariables["PATH"] ?? string.Empty);
             }
+            cloud?.ApplyEnvironment(startInfo.EnvironmentVariables);
 
             using (var process = new Process { StartInfo = startInfo })
             using (cancellationToken.Register(() => TryKill(process)))

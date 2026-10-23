@@ -124,6 +124,17 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "CppPilot Cloud (preview)", "CppPilot Cloud (aperçu)" },
+                { "Use CppPilot Cloud instead of my OpenAI account", "Utiliser CppPilot Cloud au lieu de mon compte OpenAI" },
+                { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account or sign-in is needed.", "Codex envoie alors ses requêtes à CppPilot Cloud, qui choisit le modèle de votre forfait et décompte votre consommation. Aucun compte OpenAI ni connexion n’est nécessaire." },
+                { "Address", "Adresse" },
+                { "Token", "Jeton" },
+                { "A token is saved. Leave empty to keep it.", "Un jeton est enregistré. Laissez vide pour le conserver." },
+                { "Enter an HTTPS CppPilot Cloud address.", "Saisissez une adresse HTTPS CppPilot Cloud." },
+                { "Enter your CppPilot Cloud token.", "Saisissez votre jeton CppPilot Cloud." },
+                { "CppPilot Cloud is temporarily unavailable.", "CppPilot Cloud est temporairement indisponible." },
+                { "CppPilot Cloud rejected the token.", "CppPilot Cloud a refusé le jeton." },
+                { "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used", "CppPilot Cloud, forfait {0}, {1} % du quota mensuel utilisé" },
                 { "MCP servers", "Serveurs MCP" },
                 { "Enable the integrated Visual Studio MCP server", "Activer le serveur MCP Visual Studio intégré" },
                 { "Connect the AI to this IDE's projects, errors, build output, and debugger. Project builds require approval.", "Connectez l’IA aux projets, erreurs, résultats de compilation et débogueur de cet IDE. Les compilations de projets nécessitent une autorisation." },
@@ -596,6 +607,17 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "CppPilot Cloud (preview)", "CppPilot Cloud (Vorschau)" },
+                { "Use CppPilot Cloud instead of my OpenAI account", "CppPilot Cloud statt meines OpenAI-Kontos verwenden" },
+                { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account or sign-in is needed.", "Codex sendet seine Anfragen dann an CppPilot Cloud, das das Modell Ihres Tarifs wählt und Ihre Nutzung zählt. Kein OpenAI-Konto und keine Anmeldung erforderlich." },
+                { "Address", "Adresse" },
+                { "Token", "Token" },
+                { "A token is saved. Leave empty to keep it.", "Ein Token ist gespeichert. Leer lassen, um es beizubehalten." },
+                { "Enter an HTTPS CppPilot Cloud address.", "Geben Sie eine HTTPS-Adresse für CppPilot Cloud ein." },
+                { "Enter your CppPilot Cloud token.", "Geben Sie Ihr CppPilot Cloud-Token ein." },
+                { "CppPilot Cloud is temporarily unavailable.", "CppPilot Cloud ist vorübergehend nicht verfügbar." },
+                { "CppPilot Cloud rejected the token.", "CppPilot Cloud hat das Token abgelehnt." },
+                { "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used", "CppPilot Cloud, Tarif {0}, {1} % des monatlichen Kontingents verbraucht" },
                 { "MCP servers", "MCP-Server" },
                 { "Enable the integrated Visual Studio MCP server", "Integrierten Visual-Studio-MCP-Server aktivieren" },
                 { "Connect the AI to this IDE's projects, errors, build output, and debugger. Project builds require approval.", "Verbinden Sie die KI mit Projekten, Fehlern, Build-Ausgabe und Debugger dieser IDE. Projektbuilds erfordern eine Genehmigung." },
@@ -1054,6 +1076,17 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "CppPilot Cloud (preview)", "CppPilot Cloud (anteprima)" },
+                { "Use CppPilot Cloud instead of my OpenAI account", "Usa CppPilot Cloud invece del mio account OpenAI" },
+                { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account or sign-in is needed.", "Codex invia quindi le richieste a CppPilot Cloud, che sceglie il modello del tuo piano e conteggia il tuo utilizzo. Non servono un account OpenAI né l’accesso." },
+                { "Address", "Indirizzo" },
+                { "Token", "Token" },
+                { "A token is saved. Leave empty to keep it.", "Un token è salvato. Lascia vuoto per mantenerlo." },
+                { "Enter an HTTPS CppPilot Cloud address.", "Inserisci un indirizzo HTTPS di CppPilot Cloud." },
+                { "Enter your CppPilot Cloud token.", "Inserisci il tuo token CppPilot Cloud." },
+                { "CppPilot Cloud is temporarily unavailable.", "CppPilot Cloud è temporaneamente non disponibile." },
+                { "CppPilot Cloud rejected the token.", "CppPilot Cloud ha rifiutato il token." },
+                { "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used", "CppPilot Cloud, piano {0}, {1}% della quota mensile utilizzata" },
                 { "MCP servers", "Server MCP" },
                 { "Enable the integrated Visual Studio MCP server", "Abilita il server MCP Visual Studio integrato" },
                 { "Connect the AI to this IDE's projects, errors, build output, and debugger. Project builds require approval.", "Collega l’IA ai progetti, errori, output di compilazione e debugger di questo IDE. Le compilazioni richiedono approvazione." },
@@ -1511,6 +1544,17 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "CppPilot Cloud (preview)", "CppPilot Cloud (versión preliminar)" },
+                { "Use CppPilot Cloud instead of my OpenAI account", "Usar CppPilot Cloud en lugar de mi cuenta de OpenAI" },
+                { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account or sign-in is needed.", "Codex envía entonces sus solicitudes a CppPilot Cloud, que elige el modelo de su plan y contabiliza su uso. No se necesita una cuenta de OpenAI ni iniciar sesión." },
+                { "Address", "Dirección" },
+                { "Token", "Token" },
+                { "A token is saved. Leave empty to keep it.", "Hay un token guardado. Déjelo vacío para conservarlo." },
+                { "Enter an HTTPS CppPilot Cloud address.", "Introduzca una dirección HTTPS de CppPilot Cloud." },
+                { "Enter your CppPilot Cloud token.", "Introduzca su token de CppPilot Cloud." },
+                { "CppPilot Cloud is temporarily unavailable.", "CppPilot Cloud no está disponible temporalmente." },
+                { "CppPilot Cloud rejected the token.", "CppPilot Cloud rechazó el token." },
+                { "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used", "CppPilot Cloud, plan {0}, {1} % de la cuota mensual usada" },
                 { "MCP servers", "Servidores MCP" },
                 { "Enable the integrated Visual Studio MCP server", "Activar el servidor MCP Visual Studio integrado" },
                 { "Connect the AI to this IDE's projects, errors, build output, and debugger. Project builds require approval.", "Conecta la IA a los proyectos, errores, salida de compilación y depurador de este IDE. Las compilaciones requieren autorización." },

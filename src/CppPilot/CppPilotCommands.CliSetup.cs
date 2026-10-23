@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -193,6 +194,9 @@ namespace CppPilot
                         CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
                         McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
                         VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
+                        CloudEnabled = preferencesStore.GetCloudEnabled(),
+                        CloudEndpoint = preferencesStore.GetCloudEndpoint(),
+                        CloudTokenSaved = preferencesStore.HasCloudToken(),
                         Permissions = preferencesStore.GetPersistentPermissions()
                     },
                     CurrentOperationToken);
@@ -223,7 +227,10 @@ namespace CppPilot
                     settings.ClaudeModel,
                     models,
                     settings.McpConfigurationPath,
-                    settings.VisualStudioMcpEnabled);
+                    settings.VisualStudioMcpEnabled,
+                    settings.CloudEnabled,
+                    settings.CloudEndpoint,
+                    settings.CloudTokenSaved);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == AgentCliSettingsChoice.Close)
@@ -267,6 +274,10 @@ namespace CppPilot
                         preferencesStore.SetVisualStudioMcpEnabled(dialog.VisualStudioMcpEnabled);
                         if (!dialog.VisualStudioMcpEnabled)
                             visualStudioMcp.GetConfigurationPath(null, enabled: false);
+                        preferencesStore.SetCloudSettings(
+                            dialog.CloudEnabled,
+                            dialog.CloudEndpoint,
+                            dialog.CloudToken);
                         preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                         preferencesStore.SetAgentModel(
                             dialog.SelectedProvider,
@@ -491,11 +502,20 @@ namespace CppPilot
                     compatibility.IsSupported
                         ? CppPilotLocalizer.Text("Supported")
                         : compatibility.GetErrorMessage()));
-                var authenticated = await CodexCli.CheckAuthenticationAsync(
-                    installation.Executable,
-                    cancellationToken);
-                status.Append(CppPilotLocalizer.Format("Authentication: {0}",
-                    CppPilotLocalizer.Text(authenticated ? "Signed in" : "Sign-in required")));
+                var cloud = preferencesStore.GetCloudSettings();
+                if (cloud != null)
+                {
+                    status.Append(CppPilotLocalizer.Format("Authentication: {0}",
+                        await ReadCloudAccountStatusAsync(cloud, cancellationToken)));
+                }
+                else
+                {
+                    var authenticated = await CodexCli.CheckAuthenticationAsync(
+                        installation.Executable,
+                        cancellationToken);
+                    status.Append(CppPilotLocalizer.Format("Authentication: {0}",
+                        CppPilotLocalizer.Text(authenticated ? "Signed in" : "Sign-in required")));
+                }
             }
             catch (Exception exception) when (!(exception is OperationCanceledException))
             {
@@ -504,6 +524,30 @@ namespace CppPilot
             }
 
             return status.ToString();
+        }
+
+        private static async Task<string> ReadCloudAccountStatusAsync(
+            CppPilotCloudSettings cloud,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var account = await CppPilotCloudClient.ReadAccountAsync(cloud, cancellationToken);
+                return account == null
+                    ? CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.")
+                    : CppPilotLocalizer.Format(
+                        "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used",
+                        account.Plan,
+                        account.UsedPercent);
+            }
+            catch (Exception exception) when (
+                exception is InvalidOperationException || exception is HttpRequestException
+                || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                return CppPilotLocalizer.Text(exception is InvalidOperationException
+                    ? exception.Message
+                    : "CppPilot Cloud is temporarily unavailable.");
+            }
         }
 
         private async Task<bool> AuthenticateCodexCliAsync(

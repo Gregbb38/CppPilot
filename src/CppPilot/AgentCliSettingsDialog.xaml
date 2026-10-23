@@ -72,6 +72,28 @@
                        Style="{StaticResource CppPilotMutedTextStyle}"
                        Text="The provider default follows the selected CLI's local configuration. Codex can also advertise models from your signed-in account."
                        TextWrapping="Wrap" />
+            <StackPanel x:Name="CloudPanel" Margin="0,16,0,0">
+                <TextBlock FontWeight="SemiBold" Text="CppPilot Cloud (preview)" />
+                <CheckBox x:Name="CloudCheckBox" Margin="0,8,0,0"
+                          Style="{DynamicResource {x:Static vsshell:VsResourceKeys.CheckBoxStyleKey}}"
+                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                          Content="Use CppPilot Cloud instead of my OpenAI account" />
+                <TextBlock Margin="0,6,0,0" Style="{StaticResource CppPilotMutedTextStyle}"
+                           Text="Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account or sign-in is needed."
+                           TextWrapping="Wrap" />
+                <TextBlock Margin="0,10,0,0" Text="Address" />
+                <TextBox x:Name="CloudEndpointTextBox" Margin="0,5,0,0" MinHeight="28" Padding="8,4"
+                         Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+                <TextBlock Margin="0,10,0,0" Text="Token" />
+                <PasswordBox x:Name="CloudTokenBox" Margin="0,5,0,0" MinHeight="28" Padding="8,4"
+                             Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                             Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
+                <TextBlock x:Name="CloudTokenSavedText" Margin="0,6,0,0"
+                           Style="{StaticResource CppPilotMutedTextStyle}"
+                           Text="A token is saved. Leave empty to keep it."
+                           TextWrapping="Wrap" />
+            </StackPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="3" Margin="0,16,0,0">

@@ -44,7 +44,10 @@ namespace CppPilot
             string? claudeModel = null,
             IEnumerable<string>? codexModels = null,
             string mcpConfigurationPath = "",
-            bool visualStudioMcpEnabled = true)
+            bool visualStudioMcpEnabled = true,
+            bool cloudEnabled = false,
+            string cloudEndpoint = CppPilotCloudSettings.DefaultEndpoint,
+            bool cloudTokenSaved = false)
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
@@ -80,6 +83,9 @@ namespace CppPilot
             CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
             McpConfigurationPathTextBox.Text = mcpConfigurationPath;
             VisualStudioMcpCheckBox.IsChecked = visualStudioMcpEnabled;
+            CloudCheckBox.IsChecked = cloudEnabled;
+            CloudEndpointTextBox.Text = cloudEndpoint;
+            CloudTokenSavedText.Visibility = cloudTokenSaved ? Visibility.Visible : Visibility.Collapsed;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
             PersistentPermissionsListBox.SelectedIndex =
@@ -97,6 +103,9 @@ namespace CppPilot
         internal string McpConfigurationPath { get; private set; } = string.Empty;
         internal bool VisualStudioMcpEnabled { get; private set; } = true;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
+        internal bool CloudEnabled { get; private set; }
+        internal string CloudEndpoint { get; private set; } = string.Empty;
+        internal string CloudToken { get; private set; } = string.Empty;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
         internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner)
@@ -130,6 +139,18 @@ namespace CppPilot
                 StatusText.Text = CppPilotLocalizer.Text(exception.Message);
                 return;
             }
+            if (CppPilotCloudSettings.NormalizeEndpoint(CloudEndpoint) == null)
+            {
+                StatusText.Text = CppPilotLocalizer.Text("Enter an HTTPS CppPilot Cloud address.");
+                return;
+            }
+            if ((CloudToken.Length > 0 && CppPilotCloudSettings.NormalizeToken(CloudToken) == null)
+                || (CloudEnabled && CloudToken.Length == 0
+                    && CloudTokenSavedText.Visibility != Visibility.Visible))
+            {
+                StatusText.Text = CppPilotLocalizer.Text("Enter your CppPilot Cloud token.");
+                return;
+            }
             CloseWithChoice(AgentCliSettingsChoice.SaveSettings);
         }
 
@@ -156,6 +177,9 @@ namespace CppPilot
             CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
             McpConfigurationPath = McpConfigurationPathTextBox.Text.Trim();
             VisualStudioMcpEnabled = VisualStudioMcpCheckBox.IsChecked == true;
+            CloudEnabled = CloudCheckBox.IsChecked == true;
+            CloudEndpoint = CloudEndpointTextBox.Text.Trim();
+            CloudToken = CloudTokenBox.Password.Trim();
         }
 
         private void ProviderComboBox_SelectionChanged(
@@ -232,6 +256,9 @@ namespace CppPilot
                 return;
             }
 
+            CloudPanel.Visibility = SelectedProvider == AgentCliProvider.Codex
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             var installed = SelectedProvider == AgentCliProvider.Claude
                 ? claudeInstalled
                 : codexInstalled;

@@ -141,6 +141,7 @@ namespace CppPilot
                 PermissionRequestedHandler = RequestAgentPermissionAsync,
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
+                CloudSettingsProvider = preferencesStore.GetCloudSettings,
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
                     preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };

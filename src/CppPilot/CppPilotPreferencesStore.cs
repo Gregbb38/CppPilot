@@ -45,6 +45,10 @@ namespace CppPilot
         public CrashDumpSymbolBackup? CrashDumpSymbolBackup { get; set; }
         public string McpConfigurationPath { get; set; } = string.Empty;
         public bool VisualStudioMcpEnabled { get; set; } = true;
+        public bool CloudEnabled { get; set; }
+        public string CloudEndpoint { get; set; } = string.Empty;
+        // Encrypted with DPAPI for the current Windows user.
+        public string CloudToken { get; set; } = string.Empty;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
 
@@ -82,6 +86,57 @@ namespace CppPilot
             var preferences = Load();
             preferences.VisualStudioMcpEnabled = enabled;
             Save(preferences);
+        }
+
+        // The CppPilot Cloud settings Codex uses, or null when Codex uses the user's own account.
+        public CppPilotCloudSettings? GetCloudSettings()
+        {
+            var preferences = Load();
+            var token = CppPilotCloudSettings.UnprotectToken(preferences.CloudToken);
+            var endpoint = CppPilotCloudSettings.NormalizeEndpoint(GetCloudEndpoint(preferences));
+            return preferences.CloudEnabled && token != null && endpoint != null
+                ? new CppPilotCloudSettings(endpoint, token)
+                : null;
+        }
+
+        public bool GetCloudEnabled() => Load().CloudEnabled;
+
+        public string GetCloudEndpoint() => GetCloudEndpoint(Load());
+
+        public bool HasCloudToken() =>
+            CppPilotCloudSettings.UnprotectToken(Load().CloudToken) != null;
+
+        // An empty token keeps the saved one, so the settings never display it again.
+        public void SetCloudSettings(bool enabled, string? endpoint, string? token)
+        {
+            var normalizedEndpoint = CppPilotCloudSettings.NormalizeEndpoint(endpoint);
+            if (normalizedEndpoint == null)
+            {
+                throw new ArgumentException("Enter an HTTPS CppPilot Cloud address.", nameof(endpoint));
+            }
+            var preferences = Load();
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                var normalizedToken = CppPilotCloudSettings.NormalizeToken(token)
+                    ?? throw new ArgumentException("Enter your CppPilot Cloud token.", nameof(token));
+                preferences.CloudToken = CppPilotCloudSettings.ProtectToken(normalizedToken);
+            }
+            if (enabled && CppPilotCloudSettings.UnprotectToken(preferences.CloudToken) == null)
+            {
+                throw new ArgumentException("Enter your CppPilot Cloud token.", nameof(token));
+            }
+            preferences.CloudEnabled = enabled;
+            preferences.CloudEndpoint = normalizedEndpoint == CppPilotCloudSettings.DefaultEndpoint
+                ? string.Empty
+                : normalizedEndpoint;
+            Save(preferences);
+        }
+
+        private static string GetCloudEndpoint(CppPilotPreferences preferences)
+        {
+            return string.IsNullOrWhiteSpace(preferences.CloudEndpoint)
+                ? CppPilotCloudSettings.DefaultEndpoint
+                : preferences.CloudEndpoint.Trim();
         }
 
         public string GetMcpConfigurationPath()

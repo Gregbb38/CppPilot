@@ -35,6 +35,7 @@ namespace CppPilot
 
         public Func<string?>? ProviderProvider { get; set; }
         public Func<string?>? McpConfigurationPathProvider { get; set; }
+        public Func<CppPilotCloudSettings?>? CloudSettingsProvider { get; set; }
 
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
@@ -575,7 +576,10 @@ namespace CppPilot
                 throw new InvalidOperationException(compatibility.GetErrorMessage());
             }
 
-            var authenticated = await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
+            // CppPilot Cloud authenticates with its own token and chooses the model of the plan.
+            var cloud = CloudSettingsProvider?.Invoke();
+            var authenticated = cloud != null
+                || await CodexCli.CheckAuthenticationAsync(executable, cancellationToken);
             if (!authenticated)
             {
                 var handler = AuthenticationRequiredHandler;
@@ -594,12 +598,16 @@ namespace CppPilot
                 }
             }
 
-            var modelOverride = (explicitModelOverride ?? ModelOverrideProvider?.Invoke())?.Trim();
+            var modelOverride = cloud != null
+                ? null
+                : (explicitModelOverride ?? ModelOverrideProvider?.Invoke())?.Trim();
             CodexCli.ReportProgress(
                 progress,
-                "Codex model: " + (string.IsNullOrWhiteSpace(modelOverride)
-                    ? CodexCli.GetConfiguredModel(workingDirectory)
-                    : modelOverride!) + ".");
+                "Codex model: " + (cloud != null
+                    ? "CppPilot Cloud"
+                    : string.IsNullOrWhiteSpace(modelOverride)
+                        ? CodexCli.GetConfiguredModel(workingDirectory)
+                        : modelOverride!) + ".");
             CodexCli.ReportProgress(progress, "Starting Codex...");
 
             var appServerResult = await CodexAppServerClient.ExecuteAsync(
@@ -614,7 +622,8 @@ namespace CppPilot
                 PermissionRequestedHandler ?? DenyPermissionAsync,
                 progress,
                 cancellationToken,
-                mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
+                mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
+                cloud: cloud);
             threadStarted?.Invoke(appServerResult.ThreadId);
             return string.IsNullOrWhiteSpace(appServerResult.Response)
                 ? emptyOutputMessage

@@ -67,14 +67,32 @@ namespace CppPilot.Tests
             var argv = Environment.GetCommandLineArgs().Skip(3).ToArray();
             var serverIndex = Array.IndexOf(argv, "app-server");
             var mcpOverrides = new List<string>();
+            var providerOverrides = new List<string>();
             for (var index = 0; index < serverIndex; index += 2)
             {
-                if (argv[index] != "-c" || index + 1 >= serverIndex
-                    || !argv[index + 1].StartsWith("mcp_servers.", StringComparison.Ordinal))
+                if (argv[index] != "-c" || index + 1 >= serverIndex)
                 {
                     throw new ArgumentException("Unexpected fake Codex configuration override.");
                 }
-                mcpOverrides.Add(argv[index + 1]);
+                if (argv[index + 1].StartsWith("mcp_servers.", StringComparison.Ordinal))
+                {
+                    mcpOverrides.Add(argv[index + 1]);
+                }
+                else if (argv[index + 1].StartsWith("model_provider", StringComparison.Ordinal))
+                {
+                    providerOverrides.Add(argv[index + 1]);
+                }
+                else
+                {
+                    throw new ArgumentException("Unexpected fake Codex configuration override.");
+                }
+            }
+            // CppPilot Cloud passes its provider on the command line and its token in the environment.
+            if (providerOverrides.Count > 0)
+            {
+                mcpOverrides.Add("provider=" + string.Join(";", providerOverrides)
+                    + " token=" + Environment.GetEnvironmentVariable("CPPPILOT_CLOUD_TOKEN")
+                    + " home=" + Environment.GetEnvironmentVariable("CODEX_HOME"));
             }
             var listenIndex = arguments.IndexOf(listen, StringComparison.Ordinal);
             if (serverIndex < 0 || listenIndex < 0)

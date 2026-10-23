@@ -250,6 +250,13 @@ namespace CppPilot
                 return CppPilotLocalizer.Text("Usage is managed by Claude CLI.");
             }
 
+            var cloud = await Task.Run(preferencesStore.GetCloudSettings, cancellationToken)
+                .ConfigureAwait(false);
+            if (cloud != null)
+            {
+                return await ReadCloudAccountStatusAsync(cloud, cancellationToken);
+            }
+
             var installation = await CodexCli.FindInstallationAsync(
                 requiresSandboxHelper: false,
                 forceRefresh: false,
@@ -322,9 +329,10 @@ namespace CppPilot
                 var compatibility = await CodexCli.CheckCompatibilityAsync(
                     installation.Executable,
                     cancellationToken);
-                var authenticated = await CodexCli.CheckAuthenticationAsync(
-                    installation.Executable,
-                    cancellationToken);
+                var authenticated = preferencesStore.GetCloudSettings() != null
+                    || await CodexCli.CheckAuthenticationAsync(
+                        installation.Executable,
+                        cancellationToken);
                 return CppPilotLocalizer.Text(authenticated ? "Signed in" : "Sign-in required")
                     + "  ·  "
                     + CppPilotLocalizer.Text(compatibility.IsSupported ? "Compatible" : "Update required")
