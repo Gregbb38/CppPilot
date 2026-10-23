@@ -118,26 +118,30 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
         }
 
         var streamed = request["stream"] is JsonValue stream && stream.TryGetValue<bool>(out var value) && value;
-        using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, path)
-        {
-            Content = new StringContent(request.ToJsonString(), System.Text.Encoding.UTF8, "application/json")
-        };
-        upstreamRequest.Headers.Accept.ParseAdd(streamed ? "text/event-stream" : "application/json");
-        using var upstream = await clients.CreateClient("upstream").SendAsync(
-            upstreamRequest,
-            HttpCompletionOption.ResponseHeadersRead,
-            context.RequestAborted);
-
-        context.Response.StatusCode = (int)upstream.StatusCode;
-        context.Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/json";
+        var requestJson = request.ToJsonString();
         var reader = new ResponseUsageReader(streamed);
-        await using (var body = await upstream.Content.ReadAsStreamAsync(context.RequestAborted))
+        var succeeded = false;
+        try
         {
+            using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, path)
+            {
+                Content = new StringContent(requestJson, System.Text.Encoding.UTF8, "application/json")
+            };
+            upstreamRequest.Headers.Accept.ParseAdd(streamed ? "text/event-stream" : "application/json");
+            using var upstream = await clients.CreateClient("upstream").SendAsync(
+                upstreamRequest,
+                HttpCompletionOption.ResponseHeadersRead,
+                context.RequestAborted);
+            succeeded = upstream.IsSuccessStatusCode;
+
+            context.Response.StatusCode = (int)upstream.StatusCode;
+            context.Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/json";
+            await using var body = await upstream.Content.ReadAsStreamAsync(context.RequestAborted);
             var buffer = new byte[16 * 1024];
             int read;
             while ((read = await body.ReadAsync(buffer, context.RequestAborted)) > 0)
             {
-                if (upstream.IsSuccessStatusCode)
+                if (succeeded)
                 {
                     reader.Append(buffer.AsSpan(0, read));
                 }
@@ -145,28 +149,48 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
                 await context.Response.Body.FlushAsync(context.RequestAborted);
             }
         }
-        reader.Complete();
-        if (reader.Usage is { } usage)
+        catch (Exception exception) when (
+            context.RequestAborted.IsCancellationRequested
+            && (exception is OperationCanceledException || exception is IOException))
         {
-            var cost = price.Cost(usage);
-            store.AddUsage(account.Id, month, usage, cost);
-            app.Logger.LogInformation(
-                "Account {Account} used {Input} input ({Cached} cached) and {Output} output tokens, {Cost} USD.",
-                account.Id, usage.InputTokens, usage.CachedInputTokens, usage.OutputTokens, cost);
+            // Codex closes the connection as soon as it has the final event, and a cancelled
+            // operation closes it earlier: either way, what was used is still billed below.
         }
-        else if (upstream.IsSuccessStatusCode)
+        finally
         {
-            app.Logger.LogWarning("Account {Account}: the answer reported no usage.", account.Id);
+            reader.Complete();
+            RecordUsage(account, month, price, reader.Usage, succeeded, requestJson.Length);
         }
-        return Results.Empty;
-    }
-    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
-    {
         return Results.Empty;
     }
     finally
     {
         gate.Release();
+    }
+}
+
+// OpenAI bills a request even when its answer is interrupted. Without a reported usage, the
+// input is estimated at four characters per token so that a cancelled request is never free.
+void RecordUsage(Account account, string month, ModelPrice price, TokenUsage? reported, bool succeeded, int requestCharacters)
+{
+    if (!succeeded)
+    {
+        return;
+    }
+    var usage = reported ?? new TokenUsage(requestCharacters / 4, 0, 0);
+    var cost = price.Cost(usage);
+    store.AddUsage(account.Id, month, usage, cost);
+    if (reported == null)
+    {
+        app.Logger.LogWarning(
+            "Account {Account}: the answer ended before reporting its usage; {Input} input tokens estimated, {Cost} USD.",
+            account.Id, usage.InputTokens, cost);
+    }
+    else
+    {
+        app.Logger.LogInformation(
+            "Account {Account} used {Input} input ({Cached} cached) and {Output} output tokens, {Cost} USD.",
+            account.Id, usage.InputTokens, usage.CachedInputTokens, usage.OutputTokens, cost);
     }
 }
 
