@@ -237,11 +237,24 @@ app.MapPost("/paddle/webhook", async (HttpContext context) =>
 // Every form posts the session's form token back, so that another site cannot submit one.
 const string AccountCookie = "cpppilot_account";
 
-app.MapGet("/account", (HttpContext context) =>
+// Actions that change something redirect here with a notice, so that reloading the page never
+// submits a form or a one-time link again.
+app.MapGet("/account", (HttpContext context, string? done) =>
 {
     var session = signIns.FindWebSession(context.Request.Cookies[AccountCookie], DateTimeOffset.UtcNow);
     var account = session == null ? null : store.FindById(session.Value.AccountId);
-    return account == null ? Pages.AccountSignIn() : AccountPage(account, session!.Value.FormToken);
+    if (account == null)
+    {
+        return Pages.AccountSignIn();
+    }
+    var notice = done switch
+    {
+        "email" => "Your account now uses " + account.Email + ".",
+        "email-sent" => "A confirmation link was sent to the new address.",
+        "revoked" => "The installation was signed out. It must sign in again to use CppPilot Cloud.",
+        _ => null
+    };
+    return AccountPage(account, session!.Value.FormToken, notice);
 });
 
 app.MapPost("/account/signin", async (HttpContext context) =>
@@ -298,18 +311,15 @@ app.MapPost("/account/confirm", async (HttpContext context) =>
     {
         return Pages.Message("Invalid or expired link", "Request a new link from the account page.", StatusCodes.Status410Gone);
     }
-    string? notice = null;
     if (link.Purpose == WebLinkPurpose.ChangeEmail)
     {
         if (store.ChangeEmail(account.Id, link.Email) == EmailChange.AddressInUse)
         {
             return Pages.Message("Address already used", "Another CppPilot Cloud account uses " + link.Email + ".", StatusCodes.Status409Conflict);
         }
-        account = store.FindById(account.Id)!;
-        notice = "Your account now uses " + account.Email + ".";
         app.Logger.LogInformation("Account {Account} changed its email address.", account.Id);
     }
-    var (cookie, formToken) = signIns.StartWebSession(account.Id, now);
+    var (cookie, _) = signIns.StartWebSession(account.Id, now);
     context.Response.Cookies.Append(AccountCookie, cookie, new CookieOptions
     {
         HttpOnly = true,
@@ -318,7 +328,7 @@ app.MapPost("/account/confirm", async (HttpContext context) =>
         Path = "/account",
         MaxAge = SignInStore.WebSessionLifetime
     });
-    return AccountPage(account, formToken, notice);
+    return Results.Redirect(link.Purpose == WebLinkPurpose.ChangeEmail ? "/account?done=email" : "/account");
 });
 
 app.MapPost("/account/devices/{deviceId}/revoke", async (string deviceId, HttpContext context) =>
@@ -328,9 +338,7 @@ app.MapPost("/account/devices/{deviceId}/revoke", async (string deviceId, HttpCo
     {
         return Pages.AccountSignIn("Your session expired. Sign in again.");
     }
-    var revoked = store.RevokeDevice(account.Id, deviceId);
-    return AccountPage(store.FindById(account.Id)!, formToken!,
-        revoked ? "The installation was signed out. It must sign in again to use CppPilot Cloud." : null);
+    return Results.Redirect(store.RevokeDevice(account.Id, deviceId) ? "/account?done=revoked" : "/account");
 });
 
 app.MapPost("/account/billing", async (HttpContext context, PaddleClient paddle) =>
@@ -375,7 +383,7 @@ app.MapPost("/account/email", async (HttpContext context) =>
             + PublicUrl(context) + "/account/confirm?t=" + token
             + "\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.",
         context.RequestAborted);
-    return AccountPage(account, formToken!, "A confirmation link was sent to " + AccountStore.NormalizeEmail(address) + ".");
+    return Results.Redirect("/account?done=email-sent");
 });
 
 app.MapPost("/account/delete", async (HttpContext context) =>
