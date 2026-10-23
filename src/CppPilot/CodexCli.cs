@@ -584,9 +584,16 @@ namespace CppPilot
                 return false;
             }
 
+            // Editor bundles keep the helper next to codex.exe; OpenAI's Codex package keeps
+            // it in codex-resources next to the bin folder.
             return File.Exists(Path.Combine(
-                executableDirectory,
-                "codex-windows-sandbox-setup.exe"));
+                    executableDirectory,
+                    "codex-windows-sandbox-setup.exe"))
+                || File.Exists(Path.Combine(
+                    executableDirectory,
+                    "..",
+                    "codex-resources",
+                    "codex-windows-sandbox-setup.exe"));
         }
 
         private static System.Collections.Generic.IEnumerable<string> EnumerateCodexExecutables(

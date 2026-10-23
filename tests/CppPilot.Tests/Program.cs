@@ -376,7 +376,7 @@ namespace CppPilot.Tests
                 CloudEndpointsRequireHttpsOutsideLoopback,
                 CloudUsageShowsSmallPercentages,
                 CloudAccountReadsEndAndOpensOnlySafePages,
-                CodexDownloadExtractsOnlyItsExecutable,
+                CodexDownloadExtractsOnlyInsideItsFolder,
                 DownloadedCodexIsFoundLast,
                 AgentCliOffersCloudWhenThePlanIsUsedUp,
                 CloudTokenIsEncryptedInPreferences,

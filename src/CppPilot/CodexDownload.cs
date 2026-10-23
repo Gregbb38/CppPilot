@@ -14,19 +14,16 @@ namespace CppPilot
 {
     internal sealed class CodexDownloadFile
     {
-        public CodexDownloadFile(string asset, string fileName, string sha256, long size)
+        public CodexDownloadFile(string asset, string sha256, long size)
         {
             Asset = asset;
-            FileName = fileName;
             Sha256 = sha256;
             Size = size;
         }
 
-        // The release asset: a .tar.gz archive holding one executable.
+        // The release asset: OpenAI's complete Codex package as a .tar.gz archive, with
+        // bin\codex.exe, its code-mode host, ripgrep, and the Windows sandbox helpers.
         public string Asset { get; }
-
-        // The name Codex expects next to codex.exe.
-        public string FileName { get; }
         public string Sha256 { get; }
         public long Size { get; }
     }
@@ -41,42 +38,30 @@ namespace CppPilot
             "https://github.com/openai/codex/releases/download/rust-v" + Version + "/";
         private const long MaximumEntryBytes = 1L << 30;
 
-        private static readonly CodexDownloadFile[] X64Files =
-        {
-            new CodexDownloadFile("codex-x86_64-pc-windows-msvc.exe.tar.gz", "codex.exe",
-                "90cf31818ddd8b29f956ad1df5f99af86c19296186be9a117d07b02b2c9bf0e8", 117_000_000),
-            new CodexDownloadFile("codex-windows-sandbox-setup-x86_64-pc-windows-msvc.exe.tar.gz",
-                "codex-windows-sandbox-setup.exe",
-                "76e0c6f2e7568347f2259c5c4dc66e11d651b19ed86cb076e9668ee86b115b6c", 7_300_000),
-            new CodexDownloadFile("codex-command-runner-x86_64-pc-windows-msvc.exe.tar.gz",
-                "codex-command-runner.exe",
-                "39e7ee1e2d5e696c16da309a5e539c814a6d1071b445e4af9b33483614554e3a", 3_200_000)
-        };
+        // The complete package: the single executables lack the code-mode host Codex runs
+        // shell commands through, and ripgrep.
+        private static readonly CodexDownloadFile X64Package = new CodexDownloadFile(
+            "codex-package-x86_64-pc-windows-msvc.tar.gz",
+            "700116be3143576d006467af8576f7f4c9dada1feddfdb7f69743bfde0997018",
+            167_100_000);
 
-        private static readonly CodexDownloadFile[] Arm64Files =
-        {
-            new CodexDownloadFile("codex-aarch64-pc-windows-msvc.exe.tar.gz", "codex.exe",
-                "72242e993435790e7c91c4f8ae7037d9809b185c030ca4e3d4f0e049e47992e1", 107_100_000),
-            new CodexDownloadFile("codex-windows-sandbox-setup-aarch64-pc-windows-msvc.exe.tar.gz",
-                "codex-windows-sandbox-setup.exe",
-                "297f6e1b89594b27d1206c1ebef5f1483ea77a2ae57e4c6ae51e556ff01c2fde", 6_800_000),
-            new CodexDownloadFile("codex-command-runner-aarch64-pc-windows-msvc.exe.tar.gz",
-                "codex-command-runner.exe",
-                "eb076b8a7b42e9cbffd40db01f5d78bfff28caea36de6498ef2ae292c8995079", 2_900_000)
-        };
+        private static readonly CodexDownloadFile Arm64Package = new CodexDownloadFile(
+            "codex-package-aarch64-pc-windows-msvc.tar.gz",
+            "735deb6af84fd927084429f7a371ee38670a013baace6df24985780f7ef67355",
+            154_400_000);
 
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
 
-        internal static IReadOnlyList<CodexDownloadFile> Files =>
-            RuntimeInformation.OSArchitecture == Architecture.Arm64 ? Arm64Files : X64Files;
+        internal static CodexDownloadFile Package =>
+            RuntimeInformation.OSArchitecture == Architecture.Arm64 ? Arm64Package : X64Package;
 
-        internal static long DownloadBytes => Files.Sum(file => file.Size);
+        internal static long DownloadBytes => Package.Size;
 
         internal static string GetRootDirectory(string localApplicationData) =>
             Path.Combine(localApplicationData, "CppPilot", "codex");
 
         internal static string GetExecutable(string localApplicationData) =>
-            Path.Combine(GetRootDirectory(localApplicationData), Version, "codex.exe");
+            Path.Combine(GetRootDirectory(localApplicationData), Version, "bin", "codex.exe");
 
         internal static string Executable =>
             GetExecutable(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
@@ -91,21 +76,27 @@ namespace CppPilot
             Directory.CreateDirectory(staging);
             try
             {
-                var done = 0L;
-                foreach (var file in Files)
+                var package = Package;
+                var archive = Path.Combine(root, ".download-" + Guid.NewGuid().ToString("N") + ".tar.gz");
+                try
                 {
-                    var archive = Path.Combine(staging, file.Asset);
-                    await DownloadFileAsync(ReleaseUrl + file.Asset, archive, file,
+                    await DownloadFileAsync(ReleaseUrl + package.Asset, archive, package,
                         bytes => progress?.Report(CppPilotLocalizer.Format(
                             "Downloading Codex {0}: {1}%", Version,
-                            (int)Math.Min(100, (done + bytes) * 100 / DownloadBytes))),
+                            (int)Math.Min(100, bytes * 100 / package.Size))),
                         cancellationToken).ConfigureAwait(false);
-                    done += file.Size;
                     using (var stream = File.OpenRead(archive))
                     {
-                        ExtractSingleFile(stream, Path.Combine(staging, file.FileName));
+                        ExtractPackage(stream, staging);
                     }
+                }
+                finally
+                {
                     File.Delete(archive);
+                }
+                if (!File.Exists(Path.Combine(staging, "bin", "codex.exe")))
+                {
+                    throw new InvalidOperationException("The Codex archive is not valid.");
                 }
                 if (Directory.Exists(target))
                 {
@@ -113,7 +104,7 @@ namespace CppPilot
                 }
                 Directory.Move(staging, target);
                 RemoveOtherVersions(root);
-                return Path.Combine(target, "codex.exe");
+                return Path.Combine(target, "bin", "codex.exe");
             }
             finally
             {
@@ -172,15 +163,23 @@ namespace CppPilot
             }
         }
 
-        // Each release archive is a gzip-compressed tar holding one executable. Only regular
-        // file entries are read; their names are ignored, so an archive cannot write elsewhere.
-        internal static void ExtractSingleFile(Stream archive, string destination)
+        // Extracts a gzip-compressed tar into a folder. Directories and regular files are
+        // created there; any other entry, and any name that is absolute or leaves the folder,
+        // rejects the archive.
+        internal static void ExtractPackage(Stream archive, string destination)
         {
+            var root = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var files = 0;
             using (var gzip = new GZipStream(archive, CompressionMode.Decompress))
             {
                 var header = new byte[512];
-                while (ReadExactly(gzip, header))
+                string? longName = null;
+                while (true)
                 {
+                    if (!ReadExactly(gzip, header))
+                    {
+                        throw new InvalidOperationException("The Codex archive is not valid.");
+                    }
                     if (header.All(value => value == 0))
                     {
                         break;
@@ -191,20 +190,82 @@ namespace CppPilot
                         throw new InvalidOperationException("The Codex archive is not valid.");
                     }
                     var type = (char)header[156];
-                    if (type == '0' || type == '\0')
+                    var padding = (512 - size % 512) % 512;
+                    if (type == 'L')
                     {
-                        using (var output = File.Create(destination))
+                        var nameBytes = new byte[size];
+                        if (!ReadExactly(gzip, nameBytes))
+                        {
+                            throw new InvalidOperationException("The Codex archive is not valid.");
+                        }
+                        longName = Encoding.UTF8.GetString(nameBytes).TrimEnd('\0');
+                        Copy(gzip, Stream.Null, padding);
+                        continue;
+                    }
+                    if (type == 'x' || type == 'g')
+                    {
+                        Copy(gzip, Stream.Null, size + padding);
+                        continue;
+                    }
+
+                    var name = longName ?? ReadName(header);
+                    longName = null;
+                    var path = ResolveEntry(root, name);
+                    if (type == '5')
+                    {
+                        Directory.CreateDirectory(path);
+                    }
+                    else if (type == '0' || type == '\0')
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                        using (var output = File.Create(path))
                         {
                             Copy(gzip, output, size);
                         }
-                        return;
+                        files++;
                     }
-                    // Extended headers (pax, GNU long names) precede the file: skip them.
-                    Copy(gzip, Stream.Null, size);
-                    Copy(gzip, Stream.Null, (512 - size % 512) % 512);
+                    else
+                    {
+                        throw new InvalidOperationException("The Codex archive is not valid.");
+                    }
+                    Copy(gzip, Stream.Null, padding);
                 }
             }
-            throw new InvalidOperationException("The Codex archive is not valid.");
+            if (files == 0)
+            {
+                throw new InvalidOperationException("The Codex archive is not valid.");
+            }
+        }
+
+        // The ustar name, with its prefix when the name is longer than 100 characters.
+        private static string ReadName(byte[] header)
+        {
+            string Field(int offset, int length)
+            {
+                var end = Array.IndexOf(header, (byte)0, offset, length);
+                return Encoding.UTF8.GetString(header, offset, (end < 0 ? offset + length : end) - offset);
+            }
+
+            var name = Field(0, 100);
+            var prefix = Encoding.ASCII.GetString(header, 257, 6).StartsWith("ustar", StringComparison.Ordinal)
+                ? Field(345, 155)
+                : string.Empty;
+            return prefix.Length == 0 ? name : prefix + "/" + name;
+        }
+
+        private static string ResolveEntry(string root, string name)
+        {
+            var relative = name.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);
+            if (relative.Length == 0 || Path.IsPathRooted(relative) || relative.IndexOf(':') >= 0)
+            {
+                throw new InvalidOperationException("The Codex archive is not valid.");
+            }
+            var path = Path.GetFullPath(Path.Combine(root, relative));
+            if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The Codex archive is not valid.");
+            }
+            return path;
         }
 
         private static long ParseOctal(byte[] header, int offset, int length)

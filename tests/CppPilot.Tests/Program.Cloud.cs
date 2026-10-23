@@ -64,74 +64,77 @@ namespace CppPilot.Tests
                 "CppPilot would open a page from CppPilot Cloud that is neither HTTPS nor local.");
         }
 
-        // A gzip-compressed tar with optional pax header, as OpenAI publishes each executable.
-        private static byte[] CreateTarGz(byte[] content, bool paxHeader)
+        // A gzip-compressed tar like OpenAI's Codex package: a pax header, folders, and files.
+        private static byte[] CreateTarGz(params (string Name, char Type, byte[] Data)[] entries)
         {
-            byte[] Header(string name, long size, char type)
-            {
-                var header = new byte[512];
-                System.Text.Encoding.ASCII.GetBytes(name).CopyTo(header, 0);
-                System.Text.Encoding.ASCII.GetBytes(Convert.ToString(size, 8).PadLeft(11, '0') + "\0").CopyTo(header, 124);
-                header[156] = (byte)type;
-                return header;
-            }
-
             using (var buffer = new MemoryStream())
             {
                 using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
                 {
-                    void Entry(string name, byte[] data, char type)
+                    foreach (var (name, type, data) in entries)
                     {
-                        gzip.Write(Header(name, data.Length, type), 0, 512);
+                        var header = new byte[512];
+                        System.Text.Encoding.ASCII.GetBytes(name).CopyTo(header, 0);
+                        System.Text.Encoding.ASCII.GetBytes(Convert.ToString(data.Length, 8).PadLeft(11, '0') + "\0").CopyTo(header, 124);
+                        header[156] = (byte)type;
+                        System.Text.Encoding.ASCII.GetBytes("ustar\0").CopyTo(header, 257);
+                        gzip.Write(header, 0, 512);
                         gzip.Write(data, 0, data.Length);
                         var padding = (512 - data.Length % 512) % 512;
                         gzip.Write(new byte[padding], 0, padding);
                     }
-
-                    if (paxHeader)
-                    {
-                        Entry("PaxHeaders/codex.exe", System.Text.Encoding.ASCII.GetBytes("30 mtime=1792735000.000000000\n"), 'x');
-                    }
-                    Entry("../../outside/codex-x86_64-pc-windows-msvc.exe", content, '0');
                     gzip.Write(new byte[1024], 0, 1024);
                 }
                 return buffer.ToArray();
             }
         }
 
-        private static void CodexDownloadExtractsOnlyItsExecutable()
+        private static void CodexDownloadExtractsOnlyInsideItsFolder()
         {
             var directory = CreateTestDirectory();
             try
             {
-                var content = System.Text.Encoding.ASCII.GetBytes("MZ fake codex " + new string('x', 1500));
-                foreach (var pax in new[] { false, true })
+                var codex = System.Text.Encoding.ASCII.GetBytes("MZ fake codex " + new string('x', 1500));
+                var setup = System.Text.Encoding.ASCII.GetBytes("MZ fake setup");
+                var package = Path.Combine(directory, "package");
+                using (var archive = new MemoryStream(CreateTarGz(
+                    ("PaxHeaders/bin", 'x', System.Text.Encoding.ASCII.GetBytes("30 mtime=1792735000.000000000\n")),
+                    ("bin/", '5', Array.Empty<byte>()),
+                    ("bin/codex.exe", '0', codex),
+                    ("codex-resources/codex-windows-sandbox-setup.exe", '0', setup))))
                 {
-                    var destination = Path.Combine(directory, "codex-" + pax + ".exe");
-                    using (var archive = new MemoryStream(CreateTarGz(content, pax)))
-                    {
-                        CodexDownload.ExtractSingleFile(archive, destination);
-                    }
-                    Assert(File.ReadAllBytes(destination).SequenceEqual(content),
-                        "The Codex executable was not extracted from its release archive.");
+                    CodexDownload.ExtractPackage(archive, package);
                 }
-                Assert(!Directory.Exists(Path.Combine(directory, "..", "outside")),
-                    "A name inside the Codex archive chose where the file was written.");
+                Assert(File.ReadAllBytes(Path.Combine(package, "bin", "codex.exe")).SequenceEqual(codex)
+                        && File.ReadAllBytes(Path.Combine(package, "codex-resources", "codex-windows-sandbox-setup.exe")).SequenceEqual(setup),
+                    "The Codex package was not extracted with its folders.");
 
-                var rejected = false;
-                try
+                foreach (var archiveBytes in new[]
                 {
-                    using (var archive = new MemoryStream(CreateTarGz(Array.Empty<byte>(), false).Take(40).ToArray()))
+                    CreateTarGz(("../outside/codex.exe", '0', codex)),
+                    CreateTarGz(("bin/../../outside/codex.exe", '0', codex)),
+                    CreateTarGz(("C:/outside/codex.exe", '0', codex)),
+                    CreateTarGz(("bin/link", '2', Array.Empty<byte>())),
+                    CreateTarGz(("bin/codex.exe", '0', codex)).Take(60).ToArray()
+                })
+                {
+                    var rejected = false;
+                    try
                     {
-                        CodexDownload.ExtractSingleFile(archive, Path.Combine(directory, "broken.exe"));
+                        using (var archive = new MemoryStream(archiveBytes))
+                        {
+                            CodexDownload.ExtractPackage(archive, Path.Combine(directory, "rejected"));
+                        }
                     }
+                    catch (Exception exception) when (exception is InvalidOperationException || exception is InvalidDataException
+                        || exception is EndOfStreamException)
+                    {
+                        rejected = true;
+                    }
+                    Assert(rejected, "An unsafe or broken Codex archive was accepted.");
                 }
-                catch (Exception exception) when (exception is InvalidOperationException || exception is InvalidDataException
-                    || exception is EndOfStreamException)
-                {
-                    rejected = true;
-                }
-                Assert(rejected, "A truncated Codex archive was accepted.");
+                Assert(!Directory.Exists(Path.Combine(directory, "outside")),
+                    "A name inside the Codex archive wrote outside its folder.");
             }
             finally
             {
@@ -147,21 +150,27 @@ namespace CppPilot.Tests
                 var localAppData = Path.Combine(directory, "LocalAppData");
                 var downloaded = CodexDownload.GetExecutable(localAppData);
                 var native = Path.Combine(localAppData, "Programs", "OpenAI", "Codex", "bin", "codex.exe");
-                foreach (var executable in new[] { downloaded, native })
+                foreach (var file in new[]
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
-                    File.WriteAllText(executable, string.Empty);
-                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(executable)!, "codex-windows-sandbox-setup.exe"), string.Empty);
+                    downloaded,
+                    Path.Combine(Path.GetDirectoryName(downloaded)!, "..", "codex-resources", "codex-windows-sandbox-setup.exe"),
+                    native,
+                    Path.Combine(Path.GetDirectoryName(native)!, "codex-windows-sandbox-setup.exe")
+                })
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(file, string.Empty);
                 }
                 var installations = CodexCli.FindKnownWindowsInstallations(directory, localAppData, Path.Combine(directory, "AppData"));
-                AssertEqual("CppPilot download", installations.Last().Source,
-                    "The Codex downloaded by CppPilot is not detected, or not last.");
+                var last = installations.Last();
+                Assert(last.Source == "CppPilot download" && last.HasSandboxHelper,
+                    "The Codex package downloaded by CppPilot is not detected as complete, or not last.");
                 AssertEqual(native, CodexCli.SelectPreferredInstallation(installations, requiresSandboxHelper: true)?.Executable ?? "null",
                     "The Codex downloaded by CppPilot was preferred over the user's own installation.");
-                Assert(CodexDownload.Files.All(file => file.Sha256.Length == 64 && file.Asset.EndsWith(".tar.gz", StringComparison.Ordinal))
-                        && CodexDownload.Files.Select(file => file.FileName)
-                            .SequenceEqual(new[] { "codex.exe", "codex-windows-sandbox-setup.exe", "codex-command-runner.exe" }),
-                    "The Codex download does not pin every file it needs.");
+                Assert(CodexDownload.Package.Sha256.Length == 64
+                        && CodexDownload.Package.Asset.StartsWith("codex-package-", StringComparison.Ordinal)
+                        && CodexDownload.Package.Asset.EndsWith(".tar.gz", StringComparison.Ordinal),
+                    "The Codex download does not pin OpenAI's complete Codex package.");
             }
             finally
             {
