@@ -14,7 +14,10 @@ namespace CppPilot
         SaveSettings,
         Install,
         RevokePermission,
-        ClearPermissions
+        ClearPermissions,
+        CloudSignIn,
+        CloudBilling,
+        CloudSignOut
     }
 
     public partial class AgentCliSettingsDialog : Window
@@ -25,6 +28,7 @@ namespace CppPilot
         private string codexModel;
         private string claudeModel;
         private bool settingsInitialized;
+        private readonly bool cloudSignedIn;
 
         private string DefaultModelLabel => SelectedProvider == AgentCliProvider.Claude
             ? CppPilotLocalizer.Text("Claude default")
@@ -47,7 +51,7 @@ namespace CppPilot
             bool visualStudioMcpEnabled = true,
             bool cloudEnabled = false,
             string cloudEndpoint = CppPilotCloudSettings.DefaultEndpoint,
-            bool cloudTokenSaved = false)
+            string cloudAccount = "")
         {
             this.codexInstalled = codexInstalled;
             this.claudeInstalled = claudeInstalled;
@@ -85,7 +89,12 @@ namespace CppPilot
             VisualStudioMcpCheckBox.IsChecked = visualStudioMcpEnabled;
             CloudCheckBox.IsChecked = cloudEnabled;
             CloudEndpointTextBox.Text = cloudEndpoint;
-            CloudTokenSavedText.Visibility = cloudTokenSaved ? Visibility.Visible : Visibility.Collapsed;
+            cloudSignedIn = cloudAccount.Length > 0;
+            CloudAccountText.Text = cloudSignedIn
+                ? CppPilotLocalizer.Format("Signed in: {0}", cloudAccount)
+                : CppPilotLocalizer.Text("Not signed in.");
+            CloudBillingButton.IsEnabled = cloudSignedIn;
+            CloudSignOutButton.IsEnabled = cloudSignedIn;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
             PersistentPermissionsListBox.SelectedIndex =
@@ -105,7 +114,6 @@ namespace CppPilot
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
         internal bool CloudEnabled { get; private set; }
         internal string CloudEndpoint { get; private set; } = string.Empty;
-        internal string CloudToken { get; private set; } = string.Empty;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
         internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner)
@@ -144,11 +152,9 @@ namespace CppPilot
                 StatusText.Text = CppPilotLocalizer.Text("Enter an HTTPS CppPilot Cloud address.");
                 return;
             }
-            if ((CloudToken.Length > 0 && CppPilotCloudSettings.NormalizeToken(CloudToken) == null)
-                || (CloudEnabled && CloudToken.Length == 0
-                    && CloudTokenSavedText.Visibility != Visibility.Visible))
+            if (CloudEnabled && !cloudSignedIn)
             {
-                StatusText.Text = CppPilotLocalizer.Text("Enter your CppPilot Cloud token.");
+                StatusText.Text = CppPilotLocalizer.Text("Sign in to CppPilot Cloud first.");
                 return;
             }
             CloseWithChoice(AgentCliSettingsChoice.SaveSettings);
@@ -179,7 +185,6 @@ namespace CppPilot
             VisualStudioMcpEnabled = VisualStudioMcpCheckBox.IsChecked == true;
             CloudEnabled = CloudCheckBox.IsChecked == true;
             CloudEndpoint = CloudEndpointTextBox.Text.Trim();
-            CloudToken = CloudTokenBox.Password.Trim();
         }
 
         private void ProviderComboBox_SelectionChanged(
@@ -322,6 +327,29 @@ namespace CppPilot
         {
             CaptureSettings();
             CloseWithChoice(AgentCliSettingsChoice.ClearPermissions);
+        }
+
+        private void CloudSignInButton_Click(object sender, RoutedEventArgs e)
+        {
+            CaptureSettings();
+            if (CppPilotCloudSettings.NormalizeEndpoint(CloudEndpoint) == null)
+            {
+                StatusText.Text = CppPilotLocalizer.Text("Enter an HTTPS CppPilot Cloud address.");
+                return;
+            }
+            CloseWithChoice(AgentCliSettingsChoice.CloudSignIn);
+        }
+
+        private void CloudBillingButton_Click(object sender, RoutedEventArgs e)
+        {
+            CaptureSettings();
+            CloseWithChoice(AgentCliSettingsChoice.CloudBilling);
+        }
+
+        private void CloudSignOutButton_Click(object sender, RoutedEventArgs e)
+        {
+            CaptureSettings();
+            CloseWithChoice(AgentCliSettingsChoice.CloudSignOut);
         }
 
         private void CloseWithChoice(AgentCliSettingsChoice choice)

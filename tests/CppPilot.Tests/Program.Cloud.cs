@@ -52,31 +52,46 @@ namespace CppPilot.Tests
             {
                 var store = new CppPilotPreferencesStore(preferencesPath);
                 Assert(store.GetCloudSettings() == null, "CppPilot Cloud is enabled by default.");
+                AssertEqual(string.Empty, store.GetCloudAccount(), "An account is signed in by default.");
                 var rejected = false;
                 try
                 {
-                    store.SetCloudSettings(true, CppPilotCloudSettings.DefaultEndpoint, string.Empty);
+                    store.SetCloudSettings(true, CppPilotCloudSettings.DefaultEndpoint);
                 }
                 catch (ArgumentException)
                 {
                     rejected = true;
                 }
-                Assert(rejected, "CppPilot Cloud was enabled without a token.");
+                Assert(rejected, "CppPilot Cloud was enabled without signing in.");
 
-                store.SetCloudSettings(true, "http://127.0.0.1:5080/v1", "cpk_secret_token");
+                store.SetCloudSignIn("http://127.0.0.1:5080/v1", "cpk_secret_token", "dev@example.com");
                 Assert(!File.ReadAllText(preferencesPath).Contains("cpk_secret_token"),
                     "The CppPilot Cloud token was saved in clear text.");
                 var settings = store.GetCloudSettings();
                 AssertEqual("cpk_secret_token", settings?.Token ?? "null",
-                    "The saved CppPilot Cloud token could not be read back.");
+                    "Signing in did not turn CppPilot Cloud on with the issued token.");
                 AssertEqual("http://127.0.0.1:5080/v1", settings?.Endpoint ?? "null",
                     "The CppPilot Cloud address was not saved.");
+                AssertEqual("dev@example.com", store.GetCloudAccount(),
+                    "The signed-in CppPilot Cloud account is not shown.");
 
-                store.SetCloudSettings(false, CppPilotCloudSettings.DefaultEndpoint, string.Empty);
-                Assert(store.GetCloudSettings() == null && store.HasCloudToken(),
-                    "Disabling CppPilot Cloud did not keep the token for later.");
+                store.SetCloudSettings(false, "http://127.0.0.1:5080/v1");
+                Assert(store.GetCloudSettings() == null && store.GetCloudSignIn() != null,
+                    "Turning CppPilot Cloud off signed out.");
+                store.SetCloudSettings(true, "http://127.0.0.1:5080/v1");
+                Assert(store.GetCloudSettings() != null, "CppPilot Cloud could not be turned on again.");
+
+                // The token belongs to the service that issued it.
+                store.SetCloudSettings(false, CppPilotCloudSettings.DefaultEndpoint);
+                Assert(store.GetCloudSignIn() == null && store.GetCloudAccount().Length == 0,
+                    "Changing the CppPilot Cloud address kept the token of the previous service.");
+
+                store.SetCloudSignIn(CppPilotCloudSettings.DefaultEndpoint, "cpk_other_token", "dev@example.com");
+                store.ClearCloudSignIn();
+                Assert(store.GetCloudSignIn() == null && store.GetCloudSettings() == null,
+                    "Signing out of CppPilot Cloud kept the token.");
                 AssertEqual(CppPilotCloudSettings.DefaultEndpoint, store.GetCloudEndpoint(),
-                    "The default CppPilot Cloud address was not restored.");
+                    "The default CppPilot Cloud address was not kept.");
             }
             finally
             {

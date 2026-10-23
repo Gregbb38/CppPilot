@@ -49,6 +49,7 @@ namespace CppPilot
         public string CloudEndpoint { get; set; } = string.Empty;
         // Encrypted with DPAPI for the current Windows user.
         public string CloudToken { get; set; } = string.Empty;
+        public string CloudEmail { get; set; } = string.Empty;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
 
@@ -92,45 +93,79 @@ namespace CppPilot
         public CppPilotCloudSettings? GetCloudSettings()
         {
             var preferences = Load();
-            var token = CppPilotCloudSettings.UnprotectToken(preferences.CloudToken);
-            var endpoint = CppPilotCloudSettings.NormalizeEndpoint(GetCloudEndpoint(preferences));
-            return preferences.CloudEnabled && token != null && endpoint != null
-                ? new CppPilotCloudSettings(endpoint, token)
-                : null;
+            return preferences.CloudEnabled ? GetCloudSignIn(preferences) : null;
         }
+
+        // The signed-in account, even while Codex uses the user's own account.
+        public CppPilotCloudSettings? GetCloudSignIn() => GetCloudSignIn(Load());
 
         public bool GetCloudEnabled() => Load().CloudEnabled;
 
         public string GetCloudEndpoint() => GetCloudEndpoint(Load());
 
-        public bool HasCloudToken() =>
-            CppPilotCloudSettings.UnprotectToken(Load().CloudToken) != null;
-
-        // An empty token keeps the saved one, so the settings never display it again.
-        public void SetCloudSettings(bool enabled, string? endpoint, string? token)
+        // The email of the signed-in account, or an empty string.
+        public string GetCloudAccount()
         {
-            var normalizedEndpoint = CppPilotCloudSettings.NormalizeEndpoint(endpoint);
-            if (normalizedEndpoint == null)
-            {
-                throw new ArgumentException("Enter an HTTPS CppPilot Cloud address.", nameof(endpoint));
-            }
             var preferences = Load();
-            if (!string.IsNullOrWhiteSpace(token))
+            return GetCloudSignIn(preferences) == null
+                ? string.Empty
+                : (preferences.CloudEmail.Length > 0 ? preferences.CloudEmail : "CppPilot Cloud");
+        }
+
+        private static CppPilotCloudSettings? GetCloudSignIn(CppPilotPreferences preferences)
+        {
+            var token = CppPilotCloudSettings.UnprotectToken(preferences.CloudToken);
+            var endpoint = CppPilotCloudSettings.NormalizeEndpoint(GetCloudEndpoint(preferences));
+            return token != null && endpoint != null ? new CppPilotCloudSettings(endpoint, token) : null;
+        }
+
+        // A token is only valid for the service that issued it: changing the address signs out,
+        // so that the token is never sent to another server.
+        public void SetCloudSettings(bool enabled, string? endpoint)
+        {
+            var normalizedEndpoint = CppPilotCloudSettings.NormalizeEndpoint(endpoint)
+                ?? throw new ArgumentException("Enter an HTTPS CppPilot Cloud address.", nameof(endpoint));
+            var preferences = Load();
+            if (!string.Equals(normalizedEndpoint, GetCloudEndpoint(preferences), StringComparison.Ordinal))
             {
-                var normalizedToken = CppPilotCloudSettings.NormalizeToken(token)
-                    ?? throw new ArgumentException("Enter your CppPilot Cloud token.", nameof(token));
-                preferences.CloudToken = CppPilotCloudSettings.ProtectToken(normalizedToken);
+                preferences.CloudToken = string.Empty;
+                preferences.CloudEmail = string.Empty;
             }
             if (enabled && CppPilotCloudSettings.UnprotectToken(preferences.CloudToken) == null)
             {
-                throw new ArgumentException("Enter your CppPilot Cloud token.", nameof(token));
+                throw new ArgumentException("Sign in to CppPilot Cloud first.", nameof(enabled));
             }
             preferences.CloudEnabled = enabled;
-            preferences.CloudEndpoint = normalizedEndpoint == CppPilotCloudSettings.DefaultEndpoint
-                ? string.Empty
-                : normalizedEndpoint;
+            preferences.CloudEndpoint = StoredEndpoint(normalizedEndpoint);
             Save(preferences);
         }
+
+        // Signing in also turns CppPilot Cloud on.
+        public void SetCloudSignIn(string endpoint, string token, string email)
+        {
+            var normalizedEndpoint = CppPilotCloudSettings.NormalizeEndpoint(endpoint)
+                ?? throw new ArgumentException("Enter an HTTPS CppPilot Cloud address.", nameof(endpoint));
+            var normalizedToken = CppPilotCloudSettings.NormalizeToken(token)
+                ?? throw new ArgumentException("CppPilot Cloud is temporarily unavailable.", nameof(token));
+            var preferences = Load();
+            preferences.CloudEndpoint = StoredEndpoint(normalizedEndpoint);
+            preferences.CloudToken = CppPilotCloudSettings.ProtectToken(normalizedToken);
+            preferences.CloudEmail = email.Trim();
+            preferences.CloudEnabled = true;
+            Save(preferences);
+        }
+
+        public void ClearCloudSignIn()
+        {
+            var preferences = Load();
+            preferences.CloudToken = string.Empty;
+            preferences.CloudEmail = string.Empty;
+            preferences.CloudEnabled = false;
+            Save(preferences);
+        }
+
+        private static string StoredEndpoint(string endpoint) =>
+            endpoint == CppPilotCloudSettings.DefaultEndpoint ? string.Empty : endpoint;
 
         private static string GetCloudEndpoint(CppPilotPreferences preferences)
         {

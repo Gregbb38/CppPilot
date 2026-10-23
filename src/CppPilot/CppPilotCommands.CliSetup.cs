@@ -196,7 +196,7 @@ namespace CppPilot
                         VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
                         CloudEnabled = preferencesStore.GetCloudEnabled(),
                         CloudEndpoint = preferencesStore.GetCloudEndpoint(),
-                        CloudTokenSaved = preferencesStore.HasCloudToken(),
+                        CloudAccount = preferencesStore.GetCloudAccount(),
                         Permissions = preferencesStore.GetPersistentPermissions()
                     },
                     CurrentOperationToken);
@@ -230,7 +230,7 @@ namespace CppPilot
                     settings.VisualStudioMcpEnabled,
                     settings.CloudEnabled,
                     settings.CloudEndpoint,
-                    settings.CloudTokenSaved);
+                    settings.CloudAccount);
                 var choice = await dialog.ShowModelessAsync(
                     System.Windows.Application.Current?.MainWindow);
                 if (choice == AgentCliSettingsChoice.Close)
@@ -266,6 +266,25 @@ namespace CppPilot
                     continue;
                 }
 
+                if (choice == AgentCliSettingsChoice.CloudSignIn)
+                {
+                    preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                    await SignInToCloudAsync(dialog.CloudEndpoint, CurrentOperationToken);
+                    continue;
+                }
+
+                if (choice == AgentCliSettingsChoice.CloudBilling)
+                {
+                    await OpenCloudBillingAsync(CurrentOperationToken);
+                    continue;
+                }
+
+                if (choice == AgentCliSettingsChoice.CloudSignOut)
+                {
+                    await SignOutOfCloudAsync(CurrentOperationToken);
+                    continue;
+                }
+
                 if (choice == AgentCliSettingsChoice.SaveSettings)
                 {
                     try
@@ -276,8 +295,7 @@ namespace CppPilot
                             visualStudioMcp.GetConfigurationPath(null, enabled: false);
                         preferencesStore.SetCloudSettings(
                             dialog.CloudEnabled,
-                            dialog.CloudEndpoint,
-                            dialog.CloudToken);
+                            dialog.CloudEndpoint);
                         preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                         preferencesStore.SetAgentModel(
                             dialog.SelectedProvider,
@@ -536,17 +554,14 @@ namespace CppPilot
                 return account == null
                     ? CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.")
                     : CppPilotLocalizer.Format(
-                        "CppPilot Cloud, {0} plan, {1}% of the monthly allowance used",
+                        "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used",
+                        account.Email,
                         account.Plan,
                         account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture));
             }
-            catch (Exception exception) when (
-                exception is InvalidOperationException || exception is HttpRequestException
-                || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
             {
-                return CppPilotLocalizer.Text(exception is InvalidOperationException
-                    ? exception.Message
-                    : "CppPilot Cloud is temporarily unavailable.");
+                return CppPilotLocalizer.Text(CloudFailureMessage(exception));
             }
         }
 
@@ -707,6 +722,106 @@ namespace CppPilot
             };
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
+
+        // Signs in like a device authorization: the browser page shows the same code as this
+        // message, and CppPilot polls until the emailed link is confirmed, expires, or the
+        // operation is cancelled.
+        private async Task SignInToCloudAsync(string endpoint, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var signIn = await CppPilotCloudClient.StartSignInAsync(endpoint, cancellationToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format(
+                        "Your CppPilot Cloud sign-in code is {0}.\n\nCppPilot opens the sign-in page in your browser. Continue only if the page shows the same code.",
+                        signIn.UserCode),
+                    OLEMSGICON.OLEMSGICON_INFO);
+                CppPilotLinks.Open(signIn.Url);
+                toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
+                    "Waiting for the CppPilot Cloud sign-in in the browser (code {0})...",
+                    signIn.UserCode));
+                var deadline = DateTime.UtcNow + signIn.ExpiresIn;
+                while (true)
+                {
+                    await Task.Delay(signIn.Interval, cancellationToken);
+                    var result = await CppPilotCloudClient.PollSignInAsync(endpoint, signIn.Session, cancellationToken);
+                    if (result != null)
+                    {
+                        preferencesStore.SetCloudSignIn(endpoint, result.Value.Token, result.Value.Email);
+                        toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
+                            "Signed in to CppPilot Cloud as {0}.", result.Value.Email));
+                        return;
+                    }
+                    if (DateTime.UtcNow > deadline)
+                    {
+                        throw new InvalidOperationException("The CppPilot Cloud sign-in expired. Start it again.");
+                    }
+                }
+            }
+            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format("CppPilot could not sign in to CppPilot Cloud.\n\n{0}",
+                        CppPilotLocalizer.Text(CloudFailureMessage(exception))),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+            }
+        }
+
+        private async Task OpenCloudBillingAsync(CancellationToken cancellationToken)
+        {
+            var signIn = preferencesStore.GetCloudSignIn();
+            try
+            {
+                if (signIn == null)
+                {
+                    throw new InvalidOperationException("Sign in to CppPilot Cloud first.");
+                }
+                var url = await CppPilotCloudClient.CreateBillingLinkAsync(signIn, cancellationToken);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                CppPilotLinks.Open(url);
+            }
+            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format("CppPilot could not open the subscription page.\n\n{0}",
+                        CppPilotLocalizer.Text(CloudFailureMessage(exception))),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+            }
+        }
+
+        // The token is forgotten locally even when the service cannot be reached to revoke it.
+        private async Task SignOutOfCloudAsync(CancellationToken cancellationToken)
+        {
+            var signIn = preferencesStore.GetCloudSignIn();
+            preferencesStore.ClearCloudSignIn();
+            if (signIn != null)
+            {
+                try
+                {
+                    await CppPilotCloudClient.RevokeAsync(signIn, cancellationToken);
+                }
+                catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+                {
+                    CppPilotLog.Info("CppPilot could not revoke the CppPilot Cloud token.");
+                }
+            }
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            toolWindowControl?.AppendActivity(CppPilotLocalizer.Text("Signed out of CppPilot Cloud."));
+        }
+
+        private static bool IsCloudFailure(Exception exception, CancellationToken cancellationToken) =>
+            exception is InvalidOperationException
+            || exception is HttpRequestException
+            || exception is Newtonsoft.Json.JsonException
+            || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested);
+
+        private static string CloudFailureMessage(Exception exception) =>
+            exception is InvalidOperationException
+                ? exception.Message
+                : "CppPilot Cloud is temporarily unavailable.";
 
         private void ShowSetupMessage(string message, OLEMSGICON icon)
         {

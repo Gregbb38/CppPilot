@@ -18,8 +18,9 @@ sandbox asks once for administrator approval (UAC) for that Codex home.
 The token is passed in the `CPPPILOT_CLOUD_TOKEN` environment variable, never on the
 command line. `CODEX_HOME` is set to `%LOCALAPPDATA%\CppPilot\cloud-codex-home`, so the
 user's own Codex configuration and sign-in are left alone. The user turns the mode on
-under **AI CLI Settings > CppPilot Cloud**. The token is encrypted with DPAPI in
-`preferences.json`.
+under **AI CLI Settings > CppPilot Cloud > Sign in...**. The token is encrypted with
+DPAPI in `preferences.json`. Changing the service address signs out, so that a token is
+never sent to another server.
 
 This service relays OpenAI Responses API requests with the publisher's OpenAI key. For
 each request it:
@@ -41,7 +42,55 @@ cost per account.
 |---|---|---|
 | `POST` | `/v1/responses` | Relayed to OpenAI (streamed or not) |
 | `POST` | `/v1/responses/compact` | Relayed to OpenAI (context compaction) |
-| `GET` | `/v1/cpppilot/account` | Plan, model, `used_usd`, `limit_usd`, `requests`, `resets_at`; shown in CppPilot Home and Settings |
+| `GET` | `/v1/cpppilot/account` | Email, plan, model, subscription status, `used_usd`, `limit_usd`, `requests`, `resets_at`; shown in CppPilot Home and Settings |
+| `POST` | `/v1/cpppilot/auth/start` | Starts a sign-in: session secret (polled), user code, page URL |
+| `POST` | `/v1/cpppilot/auth/poll` | `202` while pending, then the token once, then `410` |
+| `POST` | `/v1/cpppilot/auth/revoke` | Revokes the calling token (sign out) |
+| `GET`/`POST` | `/signin/{id}`, `/signin/confirm` | Browser pages: email form, emailed link confirmation |
+| `POST` | `/v1/cpppilot/billing/link` | Checkout link for a free account, Paddle customer portal link for a subscriber |
+| `GET` | `/checkout/{ticket}`, `/checkout-complete` | Paddle.js checkout page (ticket valid 15 minutes) |
+| `POST` | `/paddle/webhook` | Paddle subscription events (signature verified) |
+
+## Sign-in
+
+Sign-in works like a device authorization (`gh auth login`, `az login`):
+
+1. CppPilot calls `auth/start`. It shows the user code and opens the page in the browser.
+2. The page asks for an email address and sends a one-time link (valid for 15 minutes, at
+   most 3 emails per sign-in and 1 per minute per address).
+3. The link opens a confirmation page. Mail scanners that open links therefore cannot sign
+   in on their own. The page shows the same code as Visual Studio, so a sign-in link sent
+   by someone else is recognized.
+4. CppPilot polls `auth/poll` and receives a new token for this installation. Signing in
+   with a new address creates a free account.
+
+Sign-in sessions live in memory: restarting the service cancels sign-ins in progress,
+not accounts or tokens.
+
+## Paddle
+
+1. In Paddle (sandbox first), create the product **CppPilot Cloud Pro** with a monthly
+   price. Set `Cloud:Paddle:ProPriceId` to its `pri_...` ID.
+2. Create a client-side token and set `Cloud:Paddle:ClientToken` (`test_...` in sandbox,
+   `live_...` in production). Set `Cloud:Paddle:Environment` to `sandbox` or `live`.
+3. Create an API key with the `customer_portal_session.write` permission. Put it in the
+   `PADDLE_API_KEY` environment variable.
+4. Create a notification destination for `<PublicUrl>/paddle/webhook` with the
+   `subscription.*` events. Put its secret key (`pdl_ntfset_...`) in
+   `PADDLE_WEBHOOK_SECRET`.
+5. Set `Cloud:PublicUrl` to the public HTTPS address of the service, and approve that
+   domain in Paddle for checkouts.
+
+The checkout passes the account ID in `custom_data`. Subscription events set the plan:
+`active`, `trialing`, and `past_due` give **pro**; `canceled` and `paused` give **free**.
+Events older than the last one applied are ignored, because Paddle does not guarantee
+their order.
+
+## Email
+
+`Cloud:Email:Mode` is `console` in Development: sign-in links are written to the service
+log. In production, set `Mode` to `smtp` with `Host`, `Port`, `Username`, and `From`, and
+put the password in `SMTP_PASSWORD`.
 
 ## Running locally without spending
 
@@ -49,13 +98,16 @@ cost per account.
 cd server
 python -I tools/fake_openai.py              # fake Responses API on 127.0.0.1:5090
 cd CppPilot.Cloud
-dotnet run -- create-account me@example.com pro   # prints the token once
 dotnet run                                   # Development: http://127.0.0.1:5080
 ```
 
-In Visual Studio, open **AI CLI Settings**, select Codex, check **Use CppPilot Cloud**,
-enter `http://127.0.0.1:5080/v1` and the token, and save. Plain HTTP is accepted only
-on the loopback interface.
+In Visual Studio, open **AI CLI Settings**, select Codex, enter `http://127.0.0.1:5080/v1`
+as the CppPilot Cloud address, and choose **Sign in...**. In Development, the emailed
+link is written to the service log. Plain HTTP is accepted only on the loopback
+interface. `dotnet run -- create-account <email> <plan>` still issues a token directly,
+for scripts.
+
+The service tests run with `dotnet test CppPilot.Cloud.Tests`.
 
 ## Running against OpenAI
 
@@ -92,10 +144,7 @@ the decision. Real solutions are larger than this test project, so expect higher
 
 - Storage is two JSON files (`data/accounts.json`, `data/usage.json`). Replace them with a
   database before production use.
-- Accounts are created from the command line. Next steps: sign-up with email
-  verification, browser sign-in from CppPilot (instead of pasting a token), and payment
-  through a merchant of record (Paddle or Lemon Squeezy) that updates the plan through a
-  webhook.
+- Not yet tested against a real Paddle sandbox account.
 - The allowance is checked before each request, so the last request can exceed it
   slightly.
 - When the service answers `402`, Codex retries 5 times before showing the message.

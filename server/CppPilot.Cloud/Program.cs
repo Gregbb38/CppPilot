@@ -283,7 +283,7 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     {
         return Error(StatusCodes.Status402PaymentRequired, "cpppilot_quota_exceeded",
             "The monthly CppPilot Cloud allowance of the " + account.Plan
-            + " plan is used up. Upgrade the plan or wait for the next month.");
+            + " plan is used up. Upgrade under Extensions > CppPilot > AI CLI Settings, or wait for the next month.");
     }
     if (!options.Prices.TryGetValue(plan.Model, out var price))
     {

@@ -142,6 +142,7 @@ namespace CppPilot
 
     internal sealed class CppPilotCloudAccount
     {
+        public string Email { get; set; } = string.Empty;
         public string Plan { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
         public decimal UsedUsd { get; set; }
@@ -155,6 +156,7 @@ namespace CppPilot
                 var value = JObject.Parse(json);
                 return new CppPilotCloudAccount
                 {
+                    Email = (string?)value["email"] ?? string.Empty,
                     Plan = (string?)value["plan"] ?? string.Empty,
                     Model = (string?)value["model"] ?? string.Empty,
                     UsedUsd = (decimal?)value["used_usd"] ?? 0,
@@ -184,6 +186,15 @@ namespace CppPilot
         }
     }
 
+    internal sealed class CppPilotCloudSignIn
+    {
+        public string Session { get; set; } = string.Empty;
+        public string UserCode { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        public TimeSpan ExpiresIn { get; set; }
+        public TimeSpan Interval { get; set; }
+    }
+
     internal static class CppPilotCloudClient
     {
         private static readonly HttpClient Http = new HttpClient
@@ -195,22 +206,121 @@ namespace CppPilot
             CppPilotCloudSettings settings,
             CancellationToken cancellationToken)
         {
-            using (var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                settings.Endpoint + "/cpppilot/account"))
+            var json = await SendAsync(HttpMethod.Get, settings.Endpoint, "/cpppilot/account",
+                settings.Token, null, cancellationToken).ConfigureAwait(false);
+            return CppPilotCloudAccount.Parse(json);
+        }
+
+        // Signing in works like a device authorization: the browser page approves the session,
+        // and CppPilot polls it with a secret that never leaves Visual Studio.
+        internal static async Task<CppPilotCloudSignIn> StartSignInAsync(
+            string endpoint,
+            CancellationToken cancellationToken)
+        {
+            var value = JObject.Parse(await SendAsync(HttpMethod.Post, endpoint, "/cpppilot/auth/start",
+                null, new JObject(), cancellationToken).ConfigureAwait(false));
+            var url = (string?)value["url"] ?? string.Empty;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var page)
+                || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && page.IsLoopback)))
             {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.Token);
+                throw new InvalidOperationException("CppPilot Cloud is temporarily unavailable.");
+            }
+            return new CppPilotCloudSignIn
+            {
+                Session = (string?)value["session"] ?? string.Empty,
+                UserCode = (string?)value["user_code"] ?? string.Empty,
+                Url = url,
+                ExpiresIn = TimeSpan.FromSeconds((int?)value["expires_in"] ?? 900),
+                Interval = TimeSpan.FromSeconds(Math.Max(1, (int?)value["interval"] ?? 3))
+            };
+        }
+
+        // Returns the token once the browser approved the sign-in, or null while it is pending.
+        internal static async Task<(string Token, string Email)?> PollSignInAsync(
+            string endpoint,
+            string session,
+            CancellationToken cancellationToken)
+        {
+            using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint + "/cpppilot/auth/poll")
+            {
+                Content = new StringContent(
+                    new JObject { ["session"] = session }.ToString(Formatting.None),
+                    Encoding.UTF8,
+                    "application/json")
+            })
+            using (var response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false))
+            {
+                if (response.StatusCode == System.Net.HttpStatusCode.Accepted)
+                {
+                    return null;
+                }
+                if (response.StatusCode == System.Net.HttpStatusCode.Gone)
+                {
+                    throw new InvalidOperationException("The CppPilot Cloud sign-in expired. Start it again.");
+                }
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException("CppPilot Cloud is temporarily unavailable.");
+                }
+                var value = JObject.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                var token = CppPilotCloudSettings.NormalizeToken((string?)value["token"])
+                    ?? throw new InvalidOperationException("CppPilot Cloud is temporarily unavailable.");
+                return (token, (string?)value["email"] ?? string.Empty);
+            }
+        }
+
+        // The checkout for a free account, or Paddle's customer portal for a subscriber.
+        internal static async Task<string> CreateBillingLinkAsync(
+            CppPilotCloudSettings settings,
+            CancellationToken cancellationToken)
+        {
+            var value = JObject.Parse(await SendAsync(HttpMethod.Post, settings.Endpoint, "/cpppilot/billing/link",
+                settings.Token, new JObject(), cancellationToken).ConfigureAwait(false));
+            var url = (string?)value["url"] ?? string.Empty;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var page)
+                || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && page.IsLoopback)))
+            {
+                throw new InvalidOperationException("Subscription management is temporarily unavailable.");
+            }
+            return url;
+        }
+
+        internal static async Task RevokeAsync(
+            CppPilotCloudSettings settings,
+            CancellationToken cancellationToken)
+        {
+            await SendAsync(HttpMethod.Post, settings.Endpoint, "/cpppilot/auth/revoke",
+                settings.Token, new JObject(), cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<string> SendAsync(
+            HttpMethod method,
+            string endpoint,
+            string path,
+            string? token,
+            JObject? body,
+            CancellationToken cancellationToken)
+        {
+            using (var request = new HttpRequestMessage(method, endpoint + path))
+            {
+                if (token != null)
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                }
+                if (body != null)
+                {
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+                }
                 using (var response = await Http.SendAsync(request, cancellationToken).ConfigureAwait(false))
                 {
                     if (!response.IsSuccessStatusCode)
                     {
                         throw new InvalidOperationException(
                             response.StatusCode == System.Net.HttpStatusCode.Unauthorized
-                                ? "CppPilot Cloud rejected the token."
+                                ? "CppPilot Cloud rejected the token. Sign in again."
                                 : "CppPilot Cloud is temporarily unavailable.");
                     }
-                    return CppPilotCloudAccount.Parse(
-                        await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                    return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
             }
         }
