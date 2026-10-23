@@ -279,6 +279,12 @@ namespace CppPilot
                     continue;
                 }
 
+                if (choice == AgentCliSettingsChoice.CloudAccount)
+                {
+                    await OpenCloudAccountAsync(CurrentOperationToken);
+                    continue;
+                }
+
                 if (choice == AgentCliSettingsChoice.CloudSignOut)
                 {
                     await SignOutOfCloudAsync(CurrentOperationToken);
@@ -553,11 +559,18 @@ namespace CppPilot
                 var account = await CppPilotCloudClient.ReadAccountAsync(cloud, cancellationToken);
                 return account == null
                     ? CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.")
-                    : CppPilotLocalizer.Format(
-                        "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used",
-                        account.Email,
-                        account.Plan,
-                        account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture));
+                    : account.EndsAt is DateTimeOffset endsAt
+                        ? CppPilotLocalizer.Format(
+                            "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used",
+                            account.Email,
+                            account.Plan,
+                            account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture),
+                            endsAt.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture))
+                        : CppPilotLocalizer.Format(
+                            "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used",
+                            account.Email,
+                            account.Plan,
+                            account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture));
             }
             catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
             {
@@ -787,6 +800,33 @@ namespace CppPilot
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
                 ShowSetupMessage(
                     CppPilotLocalizer.Format("CppPilot could not open the subscription page.\n\n{0}",
+                        CppPilotLocalizer.Text(CloudFailureMessage(exception))),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+            }
+        }
+
+        private async Task OpenCloudAccountAsync(CancellationToken cancellationToken)
+        {
+            var signIn = preferencesStore.GetCloudSignIn();
+            try
+            {
+                if (signIn == null)
+                {
+                    throw new InvalidOperationException("Sign in to CppPilot Cloud first.");
+                }
+                var account = await CppPilotCloudClient.ReadAccountAsync(signIn, cancellationToken);
+                if (account == null || !CppPilotCloudClient.IsBrowserUrl(account.AccountUrl))
+                {
+                    throw new InvalidOperationException("CppPilot Cloud is temporarily unavailable.");
+                }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                CppPilotLinks.Open(account.AccountUrl);
+            }
+            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format("CppPilot could not open the account page.\n\n{0}",
                         CppPilotLocalizer.Text(CloudFailureMessage(exception))),
                     OLEMSGICON.OLEMSGICON_WARNING);
             }

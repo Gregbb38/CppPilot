@@ -100,6 +100,11 @@
                             Content="Upgrade or manage..."
                             ToolTip="Upgrade to Pro, or manage your subscription in the browser"
                             Click="CloudBillingButton_Click" />
+                    <Button x:Name="CloudAccountButton" MinWidth="92" Margin="0,0,10,0"
+                            Style="{StaticResource CppPilotSharedButtonStyle}"
+                            Content="Account..."
+                            ToolTip="Manage your account, installations, and data in the browser"
+                            Click="CloudAccountButton_Click" />
                     <Button x:Name="CloudSignOutButton" MinWidth="92"
                             Style="{StaticResource CppPilotSharedButtonStyle}"
                             Content="Sign out"

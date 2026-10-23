@@ -70,14 +70,18 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
         used_usd = Math.Round(usage.CostUsd, 4),
         limit_usd = plan.MonthlyLimitUsd,
         requests = usage.Requests,
-        resets_at = AccountStore.NextMonth(now)
+        resets_at = AccountStore.NextMonth(now),
+        ends_at = account.SubscriptionEndsAt,
+        account_url = PublicUrl(context) + "/account"
     });
 });
 
 // Sign-in from Visual Studio: start, open the returned URL in the browser, then poll.
-app.MapPost("/v1/cpppilot/auth/start", (HttpContext context) =>
+app.MapPost("/v1/cpppilot/auth/start", (HttpContext context, AuthStart? request) =>
 {
-    var (secret, publicId, userCode) = signIns.Start(DateTimeOffset.UtcNow);
+    var device = (request?.Device ?? string.Empty).Trim();
+    var (secret, publicId, userCode) = signIns.Start(
+        DateTimeOffset.UtcNow, device.Length > 64 ? device.Substring(0, 64) : device);
     return Results.Json(new
     {
         session = secret,
@@ -90,7 +94,7 @@ app.MapPost("/v1/cpppilot/auth/start", (HttpContext context) =>
 
 app.MapPost("/v1/cpppilot/auth/poll", (AuthPoll request) =>
 {
-    var (state, signedInEmail) = signIns.Poll(request.Session ?? string.Empty, DateTimeOffset.UtcNow);
+    var (state, signedInEmail, deviceName) = signIns.Poll(request.Session ?? string.Empty, DateTimeOffset.UtcNow);
     if (state == SignInState.Pending)
     {
         return Results.Json(new { status = "pending" }, statusCode: StatusCodes.Status202Accepted);
@@ -99,7 +103,7 @@ app.MapPost("/v1/cpppilot/auth/poll", (AuthPoll request) =>
     {
         return Error(StatusCodes.Status410Gone, "expired", "The sign-in expired. Start it again from Visual Studio.");
     }
-    var (account, token) = store.IssueToken(signedInEmail!);
+    var (account, token) = store.IssueToken(signedInEmail!, deviceName: deviceName);
     app.Logger.LogInformation("Account {Account} signed in a new installation.", account.Id);
     return Results.Json(new { status = "approved", token, email = account.Email, plan = account.Plan });
 });
@@ -175,22 +179,10 @@ app.MapPost("/v1/cpppilot/billing/link", async (HttpContext context, PaddleClien
     {
         return Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
     }
-    // A subscriber manages the subscription in Paddle's portal; anyone else, including a
-    // former subscriber, gets the checkout.
-    if (account.Plan == "pro" && account.PaddleCustomerId.Length > 0 && account.PaddleSubscriptionId.Length > 0)
-    {
-        var portal = await paddle.CreatePortalLinkAsync(
-            account.PaddleCustomerId, account.PaddleSubscriptionId, context.RequestAborted);
-        return portal == null
-            ? Error(StatusCodes.Status503ServiceUnavailable, "billing_unavailable", "Subscription management is temporarily unavailable.")
-            : Results.Json(new { url = portal, kind = "portal" });
-    }
-    if (!options.Paddle.CheckoutConfigured)
-    {
-        return Error(StatusCodes.Status503ServiceUnavailable, "billing_unavailable", "Upgrades are not available yet.");
-    }
-    var ticket = signIns.CreateCheckoutTicket(account.Id, DateTimeOffset.UtcNow);
-    return Results.Json(new { url = PublicUrl(context) + "/checkout/" + ticket, kind = "checkout" });
+    var url = await BillingLinkAsync(account, context, paddle);
+    return url == null
+        ? Error(StatusCodes.Status503ServiceUnavailable, "billing_unavailable", "Subscription management is temporarily unavailable.")
+        : Results.Json(new { url });
 });
 
 app.MapGet("/checkout/{ticket}", (string ticket, HttpContext context) =>
@@ -223,7 +215,7 @@ app.MapPost("/paddle/webhook", async (HttpContext context) =>
     }
     var plan = PaddleWebhook.PlanFor(subscription.Status);
     switch (store.ApplySubscription(subscription.AccountId, subscription.SubscriptionId, subscription.CustomerId,
-        subscription.Status, plan, subscription.OccurredAt))
+        subscription.Status, plan, subscription.OccurredAt, subscription.EndsAt))
     {
         case SubscriptionUpdate.Applied:
             app.Logger.LogInformation("Paddle subscription {Subscription} is {Status}: plan {Plan}.",
@@ -241,6 +233,195 @@ app.MapPost("/paddle/webhook", async (HttpContext context) =>
     return Results.Ok();
 });
 
+// The account page: signed in with an emailed link, kept by an HttpOnly cookie for an hour.
+// Every form posts the session's form token back, so that another site cannot submit one.
+const string AccountCookie = "cpppilot_account";
+
+app.MapGet("/account", (HttpContext context) =>
+{
+    var session = signIns.FindWebSession(context.Request.Cookies[AccountCookie], DateTimeOffset.UtcNow);
+    var account = session == null ? null : store.FindById(session.Value.AccountId);
+    return account == null ? Pages.AccountSignIn() : AccountPage(account, session!.Value.FormToken);
+});
+
+app.MapPost("/account/signin", async (HttpContext context) =>
+{
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var address = form["email"].ToString().Trim();
+    if (address.Length > 254 || !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+    {
+        return Pages.AccountSignIn("Enter a valid email address.");
+    }
+    // The answer is the same whether or not the address has an account, so that the page
+    // does not reveal who uses CppPilot Cloud.
+    if (store.FindByEmail(address) != null)
+    {
+        var token = signIns.RequestWebLink(WebLinkPurpose.SignIn, address, null, DateTimeOffset.UtcNow);
+        if (token != null)
+        {
+            await email.SendAsync(
+                address,
+                "Your CppPilot Cloud account",
+                "Open this link to manage your CppPilot Cloud account:\n\n"
+                    + PublicUrl(context) + "/account/confirm?t=" + token
+                    + "\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.",
+                context.RequestAborted);
+        }
+    }
+    return Pages.LinkSent(address);
+});
+
+app.MapGet("/account/confirm", (string? t) =>
+{
+    var link = string.IsNullOrEmpty(t) ? null : signIns.PeekWebLink(t, DateTimeOffset.UtcNow);
+    return link?.Purpose switch
+    {
+        WebLinkPurpose.SignIn => Pages.ConfirmLink(
+            "Open your account", "Sign in to the CppPilot Cloud account " + link.Email + "?",
+            "/account/confirm", t!, "Open my account"),
+        WebLinkPurpose.ChangeEmail => Pages.ConfirmLink(
+            "Confirm the new address", "Use " + link.Email + " for your CppPilot Cloud account?",
+            "/account/confirm", t!, "Use this address"),
+        _ => Pages.Message("Invalid or expired link", "Request a new link from the account page.", StatusCodes.Status410Gone)
+    };
+});
+
+app.MapPost("/account/confirm", async (HttpContext context) =>
+{
+    var now = DateTimeOffset.UtcNow;
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var link = signIns.ConsumeWebLink(form["t"].ToString(), now);
+    var account = link?.Purpose == WebLinkPurpose.ChangeEmail
+        ? (link.AccountId == null ? null : store.FindById(link.AccountId))
+        : (link == null ? null : store.FindByEmail(link.Email));
+    if (link == null || account == null)
+    {
+        return Pages.Message("Invalid or expired link", "Request a new link from the account page.", StatusCodes.Status410Gone);
+    }
+    string? notice = null;
+    if (link.Purpose == WebLinkPurpose.ChangeEmail)
+    {
+        if (store.ChangeEmail(account.Id, link.Email) == EmailChange.AddressInUse)
+        {
+            return Pages.Message("Address already used", "Another CppPilot Cloud account uses " + link.Email + ".", StatusCodes.Status409Conflict);
+        }
+        account = store.FindById(account.Id)!;
+        notice = "Your account now uses " + account.Email + ".";
+        app.Logger.LogInformation("Account {Account} changed its email address.", account.Id);
+    }
+    var (cookie, formToken) = signIns.StartWebSession(account.Id, now);
+    context.Response.Cookies.Append(AccountCookie, cookie, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = context.Request.IsHttps || PublicUrl(context).StartsWith("https://", StringComparison.Ordinal),
+        SameSite = SameSiteMode.Lax,
+        Path = "/account",
+        MaxAge = SignInStore.WebSessionLifetime
+    });
+    return AccountPage(account, formToken, notice);
+});
+
+app.MapPost("/account/devices/{deviceId}/revoke", async (string deviceId, HttpContext context) =>
+{
+    var (account, formToken) = await AccountFormAsync(context);
+    if (account == null)
+    {
+        return Pages.AccountSignIn("Your session expired. Sign in again.");
+    }
+    var revoked = store.RevokeDevice(account.Id, deviceId);
+    return AccountPage(store.FindById(account.Id)!, formToken!,
+        revoked ? "The installation was signed out. It must sign in again to use CppPilot Cloud." : null);
+});
+
+app.MapPost("/account/billing", async (HttpContext context, PaddleClient paddle) =>
+{
+    var (account, formToken) = await AccountFormAsync(context);
+    if (account == null)
+    {
+        return Pages.AccountSignIn("Your session expired. Sign in again.");
+    }
+    var url = await BillingLinkAsync(account, context, paddle);
+    return url == null
+        ? AccountPage(account, formToken!, "Subscription management is temporarily unavailable.")
+        : Results.Redirect(url);
+});
+
+app.MapPost("/account/email", async (HttpContext context) =>
+{
+    var (account, formToken) = await AccountFormAsync(context);
+    if (account == null)
+    {
+        return Pages.AccountSignIn("Your session expired. Sign in again.");
+    }
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var address = form["email"].ToString().Trim();
+    if (address.Length > 254 || !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+    {
+        return AccountPage(account, formToken!, "Enter a valid email address.");
+    }
+    if (store.FindByEmail(address) is { } other && other.Id != account.Id)
+    {
+        return AccountPage(account, formToken!, "Another CppPilot Cloud account uses this address.");
+    }
+    var token = signIns.RequestWebLink(WebLinkPurpose.ChangeEmail, address, account.Id, DateTimeOffset.UtcNow);
+    if (token == null)
+    {
+        return AccountPage(account, formToken!, "Too many links were requested. Wait a minute and try again.");
+    }
+    await email.SendAsync(
+        address,
+        "Confirm your new CppPilot Cloud address",
+        "Open this link to use this address for your CppPilot Cloud account:\n\n"
+            + PublicUrl(context) + "/account/confirm?t=" + token
+            + "\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.",
+        context.RequestAborted);
+    return AccountPage(account, formToken!, "A confirmation link was sent to " + AccountStore.NormalizeEmail(address) + ".");
+});
+
+app.MapPost("/account/delete", async (HttpContext context) =>
+{
+    var (account, formToken) = await AccountFormAsync(context);
+    return account == null
+        ? Pages.AccountSignIn("Your session expired. Sign in again.")
+        : Pages.ConfirmDeletion(account.Email, formToken!);
+});
+
+app.MapPost("/account/delete/confirm", async (HttpContext context, PaddleClient paddle) =>
+{
+    var (account, formToken) = await AccountFormAsync(context);
+    if (account == null)
+    {
+        return Pages.AccountSignIn("Your session expired. Sign in again.");
+    }
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    if (form["confirm"] != "yes")
+    {
+        return Pages.ConfirmDeletion(account.Email, formToken!);
+    }
+    // The subscription is cancelled first: an account deleted with a running subscription
+    // would be charged again with nothing to manage it.
+    if (account.Plan == "pro" && account.PaddleSubscriptionId.Length > 0
+        && !await paddle.CancelSubscriptionAsync(account.PaddleSubscriptionId, context.RequestAborted))
+    {
+        app.Logger.LogError("Account {Account}: Paddle could not cancel subscription {Subscription}.",
+            account.Id, account.PaddleSubscriptionId);
+        return AccountPage(account, formToken!,
+            "The subscription could not be cancelled, so the account was kept. Try again later or contact support.");
+    }
+    store.Delete(account.Id);
+    signIns.EndAccountSessions(account.Id);
+    context.Response.Cookies.Delete(AccountCookie, new CookieOptions { Path = "/account" });
+    app.Logger.LogInformation("Account {Account} was deleted by its owner.", account.Id);
+    return Pages.Message("Account deleted", "Your CppPilot Cloud account and its usage were deleted.");
+});
+
+app.MapPost("/account/signout", (HttpContext context) =>
+{
+    signIns.EndWebSession(context.Request.Cookies[AccountCookie]);
+    context.Response.Cookies.Delete(AccountCookie, new CookieOptions { Path = "/account" });
+    return Pages.AccountSignIn();
+});
+
 app.MapPost("/v1/responses", (HttpContext context, IHttpClientFactory clients) =>
     RelayAsync(context, clients, "responses"));
 app.MapPost("/v1/responses/compact", (HttpContext context, IHttpClientFactory clients) =>
@@ -256,6 +437,44 @@ string PublicUrl(HttpContext context) =>
     string.IsNullOrWhiteSpace(options.PublicUrl)
         ? context.Request.Scheme + "://" + context.Request.Host
         : options.PublicUrl.TrimEnd('/');
+
+// A subscriber manages the subscription in Paddle's portal; anyone else, including a former
+// subscriber, gets the checkout. Null when Paddle is not configured or cannot be reached.
+async Task<string?> BillingLinkAsync(Account account, HttpContext context, PaddleClient paddle)
+{
+    if (account.Plan == "pro" && account.PaddleCustomerId.Length > 0 && account.PaddleSubscriptionId.Length > 0)
+    {
+        return await paddle.CreatePortalLinkAsync(
+            account.PaddleCustomerId, account.PaddleSubscriptionId, context.RequestAborted);
+    }
+    return options.Paddle.CheckoutConfigured
+        ? PublicUrl(context) + "/checkout/" + signIns.CreateCheckoutTicket(account.Id, DateTimeOffset.UtcNow)
+        : null;
+}
+
+IResult AccountPage(Account account, string formToken, string? notice = null) => Pages.Account(
+    account,
+    store.GetUsage(account.Id, AccountStore.CurrentMonth(DateTimeOffset.UtcNow)),
+    options.Plans[account.Plan],
+    formToken,
+    options.Paddle.CheckoutConfigured || account.PaddleSubscriptionId.Length > 0,
+    notice);
+
+// The account of a form posted from the account page, when its cookie and form token match.
+async Task<(Account? Account, string? FormToken)> AccountFormAsync(HttpContext context)
+{
+    var session = signIns.FindWebSession(context.Request.Cookies[AccountCookie], DateTimeOffset.UtcNow);
+    if (session == null)
+    {
+        return (null, null);
+    }
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var posted = System.Text.Encoding.ASCII.GetBytes(form["form"].ToString());
+    var expected = System.Text.Encoding.ASCII.GetBytes(session.Value.FormToken);
+    return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(posted, expected)
+        ? (store.FindById(session.Value.AccountId), session.Value.FormToken)
+        : (null, null);
+}
 
 static string? BearerToken(HttpContext context)
 {
@@ -430,3 +649,5 @@ static IResult Error(int status, string code, string message) =>
     Results.Json(new { error = new { message, type = code, code } }, statusCode: status);
 
 public sealed record AuthPoll(string? Session);
+
+public sealed record AuthStart(string? Device);

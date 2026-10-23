@@ -44,6 +44,25 @@ namespace CppPilot.Tests
             AssertEqual("100", Format(20, 15), "Usage over the allowance was not capped at 100 %.");
         }
 
+        private static void CloudAccountReadsEndAndOpensOnlySafePages()
+        {
+            var account = CppPilotCloudAccount.Parse(
+                "{\"email\":\"dev@example.com\",\"plan\":\"pro\",\"used_usd\":1,\"limit_usd\":15,"
+                + "\"ends_at\":\"2026-11-23T14:42:00+00:00\",\"account_url\":\"https://api.cpppilot.com/account\"}");
+            AssertEqual("2026-11-23T14:42:00.0000000+00:00", account?.EndsAt?.ToUniversalTime().ToString("o") ?? "null",
+                "The end of a cancelled CppPilot Cloud subscription was not read.");
+            AssertEqual("https://api.cpppilot.com/account", account?.AccountUrl ?? "null",
+                "The CppPilot Cloud account page was not read.");
+            Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\"}")?.EndsAt == null,
+                "A running CppPilot Cloud plan reported an end.");
+            Assert(CppPilotCloudClient.IsBrowserUrl("https://api.cpppilot.com/account")
+                    && CppPilotCloudClient.IsBrowserUrl("http://127.0.0.1:5080/account")
+                    && !CppPilotCloudClient.IsBrowserUrl("http://api.cpppilot.com/account")
+                    && !CppPilotCloudClient.IsBrowserUrl("file:///C:/Windows/System32/calc.exe")
+                    && !CppPilotCloudClient.IsBrowserUrl("account"),
+                "CppPilot would open a page from CppPilot Cloud that is neither HTTPS nor local.");
+        }
+
         private static void CloudTokenIsEncryptedInPreferences()
         {
             var directory = CreateTestDirectory();

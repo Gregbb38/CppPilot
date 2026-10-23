@@ -53,7 +53,7 @@ public sealed class AccountAndSignInTests : IDisposable
     public void ABrowserSignInIssuesItsEmailOnce()
     {
         var signIns = new SignInStore();
-        var (secret, publicId, userCode) = signIns.Start(Now);
+        var (secret, publicId, userCode) = signIns.Start(Now, "DEV-PC");
         Assert.Matches("^[A-Z]{4}-[A-Z]{4}$", userCode);
         Assert.Equal(SignInState.Pending, signIns.Poll(secret, Now).State);
 
@@ -63,7 +63,7 @@ public sealed class AccountAndSignInTests : IDisposable
 
         Assert.Equal(("dev@example.com", userCode), signIns.Confirm(link, Now));
         Assert.Null(signIns.Confirm(link, Now));
-        Assert.Equal((SignInState.Approved, "dev@example.com"), signIns.Poll(secret, Now));
+        Assert.Equal((SignInState.Approved, "dev@example.com", "DEV-PC"), signIns.Poll(secret, Now));
         Assert.Equal(SignInState.Expired, signIns.Poll(secret, Now).State);
     }
 

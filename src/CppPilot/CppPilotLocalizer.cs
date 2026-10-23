@@ -124,6 +124,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Account...", "Compte..." },
+                { "Manage your account, installations, and data in the browser", "Gérer votre compte, vos installations et vos données dans le navigateur" },
+                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), forfait {1} jusqu’au {3}, {2} % du quota mensuel utilisé" },
+                { "CppPilot could not open the account page.\n\n{0}", "CppPilot n’a pas pu ouvrir la page du compte.\n\n{0}" },
                 { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account is needed.", "Codex envoie alors ses requêtes à CppPilot Cloud, qui choisit le modèle de votre forfait et décompte votre consommation. Aucun compte OpenAI n’est nécessaire." },
                 { "Not signed in.", "Non connecté." },
                 { "Sign in...", "Se connecter..." },
@@ -620,6 +624,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Account...", "Konto..." },
+                { "Manage your account, installations, and data in the browser", "Ihr Konto, Ihre Installationen und Ihre Daten im Browser verwalten" },
+                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), Tarif {1} bis {3}, {2} % des monatlichen Kontingents verbraucht" },
+                { "CppPilot could not open the account page.\n\n{0}", "CppPilot konnte die Kontoseite nicht öffnen.\n\n{0}" },
                 { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account is needed.", "Codex sendet seine Anfragen dann an CppPilot Cloud, das das Modell Ihres Tarifs wählt und Ihre Nutzung zählt. Kein OpenAI-Konto erforderlich." },
                 { "Not signed in.", "Nicht angemeldet." },
                 { "Sign in...", "Anmelden..." },
@@ -1102,6 +1110,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Account...", "Account..." },
+                { "Manage your account, installations, and data in the browser", "Gestisci account, installazioni e dati nel browser" },
+                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), piano {1} fino al {3}, {2}% della quota mensile utilizzata" },
+                { "CppPilot could not open the account page.\n\n{0}", "CppPilot non è riuscito ad aprire la pagina dell’account.\n\n{0}" },
                 { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account is needed.", "Codex invia quindi le richieste a CppPilot Cloud, che sceglie il modello del tuo piano e conteggia il tuo utilizzo. Non serve un account OpenAI." },
                 { "Not signed in.", "Accesso non effettuato." },
                 { "Sign in...", "Accedi..." },
@@ -1583,6 +1595,10 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Account...", "Cuenta..." },
+                { "Manage your account, installations, and data in the browser", "Administrar su cuenta, sus instalaciones y sus datos en el navegador" },
+                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), plan {1} hasta el {3}, {2} % de la cuota mensual usada" },
+                { "CppPilot could not open the account page.\n\n{0}", "CppPilot no pudo abrir la página de la cuenta.\n\n{0}" },
                 { "Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account is needed.", "Codex envía entonces sus solicitudes a CppPilot Cloud, que elige el modelo de su plan y contabiliza su uso. No se necesita una cuenta de OpenAI." },
                 { "Not signed in.", "Sesión no iniciada." },
                 { "Sign in...", "Iniciar sesión..." },

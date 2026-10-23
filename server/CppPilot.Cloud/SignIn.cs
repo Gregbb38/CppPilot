@@ -10,6 +10,14 @@ public enum SignInState
     Expired
 }
 
+public enum WebLinkPurpose
+{
+    SignIn,
+    ChangeEmail
+}
+
+public sealed record WebLink(WebLinkPurpose Purpose, string Email, string? AccountId);
+
 // Signs Visual Studio in through the browser, like a device authorization: CppPilot starts a
 // session and polls it with a secret it never shows; the browser page sends a one-time link to
 // the email address; opening that link approves the session for that address. The short user
@@ -25,12 +33,14 @@ public sealed class SignInStore
     private readonly ConcurrentDictionary<string, Link> links = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> lastEmailByAddress = new();
     private readonly ConcurrentDictionary<string, Ticket> checkoutTickets = new();
+    private readonly ConcurrentDictionary<string, TimedWebLink> webLinks = new();
+    private readonly ConcurrentDictionary<string, WebSession> webSessions = new();
 
-    public (string Secret, string PublicId, string UserCode) Start(DateTimeOffset now)
+    public (string Secret, string PublicId, string UserCode) Start(DateTimeOffset now, string deviceName = "")
     {
         RemoveExpired(now);
         var secret = RandomToken();
-        var session = new Session(RandomToken(), CreateUserCode(), now);
+        var session = new Session(RandomToken(), CreateUserCode(), now, deviceName);
         sessionsBySecret[AccountStore.Hash(secret)] = session;
         secretsByPublicId[session.PublicId] = AccountStore.Hash(secret);
         return (secret, session.PublicId, session.UserCode);
@@ -45,13 +55,11 @@ public sealed class SignInStore
     {
         var session = FindByPublicId(publicId, now);
         var address = AccountStore.NormalizeEmail(email);
-        if (session == null || session.Emails >= MaximumEmailsPerSession
-            || (lastEmailByAddress.TryGetValue(address, out var last) && now - last < EmailInterval))
+        if (session == null || session.Emails >= MaximumEmailsPerSession || !TryRecordEmail(address, now))
         {
             return null;
         }
         session.Emails++;
-        lastEmailByAddress[address] = now;
         var token = RandomToken();
         links[AccountStore.Hash(token)] = new Link(publicId, address);
         return token;
@@ -84,20 +92,92 @@ public sealed class SignInStore
     }
 
     // An approved session is consumed by the poll that reports it, so its token is issued once.
-    public (SignInState State, string? Email) Poll(string secret, DateTimeOffset now)
+    public (SignInState State, string? Email, string DeviceName) Poll(string secret, DateTimeOffset now)
     {
         var key = AccountStore.Hash(secret);
         if (!sessionsBySecret.TryGetValue(key, out var session) || now - session.CreatedAt > Lifetime)
         {
-            return (SignInState.Expired, null);
+            return (SignInState.Expired, null, string.Empty);
         }
         if (session.ApprovedEmail == null)
         {
-            return (SignInState.Pending, null);
+            return (SignInState.Pending, null, session.DeviceName);
         }
         sessionsBySecret.TryRemove(key, out _);
         secretsByPublicId.TryRemove(session.PublicId, out _);
-        return (SignInState.Approved, session.ApprovedEmail);
+        return (SignInState.Approved, session.ApprovedEmail, session.DeviceName);
+    }
+
+    // The account page signs in with an emailed link too, and an email change is confirmed
+    // by a link sent to the new address. Opening a link only shows a confirmation; the link
+    // is consumed when that confirmation is submitted.
+    public string? RequestWebLink(WebLinkPurpose purpose, string email, string? accountId, DateTimeOffset now)
+    {
+        RemoveExpired(now);
+        var address = AccountStore.NormalizeEmail(email);
+        if (!TryRecordEmail(address, now))
+        {
+            return null;
+        }
+        var token = RandomToken();
+        webLinks[AccountStore.Hash(token)] = new TimedWebLink(new WebLink(purpose, address, accountId), now);
+        return token;
+    }
+
+    public WebLink? PeekWebLink(string token, DateTimeOffset now) =>
+        webLinks.TryGetValue(AccountStore.Hash(token), out var link) && now - link.CreatedAt <= Lifetime
+            ? link.Link
+            : null;
+
+    public WebLink? ConsumeWebLink(string token, DateTimeOffset now) =>
+        webLinks.TryRemove(AccountStore.Hash(token), out var link) && now - link.CreatedAt <= Lifetime
+            ? link.Link
+            : null;
+
+    // A browser session of the account page: an HttpOnly cookie, and a separate value that
+    // every form posts back, so that another site cannot submit a form on the user's behalf.
+    public (string Cookie, string FormToken) StartWebSession(string accountId, DateTimeOffset now)
+    {
+        RemoveExpired(now);
+        var cookie = RandomToken();
+        var formToken = RandomToken();
+        webSessions[AccountStore.Hash(cookie)] = new WebSession(accountId, formToken, now);
+        return (cookie, formToken);
+    }
+
+    public (string AccountId, string FormToken)? FindWebSession(string? cookie, DateTimeOffset now) =>
+        !string.IsNullOrEmpty(cookie)
+            && webSessions.TryGetValue(AccountStore.Hash(cookie), out var session)
+            && now - session.CreatedAt <= WebSessionLifetime
+                ? (session.AccountId, session.FormToken)
+                : null;
+
+    public void EndWebSession(string? cookie)
+    {
+        if (!string.IsNullOrEmpty(cookie))
+        {
+            webSessions.TryRemove(AccountStore.Hash(cookie), out _);
+        }
+    }
+
+    public void EndAccountSessions(string accountId)
+    {
+        foreach (var pair in webSessions.Where(pair => pair.Value.AccountId == accountId).ToArray())
+        {
+            webSessions.TryRemove(pair.Key, out _);
+        }
+    }
+
+    public static readonly TimeSpan WebSessionLifetime = TimeSpan.FromHours(1);
+
+    private bool TryRecordEmail(string address, DateTimeOffset now)
+    {
+        if (lastEmailByAddress.TryGetValue(address, out var last) && now - last < EmailInterval)
+        {
+            return false;
+        }
+        lastEmailByAddress[address] = now;
+        return true;
     }
 
     // The checkout page is opened from Visual Studio, which holds the account token; the page
@@ -137,6 +217,14 @@ public sealed class SignInStore
         {
             checkoutTickets.TryRemove(pair.Key, out _);
         }
+        foreach (var pair in webLinks.Where(pair => now - pair.Value.CreatedAt > Lifetime).ToArray())
+        {
+            webLinks.TryRemove(pair.Key, out _);
+        }
+        foreach (var pair in webSessions.Where(pair => now - pair.Value.CreatedAt > WebSessionLifetime).ToArray())
+        {
+            webSessions.TryRemove(pair.Key, out _);
+        }
         foreach (var pair in lastEmailByAddress.Where(pair => now - pair.Value > EmailInterval).ToArray())
         {
             lastEmailByAddress.TryRemove(pair.Key, out _);
@@ -160,16 +248,18 @@ public sealed class SignInStore
 
     private sealed class Session
     {
-        public Session(string publicId, string userCode, DateTimeOffset createdAt)
+        public Session(string publicId, string userCode, DateTimeOffset createdAt, string deviceName)
         {
             PublicId = publicId;
             UserCode = userCode;
             CreatedAt = createdAt;
+            DeviceName = deviceName;
         }
 
         public string PublicId { get; }
         public string UserCode { get; }
         public DateTimeOffset CreatedAt { get; }
+        public string DeviceName { get; }
         public int Emails { get; set; }
         public string? ApprovedEmail { get; set; }
     }
@@ -177,4 +267,8 @@ public sealed class SignInStore
     private sealed record Link(string PublicId, string Email);
 
     private sealed record Ticket(string AccountId, DateTimeOffset CreatedAt);
+
+    private sealed record TimedWebLink(WebLink Link, DateTimeOffset CreatedAt);
+
+    private sealed record WebSession(string AccountId, string FormToken, DateTimeOffset CreatedAt);
 }

@@ -17,6 +17,7 @@ namespace CppPilot
         ClearPermissions,
         CloudSignIn,
         CloudBilling,
+        CloudAccount,
         CloudSignOut
     }
 
@@ -94,6 +95,7 @@ namespace CppPilot
                 ? CppPilotLocalizer.Format("Signed in: {0}", cloudAccount)
                 : CppPilotLocalizer.Text("Not signed in.");
             CloudBillingButton.IsEnabled = cloudSignedIn;
+            CloudAccountButton.IsEnabled = cloudSignedIn;
             CloudSignOutButton.IsEnabled = cloudSignedIn;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
@@ -344,6 +346,12 @@ namespace CppPilot
         {
             CaptureSettings();
             CloseWithChoice(AgentCliSettingsChoice.CloudBilling);
+        }
+
+        private void CloudAccountButton_Click(object sender, RoutedEventArgs e)
+        {
+            CaptureSettings();
+            CloseWithChoice(AgentCliSettingsChoice.CloudAccount);
         }
 
         private void CloudSignOutButton_Click(object sender, RoutedEventArgs e)

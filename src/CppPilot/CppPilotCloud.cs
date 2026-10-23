@@ -139,6 +139,10 @@ namespace CppPilot
         public decimal LimitUsd { get; set; }
         public DateTimeOffset? ResetsAt { get; set; }
 
+        // When a cancelled subscription ends, or null.
+        public DateTimeOffset? EndsAt { get; set; }
+        public string AccountUrl { get; set; } = string.Empty;
+
         internal static CppPilotCloudAccount? Parse(string json)
         {
             try
@@ -151,7 +155,9 @@ namespace CppPilot
                     Model = (string?)value["model"] ?? string.Empty,
                     UsedUsd = (decimal?)value["used_usd"] ?? 0,
                     LimitUsd = (decimal?)value["limit_usd"] ?? 0,
-                    ResetsAt = (DateTimeOffset?)value["resets_at"]
+                    ResetsAt = (DateTimeOffset?)value["resets_at"],
+                    EndsAt = (DateTimeOffset?)value["ends_at"],
+                    AccountUrl = (string?)value["account_url"] ?? string.Empty
                 };
             }
             catch (Exception exception) when (
@@ -207,11 +213,11 @@ namespace CppPilot
             string endpoint,
             CancellationToken cancellationToken)
         {
+            // The computer name lets the account page tell the signed-in installations apart.
             var value = JObject.Parse(await SendAsync(HttpMethod.Post, endpoint, "/cpppilot/auth/start",
-                null, new JObject(), cancellationToken).ConfigureAwait(false));
+                null, new JObject { ["device"] = Environment.MachineName }, cancellationToken).ConfigureAwait(false));
             var url = (string?)value["url"] ?? string.Empty;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var page)
-                || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && page.IsLoopback)))
+            if (!IsBrowserUrl(url))
             {
                 throw new InvalidOperationException("CppPilot Cloud is temporarily unavailable.");
             }
@@ -267,12 +273,18 @@ namespace CppPilot
             var value = JObject.Parse(await SendAsync(HttpMethod.Post, settings.Endpoint, "/cpppilot/billing/link",
                 settings.Token, new JObject(), cancellationToken).ConfigureAwait(false));
             var url = (string?)value["url"] ?? string.Empty;
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var page)
-                || (page.Scheme != Uri.UriSchemeHttps && !(page.Scheme == Uri.UriSchemeHttp && page.IsLoopback)))
+            if (!IsBrowserUrl(url))
             {
                 throw new InvalidOperationException("Subscription management is temporarily unavailable.");
             }
             return url;
+        }
+
+        // Pages opened in the browser come from the service: only HTTPS, or HTTP on this computer.
+        internal static bool IsBrowserUrl(string url)
+        {
+            return Uri.TryCreate(url, UriKind.Absolute, out var page)
+                && (page.Scheme == Uri.UriSchemeHttps || (page.Scheme == Uri.UriSchemeHttp && page.IsLoopback));
         }
 
         internal static async Task RevokeAsync(

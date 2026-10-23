@@ -31,7 +31,8 @@ public sealed record PaddleSubscriptionEvent(
     string SubscriptionId,
     string CustomerId,
     string Status,
-    DateTimeOffset OccurredAt);
+    DateTimeOffset OccurredAt,
+    DateTimeOffset? EndsAt = null);
 
 public static class PaddleWebhook
 {
@@ -95,12 +96,22 @@ public static class PaddleWebhook
         {
             accountId = id.GetString();
         }
+        // A cancellation scheduled for the end of the billing period keeps the subscription
+        // active until then.
+        DateTimeOffset? endsAt = null;
+        if (data.TryGetProperty("scheduled_change", out var change) && change.ValueKind == JsonValueKind.Object
+            && change.TryGetProperty("action", out var action) && action.GetString() == "cancel"
+            && change.TryGetProperty("effective_at", out var effective) && effective.ValueKind == JsonValueKind.String)
+        {
+            endsAt = effective.GetDateTimeOffset();
+        }
         return new PaddleSubscriptionEvent(
             accountId,
             data.GetProperty("id").GetString() ?? string.Empty,
             data.GetProperty("customer_id").GetString() ?? string.Empty,
             data.GetProperty("status").GetString() ?? string.Empty,
-            root.GetProperty("occurred_at").GetDateTimeOffset());
+            root.GetProperty("occurred_at").GetDateTimeOffset(),
+            endsAt);
     }
 
     // A late payment keeps the plan while Paddle retries it; a scheduled cancellation keeps it
@@ -121,6 +132,17 @@ public sealed class PaddleClient
         this.http = http;
         http.BaseAddress = new Uri(options.ApiBaseUrl);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+    }
+
+    // Deleting an account ends its subscription at once, so that it is not charged again.
+    public async Task<bool> CancelSubscriptionAsync(string subscriptionId, CancellationToken cancellationToken)
+    {
+        var body = JsonSerializer.Serialize(new { effective_from = "immediately" });
+        using var response = await http.PostAsync(
+            "subscriptions/" + Uri.EscapeDataString(subscriptionId) + "/cancel",
+            new StringContent(body, Encoding.UTF8, "application/json"),
+            cancellationToken);
+        return response.IsSuccessStatusCode;
     }
 
     // A one-time link to the customer portal, where the customer updates the payment method or

@@ -375,6 +375,7 @@ namespace CppPilot.Tests
                 AgentCliNamesTheProviderWhenNothingIsReturned,
                 CloudEndpointsRequireHttpsOutsideLoopback,
                 CloudUsageShowsSmallPercentages,
+                CloudAccountReadsEndAndOpensOnlySafePages,
                 CloudTokenIsEncryptedInPreferences,
                 AgentCliRoutesCodexThroughCloud,
                 EditorSelectionIsNormalized,
