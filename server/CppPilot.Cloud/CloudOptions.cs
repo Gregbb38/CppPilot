@@ -3,6 +3,11 @@ namespace CppPilot.Cloud;
 public sealed class CloudOptions
 {
     public string DataDirectory { get; set; } = "data";
+
+    // The address users open in a browser (sign-in and checkout links), without a trailing slash.
+    public string PublicUrl { get; set; } = string.Empty;
+    public PaddleOptions Paddle { get; set; } = new();
+    public EmailOptions Email { get; set; } = new();
     public UpstreamOptions Upstream { get; set; } = new();
     public Dictionary<string, PlanOptions> Plans { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

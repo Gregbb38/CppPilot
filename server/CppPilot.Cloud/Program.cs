@@ -1,16 +1,18 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Headers;
+using System.Net.Mail;
 using System.Text.Json.Nodes;
 using CppPilot.Cloud;
 
 // CppPilot Cloud: an OpenAI Responses API relay for the Codex CLI started by CppPilot. It
 // authenticates CppPilot tokens, applies the model and monthly allowance of the account's plan,
-// and records token usage. It never logs or stores prompts, code, or answers.
+// and records token usage. It never logs or stores prompts, code, or answers. Accounts sign in
+// from Visual Studio through the browser, and the pro plan is sold through Paddle.
 var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection("Cloud").Get<CloudOptions>() ?? new CloudOptions();
 var store = new AccountStore(Path.GetFullPath(options.DataDirectory, builder.Environment.ContentRootPath));
 
-// dotnet run -- create-account <email> <plan>: creates an account and prints its token once.
+// dotnet run -- create-account <email> <plan>: issues a token for that email and prints it once.
 if (args.Length >= 1 && args[0] == "create-account")
 {
     var plan = args.Length >= 3 ? args[2] : "free";
@@ -19,7 +21,7 @@ if (args.Length >= 1 && args[0] == "create-account")
         Console.Error.WriteLine("Usage: create-account <email> [" + string.Join("|", options.Plans.Keys) + "]");
         return 1;
     }
-    var (account, token) = store.Create(args[1], plan);
+    var (account, token) = store.IssueToken(args[1], plan);
     Console.WriteLine("Account " + account.Id + " (" + account.Plan + "): " + token);
     return 0;
 }
@@ -32,6 +34,9 @@ if (apiKey.Length == 0)
     Console.Error.WriteLine("Set OPENAI_API_KEY or Cloud:Upstream:ApiKey.");
     return 1;
 }
+options.Paddle.ApiKey = Secret(options.Paddle.ApiKey, "PADDLE_API_KEY");
+options.Paddle.WebhookSecret = Secret(options.Paddle.WebhookSecret, "PADDLE_WEBHOOK_SECRET");
+options.Email.Password = Secret(options.Email.Password, "SMTP_PASSWORD");
 
 builder.Services.AddHttpClient("upstream", client =>
 {
@@ -39,8 +44,12 @@ builder.Services.AddHttpClient("upstream", client =>
     client.Timeout = Timeout.InfiniteTimeSpan;
     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 });
+builder.Services.AddSingleton(options.Paddle);
+builder.Services.AddHttpClient<PaddleClient>();
 var app = builder.Build();
 var running = new ConcurrentDictionary<string, SemaphoreSlim>();
+var signIns = new SignInStore();
+var email = new EmailSender(options.Email, app.Logger);
 
 app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
 {
@@ -54,13 +63,182 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
     var usage = store.GetUsage(account.Id, AccountStore.CurrentMonth(now));
     return Results.Json(new
     {
+        email = account.Email,
         plan = account.Plan,
         model = plan.Model,
+        subscription = account.SubscriptionStatus,
         used_usd = Math.Round(usage.CostUsd, 4),
         limit_usd = plan.MonthlyLimitUsd,
         requests = usage.Requests,
         resets_at = AccountStore.NextMonth(now)
     });
+});
+
+// Sign-in from Visual Studio: start, open the returned URL in the browser, then poll.
+app.MapPost("/v1/cpppilot/auth/start", (HttpContext context) =>
+{
+    var (secret, publicId, userCode) = signIns.Start(DateTimeOffset.UtcNow);
+    return Results.Json(new
+    {
+        session = secret,
+        user_code = userCode,
+        url = PublicUrl(context) + "/signin/" + publicId,
+        expires_in = (int)SignInStore.Lifetime.TotalSeconds,
+        interval = 3
+    });
+});
+
+app.MapPost("/v1/cpppilot/auth/poll", (AuthPoll request) =>
+{
+    var (state, signedInEmail) = signIns.Poll(request.Session ?? string.Empty, DateTimeOffset.UtcNow);
+    if (state == SignInState.Pending)
+    {
+        return Results.Json(new { status = "pending" }, statusCode: StatusCodes.Status202Accepted);
+    }
+    if (state == SignInState.Expired)
+    {
+        return Error(StatusCodes.Status410Gone, "expired", "The sign-in expired. Start it again from Visual Studio.");
+    }
+    var (account, token) = store.IssueToken(signedInEmail!);
+    app.Logger.LogInformation("Account {Account} signed in a new installation.", account.Id);
+    return Results.Json(new { status = "approved", token, email = account.Email, plan = account.Plan });
+});
+
+app.MapPost("/v1/cpppilot/auth/revoke", (HttpContext context) =>
+{
+    var token = BearerToken(context);
+    return token != null && store.RevokeToken(token)
+        ? Results.NoContent()
+        : Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
+});
+
+// Opening the link only shows a confirmation: mail scanners that open links must not sign in.
+app.MapGet("/signin/confirm", (string? t) =>
+{
+    var link = string.IsNullOrEmpty(t) ? null : signIns.PeekLink(t, DateTimeOffset.UtcNow);
+    return link == null
+        ? Pages.Message("Invalid or expired link", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
+        : Pages.Confirm(t!, link.Value.Email, link.Value.UserCode);
+});
+
+app.MapPost("/signin/confirm", async (HttpContext context) =>
+{
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var confirmed = signIns.Confirm(form["t"].ToString(), DateTimeOffset.UtcNow);
+    return confirmed == null
+        ? Pages.Message("Invalid or expired link", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
+        : Pages.SignedIn(confirmed.Value.Email);
+});
+
+app.MapGet("/signin/{publicId}", (string publicId) =>
+{
+    var userCode = signIns.GetUserCode(publicId, DateTimeOffset.UtcNow);
+    return userCode == null
+        ? Pages.Message("Sign-in expired", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
+        : Pages.SignIn(publicId, userCode);
+});
+
+app.MapPost("/signin/{publicId}", async (string publicId, HttpContext context) =>
+{
+    var now = DateTimeOffset.UtcNow;
+    var userCode = signIns.GetUserCode(publicId, now);
+    if (userCode == null)
+    {
+        return Pages.Message("Sign-in expired", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone);
+    }
+    var form = await context.Request.ReadFormAsync(context.RequestAborted);
+    var address = form["email"].ToString().Trim();
+    if (address.Length > 254 || !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address)
+    {
+        return Pages.SignIn(publicId, userCode, "Enter a valid email address.");
+    }
+    var linkToken = signIns.RequestLink(publicId, address, now);
+    if (linkToken == null)
+    {
+        return Pages.SignIn(publicId, userCode, "Too many links were requested. Wait a minute and try again.");
+    }
+    await email.SendAsync(
+        address,
+        "Sign in to CppPilot Cloud",
+        "Open this link to sign in to CppPilot Cloud from Visual Studio (code " + userCode + "):\n\n"
+            + PublicUrl(context) + "/signin/confirm?t=" + linkToken
+            + "\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.",
+        context.RequestAborted);
+    return Pages.CheckEmail(address, userCode);
+});
+
+// Upgrade or manage the subscription: Visual Studio asks for a link and opens it.
+app.MapPost("/v1/cpppilot/billing/link", async (HttpContext context, PaddleClient paddle) =>
+{
+    var account = Authenticate(context);
+    if (account == null)
+    {
+        return Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
+    }
+    // A subscriber manages the subscription in Paddle's portal; anyone else, including a
+    // former subscriber, gets the checkout.
+    if (account.Plan == "pro" && account.PaddleCustomerId.Length > 0 && account.PaddleSubscriptionId.Length > 0)
+    {
+        var portal = await paddle.CreatePortalLinkAsync(
+            account.PaddleCustomerId, account.PaddleSubscriptionId, context.RequestAborted);
+        return portal == null
+            ? Error(StatusCodes.Status503ServiceUnavailable, "billing_unavailable", "Subscription management is temporarily unavailable.")
+            : Results.Json(new { url = portal, kind = "portal" });
+    }
+    if (!options.Paddle.CheckoutConfigured)
+    {
+        return Error(StatusCodes.Status503ServiceUnavailable, "billing_unavailable", "Upgrades are not available yet.");
+    }
+    var ticket = signIns.CreateCheckoutTicket(account.Id, DateTimeOffset.UtcNow);
+    return Results.Json(new { url = PublicUrl(context) + "/checkout/" + ticket, kind = "checkout" });
+});
+
+app.MapGet("/checkout/{ticket}", (string ticket, HttpContext context) =>
+{
+    var accountId = signIns.FindCheckoutAccount(ticket, DateTimeOffset.UtcNow);
+    var account = accountId == null ? null : store.FindById(accountId);
+    return account == null || !options.Paddle.CheckoutConfigured
+        ? Pages.Message("Link expired", "Open the upgrade again from Visual Studio.", StatusCodes.Status410Gone)
+        : Pages.Checkout(options.Paddle, account.Email, account.Id, PublicUrl(context) + "/checkout-complete");
+});
+
+app.MapGet("/checkout-complete", () => Pages.Message(
+    "Thank you",
+    "Your CppPilot Cloud Pro subscription starts as soon as Paddle confirms the payment, usually within a minute. You can close this page."));
+
+app.MapPost("/paddle/webhook", async (HttpContext context) =>
+{
+    using var reader = new StreamReader(context.Request.Body);
+    var body = await reader.ReadToEndAsync(context.RequestAborted);
+    if (!PaddleWebhook.IsValid(
+        context.Request.Headers["Paddle-Signature"].ToString(), body, options.Paddle.WebhookSecret, DateTimeOffset.UtcNow))
+    {
+        app.Logger.LogWarning("A Paddle webhook was rejected: invalid or expired signature.");
+        return Results.Unauthorized();
+    }
+    var subscription = PaddleWebhook.ReadSubscriptionEvent(body);
+    if (subscription == null)
+    {
+        return Results.Ok();
+    }
+    var plan = PaddleWebhook.PlanFor(subscription.Status);
+    switch (store.ApplySubscription(subscription.AccountId, subscription.SubscriptionId, subscription.CustomerId,
+        subscription.Status, plan, subscription.OccurredAt))
+    {
+        case SubscriptionUpdate.Applied:
+            app.Logger.LogInformation("Paddle subscription {Subscription} is {Status}: plan {Plan}.",
+                subscription.SubscriptionId, subscription.Status, plan);
+            break;
+        case SubscriptionUpdate.Outdated:
+            app.Logger.LogInformation("Paddle subscription {Subscription}: an older {Status} event was ignored.",
+                subscription.SubscriptionId, subscription.Status);
+            break;
+        default:
+            // Paddle retries failed deliveries: an unknown account is acknowledged and logged, not retried.
+            app.Logger.LogError("Paddle subscription {Subscription} matches no account.", subscription.SubscriptionId);
+            break;
+    }
+    return Results.Ok();
 });
 
 app.MapPost("/v1/responses", (HttpContext context, IHttpClientFactory clients) =>
@@ -71,12 +249,23 @@ app.MapPost("/v1/responses/compact", (HttpContext context, IHttpClientFactory cl
 app.Run();
 return 0;
 
-Account? Authenticate(HttpContext context)
+static string Secret(string configured, string variable) =>
+    string.IsNullOrWhiteSpace(configured) ? Environment.GetEnvironmentVariable(variable) ?? string.Empty : configured;
+
+string PublicUrl(HttpContext context) =>
+    string.IsNullOrWhiteSpace(options.PublicUrl)
+        ? context.Request.Scheme + "://" + context.Request.Host
+        : options.PublicUrl.TrimEnd('/');
+
+static string? BearerToken(HttpContext context)
 {
     var header = context.Request.Headers.Authorization.ToString();
-    var account = header.StartsWith("Bearer ", StringComparison.Ordinal)
-        ? store.FindByToken(header.Substring(7).Trim())
-        : null;
+    return header.StartsWith("Bearer ", StringComparison.Ordinal) ? header.Substring(7).Trim() : null;
+}
+
+Account? Authenticate(HttpContext context)
+{
+    var account = store.FindByToken(BearerToken(context));
     return account != null && options.Plans.ContainsKey(account.Plan) ? account : null;
 }
 
@@ -239,3 +428,5 @@ async Task<JsonObject?> ReadRequestAsync(HttpContext context, PlanOptions plan)
 
 static IResult Error(int status, string code, string message) =>
     Results.Json(new { error = new { message, type = code, code } }, statusCode: status);
+
+public sealed record AuthPoll(string? Session);

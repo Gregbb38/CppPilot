@@ -1,0 +1,143 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace CppPilot.Cloud;
+
+public sealed class PaddleOptions
+{
+    // "sandbox" while testing, "live" in production.
+    public string Environment { get; set; } = "sandbox";
+
+    // Client-side token for Paddle.js (test_... in sandbox, live_... in production).
+    public string ClientToken { get; set; } = string.Empty;
+
+    // The Paddle price of the pro subscription (pri_...).
+    public string ProPriceId { get; set; } = string.Empty;
+
+    // Secrets read from PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET when empty; never committed.
+    public string ApiKey { get; set; } = string.Empty;
+    public string WebhookSecret { get; set; } = string.Empty;
+
+    public bool IsLive => string.Equals(Environment, "live", StringComparison.OrdinalIgnoreCase);
+    public string ApiBaseUrl => IsLive ? "https://api.paddle.com/" : "https://sandbox-api.paddle.com/";
+    public bool CheckoutConfigured => ClientToken.Length > 0 && ProPriceId.Length > 0;
+}
+
+public sealed record PaddleSubscriptionEvent(
+    string? AccountId,
+    string SubscriptionId,
+    string CustomerId,
+    string Status,
+    DateTimeOffset OccurredAt);
+
+public static class PaddleWebhook
+{
+    private static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(5);
+
+    // Paddle-Signature: ts=<unix seconds>;h1=<hex HMAC-SHA256 of "ts:raw body"> (several h1
+    // while a secret is rotated). The timestamp must be recent so that an event cannot be replayed.
+    public static bool IsValid(string? header, string rawBody, string secret, DateTimeOffset now)
+    {
+        if (string.IsNullOrEmpty(header) || string.IsNullOrEmpty(secret))
+        {
+            return false;
+        }
+        string? timestamp = null;
+        var signatures = new List<string>();
+        foreach (var part in header.Split(';'))
+        {
+            var separator = part.IndexOf('=');
+            if (separator <= 0)
+            {
+                continue;
+            }
+            var name = part.Substring(0, separator).Trim();
+            var value = part.Substring(separator + 1).Trim();
+            if (name == "ts")
+            {
+                timestamp = value;
+            }
+            else if (name == "h1")
+            {
+                signatures.Add(value);
+            }
+        }
+        if (timestamp == null
+            || !long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            || (now - DateTimeOffset.FromUnixTimeSeconds(seconds)).Duration() > Tolerance)
+        {
+            return false;
+        }
+        var expected = Encoding.ASCII.GetBytes(Convert.ToHexString(HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(secret),
+            Encoding.UTF8.GetBytes(timestamp + ":" + rawBody))).ToLowerInvariant());
+        return signatures.Any(signature => CryptographicOperations.FixedTimeEquals(
+            Encoding.ASCII.GetBytes(signature.ToLowerInvariant()), expected));
+    }
+
+    // Only subscription events change a plan; the others are acknowledged and ignored.
+    public static PaddleSubscriptionEvent? ReadSubscriptionEvent(string rawBody)
+    {
+        using var document = JsonDocument.Parse(rawBody);
+        var root = document.RootElement;
+        if (!root.TryGetProperty("event_type", out var type)
+            || type.GetString()?.StartsWith("subscription.", StringComparison.Ordinal) != true
+            || !root.TryGetProperty("data", out var data))
+        {
+            return null;
+        }
+        string? accountId = null;
+        if (data.TryGetProperty("custom_data", out var custom) && custom.ValueKind == JsonValueKind.Object
+            && custom.TryGetProperty("account_id", out var id) && id.ValueKind == JsonValueKind.String)
+        {
+            accountId = id.GetString();
+        }
+        return new PaddleSubscriptionEvent(
+            accountId,
+            data.GetProperty("id").GetString() ?? string.Empty,
+            data.GetProperty("customer_id").GetString() ?? string.Empty,
+            data.GetProperty("status").GetString() ?? string.Empty,
+            root.GetProperty("occurred_at").GetDateTimeOffset());
+    }
+
+    // A late payment keeps the plan while Paddle retries it; a scheduled cancellation keeps it
+    // until Paddle reports the subscription as canceled.
+    public static string PlanFor(string status) => status switch
+    {
+        "active" or "trialing" or "past_due" => "pro",
+        _ => "free"
+    };
+}
+
+public sealed class PaddleClient
+{
+    private readonly HttpClient http;
+
+    public PaddleClient(HttpClient http, PaddleOptions options)
+    {
+        this.http = http;
+        http.BaseAddress = new Uri(options.ApiBaseUrl);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+    }
+
+    // A one-time link to the customer portal, where the customer updates the payment method or
+    // cancels. Paddle's links expire: they are never stored.
+    public async Task<string?> CreatePortalLinkAsync(string customerId, string subscriptionId, CancellationToken cancellationToken)
+    {
+        var body = JsonSerializer.Serialize(new { subscription_ids = new[] { subscriptionId } });
+        using var response = await http.PostAsync(
+            "customers/" + Uri.EscapeDataString(customerId) + "/portal-sessions",
+            new StringContent(body, Encoding.UTF8, "application/json"),
+            cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        return document.RootElement.GetProperty("data").GetProperty("urls")
+            .GetProperty("general").GetProperty("overview").GetString();
+    }
+}

@@ -10,9 +10,22 @@ public sealed class Account
     public string Email { get; set; } = string.Empty;
     public string Plan { get; set; } = "free";
 
-    // SHA-256 of the token: the token itself is shown once, at creation, and never stored.
-    public string TokenHash { get; set; } = string.Empty;
+    // SHA-256 of each token: a token is shown once, when it is issued, and never stored.
+    // Each signed-in Visual Studio installation has its own token.
+    public List<string> TokenHashes { get; set; } = new();
     public DateTimeOffset CreatedAt { get; set; }
+
+    public string PaddleCustomerId { get; set; } = string.Empty;
+    public string PaddleSubscriptionId { get; set; } = string.Empty;
+    public string SubscriptionStatus { get; set; } = string.Empty;
+    public DateTimeOffset? SubscriptionUpdatedAt { get; set; }
+}
+
+public enum SubscriptionUpdate
+{
+    Applied,
+    Outdated,
+    UnknownAccount
 }
 
 public sealed class MonthlyUsage
@@ -54,23 +67,31 @@ public sealed class AccountStore
         return new DateTimeOffset(utc.Year, utc.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
     }
 
-    public (Account Account, string Token) Create(string email, string plan)
+    public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
+    // Signing in with an unknown email creates a free account.
+    public (Account Account, string Token) IssueToken(string email, string plan = "free")
     {
         var token = "cpk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-        var account = new Account
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            Email = email,
-            Plan = plan,
-            TokenHash = Hash(token),
-            CreatedAt = DateTimeOffset.UtcNow
-        };
+        var normalized = NormalizeEmail(email);
         lock (gate)
         {
-            accounts.Add(account);
+            var account = accounts.FirstOrDefault(candidate => candidate.Email == normalized);
+            if (account == null)
+            {
+                account = new Account
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Email = normalized,
+                    Plan = plan,
+                    CreatedAt = DateTimeOffset.UtcNow
+                };
+                accounts.Add(account);
+            }
+            account.TokenHashes.Add(Hash(token));
             Save(accountsPath, accounts);
+            return (Copy(account), token);
         }
-        return (account, token);
     }
 
     public Account? FindByToken(string? token)
@@ -82,8 +103,69 @@ public sealed class AccountStore
         var hash = Encoding.ASCII.GetBytes(Hash(token));
         lock (gate)
         {
-            return accounts.FirstOrDefault(account =>
-                CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(account.TokenHash), hash));
+            var account = accounts.FirstOrDefault(candidate => candidate.TokenHashes.Any(stored =>
+                CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(stored), hash)));
+            return account == null ? null : Copy(account);
+        }
+    }
+
+    public Account? FindById(string id)
+    {
+        lock (gate)
+        {
+            var account = accounts.FirstOrDefault(candidate => candidate.Id == id);
+            return account == null ? null : Copy(account);
+        }
+    }
+
+    public bool RevokeToken(string token)
+    {
+        var hash = Hash(token);
+        lock (gate)
+        {
+            var account = accounts.FirstOrDefault(candidate => candidate.TokenHashes.Contains(hash));
+            if (account == null)
+            {
+                return false;
+            }
+            account.TokenHashes.Remove(hash);
+            Save(accountsPath, accounts);
+            return true;
+        }
+    }
+
+    // Paddle may deliver events out of order: an event older than the last one applied to the
+    // subscription is ignored. The account is found by the identifier given to the checkout,
+    // or by the subscription for events Paddle sends later.
+    public SubscriptionUpdate ApplySubscription(
+        string? accountId,
+        string subscriptionId,
+        string customerId,
+        string status,
+        string plan,
+        DateTimeOffset occurredAt)
+    {
+        lock (gate)
+        {
+            var account = accounts.FirstOrDefault(candidate =>
+                    !string.IsNullOrEmpty(accountId) && candidate.Id == accountId)
+                ?? accounts.FirstOrDefault(candidate => candidate.PaddleSubscriptionId == subscriptionId);
+            if (account == null)
+            {
+                return SubscriptionUpdate.UnknownAccount;
+            }
+            if (account.PaddleSubscriptionId == subscriptionId
+                && account.SubscriptionUpdatedAt is { } last && occurredAt < last)
+            {
+                return SubscriptionUpdate.Outdated;
+            }
+            account.PaddleSubscriptionId = subscriptionId;
+            account.PaddleCustomerId = customerId;
+            account.SubscriptionStatus = status;
+            account.SubscriptionUpdatedAt = occurredAt;
+            account.Plan = plan;
+            Save(accountsPath, accounts);
+            return SubscriptionUpdate.Applied;
         }
     }
 
@@ -117,8 +199,21 @@ public sealed class AccountStore
         }
     }
 
-    private static string Hash(string token) =>
+    public static string Hash(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private static Account Copy(Account value) => new()
+    {
+        Id = value.Id,
+        Email = value.Email,
+        Plan = value.Plan,
+        TokenHashes = value.TokenHashes.ToList(),
+        CreatedAt = value.CreatedAt,
+        PaddleCustomerId = value.PaddleCustomerId,
+        PaddleSubscriptionId = value.PaddleSubscriptionId,
+        SubscriptionStatus = value.SubscriptionStatus,
+        SubscriptionUpdatedAt = value.SubscriptionUpdatedAt
+    };
 
     private static MonthlyUsage Copy(MonthlyUsage value) => new()
     {
