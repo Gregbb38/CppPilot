@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/data/
+**/data-dev/
+**/data-sandbox/
+CppPilot.Cloud.Tests/
+tools/

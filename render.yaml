@@ -1,0 +1,46 @@
+# Render Blueprint for the CppPilot Cloud service (server/). Secrets are marked sync: false:
+# Render asks for them when the Blueprint is applied, and they never live in this file.
+services:
+  - type: web
+    name: cpppilot-cloud
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /healthz
+    # SQLite lives on the disk; the service copies it daily into /var/data/backups.
+    disk:
+      name: cpppilot-cloud-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: Cloud__DataDirectory
+        value: /var/data
+      - key: Cloud__PublicUrl
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: Cloud__Paddle__Environment
+        value: sandbox
+      - key: Cloud__Paddle__ClientToken
+        sync: false
+      - key: Cloud__Paddle__ProPriceId
+        sync: false
+      - key: PADDLE_API_KEY
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: Cloud__Email__Mode
+        value: smtp
+      - key: Cloud__Email__Host
+        sync: false
+      - key: Cloud__Email__Port
+        value: "587"
+      - key: Cloud__Email__Username
+        sync: false
+      - key: Cloud__Email__From
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

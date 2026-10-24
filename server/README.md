@@ -176,6 +176,35 @@ On a 645,000-line C++ solution (2,612 files), with the complete Codex 0.164 pack
 
 Both models fixed both build errors and found both review bugs on that solution.
 
+## Deploying on Render
+
+The service runs as one Docker web service with a persistent disk, described by
+[render.yaml](../render.yaml) at the repository root (Frankfurt, Starter instance, 1 GB disk
+mounted on `/var/data`, health check `/healthz`).
+
+1. Push the branch to GitHub. In Render, choose **New > Blueprint**, select the repository
+   and the branch, and apply `render.yaml`.
+2. Render asks for each secret marked `sync: false`:
+   - `Cloud__PublicUrl`: the public address, for example `https://cloud.example.com`, without
+     a trailing slash (first the `https://cpppilot-cloud.onrender.com` address Render gives,
+     then the custom domain);
+   - `OPENAI_API_KEY`;
+   - Paddle: `Cloud__Paddle__ClientToken`, `Cloud__Paddle__ProPriceId`, `PADDLE_API_KEY`,
+     `PADDLE_WEBHOOK_SECRET` (set `Cloud__Paddle__Environment` to `live` with the live values);
+   - email: `Cloud__Email__Host`, `Cloud__Email__Username`, `Cloud__Email__From`,
+     `SMTP_PASSWORD`.
+3. Optionally add a custom domain in Render (it provides the HTTPS certificate), then update
+   `Cloud__PublicUrl`.
+4. In Paddle, point the notification destination to `<PublicUrl>/paddle/webhook`, and
+   approve the domain for checkouts.
+5. In CppPilot, set the CppPilot Cloud address to `<PublicUrl>/v1` (the default address in
+   `CppPilotCloudSettings.DefaultEndpoint` must match the production one before release).
+
+A disk keeps the service to one instance, and a deploy stops it for a few seconds. Render
+snapshots the disk daily for seven days, but a snapshot of a live SQLite file may be
+inconsistent: restore from the copies in `/var/data/backups` (`cloud-<date>.db`, the
+latest `BackupsKept`, 14 by default), by stopping the service and replacing `cloud.db`.
+
 ## Prototype limits / next steps
 
 - Accounts, devices, and usage are stored in SQLite (`data/cloud.db`). Amounts are whole

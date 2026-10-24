@@ -94,6 +94,33 @@ public sealed class AccountPageTests : IDisposable
     }
 
     [Fact]
+    public void BackupsAreCompleteDatabasesAndOnlyTheLatestAreKept()
+    {
+        var store = new AccountStore(directory);
+        var (account, token) = store.IssueToken("dev@example.com");
+        var environment = new HostEnvironment { ContentRootPath = directory };
+        var backup = new DatabaseBackup(store, new CloudOptions { DataDirectory = directory, BackupsKept = 2 }, environment,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DatabaseBackup>.Instance);
+        var paths = Enumerable.Range(0, 3).Select(day => backup.Back(Now.AddDays(day))).ToArray();
+
+        var kept = Directory.GetFiles(Path.Combine(directory, "backups")).OrderBy(path => path).ToArray();
+        Assert.Equal(paths.Skip(1), kept);
+        var restored = Path.Combine(directory, "restored");
+        Directory.CreateDirectory(restored);
+        File.Copy(kept.Last(), Path.Combine(restored, "cloud.db"));
+        Assert.Equal(account.Id, new AccountStore(restored).FindByToken(token)!.Id);
+    }
+
+    private sealed class HostEnvironment : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Test";
+        public string ApplicationName { get; set; } = "CppPilot.Cloud.Tests";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
+    }
+
+    [Fact]
     public void EventsAboutADeletedAccountAreRecognized()
     {
         var store = new AccountStore(directory);

@@ -19,6 +19,9 @@ public sealed class CloudOptions
     // or an abuse stops there instead of draining the provider account.
     public decimal MaximumDailySpendUsd { get; set; } = 50;
 
+    // Daily database copies kept in the backups folder of the data folder.
+    public int BackupsKept { get; set; } = 14;
+
     // Requests that may run at the same time for one account.
     public int MaximumConcurrentRequests { get; set; } = 2;
     public long MaximumRequestBytes { get; set; } = 16 * 1024 * 1024;

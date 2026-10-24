@@ -45,11 +45,21 @@ builder.Services.AddHttpClient("upstream", client =>
     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 });
 builder.Services.AddSingleton(options.Paddle);
+builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(store);
+builder.Services.AddHostedService<DatabaseBackup>();
 builder.Services.AddHttpClient<PaddleClient>();
 var app = builder.Build();
 var running = new ConcurrentDictionary<string, SemaphoreSlim>();
 var signIns = new SignInStore();
 var email = new EmailSender(options.Email, app.Logger);
+
+// For the hosting platform's health check: the service runs and its database answers.
+app.MapGet("/healthz", () =>
+{
+    store.FindById(string.Empty);
+    return Results.Text("ok");
+});
 
 app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
 {

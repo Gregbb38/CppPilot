@@ -347,6 +347,13 @@ public sealed class AccountStore
         transaction.Commit();
     }
 
+    // A consistent copy of the database, made by SQLite while requests may still write.
+    public void BackupTo(string path)
+    {
+        using var connection = Open();
+        Execute(connection, null, "VACUUM INTO $path", ("$path", path));
+    }
+
     public static string Hash(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
