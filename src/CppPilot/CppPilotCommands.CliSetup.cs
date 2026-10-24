@@ -677,12 +677,7 @@ namespace CppPilot
 
         private static void OpenCodexInstallationGuide()
         {
-            _ = DiagnosticsProcess.Start(new ProcessStartInfo
-            {
-                FileName = "https://developers.openai.com/codex/cli/#getting-started",
-                UseShellExecute = true
-            }) ?? throw new InvalidOperationException(
-                "The Codex CLI installation guide could not be opened.");
+            CppPilotLinks.Open(CppPilotLinks.CodexInstallation);
         }
 
         private static void OpenClaudeInstallationGuide()
