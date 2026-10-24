@@ -8,6 +8,7 @@ public sealed class CloudOptions
     public string PublicUrl { get; set; } = string.Empty;
     public PaddleOptions Paddle { get; set; } = new();
     public EmailOptions Email { get; set; } = new();
+    public SiteOptions Site { get; set; } = new();
     public UpstreamOptions Upstream { get; set; } = new();
     public Dictionary<string, PlanOptions> Plans { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

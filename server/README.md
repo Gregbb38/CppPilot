@@ -63,6 +63,18 @@ cost per account.
 | `GET` | `/checkout/{ticket}`, `/checkout-complete` | Paddle.js checkout page (ticket valid 15 minutes) |
 | `POST` | `/paddle/webhook` | Paddle subscription events (signature verified) |
 
+## Website
+
+The service also serves the public website: `/` (what CppPilot does and how CppPilot Cloud
+works), `/pricing`, `/terms` (terms of sale, with Paddle as reseller and Merchant of
+Record), `/refunds` (full refund within `RefundDays`, 14 by default, of the first
+payment), and `/privacy`. Paddle reviews these pages before it allows live sales.
+
+The legal details come from `Cloud:Site` (`SellerName`, `SellerAddress`, `ContactEmail`,
+`ProPrice`, `MarketplaceUrl`). Missing ones are highlighted on the pages as
+`[to be completed]`. The policies are drafts: have them checked, in particular the terms
+and the privacy policy, before selling.
+
 ## Sign-in
 
 Sign-in works like a device authorization (`gh auth login`, `az login`):
@@ -192,7 +204,9 @@ mounted on `/var/data`, health check `/healthz`).
    - Paddle: `Cloud__Paddle__ClientToken`, `Cloud__Paddle__ProPriceId`, `PADDLE_API_KEY`,
      `PADDLE_WEBHOOK_SECRET` (set `Cloud__Paddle__Environment` to `live` with the live values);
    - email: `Cloud__Email__Host`, `Cloud__Email__Username`, `Cloud__Email__From`,
-     `SMTP_PASSWORD`.
+     `SMTP_PASSWORD`;
+   - legal details: `Cloud__Site__SellerName`, `Cloud__Site__SellerAddress`,
+     `Cloud__Site__ContactEmail`.
 3. Optionally add a custom domain in Render (it provides the HTTPS certificate), then update
    `Cloud__PublicUrl`.
 4. In Paddle, point the notification destination to `<PublicUrl>/paddle/webhook`, and

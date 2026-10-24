@@ -44,3 +44,10 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
+      # Legal details shown on the terms, refund, and privacy pages.
+      - key: Cloud__Site__SellerName
+        sync: false
+      - key: Cloud__Site__SellerAddress
+        sync: false
+      - key: Cloud__Site__ContactEmail
+        sync: false

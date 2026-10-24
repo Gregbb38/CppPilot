@@ -54,6 +54,13 @@ var running = new ConcurrentDictionary<string, SemaphoreSlim>();
 var signIns = new SignInStore();
 var email = new EmailSender(options.Email, app.Logger);
 
+// The public website.
+app.MapGet("/", () => SitePages.Home(options.Site));
+app.MapGet("/pricing", () => SitePages.Pricing(options.Site));
+app.MapGet("/terms", () => SitePages.Terms(options.Site));
+app.MapGet("/refunds", () => SitePages.Refunds(options.Site));
+app.MapGet("/privacy", () => SitePages.Privacy(options.Site));
+
 // For the hosting platform's health check: the service runs and its database answers.
 app.MapGet("/healthz", () =>
 {
