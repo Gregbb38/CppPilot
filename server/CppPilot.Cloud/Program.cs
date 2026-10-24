@@ -226,6 +226,10 @@ app.MapPost("/paddle/webhook", async (HttpContext context) =>
             app.Logger.LogInformation("Paddle subscription {Subscription}: an older {Status} event was ignored.",
                 subscription.SubscriptionId, subscription.Status);
             break;
+        case SubscriptionUpdate.DeletedAccount:
+            app.Logger.LogInformation("Paddle subscription {Subscription} belonged to a deleted account: {Status} event ignored.",
+                subscription.SubscriptionId, subscription.Status);
+            break;
         default:
             // Paddle retries failed deliveries: an unknown account is acknowledged and logged, not retried.
             app.Logger.LogError("Paddle subscription {Subscription} matches no account.", subscription.SubscriptionId);
@@ -512,6 +516,13 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     {
         return Error(StatusCodes.Status403Forbidden, "cpppilot_chat_not_included",
             "The AI chat is not included in the " + account.Plan + " plan of CppPilot Cloud.");
+    }
+    if (store.GetDailySpend(DateTimeOffset.UtcNow) >= options.MaximumDailySpendUsd)
+    {
+        app.Logger.LogError("The daily spending limit of {Limit} USD is reached: requests are refused until midnight UTC.",
+            options.MaximumDailySpendUsd);
+        return Error(StatusCodes.Status503ServiceUnavailable, "cpppilot_capacity",
+            "CppPilot Cloud has reached its capacity for today. Try again tomorrow.");
     }
     var month = AccountStore.CurrentMonth(DateTimeOffset.UtcNow);
     if (store.GetUsage(account.Id, month).CostUsd >= plan.MonthlyLimitUsd)

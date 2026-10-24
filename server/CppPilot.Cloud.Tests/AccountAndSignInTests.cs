@@ -9,6 +9,8 @@ public sealed class AccountAndSignInTests : IDisposable
 
     public void Dispose()
     {
+        // Pooled SQLite connections keep the database open.
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, true);
@@ -27,7 +29,11 @@ public sealed class AccountAndSignInTests : IDisposable
         Assert.True(store.RevokeToken(firstToken));
         Assert.Null(store.FindByToken(firstToken));
         Assert.Equal(first.Id, new AccountStore(directory).FindByToken(secondToken)!.Id);
-        Assert.DoesNotContain(secondToken, File.ReadAllText(Path.Combine(directory, "accounts.json")));
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var stored = string.Concat(Directory.GetFiles(directory).Select(path =>
+            System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(path))));
+        Assert.DoesNotContain(secondToken, stored);
+        Assert.Contains(AccountStore.Hash(secondToken), stored);
     }
 
     [Fact]

@@ -39,7 +39,9 @@ each request it:
   provider it configures, and checks the plan before a chat turn so that nothing is sent;
 - replaces the model with the plan's model, applies the plan's reasoning effort, and removes
   `service_tier` so a client cannot request priority pricing;
-- limits each account to `MaximumConcurrentRequests` concurrent requests;
+- limits each account to `MaximumConcurrentRequests` concurrent requests, and the whole
+  service to `MaximumDailySpendUsd` (50 USD by default) of provider cost per UTC day: past
+  it, requests are refused with `503` until midnight UTC and an error is logged;
 - streams the answer back and reads the token usage from the final event, then records its
   cost from `Prices`.
 
@@ -176,8 +178,9 @@ Both models fixed both build errors and found both review bugs on that solution.
 
 ## Prototype limits / next steps
 
-- Storage is two JSON files (`data/accounts.json`, `data/usage.json`). Replace them with a
-  database before production use.
+- Accounts, devices, and usage are stored in SQLite (`data/cloud.db`). Amounts are whole
+  nano-dollars. JSON files of the earlier prototype storage are imported once and renamed
+  `.imported`. Back up `cloud.db` regularly; a single server instance is assumed.
 - Not yet tested against a real Paddle sandbox account.
 - The allowance is checked before each request, so the last request can exceed it
   slightly.

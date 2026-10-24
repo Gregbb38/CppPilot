@@ -15,6 +15,10 @@ public sealed class CloudOptions
     // list: a request for a model without a price is refused rather than given away.
     public Dictionary<string, ModelPrice> Prices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    // What the service may spend on the AI provider per UTC day, all accounts together: a bug
+    // or an abuse stops there instead of draining the provider account.
+    public decimal MaximumDailySpendUsd { get; set; } = 50;
+
     // Requests that may run at the same time for one account.
     public int MaximumConcurrentRequests { get; set; } = 2;
     public long MaximumRequestBytes { get; set; } = 16 * 1024 * 1024;

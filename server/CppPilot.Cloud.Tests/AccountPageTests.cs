@@ -9,6 +9,8 @@ public sealed class AccountPageTests : IDisposable
 
     public void Dispose()
     {
+        // Pooled SQLite connections keep the database open.
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, true);
@@ -26,7 +28,11 @@ public sealed class AccountPageTests : IDisposable
         var account = store.FindByToken("cpk_legacy");
         Assert.Equal("a1", account!.Id);
         Assert.Equal(hash, Assert.Single(account.Devices).TokenHash);
-        Assert.DoesNotContain("TokenHashes", File.ReadAllText(Path.Combine(directory, "accounts.json")));
+        Assert.False(File.Exists(Path.Combine(directory, "accounts.json")));
+        Assert.True(File.Exists(Path.Combine(directory, "accounts.json.imported")));
+
+        // Imported once: a new store over the same folder keeps the same account.
+        Assert.Equal("a1", new AccountStore(directory).FindByToken("cpk_legacy")!.Id);
     }
 
     [Fact]
@@ -66,9 +72,38 @@ public sealed class AccountPageTests : IDisposable
         Assert.Null(store.FindByToken(token));
         Assert.Equal(0, store.GetUsage(account.Id, "2026-10").Requests);
 
-        // A request still running when the account was deleted records nothing.
-        store.AddUsage(account.Id, "2026-10", new TokenUsage(10, 0, 1), 0.5m);
-        Assert.DoesNotContain(account.Id, File.ReadAllText(Path.Combine(directory, "usage.json")));
+        // A request still running when the account was deleted records nothing for it, but
+        // its cost still counts toward the service's daily spending.
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(10, 0, 1), 0.5m, Now);
+        Assert.Equal(0, store.GetUsage(account.Id, "2026-10").Requests);
+        Assert.Equal(0.5m, store.GetDailySpend(Now));
+    }
+
+    [Fact]
+    public void DailySpendingAddsUpAcrossAccountsExactly()
+    {
+        var store = new AccountStore(directory);
+        var (first, _) = store.IssueToken("first@example.com");
+        var (second, _) = store.IssueToken("second@example.com");
+        store.AddUsage(first.Id, "2026-10", new TokenUsage(1, 0, 1), 0.0013929m, Now);
+        store.AddUsage(second.Id, "2026-10", new TokenUsage(1, 0, 1), 0.000268690m, Now);
+        store.AddUsage(first.Id, "2026-10", new TokenUsage(1, 0, 1), 1m, Now.AddDays(1));
+        Assert.Equal(0.00166159m, store.GetDailySpend(Now));
+        Assert.Equal(1.0013929m, store.GetUsage(first.Id, "2026-10").CostUsd);
+        Assert.Equal(2, store.GetUsage(first.Id, "2026-10").Requests);
+    }
+
+    [Fact]
+    public void EventsAboutADeletedAccountAreRecognized()
+    {
+        var store = new AccountStore(directory);
+        var (account, _) = store.IssueToken("dev@example.com");
+        store.ApplySubscription(account.Id, "sub_1", "ctm_1", "active", "pro", Now);
+        store.Delete(account.Id);
+        Assert.Equal(SubscriptionUpdate.DeletedAccount,
+            store.ApplySubscription(null, "sub_1", "ctm_1", "canceled", "free", Now.AddMinutes(1)));
+        Assert.Equal(SubscriptionUpdate.UnknownAccount,
+            store.ApplySubscription(null, "sub_2", "ctm_2", "active", "pro", Now));
     }
 
     [Fact]
