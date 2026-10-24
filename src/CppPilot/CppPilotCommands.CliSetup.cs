@@ -182,6 +182,7 @@ namespace CppPilot
         private async Task ConfigureAgentCliAsync()
         {
             var forceRefresh = false;
+            var openedPage = false;
             while (true)
             {
                 var selectedProvider = await Task.Run(
@@ -249,7 +250,9 @@ namespace CppPilot
                     settings.CloudEndpoint,
                     settings.CloudAccount);
                 var choice = await dialog.ShowModelessAsync(
-                    System.Windows.Application.Current?.MainWindow);
+                    System.Windows.Application.Current?.MainWindow,
+                    activate: !openedPage);
+                openedPage = false;
                 if (choice == AgentCliSettingsChoice.Close)
                 {
                     return;
@@ -293,12 +296,14 @@ namespace CppPilot
                 if (choice == AgentCliSettingsChoice.CloudBilling)
                 {
                     await OpenCloudBillingAsync(CurrentOperationToken);
+                    openedPage = true;
                     continue;
                 }
 
                 if (choice == AgentCliSettingsChoice.CloudAccount)
                 {
                     await OpenCloudAccountAsync(CurrentOperationToken);
+                    openedPage = true;
                     continue;
                 }
 
@@ -365,6 +370,7 @@ namespace CppPilot
                             OLEMSGICON.OLEMSGICON_CRITICAL);
                     }
                     forceRefresh = true;
+                    openedPage = true;
                     continue;
                 }
 

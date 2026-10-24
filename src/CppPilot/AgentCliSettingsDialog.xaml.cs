@@ -118,7 +118,9 @@ namespace CppPilot
         internal string CloudEndpoint { get; private set; } = string.Empty;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
-        internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner)
+        // After CppPilot opened a page in the browser, the settings come back without taking
+        // the focus, so that Visual Studio does not cover the page.
+        internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner, bool activate = true)
         {
             var completion = new TaskCompletionSource<AgentCliSettingsChoice>();
             if (owner != null)
@@ -128,8 +130,12 @@ namespace CppPilot
             }
 
             Closed += (_, __) => completion.TrySetResult(Choice);
+            ShowActivated = activate;
             Show();
-            Activate();
+            if (activate)
+            {
+                Activate();
+            }
             return completion.Task;
         }
 
