@@ -106,6 +106,8 @@ namespace CppPilot
 
         // Opens AI Chat on the displayed result: operation title, then result text.
         internal Func<string, string, Task>? ContinueInChatRequested { get; set; }
+
+        private bool chatAvailable = true;
         public Func<
             string,
             IReadOnlyList<string>,
@@ -256,6 +258,17 @@ namespace CppPilot
                     StringComparison.Ordinal)
                 ? "Claude default"
                 : "Codex default";
+        }
+
+        // Hides the chat actions while the CppPilot Cloud plan does not include the chat.
+        internal void SetChatAvailable(bool available)
+        {
+            chatAvailable = available;
+            HomeChatCard.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+            if (!available)
+            {
+                ContinueInChatButton.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void UpdateHomeActionAvailability(bool active)
@@ -876,6 +889,7 @@ namespace CppPilot
                 : Visibility.Visible;
             // Every finished result can be discussed further, except a cancelled operation.
             ContinueInChatButton.Visibility = isBusy
+                || !chatAvailable
                 || string.IsNullOrWhiteSpace(result)
                 || operationState == "Cancelled"
                 ? Visibility.Collapsed

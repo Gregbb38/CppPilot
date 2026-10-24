@@ -316,8 +316,21 @@ namespace CppPilot.Tests
                 Assert(store.GetCloudSignIn() == null && store.GetCloudAccount().Length == 0,
                     "Changing the CppPilot Cloud address kept the token of the previous service.");
 
+                // The chat is hidden only while CppPilot Cloud runs Codex on a plan without it.
+                store.SetAgentProvider(AgentCliProvider.Codex);
                 store.SetCloudSignIn(CppPilotCloudSettings.DefaultEndpoint, "cpk_other_token", "dev@example.com");
+                Assert(store.IsChatAvailable(), "The chat was hidden before the plan was known.");
+                store.SetCloudChatIncluded(false);
+                Assert(!store.IsChatAvailable(), "The chat stayed visible on a plan without it.");
+                store.SetCloudSettings(false, CppPilotCloudSettings.DefaultEndpoint);
+                Assert(store.IsChatAvailable(), "The chat stayed hidden with the user's own Codex account.");
+                store.SetCloudSettings(true, CppPilotCloudSettings.DefaultEndpoint);
+                store.SetAgentProvider(AgentCliProvider.Claude);
+                Assert(store.IsChatAvailable(), "The chat stayed hidden with Claude.");
+                store.SetAgentProvider(AgentCliProvider.Codex);
                 store.ClearCloudSignIn();
+                Assert(store.IsChatAvailable() && store.GetCloudChatIncluded(),
+                    "Signing out kept the chat hidden.");
                 Assert(store.GetCloudSignIn() == null && store.GetCloudSettings() == null,
                     "Signing out of CppPilot Cloud kept the token.");
                 AssertEqual(CppPilotCloudSettings.DefaultEndpoint, store.GetCloudEndpoint(),

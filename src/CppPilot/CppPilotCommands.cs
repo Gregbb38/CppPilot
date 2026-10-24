@@ -98,6 +98,9 @@ namespace CppPilot
         private readonly AgentPermissionHistory agentPermissionHistory =
             new AgentPermissionHistory();
         private bool activeOperationHadError;
+
+        // False while CppPilot Cloud runs Codex on a plan without the AI chat.
+        private bool chatAvailable = true;
         private bool userCommandInvoked;
         private dbgEventReason lastDebuggerBreakReason;
         // Updated on every break, unlike lastDebuggerBreakReason which follows crash notifications.
@@ -144,13 +147,18 @@ namespace CppPilot
                 CloudSettingsProvider = preferencesStore.GetCloudSettings,
                 UsageLimitReachedHandler = OfferCloudForUsageLimitAsync,
                 CloudChatAllowedProvider = async (settings, cancellationToken) =>
-                    (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.Chat ?? true,
+                {
+                    var included = (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.Chat ?? true;
+                    await RememberCloudChatAsync(included);
+                    return included;
+                },
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(
                     preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };
             debuggerEvents = dte.Events.DebuggerEvents;
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
             debuggerEvents.OnEnterDesignMode += OnEnterDesignMode;
+            _ = package.JoinableTaskFactory.RunAsync(UpdateChatAvailabilityAsync);
             try
             {
                 RestoreInterruptedCrashDumpSymbols();
@@ -330,6 +338,7 @@ namespace CppPilot
                 },
                 new CommandID(CommandSet, ChatCommandId));
             chatCommand.Text = CppPilotLocalizer.Text("AI Chat...");
+            chatCommand.BeforeQueryStatus += (_, __) => SetCommandAvailability(chatCommand, chatAvailable);
             commandService.AddCommand(chatCommand);
 
             var explainSelectionCommand = new OleMenuCommand(
@@ -342,7 +351,7 @@ namespace CppPilot
                 new CommandID(CommandSet, ExplainSelectionCommandId));
             explainSelectionCommand.Text = CppPilotLocalizer.Text("Explain with CppPilot");
             explainSelectionCommand.BeforeQueryStatus += (_, __) =>
-                SetCommandAvailability(explainSelectionCommand, HasActiveCppDocument(dte));
+                SetCommandAvailability(explainSelectionCommand, chatAvailable && HasActiveCppDocument(dte));
             commandService.AddCommand(explainSelectionCommand);
 
             // Accepts "dump|folder;folder" as an argument, for automation; otherwise asks.
@@ -393,8 +402,11 @@ namespace CppPilot
                 (_, __) =>
                 {
                     userCommandInvoked = true;
-                    _ = package.JoinableTaskFactory.RunAsync(
-                        () => RunOperationAsync(ConfigureAgentCliAsync));
+                    _ = package.JoinableTaskFactory.RunAsync(async () =>
+                    {
+                        await RunOperationAsync(ConfigureAgentCliAsync);
+                        await UpdateChatAvailabilityAsync();
+                    });
                 },
                 new CommandID(CommandSet, AgentCliSettingsCommandId));
             agentCliSettingsCommand.Text = CppPilotLocalizer.Text("AI CLI Settings...");
@@ -720,6 +732,7 @@ namespace CppPilot
                 () => RunOperationAsync(UndoLatestAgentChangesAsync);
             window.Control.FixCrashRequested = () => RunOperationAsync(FixCrashAsync);
             window.Control.ContinueInChatRequested = ContinueInChatAsync;
+            window.Control.SetChatAvailable(chatAvailable);
             window.Control.ChatPromptRequested = RunChatOperationAsync;
             window.Control.NewChatRequested = StartNewChatAsync;
             window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;
@@ -753,6 +766,7 @@ namespace CppPilot
             window.Control.HomeAgentCliSettingsRequested = async () =>
             {
                 await RunOperationAsync(ConfigureAgentCliAsync);
+                await UpdateChatAvailabilityAsync();
                 await OpenHomeAsync();
             };
             window.Control.HomeProviderUsageRefreshRequested = async () =>

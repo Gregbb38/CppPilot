@@ -124,6 +124,7 @@
               priority="0x0300"
               type="Button">
         <Parent guid="guidCppPilotCommandSet" id="CppPilotSubmenusGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
         <CommandFlag>TextChanges</CommandFlag>
         <Strings>
           <ButtonText>AI Chat...</ButtonText>

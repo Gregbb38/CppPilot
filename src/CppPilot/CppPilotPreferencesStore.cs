@@ -50,6 +50,9 @@ namespace CppPilot
         // Encrypted with DPAPI for the current Windows user.
         public string CloudToken { get; set; } = string.Empty;
         public string CloudEmail { get; set; } = string.Empty;
+
+        // Whether the signed-in plan includes the AI chat, as last reported by the service.
+        public bool CloudChatIncluded { get; set; } = true;
         public List<AgentPermissionGrant> PersistentPermissions { get; set; } =
             new List<AgentPermissionGrant>();
 
@@ -161,7 +164,30 @@ namespace CppPilot
             preferences.CloudToken = string.Empty;
             preferences.CloudEmail = string.Empty;
             preferences.CloudEnabled = false;
+            preferences.CloudChatIncluded = true;
             Save(preferences);
+        }
+
+        public bool GetCloudChatIncluded() => Load().CloudChatIncluded;
+
+        public void SetCloudChatIncluded(bool included)
+        {
+            var preferences = Load();
+            if (preferences.CloudChatIncluded != included)
+            {
+                preferences.CloudChatIncluded = included;
+                Save(preferences);
+            }
+        }
+
+        // The AI chat is hidden while CppPilot Cloud runs Codex on a plan without the chat.
+        public bool IsChatAvailable()
+        {
+            var preferences = Load();
+            return preferences.CloudChatIncluded
+                || !preferences.CloudEnabled
+                || GetCloudSignIn(preferences) == null
+                || GetAgentProvider() == AgentCliProvider.Claude;
         }
 
         private static string StoredEndpoint(string endpoint) =>

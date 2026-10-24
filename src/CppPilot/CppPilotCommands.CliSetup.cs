@@ -567,13 +567,17 @@ namespace CppPilot
             return status.ToString();
         }
 
-        private static async Task<string> ReadCloudAccountStatusAsync(
+        private async Task<string> ReadCloudAccountStatusAsync(
             CppPilotCloudSettings cloud,
             CancellationToken cancellationToken)
         {
             try
             {
                 var account = await CppPilotCloudClient.ReadAccountAsync(cloud, cancellationToken);
+                if (account != null)
+                {
+                    await RememberCloudChatAsync(account.Chat);
+                }
                 return account == null
                     ? CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.")
                     : account.EndsAt is DateTimeOffset endsAt
@@ -808,6 +812,21 @@ namespace CppPilot
                     OLEMSGICON.OLEMSGICON_WARNING);
                 return false;
             }
+        }
+
+        // Keeps whether the plan includes the chat, and shows or hides the chat actions.
+        private async Task RememberCloudChatAsync(bool included)
+        {
+            await Task.Run(() => preferencesStore.SetCloudChatIncluded(included));
+            await UpdateChatAvailabilityAsync();
+        }
+
+        private async Task UpdateChatAvailabilityAsync()
+        {
+            var available = await Task.Run(preferencesStore.IsChatAvailable);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            chatAvailable = available;
+            toolWindowControl?.SetChatAvailable(available);
         }
 
         // The user's own Codex or Claude plan is used up: CppPilot Cloud can run the request.
