@@ -78,6 +78,7 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
     var now = DateTimeOffset.UtcNow;
     var plan = options.Plans[account.Plan];
     var usage = store.GetUsage(account.Id, AccountStore.CurrentMonth(now));
+    var week = store.GetRollingWeek(account.Id, now);
     return Results.Json(new
     {
         email = account.Email,
@@ -89,6 +90,9 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
         limit_usd = plan.MonthlyLimitUsd,
         requests = usage.Requests,
         resets_at = AccountStore.NextMonth(now),
+        weekly_used_usd = plan.WeeklyLimitUsd == null ? (decimal?)null : Math.Round(week.CostUsd, 4),
+        weekly_limit_usd = plan.WeeklyLimitUsd,
+        weekly_releases_at = plan.WeeklyLimitUsd == null ? null : week.NextRelease,
         ends_at = account.SubscriptionEndsAt,
         account_url = PublicUrl(context) + "/account"
     });
@@ -485,6 +489,7 @@ async Task<string?> BillingLinkAsync(Account account, HttpContext context, Paddl
 IResult AccountPage(Account account, string formToken, string? notice = null) => Pages.Account(
     account,
     store.GetUsage(account.Id, AccountStore.CurrentMonth(DateTimeOffset.UtcNow)),
+    store.GetRollingWeek(account.Id, DateTimeOffset.UtcNow).CostUsd,
     options.Plans[account.Plan],
     formToken,
     options.Paddle.CheckoutConfigured || account.PaddleSubscriptionId.Length > 0,
@@ -542,6 +547,17 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
             "CppPilot Cloud has reached its capacity for today. Try again tomorrow.");
     }
     var month = AccountStore.CurrentMonth(DateTimeOffset.UtcNow);
+    if (plan.WeeklyLimitUsd is { } weeklyLimit)
+    {
+        var week = store.GetRollingWeek(account.Id, DateTimeOffset.UtcNow);
+        if (week.CostUsd >= weeklyLimit)
+        {
+            return Error(StatusCodes.Status402PaymentRequired, "cpppilot_weekly_quota_exceeded",
+                "The weekly CppPilot Cloud allowance of the " + account.Plan + " plan is used up. It frees up progressively over seven days"
+                + (week.NextRelease is { } release ? ", starting " + release.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : string.Empty)
+                + ".");
+        }
+    }
     if (store.GetUsage(account.Id, month).CostUsd >= plan.MonthlyLimitUsd)
     {
         return Error(StatusCodes.Status402PaymentRequired, "cpppilot_quota_exceeded",

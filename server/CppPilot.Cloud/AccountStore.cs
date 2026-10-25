@@ -117,6 +117,11 @@ public sealed class AccountStore
                     output_tokens INTEGER NOT NULL,
                     requests INTEGER NOT NULL,
                     PRIMARY KEY (account_id, month));
+                CREATE TABLE IF NOT EXISTS account_days (
+                    account_id TEXT NOT NULL,
+                    day TEXT NOT NULL,
+                    cost_nano INTEGER NOT NULL,
+                    PRIMARY KEY (account_id, day));
                 CREATE TABLE IF NOT EXISTS daily_spend (
                     day TEXT PRIMARY KEY,
                     cost_nano INTEGER NOT NULL);
@@ -251,6 +256,7 @@ public sealed class AccountStore
         }
         Execute(connection, transaction, "DELETE FROM devices WHERE account_id = $id", ("$id", accountId));
         Execute(connection, transaction, "DELETE FROM usage WHERE account_id = $id", ("$id", accountId));
+        Execute(connection, transaction, "DELETE FROM account_days WHERE account_id = $id", ("$id", accountId));
         Execute(connection, transaction, "DELETE FROM accounts WHERE id = $id", ("$id", accountId));
         transaction.Commit();
         return true;
@@ -344,8 +350,41 @@ public sealed class AccountStore
                 requests = requests + 1
             """, ("$account", accountId), ("$month", month), ("$cost", nano), ("$input", tokens.InputTokens),
             ("$cached", tokens.CachedInputTokens), ("$output", tokens.OutputTokens));
+        // Each account's cost per UTC day, for the rolling week; older days are no longer needed.
+        var day = (now ?? DateTimeOffset.UtcNow).UtcDateTime.Date;
+        Execute(connection, transaction, """
+            INSERT INTO account_days (account_id, day, cost_nano)
+            SELECT $account, $day, $cost WHERE EXISTS (SELECT 1 FROM accounts WHERE id = $account)
+            ON CONFLICT (account_id, day) DO UPDATE SET cost_nano = cost_nano + $cost
+            """, ("$account", accountId), ("$day", DayText(day)), ("$cost", nano));
+        Execute(connection, transaction, "DELETE FROM account_days WHERE account_id = $account AND day < $oldest",
+            ("$account", accountId), ("$oldest", DayText(day.AddDays(-RollingDays))));
         transaction.Commit();
     }
+
+    public const int RollingDays = 7;
+
+    // An account's cost over the last seven UTC days, today included, and when that total
+    // next goes down: at midnight UTC after the oldest day with usage leaves the window.
+    public (decimal CostUsd, DateTimeOffset? NextRelease) GetRollingWeek(string accountId, DateTimeOffset now)
+    {
+        var today = now.UtcDateTime.Date;
+        using var connection = Open();
+        using var command = Command(connection, null, """
+            SELECT COALESCE(SUM(cost_nano), 0), MIN(day) FROM account_days
+            WHERE account_id = $account AND day > $start AND cost_nano > 0
+            """, ("$account", accountId), ("$start", DayText(today.AddDays(-RollingDays))));
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var cost = reader.GetInt64(0) / NanoDollars;
+        DateTimeOffset? release = reader.IsDBNull(1)
+            ? null
+            : new DateTimeOffset(DateTime.ParseExact(reader.GetString(1), "yyyy-MM-dd", CultureInfo.InvariantCulture)
+                .AddDays(RollingDays), TimeSpan.Zero);
+        return (cost, release);
+    }
+
+    private static string DayText(DateTime day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     // A consistent copy of the database, made by SQLite while requests may still write.
     public void BackupTo(string path)

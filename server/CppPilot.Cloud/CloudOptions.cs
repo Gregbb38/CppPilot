@@ -42,6 +42,10 @@ public sealed class PlanOptions
     public string? ReasoningEffort { get; set; }
     public decimal MonthlyLimitUsd { get; set; }
 
+    // A limit over the last seven days, so that a month's allowance is not spent in a day;
+    // none when null.
+    public decimal? WeeklyLimitUsd { get; set; }
+
     // Whether the AI chat of CppPilot is included; the other actions always are.
     public bool Chat { get; set; } = true;
 }

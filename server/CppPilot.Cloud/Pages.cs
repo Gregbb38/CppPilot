@@ -80,6 +80,7 @@ public static class Pages
     public static IResult Account(
         Account account,
         MonthlyUsage usage,
+        decimal weekCostUsd,
         PlanOptions plan,
         string formToken,
         bool billingAvailable,
@@ -104,9 +105,11 @@ public static class Pages
             (notice == null ? string.Empty : "<p class=\"notice\">" + Encode(notice) + "</p>")
             + "<p>Signed in as <strong>" + Encode(account.Email) + "</strong>.</p>"
             + "<h2>Plan</h2><p>" + Encode(subscription) + "</p>"
-            + "<p>This month: " + Math.Round(usage.CostUsd, 2).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-            + " of " + plan.MonthlyLimitUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
-            + " US dollars of AI usage, " + usage.Requests + " requests.</p>"
+            + "<p>This month: " + Percent(usage.CostUsd, plan.MonthlyLimitUsd) + " of the monthly allowance used, "
+            + usage.Requests + " requests.</p>"
+            + (plan.WeeklyLimitUsd is { } weeklyLimit
+                ? "<p>Last seven days: " + Percent(weekCostUsd, weeklyLimit) + " of the weekly allowance used.</p>"
+                : string.Empty)
             + (billingAvailable
                 ? Form("/account/billing", formToken, account.Plan == "pro" && account.PaddleSubscriptionId.Length > 0
                     ? "Manage subscription and invoices" : "Upgrade to Pro")
@@ -132,6 +135,9 @@ public static class Pages
         + "<label><input type=\"checkbox\" name=\"confirm\" value=\"yes\" required> I understand</label>"
         + "<p><button type=\"submit\" class=\"danger\">Delete my account</button></p></form>"
         + "<p><a href=\"/account\">Keep my account</a></p>");
+
+    private static string Percent(decimal used, decimal limit) =>
+        (limit <= 0 ? 100 : Math.Min(100, Math.Round(used * 100 / limit))).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
     private static string Form(string action, string formToken, string button, string style = "") =>
         "<form method=\"post\" action=\"" + Encode(action) + "\" class=\"inline\">" + Hidden(formToken)

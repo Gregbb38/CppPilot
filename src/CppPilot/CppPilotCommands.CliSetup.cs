@@ -584,20 +584,29 @@ namespace CppPilot
                 {
                     await RememberCloudChatAsync(account.Chat);
                 }
-                return account == null
-                    ? CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.")
-                    : account.EndsAt is DateTimeOffset endsAt
+                if (account == null)
+                {
+                    return CppPilotLocalizer.Text("CppPilot Cloud is temporarily unavailable.");
+                }
+                var culture = System.Globalization.CultureInfo.CurrentCulture;
+                var monthly = account.FormatUsedPercent(culture);
+                var weekly = account.FormatWeeklyUsedPercent(culture);
+                var endsOn = account.EndsAt?.ToLocalTime().ToString("d", culture);
+                return weekly != null
+                    ? (endsOn != null
+                        ? CppPilotLocalizer.Format(
+                            "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used",
+                            account.Email, account.Plan, weekly, monthly, endsOn)
+                        : CppPilotLocalizer.Format(
+                            "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used",
+                            account.Email, account.Plan, weekly, monthly))
+                    : (endsOn != null
                         ? CppPilotLocalizer.Format(
                             "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used",
-                            account.Email,
-                            account.Plan,
-                            account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture),
-                            endsAt.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture))
+                            account.Email, account.Plan, monthly, endsOn)
                         : CppPilotLocalizer.Format(
                             "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used",
-                            account.Email,
-                            account.Plan,
-                            account.FormatUsedPercent(System.Globalization.CultureInfo.CurrentCulture));
+                            account.Email, account.Plan, monthly));
             }
             catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
             {

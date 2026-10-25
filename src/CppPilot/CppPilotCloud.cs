@@ -144,6 +144,10 @@ namespace CppPilot
         public bool Chat { get; set; } = true;
         public decimal UsedUsd { get; set; }
         public decimal LimitUsd { get; set; }
+
+        // The last seven days, for plans with a weekly limit; null otherwise.
+        public decimal? WeeklyUsedUsd { get; set; }
+        public decimal? WeeklyLimitUsd { get; set; }
         public DateTimeOffset? ResetsAt { get; set; }
 
         // When a cancelled subscription ends, or null.
@@ -163,6 +167,8 @@ namespace CppPilot
                     Chat = (bool?)value["chat"] ?? true,
                     UsedUsd = (decimal?)value["used_usd"] ?? 0,
                     LimitUsd = (decimal?)value["limit_usd"] ?? 0,
+                    WeeklyUsedUsd = (decimal?)value["weekly_used_usd"],
+                    WeeklyLimitUsd = (decimal?)value["weekly_limit_usd"],
                     ResetsAt = (DateTimeOffset?)value["resets_at"],
                     EndsAt = (DateTimeOffset?)value["ends_at"],
                     AccountUrl = (string?)value["account_url"] ?? string.Empty
@@ -176,10 +182,16 @@ namespace CppPilot
             }
         }
 
-        // One decimal below 10 %, so that the first actions of a month do not read as 0 %.
-        internal string FormatUsedPercent(IFormatProvider culture)
+        internal string FormatUsedPercent(IFormatProvider culture) => FormatPercent(UsedUsd, LimitUsd, culture);
+
+        // Null for plans without a weekly limit.
+        internal string? FormatWeeklyUsedPercent(IFormatProvider culture) =>
+            WeeklyLimitUsd is decimal limit ? FormatPercent(WeeklyUsedUsd ?? 0, limit, culture) : null;
+
+        // One decimal below 10 %, so that the first actions of a period do not read as 0 %.
+        private static string FormatPercent(decimal used, decimal limit, IFormatProvider culture)
         {
-            var percent = LimitUsd <= 0 ? 100 : Math.Min(100, UsedUsd * 100 / LimitUsd);
+            var percent = limit <= 0 ? 100 : Math.Min(100, used * 100 / limit);
             if (percent > 0 && percent < 0.1m)
             {
                 return "< " + 0.1m.ToString("0.0", culture);

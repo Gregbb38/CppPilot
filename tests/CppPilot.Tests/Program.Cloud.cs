@@ -43,6 +43,15 @@ namespace CppPilot.Tests
             AssertEqual("0.3", Format(0.045m, 15), "A small CppPilot Cloud usage lost its decimal.");
             AssertEqual("42", Format(6.3m, 15), "A large CppPilot Cloud usage was not rounded.");
             AssertEqual("100", Format(20, 15), "Usage over the allowance was not capped at 100 %.");
+
+            var weekly = CppPilotCloudAccount.Parse(
+                "{\"plan\":\"pro\",\"used_usd\":0.6,\"limit_usd\":4,\"weekly_used_usd\":0.7,\"weekly_limit_usd\":1.4}");
+            AssertEqual("50", weekly?.FormatWeeklyUsedPercent(culture) ?? "null",
+                "The weekly CppPilot Cloud usage was not read.");
+            AssertEqual("15", weekly?.FormatUsedPercent(culture) ?? "null",
+                "The monthly CppPilot Cloud usage changed with a weekly limit.");
+            Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0,\"limit_usd\":0.1}")?.FormatWeeklyUsedPercent(culture) == null,
+                "A plan without a weekly limit reported a weekly usage.");
         }
 
         private static void CloudAccountReadsEndAndOpensOnlySafePages()

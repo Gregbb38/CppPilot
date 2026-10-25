@@ -33,7 +33,7 @@ This service relays OpenAI Responses API requests with the publisher's OpenAI ke
 each request it:
 
 - authenticates the CppPilot token (only its SHA-256 hash is stored);
-- refuses the request with `402` once the plan's monthly allowance, in US dollars, is used up;
+- refuses the request with `402` once the plan's weekly or monthly allowance, in US dollars, is used up;
 - refuses chat turns with `403` when the plan does not include the chat (`Chat: false`).
   CppPilot names the action in the `X-CppPilot-Action` header (`chat` or `task`) of the
   provider it configures, and checks the plan before a chat turn so that nothing is sent;
@@ -148,10 +148,16 @@ The service tests run with `dotnet test CppPilot.Cloud.Tests`.
 
 ## Plans
 
-| Plan | Price (incl. VAT) | Model | Monthly allowance | Chat |
-|---|---|---|---|---|
-| free | 0 EUR | `gpt-6-luna`, low effort | 0.10 USD (about 40 actions) | no |
-| pro | 10 EUR per month | `gpt-6.1-sol` | 4.00 USD (about 65 actions on a large solution) | no |
+| Plan | Price (incl. VAT) | Model | Monthly allowance | Weekly allowance | Chat |
+|---|---|---|---|---|---|
+| free | 0 EUR | `gpt-6-luna`, low effort | 0.10 USD (about 40 actions) | none | no |
+| pro | 10 EUR per month | `gpt-6.1-sol` | 4.00 USD (about 65 actions on a large solution) | 1.40 USD | no |
+
+The weekly allowance (`WeeklyLimitUsd`) covers the last seven UTC days, today included, so
+that a month's allowance is not spent in a day or two. It frees up progressively: each day
+leaves the window at midnight UTC seven days later. A request is refused with `402` when
+either allowance is used up, and the message says which one. Users see only percentages:
+CppPilot shows the weekly and the monthly share used.
 
 10 EUR including 20 % VAT nets about 7.45 EUR (about 8 USD) after Paddle's fee, so a
 pro subscriber who uses the whole allowance leaves about half. The price is set in Paddle;

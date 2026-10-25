@@ -121,6 +121,36 @@ public sealed class AccountPageTests : IDisposable
     }
 
     [Fact]
+    public void TheWeekRollsOverSevenUtcDays()
+    {
+        var store = new AccountStore(directory);
+        var (account, _) = store.IssueToken("dev@example.com");
+        var monday = DateTimeOffset.Parse("2026-10-19T09:00:00Z");
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(1, 0, 1), 0.50m, monday);
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(1, 0, 1), 0.25m, monday.AddDays(2));
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(1, 0, 1), 0.10m, monday.AddDays(2).AddHours(5));
+
+        // Monday is the oldest day: the total goes down at midnight UTC seven days later.
+        Assert.Equal((0.85m, DateTimeOffset.Parse("2026-10-26T00:00:00Z")), store.GetRollingWeek(account.Id, monday.AddDays(6).AddHours(14)));
+        Assert.Equal((0.35m, DateTimeOffset.Parse("2026-10-28T00:00:00Z")), store.GetRollingWeek(account.Id, DateTimeOffset.Parse("2026-10-26T00:00:00Z")));
+        Assert.Equal((0m, (DateTimeOffset?)null), store.GetRollingWeek(account.Id, DateTimeOffset.Parse("2026-10-28T00:00:00Z")));
+
+        // The month keeps counting what the week forgot.
+        Assert.Equal(0.85m, store.GetUsage(account.Id, "2026-10").CostUsd);
+    }
+
+    [Fact]
+    public void DeletedAccountsKeepNoDailyUsage()
+    {
+        var store = new AccountStore(directory);
+        var (account, _) = store.IssueToken("dev@example.com");
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(1, 0, 1), 0.5m, Now);
+        store.Delete(account.Id);
+        store.AddUsage(account.Id, "2026-10", new TokenUsage(1, 0, 1), 0.5m, Now);
+        Assert.Equal(0m, store.GetRollingWeek(account.Id, Now).CostUsd);
+    }
+
+    [Fact]
     public void EventsAboutADeletedAccountAreRecognized()
     {
         var store = new AccountStore(directory);
