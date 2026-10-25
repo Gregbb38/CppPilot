@@ -141,10 +141,15 @@ namespace CppPilot
             await PopulateHomeAsync(view, markHomeSeen: true);
         }
 
+        // Each Home population numbers itself: an earlier one that ends late never overwrites
+        // the status shown by a later one.
+        private int homePopulation;
+
         private async Task PopulateHomeAsync(
             CppPilotToolWindowControl view,
             bool markHomeSeen)
         {
+            var population = Interlocked.Increment(ref homePopulation);
             var populateStopwatch = Stopwatch.StartNew();
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
@@ -213,11 +218,17 @@ namespace CppPilot
                 forceRefresh: false,
                 package.DisposalToken,
                 provider);
+            _ = LogIfHomeStepIsSlowAsync(statusTask, "the AI CLI status");
+            _ = LogIfHomeStepIsSlowAsync(usageTask, "the provider usage");
             await Task.WhenAll(statusTask, usageTask);
             var agentCliStatus = await statusTask;
             var providerUsage = await usageTask;
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
+            if (population != Volatile.Read(ref homePopulation))
+            {
+                return;
+            }
             view.SetAgentProvider(provider);
             view.UpdateHomeAgentCliStatus(agentCliStatus);
             view.UpdateHomeProviderUsage(providerUsage);
@@ -233,6 +244,14 @@ namespace CppPilot
                         + " ms total; UI context snapshot took "
                         + uiMilliseconds
                         + " ms."));
+            }
+        }
+
+        private static async Task LogIfHomeStepIsSlowAsync(Task step, string name)
+        {
+            if (await Task.WhenAny(step, Task.Delay(TimeSpan.FromSeconds(20))).ConfigureAwait(false) != step)
+            {
+                CppPilotLog.Info("CppPilot Home is still waiting for " + name + " after 20 s.");
             }
         }
 

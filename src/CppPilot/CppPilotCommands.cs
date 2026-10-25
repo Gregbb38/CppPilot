@@ -149,7 +149,7 @@ namespace CppPilot
                 CloudChatAllowedProvider = async (settings, cancellationToken) =>
                 {
                     var included = (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.Chat ?? true;
-                    await RememberCloudChatAsync(included);
+                    RememberCloudChat(included);
                     return included;
                 },
                 McpConfigurationPathProvider = () => visualStudioMcp.GetConfigurationPath(

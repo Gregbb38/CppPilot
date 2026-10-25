@@ -588,7 +588,7 @@ namespace CppPilot
                 var account = await CppPilotCloudClient.ReadAccountAsync(cloud, cancellationToken);
                 if (account != null)
                 {
-                    await RememberCloudChatAsync(account.Chat);
+                    RememberCloudChat(account.Chat);
                 }
                 if (account == null)
                 {
@@ -831,10 +831,22 @@ namespace CppPilot
         }
 
         // Keeps whether the plan includes the chat, and shows or hides the chat actions.
-        private async Task RememberCloudChatAsync(bool included)
+        // Runs on its own: Home and the settings read the account and must not wait for the
+        // main thread to update the chat actions.
+        private void RememberCloudChat(bool included)
         {
-            await Task.Run(() => preferencesStore.SetCloudChatIncluded(included));
-            await UpdateChatAvailabilityAsync();
+            _ = package.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    await Task.Run(() => preferencesStore.SetCloudChatIncluded(included));
+                    await UpdateChatAvailabilityAsync();
+                }
+                catch (Exception exception) when (!(exception is OperationCanceledException))
+                {
+                    CppPilotLog.Error("CppPilot could not update the chat actions for the CppPilot Cloud plan.", exception);
+                }
+            });
         }
 
         private async Task UpdateChatAvailabilityAsync()
