@@ -156,13 +156,13 @@ namespace CppPilot.Tests
                 CppPilotLocalizer.Configure(1036);
                 RunOnStaThread(() =>
                 {
-                    var dialog = new AgentCliSettingsDialog(
+                    var dialog = new AgentCliSettingsView(
                         "Signed in",
                         string.Empty,
                         Array.Empty<string>(),
                         "es");
                     var options = dialog.LanguageComboBox.Items
-                        .Cast<AgentCliSettingsDialog.UiLanguageOption>()
+                        .Cast<AgentCliSettingsView.UiLanguageOption>()
                         .ToArray();
                     Assert(options.Select(option => option.Code).SequenceEqual(
                             new[] { string.Empty, "en", "fr", "de", "it", "es" }),

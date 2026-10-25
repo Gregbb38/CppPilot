@@ -248,7 +248,7 @@ namespace CppPilot.Tests
                 root,
                 "src",
                 "CppPilot",
-                "AgentCliSettingsDialog.xaml"));
+                "AgentCliSettingsView.xaml"));
             var selector = document.Descendants().Single(element =>
                 element.Attributes().Any(attribute =>
                     attribute.Name.LocalName == "Name"
@@ -283,7 +283,7 @@ namespace CppPilot.Tests
         {
             RunOnStaThread(() =>
             {
-                var dialog = new AgentCliSettingsDialog(
+                var dialog = new AgentCliSettingsView(
                     "Signed in",
                     "team/custom-codex",
                     new[] { "gpt-5.3-codex", "GPT-5.3-CODEX" });
@@ -305,7 +305,7 @@ namespace CppPilot.Tests
         {
             RunOnStaThread(() =>
             {
-                var dialog = new AgentCliSettingsDialog(
+                var dialog = new AgentCliSettingsView(
                     "Ready",
                     "sonnet-custom",
                     new[] { "gpt-current" },
@@ -346,41 +346,33 @@ namespace CppPilot.Tests
             });
         }
 
+        // The settings live in the tool window: a separate modeless window would lose keys such
+        // as Delete and the arrows to Visual Studio, and a modal one would block it.
         [SuppressMessage(
             "Usage",
             "VSTHRD002:Avoid problematic synchronous waits",
-            Justification = "The dialog is closed synchronously before reading its completed task.")]
-        private static void SettingsDialogRemainsModeless()
+            Justification = "The view completes synchronously before its task is read.")]
+        private static void SettingsStayInsideTheToolWindow()
         {
             RunOnStaThread(() =>
             {
-                var owner = new System.Windows.Window();
-                var dialog = new AgentCliSettingsDialog(
-                    "Ready",
-                    string.Empty,
-                    Array.Empty<string>());
-                try
-                {
-                    owner.Show();
-                    var completion = dialog.ShowModelessAsync(owner);
-                    Assert(owner.IsEnabled,
-                        "Opening AI CLI settings disabled its owner window.");
-                    Assert(dialog.IsVisible && ReferenceEquals(dialog.Owner, owner),
-                        "AI CLI settings was not shown as an owned modeless window.");
-                    dialog.Close();
-                    AssertEqual(
-                        AgentCliSettingsChoice.Close.ToString(),
-                        completion.GetAwaiter().GetResult().ToString(),
-                        "Closing modeless AI CLI settings returned the wrong action.");
-                }
-                finally
-                {
-                    if (dialog.IsVisible)
-                    {
-                        dialog.Close();
-                    }
-                    owner.Close();
-                }
+                var control = new CppPilotToolWindowControl();
+                var view = new AgentCliSettingsView("Ready", string.Empty, Array.Empty<string>());
+                Assert(!(view is System.Windows.Window), "AI CLI settings opens a window of its own again.");
+                control.ShowSettings(view);
+                var panel = (System.Windows.FrameworkElement)control.FindName("SettingsPanel");
+                var host = (System.Windows.Controls.ContentControl)control.FindName("SettingsHost");
+                Assert(panel.Visibility == System.Windows.Visibility.Visible && ReferenceEquals(host.Content, view),
+                    "The tool window does not show the AI CLI settings.");
+                Assert(!view.Completion.IsCompleted, "The settings completed before an action was chosen.");
+
+                view.Cancel();
+                AssertEqual(AgentCliSettingsChoice.Close.ToString(), view.Completion.GetAwaiter().GetResult().ToString(),
+                    "Cancelling the settings returned the wrong action.");
+                Assert(!view.IsEnabled, "The settings stayed usable after an action was chosen.");
+                control.HideSettings();
+                Assert(panel.Visibility == System.Windows.Visibility.Collapsed && host.Content == null,
+                    "The tool window kept showing the closed settings.");
             });
         }
 

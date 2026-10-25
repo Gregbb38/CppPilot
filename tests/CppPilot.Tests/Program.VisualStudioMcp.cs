@@ -485,7 +485,7 @@ namespace CppPilot.Tests
                 Assert(!File.ReadAllText(path).Contains("Bearer"), "Preferences contain an MCP authentication token.");
                 RunOnStaThread(() =>
                 {
-                    var dialog = new AgentCliSettingsDialog("", "", Array.Empty<string>(), visualStudioMcpEnabled: false);
+                    var dialog = new AgentCliSettingsView("", "", Array.Empty<string>(), visualStudioMcpEnabled: false);
                     Assert(dialog.VisualStudioMcpCheckBox.IsChecked == false, "The settings dialog ignored MCP opt-out.");
                 });
             }

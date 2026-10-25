@@ -183,6 +183,19 @@ namespace CppPilot
             ActivityIndicator.Visibility = Visibility.Collapsed;
         }
 
+        // The AI CLI settings cover the tool window until they are closed.
+        internal void ShowSettings(AgentCliSettingsView view)
+        {
+            SettingsHost.Content = view;
+            SettingsPanel.Visibility = Visibility.Visible;
+        }
+
+        internal void HideSettings()
+        {
+            SettingsHost.Content = null;
+            SettingsPanel.Visibility = Visibility.Collapsed;
+        }
+
         public void HideHome()
         {
             if (HomePanel.Visibility != Visibility.Visible)

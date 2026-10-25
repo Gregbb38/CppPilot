@@ -21,7 +21,10 @@ namespace CppPilot
         CloudSignOut
     }
 
-    public partial class AgentCliSettingsDialog : Window
+    // The AI CLI settings, shown inside the CppPilot tool window. A separate window would be
+    // modeless, and Visual Studio keeps keys such as Delete and the arrows from reaching the
+    // text fields of modeless windows.
+    public partial class AgentCliSettingsView : System.Windows.Controls.UserControl
     {
         private readonly bool codexInstalled;
         private readonly bool claudeInstalled;
@@ -29,13 +32,15 @@ namespace CppPilot
         private string codexModel;
         private string claudeModel;
         private bool settingsInitialized;
+        private readonly TaskCompletionSource<AgentCliSettingsChoice> completion =
+            new TaskCompletionSource<AgentCliSettingsChoice>();
         private readonly bool cloudSignedIn;
 
         private string DefaultModelLabel => SelectedProvider == AgentCliProvider.Claude
             ? CppPilotLocalizer.Text("Claude default")
             : CppPilotLocalizer.Text("Codex default");
 
-        public AgentCliSettingsDialog(
+        public AgentCliSettingsView(
             string status,
             string selectedModel,
             IEnumerable<string> availableModels,
@@ -118,25 +123,13 @@ namespace CppPilot
         internal string CloudEndpoint { get; private set; } = string.Empty;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
-        // After CppPilot opened a page in the browser, the settings come back without taking
-        // the focus, so that Visual Studio does not cover the page.
-        internal Task<AgentCliSettingsChoice> ShowModelessAsync(Window? owner, bool activate = true)
-        {
-            var completion = new TaskCompletionSource<AgentCliSettingsChoice>();
-            if (owner != null)
-            {
-                Owner = owner;
-                WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            }
+        // Completes with the action the user chose; the view is disabled from then on, and
+        // CppPilot shows a new one with the updated state when the settings stay open.
+        internal Task<AgentCliSettingsChoice> Completion => completion.Task;
 
-            Closed += (_, __) => completion.TrySetResult(Choice);
-            ShowActivated = activate;
-            Show();
-            if (activate)
-            {
-                Activate();
-            }
-            return completion.Task;
+        internal void Cancel()
+        {
+            CloseWithChoice(AgentCliSettingsChoice.Close);
         }
 
         private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -176,7 +169,7 @@ namespace CppPilot
                 CheckFileExists = true,
                 Multiselect = false
             };
-            if (picker.ShowDialog(this) == true)
+            if (picker.ShowDialog(Window.GetWindow(this)) == true)
             {
                 McpConfigurationPathTextBox.Text = picker.FileName;
             }
@@ -316,8 +309,7 @@ namespace CppPilot
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
-            Choice = AgentCliSettingsChoice.Close;
-            Close();
+            CloseWithChoice(AgentCliSettingsChoice.Close);
         }
 
         private void RevokePermissionButton_Click(object sender, RoutedEventArgs e)
@@ -369,7 +361,8 @@ namespace CppPilot
         private void CloseWithChoice(AgentCliSettingsChoice choice)
         {
             Choice = choice;
-            Close();
+            IsEnabled = false;
+            completion.TrySetResult(choice);
         }
     }
 }

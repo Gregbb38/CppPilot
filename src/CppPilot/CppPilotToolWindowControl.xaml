@@ -449,6 +449,15 @@
             </StackPanel>
         </Border>
 
+        <Border x:Name="SettingsPanel"
+                Grid.Row="1"
+                Grid.RowSpan="5"
+                Panel.ZIndex="11"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                Visibility="Collapsed">
+            <ContentControl x:Name="SettingsHost" Focusable="False" />
+        </Border>
+
         <Border x:Name="ResultDocumentPanel"
                 Grid.Row="3"
                 Margin="0,0,0,12"

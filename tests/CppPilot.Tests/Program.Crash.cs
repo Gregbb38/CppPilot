@@ -21,7 +21,7 @@ namespace CppPilot.Tests
 
                 RunOnStaThread(() =>
                 {
-                    var dialog = new AgentCliSettingsDialog(
+                    var dialog = new AgentCliSettingsView(
                         "Signed in",
                         string.Empty,
                         Array.Empty<string>(),

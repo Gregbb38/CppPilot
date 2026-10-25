@@ -61,7 +61,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="..\CppPilot\AgentCliSettingsDialog.xaml" Link="AgentCliSettingsDialog.xaml">
+    <Page Include="..\CppPilot\AgentCliSettingsView.xaml" Link="AgentCliSettingsView.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

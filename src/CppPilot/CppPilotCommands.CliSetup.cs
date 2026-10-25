@@ -182,270 +182,276 @@ namespace CppPilot
         private async Task ConfigureAgentCliAsync()
         {
             var forceRefresh = false;
-            var openedPage = false;
-            while (true)
+            var view = await ShowToolWindowAsync("CppPilot: AI CLI Settings");
+            try
             {
-                var selectedProvider = await Task.Run(
-                    preferencesStore.GetAgentProvider,
-                    CurrentOperationToken).ConfigureAwait(false);
-                var statusTask = ReadAgentCliStatusAsync(
-                    forceRefresh,
-                    CurrentOperationToken,
-                    selectedProvider);
-                var modelsTask = ReadAgentModelsAsync(
-                    forceRefresh,
-                    CurrentOperationToken);
-                var codexInstalledTask = Task.Run(
-                    () => CodexCli.FindInstalledExecutable(
-                        requiresSandboxHelper: false) != null,
-                    CurrentOperationToken);
-                var claudeInstalledTask = Task.Run(
-                    () => ClaudeCli.FindInstalledExecutable() != null,
-                    CurrentOperationToken);
-                var settingsTask = Task.Run(
-                    () => new
-                    {
-                        SelectedModel = preferencesStore.GetAgentModel(selectedProvider),
-                        CodexModel = preferencesStore.GetAgentModel(AgentCliProvider.Codex),
-                        ClaudeModel = preferencesStore.GetAgentModel(AgentCliProvider.Claude),
-                        UiLanguage = preferencesStore.GetUiLanguage(),
-                        CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
-                        McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
-                        VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
-                        CloudEnabled = preferencesStore.GetCloudEnabled(),
-                        CloudEndpoint = preferencesStore.GetCloudEndpoint(),
-                        CloudAccount = preferencesStore.GetCloudAccount(),
-                        Permissions = preferencesStore.GetPersistentPermissions()
-                    },
-                    CurrentOperationToken);
-                await Task.WhenAll(
-                    statusTask,
-                    modelsTask,
-                    codexInstalledTask,
-                    claudeInstalledTask,
-                    settingsTask).ConfigureAwait(false);
-                var status = await statusTask;
-                var models = await modelsTask;
-                var settings = await settingsTask;
-                forceRefresh = false;
-
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
-                    CurrentOperationToken);
-                var dialog = new AgentCliSettingsDialog(
-                    status,
-                    settings.SelectedModel,
-                    models,
-                    settings.UiLanguage,
-                    settings.CrashNotifications,
-                    selectedProvider,
-                    await codexInstalledTask,
-                    await claudeInstalledTask,
-                    settings.Permissions,
-                    settings.CodexModel,
-                    settings.ClaudeModel,
-                    models,
-                    settings.McpConfigurationPath,
-                    settings.VisualStudioMcpEnabled,
-                    settings.CloudEnabled,
-                    settings.CloudEndpoint,
-                    settings.CloudAccount);
-                var choice = await dialog.ShowModelessAsync(
-                    System.Windows.Application.Current?.MainWindow,
-                    activate: !openedPage);
-                openedPage = false;
-                if (choice == AgentCliSettingsChoice.Close)
+                while (true)
                 {
-                    return;
-                }
-
-                if (choice == AgentCliSettingsChoice.RevokePermission)
-                {
-                    preferencesStore.RevokeAgentPermission(dialog.SelectedPersistentPermission!);
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.ClearPermissions)
-                {
-                    preferencesStore.ClearAgentPermissions();
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.Rescan)
-                {
-                    preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                    CodexCli.ClearInstallationCache();
-                    ClaudeCli.ClearCache();
-                    forceRefresh = true;
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.Test)
-                {
-                    preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                    forceRefresh = true;
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.CloudSignIn)
-                {
-                    preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                    await SignInToCloudAsync(dialog.CloudEndpoint, CurrentOperationToken);
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.CloudBilling)
-                {
-                    await OpenCloudBillingAsync(CurrentOperationToken);
-                    openedPage = true;
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.CloudAccount)
-                {
-                    await OpenCloudAccountAsync(CurrentOperationToken);
-                    openedPage = true;
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.CloudSignOut)
-                {
-                    await SignOutOfCloudAsync(CurrentOperationToken);
-                    continue;
-                }
-
-                if (choice == AgentCliSettingsChoice.SaveSettings)
-                {
-                    try
-                    {
-                        preferencesStore.SetMcpConfigurationPath(dialog.McpConfigurationPath);
-                        preferencesStore.SetVisualStudioMcpEnabled(dialog.VisualStudioMcpEnabled);
-                        if (!dialog.VisualStudioMcpEnabled)
-                            visualStudioMcp.GetConfigurationPath(null, enabled: false);
-                        preferencesStore.SetCloudSettings(
-                            dialog.CloudEnabled,
-                            dialog.CloudEndpoint);
-                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                        preferencesStore.SetAgentModel(
-                            dialog.SelectedProvider,
-                            dialog.SelectedModel);
-                        preferencesStore.SetUiLanguage(dialog.SelectedUiLanguage);
-                        preferencesStore.SetCrashNotificationsEnabled(
-                            dialog.CrashNotificationsEnabled);
-                        if (!dialog.CrashNotificationsEnabled)
+                    var selectedProvider = await Task.Run(
+                        preferencesStore.GetAgentProvider,
+                        CurrentOperationToken).ConfigureAwait(false);
+                    var statusTask = ReadAgentCliStatusAsync(
+                        forceRefresh,
+                        CurrentOperationToken,
+                        selectedProvider);
+                    var modelsTask = ReadAgentModelsAsync(
+                        forceRefresh,
+                        CurrentOperationToken);
+                    var codexInstalledTask = Task.Run(
+                        () => CodexCli.FindInstalledExecutable(
+                            requiresSandboxHelper: false) != null,
+                        CurrentOperationToken);
+                    var claudeInstalledTask = Task.Run(
+                        () => ClaudeCli.FindInstalledExecutable() != null,
+                        CurrentOperationToken);
+                    var settingsTask = Task.Run(
+                        () => new
                         {
-                            crashInfoBar?.Close();
-                            crashInfoBar = null;
-                        }
-                        toolWindowControl?.AppendActivity(
-                            CppPilotLocalizer.Text(
-                                "Settings saved. Restart Visual Studio to apply an interface language change."));
+                            SelectedModel = preferencesStore.GetAgentModel(selectedProvider),
+                            CodexModel = preferencesStore.GetAgentModel(AgentCliProvider.Codex),
+                            ClaudeModel = preferencesStore.GetAgentModel(AgentCliProvider.Claude),
+                            UiLanguage = preferencesStore.GetUiLanguage(),
+                            CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
+                            McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
+                            VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
+                            CloudEnabled = preferencesStore.GetCloudEnabled(),
+                            CloudEndpoint = preferencesStore.GetCloudEndpoint(),
+                            CloudAccount = preferencesStore.GetCloudAccount(),
+                            Permissions = preferencesStore.GetPersistentPermissions()
+                        },
+                        CurrentOperationToken);
+                    await Task.WhenAll(
+                        statusTask,
+                        modelsTask,
+                        codexInstalledTask,
+                        claudeInstalledTask,
+                        settingsTask).ConfigureAwait(false);
+                    var status = await statusTask;
+                    var models = await modelsTask;
+                    var settings = await settingsTask;
+                    forceRefresh = false;
+
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
+                        CurrentOperationToken);
+                    var dialog = new AgentCliSettingsView(
+                        status,
+                        settings.SelectedModel,
+                        models,
+                        settings.UiLanguage,
+                        settings.CrashNotifications,
+                        selectedProvider,
+                        await codexInstalledTask,
+                        await claudeInstalledTask,
+                        settings.Permissions,
+                        settings.CodexModel,
+                        settings.ClaudeModel,
+                        models,
+                        settings.McpConfigurationPath,
+                        settings.VisualStudioMcpEnabled,
+                        settings.CloudEnabled,
+                        settings.CloudEndpoint,
+                        settings.CloudAccount);
+                    view.ShowSettings(dialog);
+                    AgentCliSettingsChoice choice;
+                    using (CurrentOperationToken.Register(dialog.Cancel))
+                    {
+                        choice = await dialog.Completion;
+                    }
+                    if (choice == AgentCliSettingsChoice.Close)
+                    {
                         return;
                     }
-                    catch (ArgumentException exception)
+
+                    if (choice == AgentCliSettingsChoice.RevokePermission)
                     {
-                        ShowSetupMessage(exception.Message, OLEMSGICON.OLEMSGICON_WARNING);
+                        preferencesStore.RevokeAgentPermission(dialog.SelectedPersistentPermission!);
                         continue;
                     }
-                }
 
-                if (choice == AgentCliSettingsChoice.Install)
-                {
-                    preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                    if (choice == AgentCliSettingsChoice.ClearPermissions)
+                    {
+                        preferencesStore.ClearAgentPermissions();
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.Rescan)
+                    {
+                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                        CodexCli.ClearInstallationCache();
+                        ClaudeCli.ClearCache();
+                        forceRefresh = true;
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.Test)
+                    {
+                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                        forceRefresh = true;
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.CloudSignIn)
+                    {
+                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                        await SignInToCloudAsync(dialog.CloudEndpoint, CurrentOperationToken);
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.CloudBilling)
+                    {
+                        await OpenCloudBillingAsync(CurrentOperationToken);
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.CloudAccount)
+                    {
+                        await OpenCloudAccountAsync(CurrentOperationToken);
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.CloudSignOut)
+                    {
+                        await SignOutOfCloudAsync(CurrentOperationToken);
+                        continue;
+                    }
+
+                    if (choice == AgentCliSettingsChoice.SaveSettings)
+                    {
+                        try
+                        {
+                            preferencesStore.SetMcpConfigurationPath(dialog.McpConfigurationPath);
+                            preferencesStore.SetVisualStudioMcpEnabled(dialog.VisualStudioMcpEnabled);
+                            if (!dialog.VisualStudioMcpEnabled)
+                                visualStudioMcp.GetConfigurationPath(null, enabled: false);
+                            preferencesStore.SetCloudSettings(
+                                dialog.CloudEnabled,
+                                dialog.CloudEndpoint);
+                            preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                            preferencesStore.SetAgentModel(
+                                dialog.SelectedProvider,
+                                dialog.SelectedModel);
+                            preferencesStore.SetUiLanguage(dialog.SelectedUiLanguage);
+                            preferencesStore.SetCrashNotificationsEnabled(
+                                dialog.CrashNotificationsEnabled);
+                            if (!dialog.CrashNotificationsEnabled)
+                            {
+                                crashInfoBar?.Close();
+                                crashInfoBar = null;
+                            }
+                            toolWindowControl?.AppendActivity(
+                                CppPilotLocalizer.Text(
+                                    "Settings saved. Restart Visual Studio to apply an interface language change."));
+                            return;
+                        }
+                        catch (ArgumentException exception)
+                        {
+                            ShowSetupMessage(exception.Message, OLEMSGICON.OLEMSGICON_WARNING);
+                            continue;
+                        }
+                    }
+
+                    if (choice == AgentCliSettingsChoice.Install)
+                    {
+                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
+                        try
+                        {
+                            if (dialog.SelectedProvider == AgentCliProvider.Claude)
+                            {
+                                OpenClaudeInstallationGuide();
+                            }
+                            else
+                            {
+                                OpenCodexInstallationGuide();
+                            }
+                        }
+                        catch (Exception exception)
+                        {
+                            ShowSetupMessage(
+                                CppPilotLocalizer.Format("CppPilot could not open the installation guide.\n\n{0}",
+                                    CppPilotLocalizer.Text(exception.Message)),
+                                OLEMSGICON.OLEMSGICON_CRITICAL);
+                        }
+                        forceRefresh = true;
+                        continue;
+                    }
+
+                    var provider = dialog.SelectedProvider;
+                    preferencesStore.SetAgentProvider(provider);
+                    var executable = provider == AgentCliProvider.Claude
+                        ? SelectClaudeExecutable()
+                        : SelectCodexExecutable();
+                    if (executable == null)
+                    {
+                        continue;
+                    }
+
+                    var validationError = provider == AgentCliProvider.Claude
+                        ? ClaudeCli.GetExecutableValidationError(executable)
+                        : CodexCli.GetExecutableValidationError(
+                            executable,
+                            requiresSandboxHelper: true);
+                    if (validationError != null)
+                    {
+                        ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
+                        continue;
+                    }
+
                     try
                     {
-                        if (dialog.SelectedProvider == AgentCliProvider.Claude)
+                        if (provider == AgentCliProvider.Claude)
                         {
-                            OpenClaudeInstallationGuide();
+                            await ClaudeCli.ReadVersionAsync(executable, CurrentOperationToken);
+                            var compatibility = await ClaudeCli.CheckCompatibilityAsync(
+                                executable,
+                                CurrentOperationToken);
+                            if (!compatibility.IsSupported)
+                            {
+                                throw new InvalidOperationException(compatibility.GetErrorMessage());
+                            }
+                            Environment.SetEnvironmentVariable(
+                                ClaudeCli.ExecutableEnvironmentVariable,
+                                executable,
+                                EnvironmentVariableTarget.Process);
+                            Environment.SetEnvironmentVariable(
+                                ClaudeCli.ExecutableEnvironmentVariable,
+                                executable,
+                                EnvironmentVariableTarget.User);
+                            ClaudeCli.ClearCache();
                         }
                         else
                         {
-                            OpenCodexInstallationGuide();
+                            await ReadCodexVersionAsync(executable, CurrentOperationToken);
+                            var compatibility = await CodexCli.CheckCompatibilityAsync(
+                                executable,
+                                CurrentOperationToken);
+                            if (!compatibility.IsSupported)
+                            {
+                                throw new InvalidOperationException(compatibility.GetErrorMessage());
+                            }
+                            Environment.SetEnvironmentVariable(
+                                "CPPPILOT_CODEX_PATH",
+                                executable,
+                                EnvironmentVariableTarget.Process);
+                            Environment.SetEnvironmentVariable(
+                                "CPPPILOT_CODEX_PATH",
+                                executable,
+                                EnvironmentVariableTarget.User);
                         }
+                        CodexCli.ClearInstallationCache();
+                        forceRefresh = true;
                     }
-                    catch (Exception exception)
+                    catch (Exception exception) when (!(exception is OperationCanceledException))
                     {
                         ShowSetupMessage(
-                            CppPilotLocalizer.Format("CppPilot could not open the installation guide.\n\n{0}",
+                            CppPilotLocalizer.Format("CppPilot could not run the selected CLI.\n\n{0}",
                                 CppPilotLocalizer.Text(exception.Message)),
-                            OLEMSGICON.OLEMSGICON_CRITICAL);
+                            OLEMSGICON.OLEMSGICON_WARNING);
                     }
-                    forceRefresh = true;
-                    openedPage = true;
-                    continue;
                 }
-
-                var provider = dialog.SelectedProvider;
-                preferencesStore.SetAgentProvider(provider);
-                var executable = provider == AgentCliProvider.Claude
-                    ? SelectClaudeExecutable()
-                    : SelectCodexExecutable();
-                if (executable == null)
-                {
-                    continue;
-                }
-
-                var validationError = provider == AgentCliProvider.Claude
-                    ? ClaudeCli.GetExecutableValidationError(executable)
-                    : CodexCli.GetExecutableValidationError(
-                        executable,
-                        requiresSandboxHelper: true);
-                if (validationError != null)
-                {
-                    ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
-                    continue;
-                }
-
-                try
-                {
-                    if (provider == AgentCliProvider.Claude)
-                    {
-                        await ClaudeCli.ReadVersionAsync(executable, CurrentOperationToken);
-                        var compatibility = await ClaudeCli.CheckCompatibilityAsync(
-                            executable,
-                            CurrentOperationToken);
-                        if (!compatibility.IsSupported)
-                        {
-                            throw new InvalidOperationException(compatibility.GetErrorMessage());
-                        }
-                        Environment.SetEnvironmentVariable(
-                            ClaudeCli.ExecutableEnvironmentVariable,
-                            executable,
-                            EnvironmentVariableTarget.Process);
-                        Environment.SetEnvironmentVariable(
-                            ClaudeCli.ExecutableEnvironmentVariable,
-                            executable,
-                            EnvironmentVariableTarget.User);
-                        ClaudeCli.ClearCache();
-                    }
-                    else
-                    {
-                        await ReadCodexVersionAsync(executable, CurrentOperationToken);
-                        var compatibility = await CodexCli.CheckCompatibilityAsync(
-                            executable,
-                            CurrentOperationToken);
-                        if (!compatibility.IsSupported)
-                        {
-                            throw new InvalidOperationException(compatibility.GetErrorMessage());
-                        }
-                        Environment.SetEnvironmentVariable(
-                            "CPPPILOT_CODEX_PATH",
-                            executable,
-                            EnvironmentVariableTarget.Process);
-                        Environment.SetEnvironmentVariable(
-                            "CPPPILOT_CODEX_PATH",
-                            executable,
-                            EnvironmentVariableTarget.User);
-                    }
-                    CodexCli.ClearInstallationCache();
-                    forceRefresh = true;
-                }
-                catch (Exception exception) when (!(exception is OperationCanceledException))
-                {
-                    ShowSetupMessage(
-                        CppPilotLocalizer.Format("CppPilot could not run the selected CLI.\n\n{0}",
-                            CppPilotLocalizer.Text(exception.Message)),
-                        OLEMSGICON.OLEMSGICON_WARNING);
-                }
+            }
+            finally
+            {
+                view.HideSettings();
             }
         }
 

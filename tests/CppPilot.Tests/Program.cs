@@ -305,7 +305,7 @@ namespace CppPilot.Tests
                 CodexModelCatalogDeduplicatesVisibleModels,
                 CodexSettingsExposeModelSelection,
                 SettingsExposeCodexAndClaudeProviders,
-                SettingsDialogRemainsModeless,
+                SettingsStayInsideTheToolWindow,
                 CodexSettingsKeepsCustomModelAvailable,
                 HomeIsShownOncePerVersion,
                 RestoredToolWindowStartsOnHome,
