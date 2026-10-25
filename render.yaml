@@ -44,6 +44,9 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
+      # Optional: lets a sign-in request release an address that used Brevo's unsubscribe link.
+      - key: BREVO_API_KEY
+        sync: false
       # Legal details shown on the terms, refund, and privacy pages.
       - key: Cloud__Site__SellerName
         sync: false

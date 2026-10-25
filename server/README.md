@@ -117,6 +117,13 @@ their order.
 log. In production, set `Mode` to `smtp` with `Host`, `Port`, `Username`, and `From`, and
 put the password in `SMTP_PASSWORD`.
 
+Brevo adds an unsubscribe header to every email, sign-in links included, and blocks later
+emails to an address that used it. With a Brevo API key in `BREVO_API_KEY`, the service
+releases such an address when it asks for a sign-in link again, which is a new request for
+that email. It does so only for blocks with the `unsubscribedViaEmail` reason, never after a
+bounce, a spam complaint, or a manual block. Without the key, the block stays, and the
+address must be released in Brevo (Transactional > Blocked contacts).
+
 ## Running locally without spending
 
 ```powershell

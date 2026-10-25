@@ -37,6 +37,7 @@ if (apiKey.Length == 0)
 options.Paddle.ApiKey = Secret(options.Paddle.ApiKey, "PADDLE_API_KEY");
 options.Paddle.WebhookSecret = Secret(options.Paddle.WebhookSecret, "PADDLE_WEBHOOK_SECRET");
 options.Email.Password = Secret(options.Email.Password, "SMTP_PASSWORD");
+options.Email.BrevoApiKey = Secret(options.Email.BrevoApiKey, "BREVO_API_KEY");
 
 builder.Services.AddHttpClient("upstream", client =>
 {
@@ -49,10 +50,11 @@ builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(store);
 builder.Services.AddHostedService<DatabaseBackup>();
 builder.Services.AddHttpClient<PaddleClient>();
+builder.Services.AddHttpClient<BrevoUnsubscribeRelease>(client => client.Timeout = TimeSpan.FromSeconds(10));
 var app = builder.Build();
 var running = new ConcurrentDictionary<string, SemaphoreSlim>();
 var signIns = new SignInStore();
-var email = new EmailSender(options.Email, app.Logger);
+var email = new EmailSender(options.Email, app.Logger, app.Services.GetRequiredService<BrevoUnsubscribeRelease>());
 
 // The public website.
 app.MapGet("/", () => SitePages.Home(options.Site));
