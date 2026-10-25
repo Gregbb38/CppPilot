@@ -1,0 +1,65 @@
+<UserControl x:Class="CppPilot.CppPilotCloudView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vsshell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+             Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+             Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="CppPilotStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="4,4,4,16" MaxWidth="820" HorizontalAlignment="Stretch">
+        <TextBlock Style="{StaticResource CppPilotDialogTitleStyle}"
+                   Text="CppPilot Cloud (preview)" />
+        <TextBlock Margin="0,8,0,0"
+                   Style="{StaticResource CppPilotMutedTextStyle}"
+                   Text="Sign in with your email address. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and uses the AI included in your plan. Start with the free plan; upgrade to Pro for daily use."
+                   TextWrapping="Wrap" />
+
+        <Border Margin="0,16,0,0" Style="{StaticResource CppPilotCardStyle}">
+            <StackPanel>
+                <TextBlock x:Name="AccountText" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="StatusText" Margin="0,6,0,0"
+                           Style="{StaticResource CppPilotMutedTextStyle}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <WrapPanel Margin="0,16,0,0">
+            <Button x:Name="UseButton" MinWidth="140" Margin="0,0,10,8"
+                    Style="{StaticResource CppPilotSharedPrimaryButtonStyle}"
+                    Content="Use CppPilot Cloud"
+                    Click="UseButton_Click" />
+            <Button x:Name="StopButton" MinWidth="140" Margin="0,0,10,8"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
+                    Content="Use my own AI CLI"
+                    ToolTip="Turn CppPilot Cloud off and run your own Codex or Claude CLI again"
+                    Click="StopButton_Click" />
+            <Button x:Name="BillingButton" MinWidth="108" Margin="0,0,10,8"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
+                    Content="Upgrade or manage..."
+                    ToolTip="Upgrade to Pro, or manage your subscription in the browser"
+                    Click="BillingButton_Click" />
+            <Button x:Name="AccountButton" MinWidth="92" Margin="0,0,10,8"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
+                    Content="Account..."
+                    ToolTip="Manage your account, installations, and data in the browser"
+                    Click="AccountButton_Click" />
+            <Button x:Name="SignOutButton" MinWidth="92" Margin="0,0,10,8"
+                    Style="{StaticResource CppPilotSharedButtonStyle}"
+                    Content="Sign out"
+                    Click="SignOutButton_Click" />
+        </WrapPanel>
+
+        <Button Margin="0,12,0,0" MinWidth="84" HorizontalAlignment="Right"
+                Style="{StaticResource CppPilotSharedButtonStyle}"
+                Content="Close"
+                IsCancel="True"
+                Click="CloseButton_Click" />
+    </StackPanel>
+    </ScrollViewer>
+</UserControl>

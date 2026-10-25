@@ -218,11 +218,20 @@ namespace CppPilot
                 forceRefresh: false,
                 package.DisposalToken,
                 provider);
+            var cloudTask = Task.Run(
+                () => new
+                {
+                    CliDetected = CodexCli.FindInstalledExecutable(requiresSandboxHelper: false) != null
+                        || ClaudeCli.FindInstalledExecutable() != null,
+                    SignedIn = preferencesStore.GetCloudSignIn() != null
+                },
+                package.DisposalToken);
             _ = LogIfHomeStepIsSlowAsync(statusTask, "the AI CLI status");
             _ = LogIfHomeStepIsSlowAsync(usageTask, "the provider usage");
-            await Task.WhenAll(statusTask, usageTask);
+            await Task.WhenAll(statusTask, usageTask, cloudTask);
             var agentCliStatus = await statusTask;
             var providerUsage = await usageTask;
+            var cloud = await cloudTask.ConfigureAwait(false);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(
                 package.DisposalToken);
             if (population != Volatile.Read(ref homePopulation))
@@ -232,6 +241,7 @@ namespace CppPilot
             view.SetAgentProvider(provider);
             view.UpdateHomeAgentCliStatus(agentCliStatus);
             view.UpdateHomeProviderUsage(providerUsage);
+            view.UpdateHomeCloud(cloud.CliDetected, cloud.SignedIn);
             populateStopwatch.Stop();
             if (populateStopwatch.ElapsedMilliseconds >= 1000
                 || uiSnapshotStopwatch.ElapsedMilliseconds >= 250)

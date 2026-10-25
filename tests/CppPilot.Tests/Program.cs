@@ -382,6 +382,7 @@ namespace CppPilot.Tests
                 AgentCliKeepsChatToPlansThatIncludeIt,
                 CloudTokenIsEncryptedInPreferences,
                 AgentCliRoutesCodexThroughCloud,
+                CloudPageShowsTheActionsOfTheAccount,
                 EditorSelectionIsNormalized,
                 SelectionPromptsQuoteCodeSafely,
                 EditorSelectionCommandsArePlacedInCodeEditor,

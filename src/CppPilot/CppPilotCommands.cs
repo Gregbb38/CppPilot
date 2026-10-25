@@ -769,6 +769,12 @@ namespace CppPilot
                 await UpdateChatAvailabilityAsync();
                 await OpenHomeAsync();
             };
+            window.Control.HomeCloudRequested = async () =>
+            {
+                await RunOperationAsync(ConfigureCloudAsync);
+                await UpdateChatAvailabilityAsync();
+                await OpenHomeAsync();
+            };
             window.Control.HomeProviderUsageRefreshRequested = async () =>
             {
                 var usage = await ReadHomeProviderUsageAsync(

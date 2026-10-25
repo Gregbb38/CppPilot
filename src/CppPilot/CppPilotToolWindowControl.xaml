@@ -361,16 +361,52 @@
                                             Click="HomeProviderUsageRefreshButton_Click" />
                                 </Grid>
                             </StackPanel>
-                            <Button x:Name="HomeAgentCliSettingsButton"
-                                    Grid.Column="1"
-                                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
-                                    MinWidth="124"
-                                    VerticalAlignment="Center"
-                                    Content="AI CLI Settings"
-                                    ToolTip="Choose and configure the AI CLI used by CppPilot"
-                                    Click="HomeAgentCliSettingsButton_Click" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Button x:Name="HomeAgentCliSettingsButton"
+                                        Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                        MinWidth="124"
+                                        Content="AI CLI Settings"
+                                        ToolTip="Choose and configure the AI CLI used by CppPilot"
+                                        Click="HomeAgentCliSettingsButton_Click" />
+                                <Button x:Name="HomeCloudButton"
+                                        Style="{StaticResource CppPilotButtonStyle}"
+                                        Margin="0,8,0,0"
+                                        MinWidth="124"
+                                        Content="CppPilot Cloud"
+                                        ToolTip="Sign in, choose a plan, or manage your CppPilot Cloud account"
+                                        Visibility="Collapsed"
+                                        Click="HomeCloudButton_Click" />
+                            </StackPanel>
                         </Grid>
                     </StackPanel>
+                </Border>
+
+                <!-- Offered while neither Codex nor Claude is installed. -->
+                <Border x:Name="HomeCloudCard"
+                        Style="{StaticResource CppPilotCardStyle}"
+                        Margin="0,0,0,16"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Style="{StaticResource CppPilotSectionTitleStyle}"
+                                       Text="No Codex or Claude CLI found" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Opacity="0.78"
+                                       TextWrapping="Wrap"
+                                       Text="Use CppPilot Cloud: no installation or OpenAI account needed" />
+                        </StackPanel>
+                        <Button x:Name="HomeCloudOfferButton"
+                                Grid.Column="1"
+                                Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                MinWidth="124"
+                                VerticalAlignment="Center"
+                                Content="Use CppPilot Cloud"
+                                Click="HomeCloudButton_Click" />
+                    </Grid>
                 </Border>
 
                 <TextBlock Style="{StaticResource CppPilotSectionTitleStyle}"

@@ -15,10 +15,7 @@ namespace CppPilot
         Install,
         RevokePermission,
         ClearPermissions,
-        CloudSignIn,
-        CloudBilling,
-        CloudAccount,
-        CloudSignOut
+        Cloud
     }
 
     // The AI CLI settings, shown inside the CppPilot tool window. A separate window would be
@@ -34,7 +31,6 @@ namespace CppPilot
         private bool settingsInitialized;
         private readonly TaskCompletionSource<AgentCliSettingsChoice> completion =
             new TaskCompletionSource<AgentCliSettingsChoice>();
-        private readonly bool cloudSignedIn;
 
         private string DefaultModelLabel => SelectedProvider == AgentCliProvider.Claude
             ? CppPilotLocalizer.Text("Claude default")
@@ -55,8 +51,6 @@ namespace CppPilot
             IEnumerable<string>? codexModels = null,
             string mcpConfigurationPath = "",
             bool visualStudioMcpEnabled = true,
-            bool cloudEnabled = false,
-            string cloudEndpoint = CppPilotCloudSettings.DefaultEndpoint,
             string cloudAccount = "")
         {
             this.codexInstalled = codexInstalled;
@@ -93,15 +87,9 @@ namespace CppPilot
             CrashNotificationsCheckBox.IsChecked = crashNotificationsEnabled;
             McpConfigurationPathTextBox.Text = mcpConfigurationPath;
             VisualStudioMcpCheckBox.IsChecked = visualStudioMcpEnabled;
-            CloudCheckBox.IsChecked = cloudEnabled;
-            CloudEndpointTextBox.Text = cloudEndpoint;
-            cloudSignedIn = cloudAccount.Length > 0;
-            CloudAccountText.Text = cloudSignedIn
+            CloudAccountText.Text = cloudAccount.Length > 0
                 ? CppPilotLocalizer.Format("Signed in: {0}", cloudAccount)
                 : CppPilotLocalizer.Text("Not signed in.");
-            CloudBillingButton.IsEnabled = cloudSignedIn;
-            CloudAccountButton.IsEnabled = cloudSignedIn;
-            CloudSignOutButton.IsEnabled = cloudSignedIn;
             PersistentPermissionsListBox.ItemsSource =
                 (persistentPermissions ?? Enumerable.Empty<AgentPermissionGrant>()).ToArray();
             PersistentPermissionsListBox.SelectedIndex =
@@ -119,8 +107,6 @@ namespace CppPilot
         internal string McpConfigurationPath { get; private set; } = string.Empty;
         internal bool VisualStudioMcpEnabled { get; private set; } = true;
         internal string SelectedProvider { get; private set; } = AgentCliProvider.Codex;
-        internal bool CloudEnabled { get; private set; }
-        internal string CloudEndpoint { get; private set; } = string.Empty;
         internal AgentPermissionGrant? SelectedPersistentPermission { get; private set; }
 
         // Completes with the action the user chose; the view is disabled from then on, and
@@ -146,16 +132,6 @@ namespace CppPilot
             catch (System.ArgumentException exception)
             {
                 StatusText.Text = CppPilotLocalizer.Text(exception.Message);
-                return;
-            }
-            if (CppPilotCloudSettings.NormalizeEndpoint(CloudEndpoint) == null)
-            {
-                StatusText.Text = CppPilotLocalizer.Text("Enter an HTTPS CppPilot Cloud address.");
-                return;
-            }
-            if (CloudEnabled && !cloudSignedIn)
-            {
-                StatusText.Text = CppPilotLocalizer.Text("Sign in to CppPilot Cloud first.");
                 return;
             }
             CloseWithChoice(AgentCliSettingsChoice.SaveSettings);
@@ -184,8 +160,6 @@ namespace CppPilot
             CrashNotificationsEnabled = CrashNotificationsCheckBox.IsChecked == true;
             McpConfigurationPath = McpConfigurationPathTextBox.Text.Trim();
             VisualStudioMcpEnabled = VisualStudioMcpCheckBox.IsChecked == true;
-            CloudEnabled = CloudCheckBox.IsChecked == true;
-            CloudEndpoint = CloudEndpointTextBox.Text.Trim();
         }
 
         private void ProviderComboBox_SelectionChanged(
@@ -262,9 +236,6 @@ namespace CppPilot
                 return;
             }
 
-            CloudPanel.Visibility = SelectedProvider == AgentCliProvider.Codex
-                ? Visibility.Visible
-                : Visibility.Collapsed;
             var installed = SelectedProvider == AgentCliProvider.Claude
                 ? claudeInstalled
                 : codexInstalled;
@@ -329,33 +300,10 @@ namespace CppPilot
             CloseWithChoice(AgentCliSettingsChoice.ClearPermissions);
         }
 
-        private void CloudSignInButton_Click(object sender, RoutedEventArgs e)
+        private void CloudButton_Click(object sender, RoutedEventArgs e)
         {
             CaptureSettings();
-            if (CppPilotCloudSettings.NormalizeEndpoint(CloudEndpoint) == null)
-            {
-                StatusText.Text = CppPilotLocalizer.Text("Enter an HTTPS CppPilot Cloud address.");
-                return;
-            }
-            CloseWithChoice(AgentCliSettingsChoice.CloudSignIn);
-        }
-
-        private void CloudBillingButton_Click(object sender, RoutedEventArgs e)
-        {
-            CaptureSettings();
-            CloseWithChoice(AgentCliSettingsChoice.CloudBilling);
-        }
-
-        private void CloudAccountButton_Click(object sender, RoutedEventArgs e)
-        {
-            CaptureSettings();
-            CloseWithChoice(AgentCliSettingsChoice.CloudAccount);
-        }
-
-        private void CloudSignOutButton_Click(object sender, RoutedEventArgs e)
-        {
-            CaptureSettings();
-            CloseWithChoice(AgentCliSettingsChoice.CloudSignOut);
+            CloseWithChoice(AgentCliSettingsChoice.Cloud);
         }
 
         private void CloseWithChoice(AgentCliSettingsChoice choice)

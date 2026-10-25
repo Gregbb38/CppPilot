@@ -65,45 +65,18 @@
                        Style="{StaticResource CppPilotMutedTextStyle}"
                        Text="The provider default follows the selected CLI's local configuration. Codex can also advertise models from your signed-in account."
                        TextWrapping="Wrap" />
-            <StackPanel x:Name="CloudPanel" Margin="0,16,0,0">
-                <TextBlock FontWeight="SemiBold" Text="CppPilot Cloud (preview)" />
-                <CheckBox x:Name="CloudCheckBox" Margin="0,8,0,0"
-                          Style="{DynamicResource {x:Static vsshell:VsResourceKeys.CheckBoxStyleKey}}"
-                          Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
-                          Content="Use CppPilot Cloud instead of my OpenAI account" />
-                <TextBlock Margin="0,6,0,0" Style="{StaticResource CppPilotMutedTextStyle}"
-                           Text="Codex then sends its requests to CppPilot Cloud, which chooses the model of your plan and counts your usage. No OpenAI account is needed."
-                           TextWrapping="Wrap" />
-                <TextBlock Margin="0,10,0,0" Text="Address" />
-                <TextBox x:Name="CloudEndpointTextBox" Margin="0,5,0,0" MinHeight="28" Padding="8,4"
-                         Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
-                         Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}" />
-                <TextBlock x:Name="CloudAccountText" Margin="0,10,0,0"
+            <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="CppPilot Cloud (preview)" />
+            <DockPanel Margin="0,7,0,0">
+                <Button x:Name="CloudButton" DockPanel.Dock="Right" Margin="10,0,0,0"
+                        Style="{StaticResource CppPilotSharedButtonStyle}"
+                        Content="CppPilot Cloud..."
+                        ToolTip="Sign in, choose a plan, or manage your CppPilot Cloud account"
+                        Click="CloudButton_Click" />
+                <TextBlock x:Name="CloudAccountText" VerticalAlignment="Center"
                            Style="{StaticResource CppPilotMutedTextStyle}"
                            Text="Not signed in."
                            TextWrapping="Wrap" />
-                <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                    <Button x:Name="CloudSignInButton" MinWidth="108" Margin="0,0,10,0"
-                            Style="{StaticResource CppPilotSharedButtonStyle}"
-                            Content="Sign in..."
-                            ToolTip="Sign in with your email address in the browser"
-                            Click="CloudSignInButton_Click" />
-                    <Button x:Name="CloudBillingButton" MinWidth="108" Margin="0,0,10,0"
-                            Style="{StaticResource CppPilotSharedButtonStyle}"
-                            Content="Upgrade or manage..."
-                            ToolTip="Upgrade to Pro, or manage your subscription in the browser"
-                            Click="CloudBillingButton_Click" />
-                    <Button x:Name="CloudAccountButton" MinWidth="92" Margin="0,0,10,0"
-                            Style="{StaticResource CppPilotSharedButtonStyle}"
-                            Content="Account..."
-                            ToolTip="Manage your account, installations, and data in the browser"
-                            Click="CloudAccountButton_Click" />
-                    <Button x:Name="CloudSignOutButton" MinWidth="92"
-                            Style="{StaticResource CppPilotSharedButtonStyle}"
-                            Content="Sign out"
-                            Click="CloudSignOutButton_Click" />
-                </StackPanel>
-            </StackPanel>
+            </DockPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="3" Margin="0,16,0,0">

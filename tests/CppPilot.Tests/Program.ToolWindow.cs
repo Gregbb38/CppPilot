@@ -226,6 +226,7 @@ namespace CppPilot.Tests
             foreach (var dialog in new[]
             {
                 "AgentCliSettingsView.xaml",
+                "CppPilotCloudView.xaml",
                 "CodexSetupDialog.xaml"
             })
             {

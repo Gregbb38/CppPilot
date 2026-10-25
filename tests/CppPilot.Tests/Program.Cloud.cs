@@ -396,5 +396,57 @@ namespace CppPilot.Tests
                     "The CppPilot Cloud token leaked into a command line.");
             });
         }
+
+        // The account has its own page in the tool window, offered on Home while no AI CLI is
+        // installed; the service address is the same for everyone and is never shown.
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The view completes synchronously before its task is read.")]
+        private static void CloudPageShowsTheActionsOfTheAccount()
+        {
+            RunOnStaThread(() =>
+            {
+                System.Windows.Visibility Shown(System.Windows.Controls.UserControl view, string name) =>
+                    ((System.Windows.UIElement)view.FindName(name)).Visibility;
+                const System.Windows.Visibility Visible = System.Windows.Visibility.Visible;
+
+                var signedOut = new CppPilotCloudView(string.Empty);
+                Assert(Shown(signedOut, "UseButton") == Visible
+                        && Shown(signedOut, "StopButton") != Visible
+                        && Shown(signedOut, "BillingButton") != Visible
+                        && Shown(signedOut, "SignOutButton") != Visible,
+                    "The CppPilot Cloud page offers account actions without an account.");
+
+                var inUse = new CppPilotCloudView("dev@example.com", "Pro plan", inUse: true);
+                Assert(Shown(inUse, "UseButton") != Visible
+                        && Shown(inUse, "StopButton") == Visible
+                        && Shown(inUse, "BillingButton") == Visible
+                        && Shown(inUse, "AccountButton") == Visible
+                        && Shown(inUse, "SignOutButton") == Visible,
+                    "The CppPilot Cloud page does not match an account in use.");
+                inUse.Cancel();
+                AssertEqual(CppPilotCloudChoice.Close.ToString(), inUse.Completion.GetAwaiter().GetResult().ToString(),
+                    "Cancelling the CppPilot Cloud page returned the wrong action.");
+
+                var settings = new AgentCliSettingsView("Ready", string.Empty, Array.Empty<string>(),
+                    cloudAccount: "dev@example.com");
+                Assert(settings.FindName("CloudEndpointTextBox") == null && settings.FindName("CloudButton") != null,
+                    "AI CLI settings still edits the CppPilot Cloud account instead of opening its page.");
+
+                var control = new CppPilotToolWindowControl();
+                var card = (System.Windows.UIElement)control.FindName("HomeCloudCard");
+                var button = (System.Windows.UIElement)control.FindName("HomeCloudButton");
+                control.UpdateHomeCloud(cliDetected: false, signedIn: false);
+                Assert(card.Visibility == Visible && button.Visibility != Visible,
+                    "Home does not offer CppPilot Cloud while no AI CLI is installed.");
+                control.UpdateHomeCloud(cliDetected: true, signedIn: false);
+                Assert(card.Visibility != Visible && button.Visibility != Visible,
+                    "Home offers CppPilot Cloud although an AI CLI is installed.");
+                control.UpdateHomeCloud(cliDetected: true, signedIn: true);
+                Assert(button.Visibility == Visible,
+                    "Home hides the CppPilot Cloud account of a signed-in user.");
+            });
+        }
     }
 }

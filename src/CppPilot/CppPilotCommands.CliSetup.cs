@@ -214,8 +214,6 @@ namespace CppPilot
                             CrashNotifications = preferencesStore.GetCrashNotificationsEnabled(),
                             McpConfigurationPath = preferencesStore.GetMcpConfigurationPath(),
                             VisualStudioMcpEnabled = preferencesStore.GetVisualStudioMcpEnabled(),
-                            CloudEnabled = preferencesStore.GetCloudEnabled(),
-                            CloudEndpoint = preferencesStore.GetCloudEndpoint(),
                             CloudAccount = preferencesStore.GetCloudAccount(),
                             Permissions = preferencesStore.GetPersistentPermissions()
                         },
@@ -248,8 +246,6 @@ namespace CppPilot
                         models,
                         settings.McpConfigurationPath,
                         settings.VisualStudioMcpEnabled,
-                        settings.CloudEnabled,
-                        settings.CloudEndpoint,
                         settings.CloudAccount);
                     view.ShowSettings(dialog);
                     AgentCliSettingsChoice choice;
@@ -290,28 +286,9 @@ namespace CppPilot
                         continue;
                     }
 
-                    if (choice == AgentCliSettingsChoice.CloudSignIn)
+                    if (choice == AgentCliSettingsChoice.Cloud)
                     {
-                        preferencesStore.SetAgentProvider(dialog.SelectedProvider);
-                        await SignInToCloudAsync(dialog.CloudEndpoint, CurrentOperationToken);
-                        continue;
-                    }
-
-                    if (choice == AgentCliSettingsChoice.CloudBilling)
-                    {
-                        await OpenCloudBillingAsync(CurrentOperationToken);
-                        continue;
-                    }
-
-                    if (choice == AgentCliSettingsChoice.CloudAccount)
-                    {
-                        await OpenCloudAccountAsync(CurrentOperationToken);
-                        continue;
-                    }
-
-                    if (choice == AgentCliSettingsChoice.CloudSignOut)
-                    {
-                        await SignOutOfCloudAsync(CurrentOperationToken);
+                        await ShowCloudPageAsync(view);
                         continue;
                     }
 
@@ -323,9 +300,6 @@ namespace CppPilot
                             preferencesStore.SetVisualStudioMcpEnabled(dialog.VisualStudioMcpEnabled);
                             if (!dialog.VisualStudioMcpEnabled)
                                 visualStudioMcp.GetConfigurationPath(null, enabled: false);
-                            preferencesStore.SetCloudSettings(
-                                dialog.CloudEnabled,
-                                dialog.CloudEndpoint);
                             preferencesStore.SetAgentProvider(dialog.SelectedProvider);
                             preferencesStore.SetAgentModel(
                                 dialog.SelectedProvider,
@@ -452,6 +426,76 @@ namespace CppPilot
             finally
             {
                 view.HideSettings();
+            }
+        }
+
+        private async Task ConfigureCloudAsync()
+        {
+            var view = await ShowToolWindowAsync("CppPilot Cloud");
+            try
+            {
+                await ShowCloudPageAsync(view);
+            }
+            finally
+            {
+                view.HideSettings();
+            }
+        }
+
+        // The CppPilot Cloud page, until it is closed; the caller then takes the tool window back.
+        private async Task ShowCloudPageAsync(CppPilotToolWindowControl view)
+        {
+            while (true)
+            {
+                var state = await Task.Run(
+                    () => new
+                    {
+                        Account = preferencesStore.GetCloudAccount(),
+                        SignIn = preferencesStore.GetCloudSignIn(),
+                        InUse = preferencesStore.GetCloudSettings() != null
+                            && preferencesStore.GetAgentProvider() == AgentCliProvider.Codex
+                    },
+                    CurrentOperationToken).ConfigureAwait(false);
+                var status = state.SignIn == null
+                    ? string.Empty
+                    : await ReadCloudAccountStatusAsync(state.SignIn, CurrentOperationToken);
+
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                var page = new CppPilotCloudView(state.Account, status, state.InUse);
+                view.ShowSettings(page);
+                CppPilotCloudChoice choice;
+                using (CurrentOperationToken.Register(page.Cancel))
+                {
+                    choice = await page.Completion;
+                }
+                switch (choice)
+                {
+                    case CppPilotCloudChoice.Use:
+                        if (await EnsureCloudReadyAsync(null, CurrentOperationToken))
+                        {
+                            preferencesStore.SetAgentProvider(AgentCliProvider.Codex);
+                            toolWindowControl?.AppendActivity(
+                                CppPilotLocalizer.Text("CppPilot runs Codex with CppPilot Cloud."));
+                        }
+                        break;
+                    case CppPilotCloudChoice.Stop:
+                        preferencesStore.SetCloudSettings(false, preferencesStore.GetCloudEndpoint());
+                        toolWindowControl?.AppendActivity(
+                            CppPilotLocalizer.Text("CppPilot uses your own Codex or Claude CLI."));
+                        break;
+                    case CppPilotCloudChoice.Billing:
+                        await OpenCloudBillingAsync(CurrentOperationToken);
+                        break;
+                    case CppPilotCloudChoice.Account:
+                        await OpenCloudAccountAsync(CurrentOperationToken);
+                        break;
+                    case CppPilotCloudChoice.SignOut:
+                        await SignOutOfCloudAsync(CurrentOperationToken);
+                        break;
+                    default:
+                        return;
+                }
+                await UpdateChatAvailabilityAsync();
             }
         }
 

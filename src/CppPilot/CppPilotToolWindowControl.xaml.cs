@@ -130,6 +130,7 @@ namespace CppPilot
         public Func<Task>? HomeBuildProjectRequested { get; set; }
         public Func<Task>? HomeReviewBranchRequested { get; set; }
         public Func<Task>? HomeAgentCliSettingsRequested { get; set; }
+        public Func<Task>? HomeCloudRequested { get; set; }
         public Func<Task>? HomeProviderUsageRefreshRequested { get; set; }
         public Func<Task>? HomeRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
@@ -171,6 +172,13 @@ namespace CppPilot
             UpdateHomeActionAvailability(operationActive);
         }
 
+        // Offers CppPilot Cloud while no AI CLI is installed, and its account page once signed in.
+        internal void UpdateHomeCloud(bool cliDetected, bool signedIn)
+        {
+            HomeCloudCard.Visibility = cliDetected ? Visibility.Collapsed : Visibility.Visible;
+            HomeCloudButton.Visibility = cliDetected && signedIn ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         public void UpdateHomeAgentCliStatus(string status)
         {
             HomeAgentCliStatusText.Text = CppPilotLocalizer.Text(status);
@@ -183,8 +191,8 @@ namespace CppPilot
             ActivityIndicator.Visibility = Visibility.Collapsed;
         }
 
-        // The AI CLI settings cover the tool window until they are closed.
-        internal void ShowSettings(AgentCliSettingsView view)
+        // The AI CLI settings and the CppPilot Cloud page cover the tool window until they are closed.
+        internal void ShowSettings(System.Windows.Controls.UserControl view)
         {
             SettingsHost.Content = view;
             SettingsPanel.Visibility = Visibility.Visible;
@@ -292,6 +300,8 @@ namespace CppPilot
             HomeBuildProjectButton.IsEnabled = !active && homeHasSelectedProject;
             HomeReviewBranchButton.IsEnabled = !active && homeHasGitWorkspace;
             HomeAgentCliSettingsButton.IsEnabled = !active;
+            HomeCloudButton.IsEnabled = !active;
+            HomeCloudOfferButton.IsEnabled = !active;
             HomeProviderUsageRefreshButton.IsEnabled = !active
                 && HomeProviderUsageText.Text != CppPilotLocalizer.Text(
                     "Checking available usage...");
@@ -2331,6 +2341,11 @@ namespace CppPilot
         private void HomeAgentCliSettingsButton_Click(object sender, RoutedEventArgs e)
         {
             RunHomeAction("Open AI CLI settings", HomeAgentCliSettingsRequested);
+        }
+
+        private void HomeCloudButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Open CppPilot Cloud", HomeCloudRequested);
         }
 
         private void HomeProviderUsageRefreshButton_Click(object sender, RoutedEventArgs e)
