@@ -436,15 +436,12 @@ namespace CppPilot.Tests
                 var control = new CppPilotToolWindowControl();
                 var card = (System.Windows.UIElement)control.FindName("HomeCloudCard");
                 var button = (System.Windows.UIElement)control.FindName("HomeCloudButton");
-                control.UpdateHomeCloud(cliDetected: false, signedIn: false);
+                control.UpdateHomeCloud(cliDetected: false);
                 Assert(card.Visibility == Visible && button.Visibility != Visible,
                     "Home does not offer CppPilot Cloud while no AI CLI is installed.");
-                control.UpdateHomeCloud(cliDetected: true, signedIn: false);
-                Assert(card.Visibility != Visible && button.Visibility != Visible,
-                    "Home offers CppPilot Cloud although an AI CLI is installed.");
-                control.UpdateHomeCloud(cliDetected: true, signedIn: true);
-                Assert(button.Visibility == Visible,
-                    "Home hides the CppPilot Cloud account of a signed-in user.");
+                control.UpdateHomeCloud(cliDetected: true);
+                Assert(card.Visibility != Visible && button.Visibility == Visible,
+                    "Home does not keep CppPilot Cloud within reach beside an installed AI CLI.");
             });
         }
     }

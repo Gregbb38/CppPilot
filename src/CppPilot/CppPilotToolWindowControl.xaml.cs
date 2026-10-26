@@ -172,11 +172,12 @@ namespace CppPilot
             UpdateHomeActionAvailability(operationActive);
         }
 
-        // Offers CppPilot Cloud while no AI CLI is installed, and its account page once signed in.
-        internal void UpdateHomeCloud(bool cliDetected, bool signedIn)
+        // Offers CppPilot Cloud prominently while no AI CLI is installed, and as a plain button
+        // beside the AI CLI settings otherwise.
+        internal void UpdateHomeCloud(bool cliDetected)
         {
             HomeCloudCard.Visibility = cliDetected ? Visibility.Collapsed : Visibility.Visible;
-            HomeCloudButton.Visibility = cliDetected && signedIn ? Visibility.Visible : Visibility.Collapsed;
+            HomeCloudButton.Visibility = cliDetected ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public void UpdateHomeAgentCliStatus(string status)
