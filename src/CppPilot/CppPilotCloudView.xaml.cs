@@ -8,7 +8,6 @@ namespace CppPilot
         Close,
         Use,
         Stop,
-        Billing,
         Account,
         SignOut
     }
@@ -36,7 +35,6 @@ namespace CppPilot
             UseButton.Visibility = inUse ? Visibility.Collapsed : Visibility.Visible;
             StopButton.Visibility = inUse ? Visibility.Visible : Visibility.Collapsed;
             var accountActions = signedIn ? Visibility.Visible : Visibility.Collapsed;
-            BillingButton.Visibility = accountActions;
             AccountButton.Visibility = accountActions;
             SignOutButton.Visibility = accountActions;
         }
@@ -57,9 +55,6 @@ namespace CppPilot
 
         private void StopButton_Click(object sender, RoutedEventArgs e) =>
             CloseWithChoice(CppPilotCloudChoice.Stop);
-
-        private void BillingButton_Click(object sender, RoutedEventArgs e) =>
-            CloseWithChoice(CppPilotCloudChoice.Billing);
 
         private void AccountButton_Click(object sender, RoutedEventArgs e) =>
             CloseWithChoice(CppPilotCloudChoice.Account);

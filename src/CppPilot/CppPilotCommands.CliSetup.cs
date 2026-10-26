@@ -483,9 +483,6 @@ namespace CppPilot
                         toolWindowControl?.AppendActivity(
                             CppPilotLocalizer.Text("CppPilot uses your own Codex or Claude CLI."));
                         break;
-                    case CppPilotCloudChoice.Billing:
-                        await OpenCloudBillingAsync(CurrentOperationToken);
-                        break;
                     case CppPilotCloudChoice.Account:
                         await OpenCloudAccountAsync(CurrentOperationToken);
                         break;
@@ -976,29 +973,6 @@ namespace CppPilot
             toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
                 "Codex {0} downloaded and verified.", CodexDownload.Version));
             return true;
-        }
-
-        private async Task OpenCloudBillingAsync(CancellationToken cancellationToken)
-        {
-            var signIn = preferencesStore.GetCloudSignIn();
-            try
-            {
-                if (signIn == null)
-                {
-                    throw new InvalidOperationException("Sign in to CppPilot Cloud first.");
-                }
-                var url = await CppPilotCloudClient.CreateBillingLinkAsync(signIn, cancellationToken);
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                CppPilotLinks.Open(url);
-            }
-            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                ShowSetupMessage(
-                    CppPilotLocalizer.Format("CppPilot could not open the subscription page.\n\n{0}",
-                        CppPilotLocalizer.Text(CloudFailureMessage(exception))),
-                    OLEMSGICON.OLEMSGICON_WARNING);
-            }
         }
 
         private async Task OpenCloudAccountAsync(CancellationToken cancellationToken)

@@ -285,21 +285,6 @@ namespace CppPilot
             }
         }
 
-        // The checkout for a free account, or Paddle's customer portal for a subscriber.
-        internal static async Task<string> CreateBillingLinkAsync(
-            CppPilotCloudSettings settings,
-            CancellationToken cancellationToken)
-        {
-            var value = JObject.Parse(await SendAsync(HttpMethod.Post, settings.Endpoint, "/cpppilot/billing/link",
-                settings.Token, new JObject(), cancellationToken).ConfigureAwait(false));
-            var url = (string?)value["url"] ?? string.Empty;
-            if (!IsBrowserUrl(url))
-            {
-                throw new InvalidOperationException("Subscription management is temporarily unavailable.");
-            }
-            return url;
-        }
-
         // Pages opened in the browser come from the service: only HTTPS, or HTTP on this computer.
         internal static bool IsBrowserUrl(string url)
         {

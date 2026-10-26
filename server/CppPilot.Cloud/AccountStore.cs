@@ -157,6 +157,13 @@ public sealed class AccountStore
             "INSERT OR IGNORE INTO accounts (id, email, plan, created_at) VALUES ($id, $email, $plan, $now)",
             ("$id", NewId()), ("$email", normalized), ("$plan", plan), ("$now", Text(now)));
         var accountId = (string)Scalar(connection, transaction, "SELECT id FROM accounts WHERE email = $email", ("$email", normalized))!;
+        // A computer keeps one sign-in: signing in again from it, for instance after its
+        // preferences were reset, replaces the earlier one instead of adding a second entry.
+        if (!string.IsNullOrWhiteSpace(deviceName))
+        {
+            Execute(connection, transaction, "DELETE FROM devices WHERE account_id = $account AND name = $name",
+                ("$account", accountId), ("$name", deviceName.Trim()));
+        }
         Execute(connection, transaction,
             "INSERT INTO devices (id, account_id, token_hash, name, created_at, last_used_at) VALUES ($id, $account, $hash, $name, $now, $now)",
             ("$id", NewId()), ("$account", accountId), ("$hash", Hash(token)),

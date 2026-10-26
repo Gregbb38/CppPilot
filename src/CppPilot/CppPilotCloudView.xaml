@@ -39,15 +39,10 @@
                     Content="Use my own AI CLI"
                     ToolTip="Turn CppPilot Cloud off and run your own Codex or Claude CLI again"
                     Click="StopButton_Click" />
-            <Button x:Name="BillingButton" MinWidth="108" Margin="0,0,10,8"
+            <Button x:Name="AccountButton" MinWidth="140" Margin="0,0,10,8"
                     Style="{StaticResource CppPilotSharedButtonStyle}"
-                    Content="Upgrade or manage..."
-                    ToolTip="Upgrade to Pro, or manage your subscription in the browser"
-                    Click="BillingButton_Click" />
-            <Button x:Name="AccountButton" MinWidth="92" Margin="0,0,10,8"
-                    Style="{StaticResource CppPilotSharedButtonStyle}"
-                    Content="Account..."
-                    ToolTip="Manage your account, installations, and data in the browser"
+                    Content="Account and plan..."
+                    ToolTip="Upgrade to Pro, or manage your subscription, installations, and data in the browser"
                     Click="AccountButton_Click" />
             <Button x:Name="SignOutButton" MinWidth="92" Margin="0,0,10,8"
                     Style="{StaticResource CppPilotSharedButtonStyle}"

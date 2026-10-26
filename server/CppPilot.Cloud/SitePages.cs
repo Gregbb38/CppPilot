@@ -58,8 +58,8 @@ public static class SitePages
 
         <h2>How CppPilot Cloud works</h2>
         <ol>
-          <li>In Visual Studio, open <strong>Extensions &gt; CppPilot &gt; AI CLI Settings</strong> and choose <strong>Sign in</strong> under CppPilot Cloud,
-          or choose <strong>Use CppPilot Cloud</strong> when CppPilot finds no AI command-line tool.</li>
+          <li>In Visual Studio, open <strong>CppPilot Home</strong> and choose <strong>Use CppPilot Cloud</strong>, offered when CppPilot finds
+          no AI command-line tool, or <strong>AI CLI Settings &gt; CppPilot Cloud</strong>.</li>
           <li>Confirm the link sent to your email address. Each Visual Studio installation gets its own sign-in, which you can revoke from your
           <a href="/account">account</a>.</li>
           <li>Use CppPilot as usual. Your plan's monthly AI allowance and its use appear in CppPilot Home.</li>
@@ -105,7 +105,7 @@ public static class SitePages
         <p>Subscriptions are sold by our reseller Paddle, which handles payment, invoices, and sales tax. Prices include VAT where it applies.
         See the <a href="/terms">terms of sale</a> and the <a href="/refunds">refund policy</a>.</p>
         <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Install CppPilot</a>, then upgrade from
-        <strong>AI CLI Settings &gt; CppPilot Cloud &gt; Upgrade or manage</strong> or from your <a href="/account">account</a>.</p>
+        <strong>CppPilot Home &gt; CppPilot Cloud &gt; Account and plan</strong> or from your <a href="/account">account</a>.</p>
         """);
 
     public static IResult Terms(SiteOptions site) => Page("Terms of sale", "terms", site, $$"""

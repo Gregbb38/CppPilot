@@ -414,14 +414,13 @@ namespace CppPilot.Tests
                 var signedOut = new CppPilotCloudView(string.Empty);
                 Assert(Shown(signedOut, "UseButton") == Visible
                         && Shown(signedOut, "StopButton") != Visible
-                        && Shown(signedOut, "BillingButton") != Visible
+                        && Shown(signedOut, "AccountButton") != Visible
                         && Shown(signedOut, "SignOutButton") != Visible,
                     "The CppPilot Cloud page offers account actions without an account.");
 
                 var inUse = new CppPilotCloudView("dev@example.com", "Pro plan", inUse: true);
                 Assert(Shown(inUse, "UseButton") != Visible
                         && Shown(inUse, "StopButton") == Visible
-                        && Shown(inUse, "BillingButton") == Visible
                         && Shown(inUse, "AccountButton") == Visible
                         && Shown(inUse, "SignOutButton") == Visible,
                     "The CppPilot Cloud page does not match an account in use.");
