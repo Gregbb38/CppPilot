@@ -167,7 +167,8 @@ public static class SitePages
           <li><strong>Account:</strong> your email address, your plan, and your subscription status.</li>
           <li><strong>Signed-in installations:</strong> the computer name sent at sign-in, the sign-in date, and the date of last use. Access tokens
           are stored only as irreversible fingerprints.</li>
-          <li><strong>Usage:</strong> for each month, the number of AI requests, the tokens they used, and their cost, to apply your allowance.</li>
+          <li><strong>Usage:</strong> for each month, the number of AI requests, the tokens they used, and their cost; for each day, the cost, to
+          apply your monthly and weekly allowances.</li>
           <li><strong>AI requests:</strong> the code, build diagnostics, and context an action needs are relayed to OpenAI to produce the answer.
           CppPilot Cloud does not store or log their content.</li>
           <li><strong>Account page:</strong> a session cookie, valid one hour, to keep you signed in to the page. No advertising or tracking cookies.</li>
@@ -181,7 +182,7 @@ public static class SitePages
           train its models by default.</li>
           <li><strong>Paddle</strong>, our reseller, which processes payments, invoices, and taxes as Merchant of Record under its own privacy policy.
           We never see your card details.</li>
-          <li><strong>Render</strong>, which hosts the service in the European Union (Frankfurt), and our email provider, which sends the sign-in links.</li>
+          <li><strong>Render</strong>, which hosts the service in the European Union (Frankfurt), and Brevo, which sends the sign-in emails.</li>
         </ul>
         <p>Some of these providers may process data outside the European Union, under the safeguards required by the GDPR, such as standard
         contractual clauses.</p>

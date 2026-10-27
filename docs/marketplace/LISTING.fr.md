@@ -6,25 +6,22 @@ CppPilot
 
 ## Description courte
 
-Correction de builds, revues Git, analyse de crash et chat C++ avec Codex ou Claude dans Visual Studio.
+Correction de builds, revues Git, analyse de crash et chat C++ avec Codex ou Claude dans Visual Studio, avec votre propre CLI ou CppPilot Cloud.
 
 ## Présentation
 
 CppPilot intègre des workflows C++ assistés par IA directement dans Visual Studio. Diagnostiquez et corrigez les erreurs de build MSVC, relisez vos modifications Git avant un commit, analysez un crash natif à partir du contexte du débogueur et utilisez un chat de développement sans quitter l’IDE.
 
-Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI, sélectionne automatiquement le seul fournisseur disponible et ne télécharge ni n’exécute jamais d’installateur.
+Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et utilisez l’authentification existante du fournisseur. CppPilot détecte les deux CLI et sélectionne automatiquement le seul fournisseur disponible.
 
-## Nouveautés de la version 1.11.0
+Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez-vous avec votre adresse e-mail et commencez avec le forfait gratuit. CppPilot télécharge le Codex CLI officiel depuis les publications GitHub d’OpenAI, le vérifie et n’exécute jamais d’installateur.
 
-- Analysez les dumps de crash : choisissez un dump et les dossiers de ses fichiers `.pdb`, CppPilot l'ouvre dans le débogueur natif et explique le crash.
-- Poursuivez n'importe quel résultat dans le chat IA : posez d'autres questions sur une erreur, une revue ou une analyse de crash sans rien copier.
-- Analysez votre solution et vos projets : un clic droit trouve les réglages de build incohérents, accidentels, lents ou obsolètes, chacun avec la ligne à modifier, expliqués et corrigeables par l'IA.
-- Codex et Claude lisent les options avec lesquelles vos projets C++ sont compilés : dossiers d'inclusion, définitions, norme C++, toolset et bibliothèques, y compris les valeurs héritées des feuilles de propriétés.
-- L'IA lit le code tel qu'il est dans l'éditeur, modifications non enregistrées et sélection comprises.
-- Demandez à l'IA de vous montrer du code : elle ouvre le fichier dans l'éditeur à la bonne ligne.
-- Les explications d'erreurs et d'avertissements de build, les analyses de crash et les résumés de correction sont rédigés dans la langue de Visual Studio.
-- Les tableaux des réponses de l'IA s'affichent en colonnes alignées.
-- Un dossier ouvert sans solution, comme un dossier CMake, explique comment compiler au lieu d'afficher une erreur interne.
+## Nouveautés de la version 1.12.0
+
+- **CppPilot Cloud (aperçu)** pour les développeurs sans compte Codex ni Claude : connectez-vous avec votre adresse e-mail, commencez avec le forfait gratuit et passez à Pro pour un usage quotidien. Le chat IA n'est pas inclus dans ces forfaits.
+- La page CppPilot Cloud de la fenêtre CppPilot affiche votre forfait et la part de votre quota utilisée, et ouvre votre compte pour passer à Pro ou gérer votre abonnement.
+- L'accueil propose CppPilot Cloud quand ni Codex ni Claude n'est installé, et CppPilot le propose quand votre propre forfait Codex ou Claude atteint sa limite d'utilisation.
+- Les paramètres du CLI IA s'ouvrent désormais dans la fenêtre CppPilot.
 
 ## Corrigez les erreurs de build depuis Visual Studio
 
@@ -67,13 +64,15 @@ Les autorisations mémorisées peuvent être consultées, révoquées individuel
 ## Prérequis
 
 - Visual Studio 2022 ou ultérieur avec les outils de build MSVC C++ x64/x86. Un package CppPilot séparé est disponible pour Visual Studio 2019.
-- Codex CLI authentifié avec `codex login`, ou Claude Code CLI authentifié avec votre compte Claude.
+- Codex CLI authentifié avec `codex login`, Claude Code CLI authentifié avec votre compte Claude, ou un compte CppPilot Cloud (forfait gratuit disponible).
 - Un bundle Codex Windows complet est nécessaire pour les corrections et les revues effectuées avec Codex.
 - Git est nécessaire pour les fonctions de revue Git.
 
 ## Confidentialité et contrôle
 
 CppPilot exécute le Codex CLI ou le Claude Code CLI installé localement avec votre authentification et votre configuration. Le code et le contexte nécessaires à une opération peuvent être transmis par le CLI sélectionné à OpenAI ou Anthropic. CppPilot lui-même n’a aucune télémétrie et n’envoie rien à son éditeur.
+
+Avec CppPilot Cloud, Codex envoie ses requêtes à CppPilot Cloud, qui les relaie à OpenAI sans en conserver le contenu et décompte leur coût de votre forfait. Voir https://cpppilot.com/privacy.
 
 CppPilot est open source et distribué sous licence MIT.
 

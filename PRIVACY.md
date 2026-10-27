@@ -1,12 +1,14 @@
 # CppPilot Privacy Notice
 
-Last updated: October 22, 2026
+Last updated: October 27, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
-Claude Code CLI selected by the user.
+Claude Code CLI selected by the user, or, when the user chooses it, the official
+Codex CLI connected to CppPilot Cloud.
 CppPilot has no telemetry: it sends no usage, failure, or status data to its
 publisher or to any other service. Earlier versions offered optional anonymous
-telemetry; it was removed in version 1.11.0.
+telemetry; it was removed in version 1.11.0. Only a user who signs in to
+CppPilot Cloud sends data to its publisher, as described below.
 
 ## Data processed by the selected AI CLI
 
@@ -20,6 +22,35 @@ The selected CLI communicates with OpenAI or Anthropic under the user's own
 authentication, account, organization policies, and local configuration. The
 selected provider's applicable terms and privacy policies govern that processing.
 CppPilot does not receive a separate copy of the data sent by the CLI.
+
+## CppPilot Cloud (preview)
+
+CppPilot Cloud is optional. It is used only after the user signs in with an
+email address and chooses **Use CppPilot Cloud**, and it can be turned off at any
+time from the CppPilot Cloud page in Visual Studio.
+
+While it is on, the Codex CLI sends its requests to CppPilot Cloud instead of
+OpenAI directly. CppPilot Cloud relays them to OpenAI, which produces the answers
+under its API terms, and records how much each request cost to apply the plan's
+allowance. CppPilot Cloud does not store or log the content of the requests.
+
+CppPilot Cloud stores the account's email address, plan, and subscription
+status; for each signed-in installation, the computer name, the sign-in date,
+the date of last use, and an irreversible fingerprint of its access token; per
+month, the number of requests, the tokens they used, and their cost; and per day,
+the cost, to apply weekly allowances. Payments are processed by Paddle as Merchant of Record; CppPilot Cloud never
+sees card details. The service is hosted by Render in the European Union
+(Frankfurt), and sign-in emails are sent through Brevo.
+
+Users can see their plan, usage, and installations, sign an installation out,
+change their email address, or delete their account from the account page at
+https://cpppilot.com/account. The full privacy policy of the service is at
+https://cpppilot.com/privacy.
+
+When CppPilot Cloud is first used and no complete Codex CLI is installed,
+CppPilot asks for permission, then downloads the official Codex CLI package from
+OpenAI's GitHub releases, verifies it against a checksum built into CppPilot, and
+extracts it under `%LocalAppData%\CppPilot\codex`. It runs no installer.
 
 ## Data stored locally
 
@@ -47,14 +78,20 @@ CppPilot stores the following data under `%LocalAppData%\CppPilot`:
   crash-notification setting, and remembered permissions (provider, project
   folder, a short action label, and a hash of the approved request, without the
   raw command text);
+- for CppPilot Cloud, the signed-in email address, whether the service is on,
+  and the access token, encrypted for the current Windows user;
+- the Codex CLI downloaded for CppPilot Cloud, in the `codex` directory;
 - diagnostic logs in the `logs` directory, retained for up to 14 days.
 
 Logs may contain exception messages, stack traces, versions, and local file paths.
 They do not intentionally record submitted prompts, source files, complete build
 output, or AI CLI command output. Unreferenced pasted images are deleted after a
 minimum 24-hour safety period. Users can remove all locally stored CppPilot data
-with **Clear local data** in the CppPilot tool window. They can also close Visual
-Studio and delete `%LocalAppData%\CppPilot` manually.
+with **Clear local data** in the CppPilot tool window, except the downloaded Codex
+CLI. They can also close Visual Studio and delete `%LocalAppData%\CppPilot`
+manually. Clearing local data forgets the CppPilot Cloud sign-in without signing
+the installation out of the service; **Sign out** in Visual Studio, or the
+account page, does.
 
 ## Diagnostics and feedback
 

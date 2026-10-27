@@ -2,6 +2,34 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.12.0 - unreleased
+
+- Add CppPilot Cloud (preview), for developers without a Codex or Claude
+  account: sign in with an email address, and CppPilot runs the official Codex
+  CLI through CppPilot Cloud, which provides the AI of the plan and counts its
+  use. A free plan includes a small monthly allowance; the Pro plan, sold by
+  Paddle, a larger monthly allowance with a weekly limit. The AI chat is not
+  included in these plans, and its actions are hidden while they are in use.
+- Add the CppPilot Cloud page to the CppPilot window: sign in, turn the service
+  on or off, see the plan and the share of the allowance used, open the account
+  page to upgrade, manage the subscription, installations, and data, or sign
+  out. AI CLI Settings and Home open it; Home offers it prominently when neither
+  Codex nor Claude is installed.
+- When CppPilot Cloud is first used and no complete Codex CLI is installed, ask
+  to download the official Codex package from OpenAI's GitHub releases, check
+  it against the checksum built into CppPilot, and extract it under
+  `%LocalAppData%\CppPilot\codex`. No installer is run.
+- When the user's own Codex or Claude plan reaches its usage limit, offer to
+  continue the request with CppPilot Cloud.
+- Show AI CLI Settings inside the CppPilot window instead of a separate window,
+  where Visual Studio kept keys such as Delete and the arrows from reaching its
+  fields.
+- Bring the browser to the front when CppPilot opens a page.
+- Keep Home from waiting on the chat actions, and from showing the status of an
+  earlier refresh.
+- Add `server/CppPilot.Cloud`, the CppPilot Cloud service (ASP.NET Core, SQLite,
+  Paddle, deployed on Render), which also serves https://cpppilot.com.
+
 ## 1.11.0 - 2026-10-21
 
 - Show review findings whose location the AI wrote as a Markdown link

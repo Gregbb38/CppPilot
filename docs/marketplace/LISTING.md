@@ -6,25 +6,22 @@ CppPilot
 
 ## Short description
 
-Codex- or Claude-powered build fixes, Git reviews, crash analysis, and development chat for C++ in Visual Studio.
+Codex- or Claude-powered build fixes, Git reviews, crash analysis, and development chat for C++ in Visual Studio, with your own CLI or CppPilot Cloud.
 
 ## Overview
 
 CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose and fix MSVC build errors, review local Git changes before committing, investigate native crashes from debugger context, and use a persistent development chat without leaving the IDE.
 
-Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs, automatically selects the only available provider, and never downloads or runs an installer.
+Choose the Codex CLI or Claude Code CLI installed on your computer and use your existing provider authentication. CppPilot detects both CLIs and automatically selects the only available provider.
 
-## New in 1.11.0
+No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
 
-- Analyze crash dumps: choose a dump and the folders of its `.pdb` files, and CppPilot opens it in the native debugger and explains the crash.
-- Continue any result in AI Chat: ask follow-up questions about an error, a review, or a crash analysis without copying it.
-- Analyze your solution and projects: right-click them to find inconsistent, accidental, slow, or outdated build settings, each with the line to change, explained and fixable by the AI.
-- Codex and Claude can read the settings your C++ projects are built with: include directories, definitions, C++ standard, toolset, and libraries, including values inherited from property sheets.
-- The AI reads code as it is in the editor, including unsaved changes and your selection.
-- Ask the AI to show you code: it opens the file in the editor at the right line.
-- Build error and warning explanations, crash analyses, and fix summaries are written in the language of Visual Studio.
-- Tables in AI answers are shown as aligned columns.
-- Folders opened without a solution, such as CMake folders, explain how to build instead of showing an internal error.
+## New in 1.12.0
+
+- **CppPilot Cloud (preview)** for developers without a Codex or Claude account: sign in with your email address, start with the free plan, and upgrade to Pro for daily use. The AI chat is not included in these plans.
+- The CppPilot Cloud page in the CppPilot window shows your plan and the share of your allowance used, and opens your account to upgrade or manage your subscription.
+- Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
+- AI CLI Settings now opens inside the CppPilot window.
 
 ## Fix build errors from Visual Studio
 
@@ -67,13 +64,15 @@ Remembered permissions are manageable from **AI CLI Settings**. CppPilot stores 
 ## Requirements
 
 - Visual Studio 2022 or later with the MSVC C++ x64/x86 build tools. A separate CppPilot package is available for Visual Studio 2019.
-- Either Codex CLI authenticated with `codex login`, or Claude Code CLI authenticated with your Claude account.
+- Either Codex CLI authenticated with `codex login`, Claude Code CLI authenticated with your Claude account, or a CppPilot Cloud account (free plan available).
 - A complete Windows Codex bundle is required when using Codex for fix and review actions.
 - Git is required for Git review features.
 
 ## Privacy and control
 
 CppPilot runs the locally installed Codex or Claude CLI under your own authentication and configuration. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic. CppPilot itself has no telemetry and sends nothing to its publisher.
+
+With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See https://cpppilot.com/privacy.
 
 CppPilot is open source and distributed under the MIT License.
 
