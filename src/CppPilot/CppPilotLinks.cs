@@ -13,6 +13,7 @@ namespace CppPilot
             "https://code.claude.com/docs/en/getting-started#install-claude-code";
         public const string CodexInstallation =
             "https://developers.openai.com/codex/cli/#getting-started";
+        public const string CloudPricing = "https://cpppilot.com/pricing";
 
         private const int AnyProcess = -1;
 

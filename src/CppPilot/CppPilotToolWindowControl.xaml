@@ -372,7 +372,7 @@
                                         Style="{StaticResource CppPilotButtonStyle}"
                                         Margin="0,8,0,0"
                                         MinWidth="124"
-                                        Content="CppPilot Cloud"
+                                        Content="CppPilot Cloud..."
                                         ToolTip="Sign in, choose a plan, or manage your CppPilot Cloud account"
                                         Visibility="Collapsed"
                                         Click="HomeCloudButton_Click" />
@@ -397,14 +397,14 @@
                             <TextBlock Margin="0,6,0,0"
                                        Opacity="0.78"
                                        TextWrapping="Wrap"
-                                       Text="Use CppPilot Cloud: no installation or OpenAI account needed" />
+                                       Text="Start with CppPilot Cloud: sign in with your email, free plan included, nothing to install. You can also install Codex or Claude from AI CLI Settings." />
                         </StackPanel>
                         <Button x:Name="HomeCloudOfferButton"
                                 Grid.Column="1"
                                 Style="{StaticResource CppPilotPrimaryButtonStyle}"
                                 MinWidth="124"
                                 VerticalAlignment="Center"
-                                Content="Use CppPilot Cloud"
+                                Content="Try CppPilot Cloud"
                                 Click="HomeCloudButton_Click" />
                     </Grid>
                 </Border>

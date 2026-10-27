@@ -28,10 +28,12 @@ namespace CppPilot
             AccountText.Text = signedIn
                 ? CppPilotLocalizer.Format("Signed in: {0}", account)
                 : CppPilotLocalizer.Text("Not signed in.");
-            StatusText.Text = (status.Length > 0 ? status + "\n" : string.Empty)
-                + CppPilotLocalizer.Text(inUse
-                    ? "CppPilot runs Codex with CppPilot Cloud."
-                    : "CppPilot uses your own Codex or Claude CLI.");
+            StatusText.Text = !signedIn
+                ? CppPilotLocalizer.Text("Sign in to start with the free plan.")
+                : (status.Length > 0 ? status + "\n" : string.Empty)
+                    + CppPilotLocalizer.Text(inUse
+                        ? "CppPilot runs Codex with CppPilot Cloud."
+                        : "CppPilot uses your own Codex or Claude CLI.");
             UseButton.Visibility = inUse ? Visibility.Collapsed : Visibility.Visible;
             StopButton.Visibility = inUse ? Visibility.Visible : Visibility.Collapsed;
             var accountActions = signedIn ? Visibility.Visible : Visibility.Collapsed;
@@ -61,6 +63,9 @@ namespace CppPilot
 
         private void SignOutButton_Click(object sender, RoutedEventArgs e) =>
             CloseWithChoice(CppPilotCloudChoice.SignOut);
+
+        private void PricingButton_Click(object sender, RoutedEventArgs e) =>
+            CppPilotLinks.Open(CppPilotLinks.CloudPricing);
 
         private void CloseButton_Click(object sender, RoutedEventArgs e) =>
             CloseWithChoice(CppPilotCloudChoice.Close);
