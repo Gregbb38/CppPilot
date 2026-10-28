@@ -85,6 +85,10 @@
 | Corriger les points de l'analyse de projet | | |
 | Poursuivre un résultat dans le chat | | |
 | Question de suite sur un résultat | | |
+| CppPilot Cloud : page du compte depuis l'accueil | | |
+| Paramètres du CLI IA : CppPilot Cloud | | |
+| Plus d'actions : Envoyer un retour, sans Signaler un problème | | |
+| Liens Markdown d'une réponse de l'IA | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

@@ -200,7 +200,8 @@
                         Content="Save settings"
                         IsDefault="True"
                         Click="SaveSettingsButton_Click" />
-                <Button MinWidth="84"
+                <Button x:Name="SettingsCloseButton"
+                        MinWidth="84"
                         Style="{StaticResource CppPilotSharedButtonStyle}"
                         Content="Close"
                         IsCancel="True"

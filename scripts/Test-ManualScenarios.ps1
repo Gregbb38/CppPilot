@@ -15,6 +15,9 @@
     # AI CLI used by CppPilot during the run; the previous choice is restored at the end.
     [ValidateSet('Codex', 'Claude')]
     [string]$Provider,
+    # Turns CppPilot Cloud off for the run, so that the chat scenarios use the CLI's own
+    # account; the choice is restored at the end.
+    [switch]$WithoutCloud,
     # Captures the Marketplace screenshots into this folder instead of running the scenarios.
     [string]$Screenshots,
     # Visual Studio and CppPilot interface language for the run, such as en; its language pack
@@ -554,15 +557,15 @@ function Find-Clickable($instance, [string]$label) {
     return $null
 }
 
-# Closes AI CLI Settings when a scenario failed with the modal dialog still open.
+# Closes AI CLI Settings when a scenario failed with them still open. They are a page of the
+# CppPilot window: closing the window that holds them would close Visual Studio.
 function Close-AgentSettings($instance) {
-    $checkBox = Find-InProcessWindows $instance 'VisualStudioMcpCheckBox'
-    if ($null -eq $checkBox) { return }
-    $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($checkBox)
-    while ($null -ne $dialog -and $dialog.Current.ControlType -ne [Windows.Automation.ControlType]::Window) {
-        $dialog = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($dialog)
-    }
-    try { $dialog.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close() } catch { }
+    $close = Find-InProcessWindows $instance 'SettingsCloseButton'
+    if ($null -eq $close) { return }
+    try {
+        Invoke-Element $close
+        Wait-Until { $null -eq (Find-InProcessWindows $instance 'VisualStudioMcpCheckBox') } 15 'AI CLI Settings did not close.'
+    } catch { }
 }
 
 function Get-ComboItems($combo) {
@@ -2580,6 +2583,102 @@ Add-Scenario 107 'Capture : réglages du CLI IA' -Screenshot {
     } finally { Close-AgentSettings $vs }
 }
 
+# ---------------------------------------------------------------- CppPilot Cloud
+# These scenarios never click Sign out, which would sign the installation out of the service.
+function Test-Shown($element) {
+    try { return $null -ne $element -and -not $element.Current.IsOffscreen } catch { return $false }
+}
+function Open-CloudPageFromHome($vs) {
+    Invoke-CppPilotCommand $vs 0x010A
+    # Home checks for an installed CLI after it opens; the button shows when it finds one.
+    Wait-Until { Test-Shown (Find-Id $vs 'HomeCloudButton') } 60 'Home does not offer CppPilot Cloud next to AI CLI Settings.'
+    Assert (-not (Test-Shown (Find-Id $vs 'HomeCloudCard'))) 'Home offers the no-CLI card although a CLI is installed.'
+    Invoke-Element (Find-Id $vs 'HomeCloudButton')
+    Wait-Until { Test-Shown (Find-Id $vs 'PricingButton') } 60 'The CppPilot Cloud page did not open.'
+}
+function Close-CloudPage($vs) {
+    Invoke-Element (Find-Id $vs 'CloudCloseButton')
+    Wait-Until { $null -eq (Find-Id $vs 'PricingButton') } 15 'Close did not leave the CppPilot Cloud page.'
+}
+
+Add-Scenario 77 "CppPilot Cloud : page du compte depuis l'accueil" {
+    param($vs)
+    Open-CloudPageFromHome $vs
+    $preferences = Read-Preferences
+    $account = (Find-Id $vs 'AccountText').Current.Name
+    $status = (Find-Id $vs 'StatusText').Current.Name
+    Assert (Test-Shown (Find-Id $vs 'PricingButton')) 'Plans and prices is not offered.'
+    if ($preferences.CloudToken) {
+        $email = [string]$preferences.CloudEmail
+        Assert ($account -eq ((T 'Signed in: {0}') -f $email)) ('The page does not name the account: ' + $account)
+        Assert ($status.Length -gt 0 -and -not $status.Contains($email)) ('The status repeats the email address shown above it: ' + $status)
+        Assert ((Test-Shown (Find-Id $vs 'AccountButton')) -and (Test-Shown (Find-Id $vs 'SignOutButton'))) 'Account and plan or Sign out is missing.'
+        Assert ((Test-Shown (Find-Id $vs 'UseButton')) -ne (Test-Shown (Find-Id $vs 'StopButton'))) 'The page must offer exactly one of Use CppPilot Cloud and Use my own AI CLI.'
+        $detail = "signed in as $email; $status"
+    } else {
+        Assert ($account -eq (T 'Not signed in.')) ('Unexpected account text: ' + $account)
+        Assert ($status -eq (T 'Sign in to start with the free plan.')) ('Unexpected status: ' + $status)
+        Assert (-not (Test-Shown (Find-Id $vs 'AccountButton')) -and -not (Test-Shown (Find-Id $vs 'SignOutButton'))) 'Account actions are offered without an account.'
+        Assert (Test-Shown (Find-Id $vs 'UseButton')) 'Use CppPilot Cloud is not offered.'
+        $detail = 'not signed in'
+    }
+    Close-CloudPage $vs
+    Wait-Until { Test-Shown (Find-Id $vs 'HomeCloudButton') } 30 'Home did not come back after the CppPilot Cloud page.'
+    "Home opened the CppPilot Cloud page ($detail) and came back on Close."
+}
+
+Add-Scenario 78 'Paramètres du CLI IA : CppPilot Cloud' {
+    param($vs)
+    $dialog = Open-AgentSettings $vs
+    try {
+        Assert ($null -eq (Find-InDialog $dialog 'CloudEndpointTextBox')) 'AI CLI Settings still shows the CppPilot Cloud address.'
+        $account = (Find-InDialog $dialog 'CloudAccountText').Current.Name
+        Assert ($account.Length -gt 0) 'AI CLI Settings does not say which CppPilot Cloud account is used.'
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater((Find-InDialog $dialog 'CloudButton'))
+        Wait-Until { Test-Shown (Find-Id $vs 'PricingButton') } 60 'CppPilot Cloud... did not open the CppPilot Cloud page.'
+        Close-CloudPage $vs
+        $null = Wait-AgentSettings $vs
+    } finally { Close-AgentSettings $vs }
+    "AI CLI Settings shows the account ($account), opens the CppPilot Cloud page, and comes back to the settings."
+}
+
+Add-Scenario 79 "Plus d'actions : Envoyer un retour, sans Signaler un problème" {
+    param($vs)
+    Invoke-CppPilotCommand $vs 0x010A
+    Wait-Until { $null -ne (Find-Id $vs 'HomeSolutionText') } 20 'CppPilot Home did not open.'
+    Assert ($null -ne (Find-MoreAction $vs 'SendFeedbackMenuItem')) 'More actions does not offer Send feedback.'
+    Assert ($null -eq (Find-InProcessWindows $vs 'ReportIssueMenuItem')) 'More actions still offers Report issue, which opens the issues of a private repository.'
+    Invoke-Element (Find-Id $vs 'MoreActionsButton')
+    'More actions offers Send feedback and no Report issue.'
+}
+
+Add-Scenario 80 "Liens Markdown d'une réponse de l'IA" -Ai {
+    param($vs)
+    $preferences = Read-Preferences
+    if ($preferences.CloudEnabled -and -not $preferences.CloudChatIncluded) {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Le forfait CppPilot Cloud n''inclut pas le chat : relance avec -WithoutCloud.' }
+    }
+    $file = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    $target = '/' + ($file -replace '\\', '/') + ':3'
+    Close-Document $vs $file
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ("Reply with exactly the following line and nothing else, keeping its Markdown links: " +
+        "See [clean.cpp]($target) and [the CppPilot site](https://cpppilot.com). Do not use any tool.")
+    $null = Wait-ChatEnd $vs $mark
+    try {
+        $text = Get-ResultText $vs
+        Assert ($text -notmatch '\]\(') ('A Markdown link is shown as raw text: ' + $text.Substring([Math]::Max(0, $text.Length - 300)))
+        Assert ($null -ne (Find-Clickable $vs 'the CppPilot site')) 'The link to the CppPilot site is not clickable.'
+        $link = Find-Clickable $vs 'clean.cpp'
+        Assert ($null -ne $link) 'The link to clean.cpp is not clickable.'
+        Invoke-Element $link
+        Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 15 'Clicking the link did not open clean.cpp.'
+        $line = $vs.Dte.ActiveDocument.Selection.CurrentLine
+        Assert ($line -eq 3) ("clean.cpp opened on line $line instead of 3.")
+    } finally { $vs.Dte.Documents.CloseAll(2) }
+    'The Markdown links of the answer show their text; clean.cpp opened on line 3.'
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.
@@ -2589,6 +2688,7 @@ $selected = if ($Scenario -contains 'all') { $candidates } else { $candidates | 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
 if ($Provider) { Update-Preferences @{ AgentProvider = $Provider; AgentProviderSelected = $true } }
 if ($Language) { Update-Preferences @{ UiLanguage = $Language } }
+if ($WithoutCloud) { Update-Preferences @{ CloudEnabled = $false } }
 # Persistent permissions name local folders: none are shown in screenshots. Like every
 # preference, they are restored at the end.
 if ($Screenshots) { Update-Preferences @{ PersistentPermissions = @() } }

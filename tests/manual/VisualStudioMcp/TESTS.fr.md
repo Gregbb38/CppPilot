@@ -37,10 +37,13 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31 et 35 à 44). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44 et 80). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
+- `-WithoutCloud` désactive CppPilot Cloud pendant l'exécution : les scénarios
+  de chat, que les forfaits CppPilot Cloud n'incluent pas, utilisent alors le
+  compte du CLI IA. Le choix est rétabli à la fin.
 - `-IncludeIsolation` ouvre une seconde instance pour le scénario 20.
 - `-VisualStudio 2019` teste le paquet CppPilot.VS2019 dans Visual Studio 2019
   (par défaut : Visual Studio 2026).
@@ -123,7 +126,16 @@ Les scénarios 22 à 46 complètent ce guide :
 - scénarios 75 et 76 : un dump refusé affiche un résultat sans appeler l'IA.
   **Poursuivre dans le chat** ouvre une nouvelle conversation qui commence par
   ce résultat ; la première question (IA, scénario 76) est répondue à partir de
-  ce résultat.
+  ce résultat ;
+- scénarios 77 à 80 : l'accueil propose **CppPilot Cloud...** à côté des
+  paramètres quand un CLI est installé, et la page du compte montre le compte,
+  le forfait sans répéter l'adresse, et les seules actions possibles ;
+  **Fermer** revient à l'accueil. Les paramètres du CLI IA n'affichent plus
+  l'adresse du service et ouvrent la même page. **Plus d'actions** propose
+  **Envoyer un retour** et plus **Signaler un problème**. Les liens Markdown
+  d'une réponse (IA, scénario 80) s'affichent par leur texte et ouvrent le
+  fichier à la ligne indiquée. Ces scénarios ne cliquent jamais sur
+  **Se déconnecter**.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

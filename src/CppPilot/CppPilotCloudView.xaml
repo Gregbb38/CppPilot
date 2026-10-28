@@ -55,7 +55,7 @@
                     Click="PricingButton_Click" />
         </WrapPanel>
 
-        <Button Margin="0,12,0,0" MinWidth="84" HorizontalAlignment="Right"
+        <Button x:Name="CloudCloseButton" Margin="0,12,0,0" MinWidth="84" HorizontalAlignment="Right"
                 Style="{StaticResource CppPilotSharedButtonStyle}"
                 Content="Close"
                 IsCancel="True"
