@@ -38,6 +38,10 @@ options.Paddle.ApiKey = Secret(options.Paddle.ApiKey, "PADDLE_API_KEY");
 options.Paddle.WebhookSecret = Secret(options.Paddle.WebhookSecret, "PADDLE_WEBHOOK_SECRET");
 options.Email.Password = Secret(options.Email.Password, "SMTP_PASSWORD");
 options.Email.BrevoApiKey = Secret(options.Email.BrevoApiKey, "BREVO_API_KEY");
+if (!string.IsNullOrWhiteSpace(options.PublicUrl))
+{
+    options.Site.Url = options.PublicUrl.TrimEnd('/');
+}
 
 builder.Services.AddHttpClient("upstream", client =>
 {
@@ -62,6 +66,10 @@ app.MapGet("/pricing", () => SitePages.Pricing(options.Site));
 app.MapGet("/terms", () => SitePages.Terms(options.Site));
 app.MapGet("/refunds", () => SitePages.Refunds(options.Site));
 app.MapGet("/privacy", () => SitePages.Privacy(options.Site));
+app.MapGet("/robots.txt", (HttpContext context) => SitePages.Robots(options.Site, context.Request.Host.Host));
+app.MapGet("/sitemap.xml", () => SitePages.Sitemap(options.Site));
+app.MapGet("/favicon.png", () => SitePages.Favicon());
+app.MapGet("/favicon.ico", () => Results.Redirect("/favicon.png", permanent: true));
 
 // For the hosting platform's health check: the service runs and its database answers.
 app.MapGet("/healthz", () =>

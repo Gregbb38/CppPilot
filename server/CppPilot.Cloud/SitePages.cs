@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
+using System.Text.Json;
 
 namespace CppPilot.Cloud;
 
@@ -15,13 +17,21 @@ public sealed class SiteOptions
     public string ProPrice { get; set; } = "10 EUR per month, VAT included";
     public int RefundDays { get; set; } = 14;
     public string UpdatedOn { get; set; } = "2026-10-24";
+
+    // The address search engines should index; the same pages served from another host point to it.
+    public string Url { get; set; } = "https://cpppilot.com";
 }
 
 // The public website: what CppPilot does, the CppPilot Cloud plans, and the policies Paddle
 // requires before it sells a product.
 public static class SitePages
 {
-    public static IResult Home(SiteOptions site) => Page("CppPilot: AI for C++ in Visual Studio", "home", site, $$"""
+    // The pages listed in the sitemap.
+    private static readonly string[] Paths = ["/", "/pricing", "/terms", "/refunds", "/privacy"];
+
+    public static IResult Home(SiteOptions site) => Page("CppPilot: AI assistant for C++ in Visual Studio",
+        "Free Visual Studio extension that uses AI to fix MSVC build and linker errors, review Git changes, and explain C++ crashes, "
+        + "with Codex, Claude, or CppPilot Cloud.", "/", site, $$"""
         <section class="hero">
           <h1>AI for C++ developers, inside Visual Studio</h1>
           <p class="lead">CppPilot fixes MSVC build errors, reviews your Git changes before you commit, explains native crashes,
@@ -32,7 +42,7 @@ public static class SitePages
 
         <h2>What CppPilot does</h2>
         <div class="grid">
-          <div class="card"><h3>Fix build errors</h3><p>Open any compiler, linker, or MSBuild error from the Error List or the Build output.
+          <div class="card"><h3>Fix build errors</h3><p>Open any compiler, linker, or MSBuild error, such as C2065, LNK2019, or MSB8020, from the Error List or the Build output.
           Fix one diagnostic at a time or all of them; CppPilot rebuilds the project and follows each error until it is resolved.</p></div>
           <div class="card"><h3>Review before you commit</h3><p>Start a review from the Git Changes window. Findings come with clickable file and
           line references, a priority, and an optional focused correction. Review the current file, its changes, or a whole branch.</p></div>
@@ -78,9 +88,11 @@ public static class SitePages
         <p>Windows with Visual Studio 2022 or later (a package also exists for Visual Studio 2019) and the MSVC C++ build tools. Git for the review features.</p>
         <p class="muted">CppPilot is an independent open-source project (<a href="{{Encode(site.SourceUrl)}}">source code</a>, MIT License). It is not
         an official Microsoft, OpenAI, or Anthropic product.</p>
-        """);
+        """, SoftwareApplication(site));
 
-    public static IResult Pricing(SiteOptions site) => Page("CppPilot Cloud plans", "pricing", site, $$"""
+    public static IResult Pricing(SiteOptions site) => Page("CppPilot Cloud plans and pricing",
+        "CppPilot Cloud includes the AI for CppPilot in Visual Studio, with no Codex or Claude account: start free, or choose Pro at "
+        + site.ProPrice + ".", "/pricing", site, $$"""
         <h1>CppPilot Cloud plans</h1>
         <p class="lead">CppPilot is free with your own Codex or Claude account. CppPilot Cloud includes the AI, for developers without one.</p>
         <div class="grid two">
@@ -108,7 +120,8 @@ public static class SitePages
         <strong>CppPilot Home &gt; CppPilot Cloud &gt; Account and plan</strong> or from your <a href="/account">account</a>.</p>
         """);
 
-    public static IResult Terms(SiteOptions site) => Page("Terms of sale", "terms", site, $$"""
+    public static IResult Terms(SiteOptions site) => Page("Terms of sale - CppPilot Cloud",
+        "Terms of sale of CppPilot Cloud, the AI service for the CppPilot extension for Visual Studio, sold through Paddle.", "/terms", site, $$"""
         <h1>Terms of sale for CppPilot Cloud</h1>
         <p class="muted">Last updated: {{Encode(site.UpdatedOn)}}</p>
         <h2>1. The service</h2>
@@ -144,7 +157,8 @@ public static class SitePages
         <p>{{Seller(site)}}, {{Field(site.SellerAddress)}}. Contact: {{Contact(site)}}. These terms are governed by French law.</p>
         """);
 
-    public static IResult Refunds(SiteOptions site) => Page("Refund policy", "refunds", site, $$"""
+    public static IResult Refunds(SiteOptions site) => Page("Refund policy - CppPilot Cloud",
+        "How to ask for a refund of a CppPilot Cloud Pro subscription.", "/refunds", site, $$"""
         <h1>Refund policy</h1>
         <p class="muted">Last updated: {{Encode(site.UpdatedOn)}}</p>
         <p>If CppPilot Cloud Pro does not suit you, ask for a refund within {{site.RefundDays.ToString(CultureInfo.InvariantCulture)}} days of
@@ -156,7 +170,8 @@ public static class SitePages
         <p>This policy does not limit your statutory rights.</p>
         """);
 
-    public static IResult Privacy(SiteOptions site) => Page("Privacy policy", "privacy", site, $$"""
+    public static IResult Privacy(SiteOptions site) => Page("Privacy policy - CppPilot Cloud",
+        "What CppPilot Cloud stores, what it relays to OpenAI without storing it, and how to delete your data.", "/privacy", site, $$"""
         <h1>Privacy policy for CppPilot Cloud</h1>
         <p class="muted">Last updated: {{Encode(site.UpdatedOn)}}</p>
         <p>The controller of the personal data of CppPilot Cloud is {{Seller(site)}}, {{Field(site.SellerAddress)}}. Contact: {{Contact(site)}}.
@@ -195,6 +210,43 @@ public static class SitePages
         may lodge a complaint with your data protection authority (in France, the CNIL).</p>
         """);
 
+    // Search engines may crawl the site on its own address only, and never the account pages or the API.
+    public static IResult Robots(SiteOptions site, string host) => Results.Text(
+        string.Equals(host, new Uri(site.Url).Host, StringComparison.OrdinalIgnoreCase)
+            ? "User-agent: *\nDisallow: /account\nDisallow: /signin/\nDisallow: /checkout\nDisallow: /v1/\nDisallow: /paddle/\n\n"
+              + "Sitemap: " + site.Url + "/sitemap.xml\n"
+            : "User-agent: *\nDisallow: /\n",
+        "text/plain; charset=utf-8");
+
+    public static IResult Sitemap(SiteOptions site)
+    {
+        var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
+        foreach (var path in Paths)
+        {
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc></url>\n");
+        }
+        return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
+    }
+
+    public static IResult Favicon() =>
+        Results.Stream(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png")!, "image/png");
+
+    // Lets search engines show CppPilot as a free developer tool for Windows.
+    private static string SoftwareApplication(SiteOptions site) =>
+        "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "SoftwareApplication",
+            ["name"] = "CppPilot",
+            ["description"] = "AI assistant for C++ in Visual Studio: fixes MSVC build errors, reviews Git changes, and explains native crashes.",
+            ["applicationCategory"] = "DeveloperApplication",
+            ["operatingSystem"] = "Windows",
+            ["url"] = site.Url + "/",
+            ["downloadUrl"] = site.MarketplaceUrl,
+            ["license"] = "https://opensource.org/licenses/MIT",
+            ["offers"] = new Dictionary<string, string> { ["@type"] = "Offer", ["price"] = "0", ["priceCurrency"] = "EUR" },
+        }) + "</script>";
+
     private static string Seller(SiteOptions site) => Field(site.SellerName);
 
     private static string Contact(SiteOptions site) => string.IsNullOrWhiteSpace(site.ContactEmail)
@@ -205,15 +257,22 @@ public static class SitePages
 
     private static string Missing(string what) => "<mark>[" + Encode(what) + "]</mark>";
 
-    private static IResult Page(string title, string current, SiteOptions site, string body)
+    private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "")
     {
-        string Link(string href, string id, string text) =>
-            "<a href=\"" + href + "\"" + (id == current ? " aria-current=\"page\"" : string.Empty) + ">" + text + "</a>";
+        string Link(string href, string text) =>
+            "<a href=\"" + href + "\"" + (href == path ? " aria-current=\"page\"" : string.Empty) + ">" + text + "</a>";
+        string Meta(string property, string content) =>
+            "<meta property=\"" + property + "\" content=\"" + Encode(content) + "\">";
 
         return Results.Content(
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            + "<title>" + Encode(title) + "</title><style>"
+            + "<title>" + Encode(title) + "</title>"
+            + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
+            + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
+            + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
+            + Meta("og:type", "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", title)
+            + Meta("og:description", description) + Meta("og:url", site.Url + path) + head + "<style>"
             + ":root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#1d1d22;--muted:#5d5d68;--accent:#6e56cf;--line:rgba(128,128,128,.25)}"
             + "@media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--card:#26262b;--text:#ececf1;--muted:#a0a0ab;--accent:#9d8cf0}}"
             + "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}"
@@ -232,9 +291,9 @@ public static class SitePages
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
             + "</style></head><body><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
-            + Link("/", "home", "Home") + Link("/pricing", "pricing", "Pricing") + Link("/account", "account", "Account")
+            + Link("/", "Home") + Link("/pricing", "Pricing") + Link("/account", "Account")
             + "</nav></header><main>" + body + "</main><footer>"
-            + Link("/terms", "terms", "Terms of sale") + Link("/refunds", "refunds", "Refunds") + Link("/privacy", "privacy", "Privacy")
+            + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
             + "<a href=\"" + Encode(site.SourceUrl) + "\">Source code</a>"
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. Payments are processed by Paddle.</p>"
             + "</footer></body></html>",

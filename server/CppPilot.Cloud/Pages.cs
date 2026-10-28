@@ -154,9 +154,10 @@ public static class Pages
         "<p class=\"code\">Code: <strong>" + Encode(userCode) + "</strong></p>"
         + "<p class=\"muted\">Continue only if Visual Studio shows the same code.</p>";
 
+    // Account, sign-in, and checkout pages are personal; search engines must not index them.
     private static IResult Page(string title, string body, int statusCode = 200) => Results.Content(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
         + "<title>" + Encode(title) + "</title><style>"
         + ":root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#1d1d22;--muted:#5d5d68;--accent:#6e56cf;--error:#b42318}"
         + "@media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--card:#26262b;--text:#ececf1;--muted:#a0a0ab;--accent:#9d8cf0;--error:#f97066}}"

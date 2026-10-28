@@ -35,4 +35,27 @@ public class SitePagesTests
             Assert.Contains("href=\"" + link + "\"", Html(SitePages.Home(site)));
         }
     }
+
+    [Fact]
+    public void SearchEnginesIndexThePublicSiteOnItsOwnAddress()
+    {
+        var site = new SiteOptions { Url = "https://cpppilot.com" };
+        var home = Html(SitePages.Home(site));
+        Assert.Contains("<link rel=\"canonical\" href=\"https://cpppilot.com/\">", home);
+        Assert.Contains("<meta name=\"description\"", home);
+        Assert.Contains("\"@type\":\"SoftwareApplication\"", home);
+        Assert.Contains("href=\"https://cpppilot.com/pricing\"", Html(SitePages.Pricing(site)));
+
+        var robots = Html(SitePages.Robots(site, "cpppilot.com"));
+        Assert.Contains("Disallow: /account", robots);
+        Assert.Contains("Sitemap: https://cpppilot.com/sitemap.xml", robots);
+        Assert.Contains("Disallow: /\n", Html(SitePages.Robots(site, "api.cpppilot.com")));
+
+        var sitemap = Html(SitePages.Sitemap(site));
+        foreach (var page in new[] { "/", "/pricing", "/terms", "/refunds", "/privacy" })
+        {
+            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc>", sitemap);
+        }
+        Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
+    }
 }
