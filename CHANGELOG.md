@@ -2,9 +2,9 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.12.3 - 2026-10-28
+## 1.12.4 - 2026-10-28
 
-1.12.1 and 1.12.2 were not published: 1.12.3 includes their changes.
+1.12.1 to 1.12.3 were not published: 1.12.4 includes their changes.
 
 - Write in AI Chat while the AI works: the input stays open, and a message sent
   during a request joins it. Codex takes it in its running turn; Claude takes

@@ -1,6 +1,6 @@
-# CppPilot 1.12.3
+# CppPilot 1.12.4
 
-CppPilot 1.12.3 lets you talk to the AI while it works: write in the chat during
+CppPilot 1.12.4 lets you talk to the AI while it works: write in the chat during
 a request, and answer the questions Codex and Claude ask.
 
 ## What's new
