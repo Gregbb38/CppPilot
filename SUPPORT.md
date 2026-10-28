@@ -12,9 +12,8 @@ Before reporting a problem:
 3. In the CppPilot tool window, select **Copy diagnostics**.
 4. Remove source code, paths, or account information you do not want to share.
 
-Report reproducible bugs through the CppPilot **Report issue** button or at
-<https://github.com/Gregbb38/CppPilot/issues>. Product suggestions and general
-comments can be sent with **Send feedback**.
+Report bugs, suggestions, and general comments with the CppPilot **Send
+feedback** button, or by email to <contact@cpppilot.com>.
 
 CppPilot has no telemetry. Logs, conversations, code, prompts, paths, and build
 content remain local unless the user explicitly includes them in a report. See [PRIVACY.md](PRIVACY.md).

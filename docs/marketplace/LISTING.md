@@ -74,9 +74,7 @@ CppPilot runs the locally installed Codex or Claude CLI under your own authentic
 
 With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See https://cpppilot.com/privacy.
 
-CppPilot is open source and distributed under the MIT License.
-
-CppPilot is an independent open-source extension and is not an official Microsoft, OpenAI, or Anthropic product.
+CppPilot is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.
 
 ## Suggested gallery captions
 

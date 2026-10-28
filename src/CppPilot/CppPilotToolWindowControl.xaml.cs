@@ -2815,22 +2815,6 @@ namespace CppPilot
             }
         }
 
-        private void ReportIssueButton_Click(object sender, RoutedEventArgs e)
-        {
-            MoreActionsPopup.IsOpen = false;
-            try
-            {
-                CppPilotLinks.Open(CppPilotLinks.ReportIssue);
-                CppPilotLog.Info("The CppPilot issue form was opened.");
-            }
-            catch (Exception exception)
-            {
-                CppPilotLog.Error("CppPilot could not open the issue form.", exception);
-                ReportIssueMenuItem.Content = CppPilotLocalizer.Text("Issue form unavailable");
-                ReportIssueMenuItem.ToolTip = CppPilotLinks.ReportIssue;
-            }
-        }
-
         private void ClearDiagnostics()
         {
             diagnostics.Clear();

@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: October 27, 2026
+Last updated: October 28, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user, or, when the user chooses it, the official
@@ -104,9 +104,6 @@ does not prefill or automatically submit the form. Information entered and
 submitted by the user is processed through Google Forms and received by the form
 owner. Users should not submit credentials, secrets, confidential source code,
 build output, or other sensitive information.
-
-The **Report issue** button opens GitHub's public issue form. CppPilot does not
-prefill or submit an issue. Users choose what to enter and whether to publish it.
 
 ## Contact
 

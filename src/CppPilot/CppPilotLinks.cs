@@ -7,8 +7,6 @@ namespace CppPilot
     {
         public const string FeedbackForm =
             "https://docs.google.com/forms/d/e/1FAIpQLSeJ_lBQPY8MFeDWjjE6A1LLe7bRgrH3avQFnCLajmIimGiIrQ/viewform?hl=en";
-        public const string ReportIssue =
-            "https://github.com/Gregbb38/CppPilot/issues/new?template=bug_report.yml";
         public const string ClaudeCodeInstallation =
             "https://code.claude.com/docs/en/getting-started#install-claude-code";
         public const string CodexInstallation =

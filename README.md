@@ -710,7 +710,7 @@ and recent CppPilot log entries to the clipboard; nothing is uploaded
 automatically. **Send feedback** only opens a Google Form in the default browser.
 Information is submitted to the form only when the user chooses to submit it.
 
-For reproducible bugs, use **Report issue** or see [SUPPORT.md](SUPPORT.md).
+To report a bug, use **Send feedback** or see [SUPPORT.md](SUPPORT.md).
 Current limitations are listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and the
 manual release matrix is in [docs/SMOKE_TESTS.md](docs/SMOKE_TESTS.md).
 

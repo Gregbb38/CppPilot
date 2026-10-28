@@ -13,7 +13,6 @@ public sealed class SiteOptions
     public string SellerAddress { get; set; } = string.Empty;
     public string ContactEmail { get; set; } = string.Empty;
     public string MarketplaceUrl { get; set; } = "https://marketplace.visualstudio.com/items?itemName=CppPilot.CppPilot";
-    public string SourceUrl { get; set; } = "https://github.com/Gregbb38/CppPilot";
     public string ProPrice { get; set; } = "10 EUR per month, VAT included";
     public int RefundDays { get; set; } = 14;
     public string UpdatedOn { get; set; } = "2026-10-24";
@@ -59,7 +58,7 @@ public static class SitePages
         <h2>Two ways to use it</h2>
         <div class="grid two">
           <div class="card"><h3>With your own AI account: free</h3><p>CppPilot uses the OpenAI Codex CLI or the Claude Code CLI installed on your
-          computer, with your own ChatGPT or Claude subscription. CppPilot itself is free and open source, has no telemetry, and sends
+          computer, with your own ChatGPT or Claude subscription. CppPilot itself is free, has no telemetry, and sends
           nothing to its publisher.</p></div>
           <div class="card highlight"><h3>With CppPilot Cloud: no AI account needed</h3><p>Sign in with your email address and the AI is included.
           CppPilot downloads the official Codex CLI from OpenAI's releases, verifies it, and sends its requests through CppPilot Cloud.
@@ -86,8 +85,7 @@ public static class SitePages
         with your own Codex or Claude account.</p>
         <h3>What are the requirements?</h3>
         <p>Windows with Visual Studio 2022 or later (a package also exists for Visual Studio 2019) and the MSVC C++ build tools. Git for the review features.</p>
-        <p class="muted">CppPilot is an independent open-source project (<a href="{{Encode(site.SourceUrl)}}">source code</a>, MIT License). It is not
-        an official Microsoft, OpenAI, or Anthropic product.</p>
+        <p class="muted">CppPilot is an independent project. It is not an official Microsoft, OpenAI, or Anthropic product.</p>
         """, SoftwareApplication(site));
 
     public static IResult Pricing(SiteOptions site) => Page("CppPilot Cloud plans and pricing",
@@ -126,7 +124,7 @@ public static class SitePages
         <p class="muted">Last updated: {{Encode(site.UpdatedOn)}}</p>
         <h2>1. The service</h2>
         <p>CppPilot Cloud is provided by {{Seller(site)}} ("we"). It gives the CppPilot extension for Visual Studio access to AI models
-        within the monthly allowance of the chosen plan. The CppPilot extension itself is free, open-source software under the MIT License.</p>
+        within the monthly allowance of the chosen plan. The CppPilot extension itself is free.</p>
         <h2>2. Reseller</h2>
         <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle
         provides all customer service inquiries and handles returns.</p>
@@ -243,7 +241,6 @@ public static class SitePages
             ["operatingSystem"] = "Windows",
             ["url"] = site.Url + "/",
             ["downloadUrl"] = site.MarketplaceUrl,
-            ["license"] = "https://opensource.org/licenses/MIT",
             ["offers"] = new Dictionary<string, string> { ["@type"] = "Offer", ["price"] = "0", ["priceCurrency"] = "EUR" },
         }) + "</script>";
 
@@ -294,7 +291,8 @@ public static class SitePages
             + Link("/", "Home") + Link("/pricing", "Pricing") + Link("/account", "Account")
             + "</nav></header><main>" + body + "</main><footer>"
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
-            + "<a href=\"" + Encode(site.SourceUrl) + "\">Source code</a>"
+            + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
+                : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. Payments are processed by Paddle.</p>"
             + "</footer></body></html>",
             "text/html; charset=utf-8");

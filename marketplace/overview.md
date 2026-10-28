@@ -135,4 +135,4 @@ CppPilot itself has no telemetry and sends nothing to its publisher. Conversatio
 
 With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy).
 
-CppPilot is open source under the MIT License. It is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.
+CppPilot is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.

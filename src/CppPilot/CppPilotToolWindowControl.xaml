@@ -820,11 +820,6 @@
                                 Content="Send feedback"
                                 ToolTip="Open the CppPilot feedback form in your browser"
                                 Click="SendFeedbackButton_Click" />
-                        <Button x:Name="ReportIssueMenuItem"
-                                Style="{StaticResource CppPilotMenuItemStyle}"
-                                Content="Report issue"
-                                ToolTip="Report a reproducible bug on GitHub"
-                                Click="ReportIssueButton_Click" />
                     </StackPanel>
                 </Border>
             </Popup>

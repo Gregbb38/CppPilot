@@ -27,6 +27,8 @@ All notable changes to CppPilot are documented here.
 - Bring the browser to the front when CppPilot opens a page.
 - Keep Home from waiting on the chat actions, and from showing the status of an
   earlier refresh.
+- Remove **Report issue**, which opened the issue form of a repository that is
+  not public; report bugs with **Send feedback** or by email.
 - Add `server/CppPilot.Cloud`, the CppPilot Cloud service (ASP.NET Core, SQLite,
   Paddle, deployed on Render), which also serves https://cpppilot.com.
 

@@ -33,7 +33,6 @@ Studio 2022-or-later instance before publishing a stable release.
 - Cancel a running AI CLI operation and a running build analysis.
 - In Git Changes, generate a commit message, then cancel a second generation
   from the same button.
-- Exercise **Copy diagnostics**, **Clear local data**, **Send feedback**, and
-  **Report issue**.
+- Exercise **Copy diagnostics**, **Clear local data**, and **Send feedback**.
 - Leave Visual Studio running through several analyses and confirm memory stays
   bounded and ActivityLog.xml contains no CppPilot package or WPF exceptions.
