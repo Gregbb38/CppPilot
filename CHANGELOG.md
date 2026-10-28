@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.12.0 - unreleased
+## 1.12.0 - 2026-10-28
 
 - Add CppPilot Cloud (preview), for developers without a Codex or Claude
   account: sign in with an email address, and CppPilot runs the official Codex

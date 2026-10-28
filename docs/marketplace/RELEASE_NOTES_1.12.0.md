@@ -28,6 +28,9 @@ Cloud with your email address and start with the free plan.
   Studio kept keys such as Delete and the arrows from reaching its fields.
 - Pages that CppPilot opens in your browser come to the front instead of staying
   behind Visual Studio.
+- Links in AI answers show their text and open the file they name, at its line,
+  or the web page; they were shown as raw Markdown.
+- **Report issue** is removed; report bugs with **Send feedback**.
 - Home no longer waits on the chat actions, and never shows the status of an
   earlier refresh.
 
