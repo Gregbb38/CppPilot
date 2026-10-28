@@ -1,10 +1,15 @@
-# CppPilot 1.12.2
+# CppPilot 1.12.3
 
-CppPilot 1.12.2 lets you answer in the chat the questions Codex and Claude ask
-while they work.
+CppPilot 1.12.3 lets you talk to the AI while it works: write in the chat during
+a request, and answer the questions Codex and Claude ask.
 
 ## What's new
 
+- **Write while the AI works.** The chat input stays open during a request. A
+  message you send joins the work in progress: Codex takes it in its running
+  turn, and Claude at its next step, or right after its reply when it was
+  already writing it. A message sent after the request ended starts the next
+  one.
 - **Answer the AI's questions in the chat.** When Codex or Claude needs a
   decision, its question appears above the chat input with its options and a
   field for your own answer. **Send answers** returns them to the AI, which

@@ -312,7 +312,7 @@ result: claude response
 
 ### Start chat with image | Claude
 cli: claude
-args: -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --permission-mode manual --allowedTools Read Glob Grep "Bash(git diff:*)" "Bash(git status:*)" "Bash(git ls-files:*)" --add-dir "<WORK>\images"
+args: -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --permission-mode manual --allowedTools Read Glob Grep "Bash(git diff:*)" "Bash(git status:*)" "Bash(git ls-files:*)" --replay-user-messages --add-dir "<WORK>\images"
 prompt:
 CHAT-NEW
 
@@ -321,7 +321,7 @@ result: claude response | session claude-session
 
 ### Resume chat | Claude
 cli: claude
-args: -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --permission-mode manual --allowedTools Read Glob Grep "Bash(git diff:*)" "Bash(git status:*)" "Bash(git ls-files:*)" --resume "session-1"
+args: -p --input-format stream-json --output-format stream-json --verbose --permission-prompt-tool stdio --permission-mode manual --allowedTools Read Glob Grep "Bash(git diff:*)" "Bash(git status:*)" "Bash(git ls-files:*)" --replay-user-messages --resume "session-1"
 prompt:
 CHAT-RESUME
 result: claude response | session claude-session

@@ -2711,6 +2711,37 @@ Add-Scenario 81 "Questions de l'IA dans le chat" -Ai {
     'The question was shown above the input, answered with C++20, and the AI replied with it: ' + $reply
 }
 
+Add-Scenario 82 "Message envoyé pendant la réflexion de l'IA" -Ai {
+    param($vs)
+    $preferences = Read-Preferences
+    if ($preferences.CloudEnabled -and -not $preferences.CloudChatIncluded) {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Le forfait CppPilot Cloud n''inclut pas le chat : relance avec -WithoutCloud.' }
+    }
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ("Run the shell command ""ping -n 6 127.0.0.1"" three times, one after the other, " +
+        "as three separate commands, then reply with the word DONE.")
+    # The AI is working: the input stays open and Send sends to the running request.
+    Start-Sleep -Seconds 8
+    $input = Find-Id $vs 'ChatInput'
+    Assert ($input.Current.IsEnabled) 'The chat input is disabled while the AI works.'
+    $input.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Also end your reply with the word BANANA.')
+    Wait-Until { (Find-Id $vs 'SendChatButton').Current.IsEnabled } 5 'Send stayed disabled while the AI works.'
+    Invoke-Element (Find-Id $vs 'SendChatButton')
+    $null = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+    # A message that came too late for the request starts the next one.
+    Start-Sleep -Seconds 2
+    Wait-Until {
+        $log = Read-LogFrom $mark
+        ([regex]::Matches($log, 'Operation started: SendChatMessageAsync')).Count -eq ([regex]::Matches($log, 'Operation (completed|failed|cancelled): SendChatMessageAsync')).Count
+    } 300 'The request started for the message sent too late did not end.'
+    $text = Get-ResultText $vs
+    Assert ($text -match 'Also end your reply with the word BANANA\.') 'The message sent during the request is not in the conversation.'
+    $after = $text.Substring($text.LastIndexOf('Also end your reply with the word BANANA.'))
+    Assert ($after -match 'BANANA[\s\S]*BANANA') ('The AI did not take the message sent during its request: ' + $after)
+    $requests = ([regex]::Matches((Read-LogFrom $mark), 'Operation started: SendChatMessageAsync')).Count
+    "The message joined the running request (requests: $requests); the reply ends with BANANA."
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.

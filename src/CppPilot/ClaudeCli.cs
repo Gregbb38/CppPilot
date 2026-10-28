@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -307,9 +308,12 @@ namespace CppPilot
                 permissionRequested = null,
             string? mcpConfigurationPath = null,
             Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>?
-                questionRequested = null)
+                questionRequested = null,
+            AgentChatSteering? steering = null)
         {
             var executable = FindInstalledExecutable();
+            // Messages sent during the turn go through the stream-json input.
+            steering = permissionRequested == null ? null : steering;
             if (executable == null)
             {
                 throw new FileNotFoundException(
@@ -331,7 +335,8 @@ namespace CppPilot
                 additionalDirectories,
                 allowCommands,
                 requestPermissions: permissionRequested != null,
-                mcpConfigurationPath: mcpConfigurationPath);
+                mcpConfigurationPath: mcpConfigurationPath,
+                replayUserMessages: steering != null);
 
             progress?.Report("Starting Claude...");
             var startInfo = CreateStartInfo(executable, arguments, workingDirectory);
@@ -350,12 +355,37 @@ namespace CppPilot
                         exception);
                 }
 
+                Func<string, CancellationToken, Task<bool>>? sendDuringTurn = null;
                 try
                 {
                     var output = new StringBuilder();
                     var operationApprovals = new HashSet<string>(StringComparer.Ordinal);
                     string? startedSessionId = sessionId;
                     var resultReceived = 0;
+                    // Claude replays each user message when it takes it in. A message sent too
+                    // late for the current turn starts another one: the input stays open for it.
+                    var sentMessages = 1;
+                    var replayedMessages = 0;
+                    var inputClosed = false;
+                    var inputGate = GetInputGate(process);
+                    sendDuringTurn = async (text, token) =>
+                    {
+                        await inputGate.WaitAsync(token);
+                        try
+                        {
+                            if (inputClosed)
+                            {
+                                return false;
+                            }
+                            Interlocked.Increment(ref sentMessages);
+                            await WriteJsonLineCoreAsync(process, CreateUserMessage(text), token);
+                            return true;
+                        }
+                        finally
+                        {
+                            inputGate.Release();
+                        }
+                    };
                     if (permissionRequested != null)
                     {
                         startedSessionId = await InitializeControlProtocolAsync(
@@ -381,11 +411,32 @@ namespace CppPilot
                             {
                                 continue;
                             }
+                            if (steering != null && IsReplayedUserMessage(line))
+                            {
+                                Interlocked.Increment(ref replayedMessages);
+                                continue;
+                            }
                             ProcessEvent(line, output, progress, ref startedSessionId);
                             if (IsResultEvent(line))
                             {
                                 Interlocked.Exchange(ref resultReceived, 1);
-                                process.StandardInput.Close();
+                                await inputGate.WaitAsync();
+                                try
+                                {
+                                    var sent = Volatile.Read(ref sentMessages);
+                                    if (steering == null
+                                        || sent == 1
+                                        || Volatile.Read(ref replayedMessages) >= sent)
+                                    {
+                                        inputClosed = true;
+                                        steering?.Detach(sendDuringTurn!);
+                                        process.StandardInput.Close();
+                                    }
+                                }
+                                finally
+                                {
+                                    inputGate.Release();
+                                }
                             }
                         }
                     }, cancellationToken);
@@ -415,21 +466,11 @@ namespace CppPilot
                     }
                     else
                     {
-                        var userMessage = new JObject
-                        {
-                            ["type"] = "user",
-                            ["message"] = new JObject
-                            {
-                                ["role"] = "user",
-                                ["content"] = prompt
-                            },
-                            ["parent_tool_use_id"] = JValue.CreateNull(),
-                            ["session_id"] = "default"
-                        };
                         await WriteJsonLineAsync(
                             process,
-                            userMessage,
+                            CreateUserMessage(prompt),
                             cancellationToken);
+                        steering?.Attach(sendDuringTurn);
                     }
                     var exitTask = Task.Run(() => process.WaitForExit());
                     var firstCompleted = await Task.WhenAny(exitTask, outputTask);
@@ -459,8 +500,43 @@ namespace CppPilot
                 }
                 finally
                 {
+                    if (sendDuringTurn != null)
+                    {
+                        steering?.Detach(sendDuringTurn);
+                    }
                     TryKill(process);
                 }
+            }
+        }
+
+        private static JObject CreateUserMessage(string text)
+        {
+            return new JObject
+            {
+                ["type"] = "user",
+                ["message"] = new JObject
+                {
+                    ["role"] = "user",
+                    ["content"] = text
+                },
+                ["parent_tool_use_id"] = JValue.CreateNull(),
+                ["session_id"] = "default"
+            };
+        }
+
+        // CppPilot sends its messages as text; tool results come back as user events too, but
+        // with a list of blocks.
+        internal static bool IsReplayedUserMessage(string line)
+        {
+            try
+            {
+                var value = JObject.Parse(line);
+                return string.Equals(value.Value<string>("type"), "user", StringComparison.Ordinal)
+                    && value["message"]?["content"]?.Type == JTokenType.String;
+            }
+            catch (JsonException)
+            {
+                return false;
             }
         }
 
@@ -472,7 +548,8 @@ namespace CppPilot
             IReadOnlyList<string>? additionalDirectories = null,
             bool allowCommands = false,
             bool requestPermissions = false,
-            string? mcpConfigurationPath = null)
+            string? mcpConfigurationPath = null,
+            bool replayUserMessages = false)
         {
             var allowedTools = "Read Glob Grep "
                 + "\"Bash(git diff:*)\" \"Bash(git status:*)\" \"Bash(git ls-files:*)\"";
@@ -503,6 +580,10 @@ namespace CppPilot
                     : (requestPermissions ? "manual" : "dontAsk")
                         + " --allowedTools " + allowedTools + " "
                         + "--disallowedTools Edit Write NotebookEdit");
+            if (replayUserMessages)
+            {
+                arguments += " --replay-user-messages";
+            }
             if (!persistSession)
             {
                 arguments += " --no-session-persistence";
@@ -830,7 +911,31 @@ namespace CppPilot
             }
         }
 
+        // Permission answers and messages sent during the turn share Claude's input.
+        private static readonly ConditionalWeakTable<Process, SemaphoreSlim> InputGates =
+            new ConditionalWeakTable<Process, SemaphoreSlim>();
+
+        private static SemaphoreSlim GetInputGate(Process process) =>
+            InputGates.GetValue(process, _ => new SemaphoreSlim(1, 1));
+
         private static async Task WriteJsonLineAsync(
+            Process process,
+            JObject value,
+            CancellationToken cancellationToken)
+        {
+            var gate = GetInputGate(process);
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                await WriteJsonLineCoreAsync(process, value, cancellationToken);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        private static async Task WriteJsonLineCoreAsync(
             Process process,
             JObject value,
             CancellationToken cancellationToken)
@@ -928,7 +1033,13 @@ namespace CppPilot
                     value.Value<string>("result") ?? "Claude reported an error."));
             }
 
-            output.Append(value.Value<string>("result") ?? string.Empty);
+            // A message sent at the end of a turn gets a second answer after the first.
+            var result = value.Value<string>("result") ?? string.Empty;
+            if (output.Length > 0 && result.Length > 0)
+            {
+                output.Append("\n\n");
+            }
+            output.Append(result);
             if (output.Length > MaximumOutputCharacters)
             {
                 output.Remove(0, output.Length - MaximumOutputCharacters);

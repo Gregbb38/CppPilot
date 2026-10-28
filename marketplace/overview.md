@@ -1,4 +1,4 @@
-# CppPilot 1.12.2
+# CppPilot 1.12.3
 
 Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 
@@ -8,8 +8,9 @@ Choose the locally installed Codex CLI or Claude Code CLI and use your existing 
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
 
-## New in 1.12.2
+## New in 1.12.3
 
+- **Write while the AI works.** The chat input stays open during a request: send a message, and the AI takes it into the work in progress.
 - **Answer the AI's questions in the chat.** When Codex or Claude asks you a question while it works, the question appears above the chat input with its options. Choose an answer or type your own, and the AI goes on with it; **Skip** lets it continue with its own judgment.
 - A Claude Code CLI installed while Visual Studio is open is found without restarting Visual Studio.
 

@@ -37,6 +37,8 @@ namespace CppPilot
             new List<ChatHistoryMessage>();
         private readonly List<string> pendingChatImages = new List<string>();
         private readonly List<string> pendingChatFiles = new List<string>();
+        // Messages written during a turn that no turn took: they start the next request.
+        private readonly List<string> queuedChatPrompts = new List<string>();
         private readonly Queue<RenderedChatMessage> renderedChatMessages =
             new Queue<RenderedChatMessage>();
         private readonly Queue<RenderedActivity> renderedActivities =
@@ -118,6 +120,8 @@ namespace CppPilot
             IReadOnlyList<string>,
             IReadOnlyList<string>,
             Task<string>>? ChatPromptRequested { get; set; }
+        // Sends a message to the running chat turn; false when no turn takes it.
+        public Func<string, Task<bool>>? ChatMessageDuringTurnRequested { get; set; }
         public Func<Task>? NewChatRequested { get; set; }
         public Func<IReadOnlyList<ChatHistoryMessage>, Task>? ChatTranscriptChanged { get; set; }
         public Func<string, Task>? ChatHistorySelectionRequested { get; set; }
@@ -2255,6 +2259,10 @@ namespace CppPilot
         // displayText; the AI CLI receives prompt, which may carry instructions not worth showing.
         internal Task SendChatTextAsync(string displayText, string prompt)
         {
+            if (chatBusy)
+            {
+                return Task.CompletedTask;
+            }
             ChatInput.Text = displayText;
             return SendChatPromptAsync(prompt);
         }
@@ -2264,15 +2272,51 @@ namespace CppPilot
             return SendChatPromptAsync(null);
         }
 
-        private async Task SendChatPromptAsync(string? promptForCli)
+        // A message sent while the AI works joins its turn; when no turn takes it, it waits in
+        // the conversation and starts the next request when this one ends.
+        private async Task SendChatMessageDuringTurnAsync()
         {
+            var text = ChatInput.Text.Trim();
+            if (text.Length == 0 || pendingQuestions != null)
+            {
+                return;
+            }
+
+            ChatInput.Clear();
+            var message = new ChatHistoryMessage { Author = "You", Text = text };
+            chatMessages.Add(message);
+            TrimChatMessagesInMemory();
+            AppendChatMessageIncrementally(message);
+            var send = ChatMessageDuringTurnRequested;
+            // Attachments go with a new request, and queued messages keep their order.
+            var taken = send != null
+                && pendingChatImages.Count == 0
+                && pendingChatFiles.Count == 0
+                && queuedChatPrompts.Count == 0
+                && chatBusy
+                && await send(text);
+            if (!taken)
+            {
+                queuedChatPrompts.Add(text);
+            }
+        }
+
+        private async Task SendChatPromptAsync(string? promptForCli, string? shownPrompt = null)
+        {
+            if (chatBusy && shownPrompt == null)
+            {
+                await SendChatMessageDuringTurnAsync();
+                return;
+            }
+
             var handler = ChatPromptRequested;
-            var prompt = ChatInput.Text.Trim();
+            var prompt = shownPrompt ?? ChatInput.Text.Trim();
             if (handler == null
                 || (prompt.Length == 0
                     && pendingChatImages.Count == 0
                     && pendingChatFiles.Count == 0)
-                || chatBusy)
+                || chatBusy
+                || pendingQuestions != null)
             {
                 return;
             }
@@ -2291,14 +2335,20 @@ namespace CppPilot
                 ImagePaths = images.ToList(),
                 FilePaths = files.ToList()
             };
-            chatMessages.Add(userMessage);
-            TrimChatMessagesInMemory();
-            ChatInput.Clear();
+            if (shownPrompt == null)
+            {
+                chatMessages.Add(userMessage);
+                TrimChatMessagesInMemory();
+                ChatInput.Clear();
+            }
             pendingChatImages.Clear();
             pendingChatFiles.Clear();
             UpdatePendingAttachments();
             SetChatBusy(true);
-            AppendChatMessageIncrementally(userMessage);
+            if (shownPrompt == null)
+            {
+                AppendChatMessageIncrementally(userMessage);
+            }
             var transcriptChanged = ChatTranscriptChanged;
             if (transcriptChanged != null)
             {
@@ -2306,6 +2356,7 @@ namespace CppPilot
             }
 
             ActivityIndicator.Visibility = Visibility.Visible;
+            var completed = false;
             try
             {
                 var response = await handler(promptForCli ?? prompt, images, files);
@@ -2321,15 +2372,30 @@ namespace CppPilot
                 {
                     await transcriptChanged(chatMessages.Select(CloneChatMessage).ToArray());
                 }
+                completed = true;
             }
             finally
             {
                 ActivityIndicator.Visibility = Visibility.Collapsed;
                 SetChatBusy(false);
+                if (!completed && queuedChatPrompts.Count > 0)
+                {
+                    // The request failed: the waiting messages go back to the input.
+                    ChatInput.Text = string.Join(Environment.NewLine + Environment.NewLine,
+                        queuedChatPrompts.Concat(new[] { ChatInput.Text }).Where(text => text.Trim().Length > 0));
+                    queuedChatPrompts.Clear();
+                }
                 if (IsKeyboardFocusWithin)
                 {
                     ChatInput.Focus();
                 }
+            }
+
+            if (queuedChatPrompts.Count > 0)
+            {
+                var next = string.Join(Environment.NewLine + Environment.NewLine, queuedChatPrompts);
+                queuedChatPrompts.Clear();
+                await SendChatPromptAsync(null, next);
             }
         }
 
@@ -2502,6 +2568,7 @@ namespace CppPilot
             var completion = new TaskCompletionSource<IReadOnlyDictionary<string, IReadOnlyList<string>>?>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             pendingQuestions = completion;
+            UpdateSendChatButton();
             ChatQuestionTitle.Text = CppPilotLocalizer.Format("{0} needs your answer", request.Provider);
             ChatQuestionItems.Children.Clear();
             foreach (var question in request.Questions)
@@ -2669,13 +2736,15 @@ namespace CppPilot
             questionAnswers.Clear();
             ChatQuestionItems.Children.Clear();
             ChatQuestionPanel.Visibility = Visibility.Collapsed;
+            UpdateSendChatButton();
             completion?.TrySetResult(answers);
         }
 
         private void SetChatBusy(bool busy)
         {
             chatBusy = busy;
-            ChatInput.IsEnabled = !busy;
+            // The input stays open: a message written while the AI works joins its turn.
+            ChatInput.IsEnabled = true;
             NewChatButton.IsEnabled = !busy;
             ChatHistoryCombo.IsEnabled = !busy;
             DeleteChatButton.IsEnabled = !busy && ChatHistoryCombo.Items.Count > 0;
@@ -2687,10 +2756,9 @@ namespace CppPilot
         private void UpdateSendChatButton()
         {
             SendChatButton.IsEnabled = chatMode
-                && !chatBusy
+                && pendingQuestions == null
                 && (ChatInput.Text.Trim().Length > 0
-                    || pendingChatImages.Count > 0
-                    || pendingChatFiles.Count > 0);
+                    || (!chatBusy && (pendingChatImages.Count > 0 || pendingChatFiles.Count > 0)));
         }
 
         private void AttachFilesButton_Click(object sender, RoutedEventArgs e)

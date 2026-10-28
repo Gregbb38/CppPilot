@@ -283,6 +283,7 @@ namespace CppPilot.Tests
                 CodexAppServerApprovalRequestsAreHandledEndToEnd,
                 CodexQuestionsAreAnsweredInsteadOfFailingTheTurn,
                 ClaudeQuestionsAreAnsweredThroughTheirInput,
+                ChatMessagesJoinTheRunningTurn,
                 CodexAppServerAgentDeltasAreCollected,
                 CodexProgressNotesStayOutOfTheAnswer,
                 CodexAppServerCommandsShowTheirArguments,

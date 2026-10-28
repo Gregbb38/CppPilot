@@ -2,10 +2,14 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.12.2 - 2026-10-28
+## 1.12.3 - 2026-10-28
 
-1.12.1 was not published: 1.12.2 includes its fix.
+1.12.1 and 1.12.2 were not published: 1.12.3 includes their changes.
 
+- Write in AI Chat while the AI works: the input stays open, and a message sent
+  during a request joins it. Codex takes it in its running turn; Claude takes
+  it at its next step, or answers it right after when it was already writing
+  its reply. A message that comes after the request ended starts the next one.
 - Answer in AI Chat the questions Codex and Claude ask while they work. The
   questions appear above the chat input with their options and a free answer;
   **Send answers** returns the answers to the AI, which goes on with them, and

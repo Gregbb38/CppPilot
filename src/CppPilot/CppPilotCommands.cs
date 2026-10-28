@@ -735,6 +735,8 @@ namespace CppPilot
             window.Control.ContinueInChatRequested = ContinueInChatAsync;
             window.Control.SetChatAvailable(chatAvailable);
             window.Control.ChatPromptRequested = RunChatOperationAsync;
+            window.Control.ChatMessageDuringTurnRequested =
+                text => agentCli.ChatSteering.TrySendAsync(text, CurrentOperationToken);
             window.Control.NewChatRequested = StartNewChatAsync;
             window.Control.ChatTranscriptChanged = UpdateChatTranscriptAsync;
             window.Control.ChatHistorySelectionRequested = SelectChatConversationAsync;

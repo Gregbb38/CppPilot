@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -102,7 +104,8 @@ namespace CppPilot
             CancellationToken cancellationToken,
             string? mcpConfigurationPath = null,
             CppPilotCloudSettings? cloud = null,
-            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null)
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null,
+            AgentChatSteering? steering = null)
         {
             var port = ReserveLoopbackPort();
             var endpoint = new Uri("ws://127.0.0.1:" + port + "/");
@@ -254,7 +257,7 @@ namespace CppPilot
                         }
                     }, cancellationToken);
                     var response = new AgentMessageBuffer();
-                    await ReceiveResponseAsync(
+                    var turnStarted = await ReceiveResponseAsync(
                         socket,
                         requestId,
                         permissionRequested,
@@ -266,45 +269,92 @@ namespace CppPilot
                         cancellationToken,
                         questionRequested);
 
-                    while (true)
+                    // Messages sent during the turn join it through turn/steer; Codex answers each
+                    // request on this socket, read by the loop below.
+                    var turnId = turnStarted["result"]?["turn"]?.Value<string>("id");
+                    var steerRequests = new ConcurrentDictionary<long, TaskCompletionSource<bool>>();
+                    var nextSteerId = 1_000_000L;
+                    Func<string, CancellationToken, Task<bool>>? sendDuringTurn = null;
+                    if (steering != null && !string.IsNullOrWhiteSpace(turnId))
                     {
-                        var message = await ReceiveAsync(socket, cancellationToken);
-                        if (message["method"] != null && message["id"] != null)
+                        sendDuringTurn = async (text, token) =>
                         {
-                            await HandleServerRequestAsync(
-                                socket,
-                                message,
-                                permissionRequested,
-                                approvedForOperation,
-                                workingDirectory,
-                                itemDetails,
-                                cancellationToken,
-                                progress,
-                                questionRequested);
-                            continue;
-                        }
+                            var id = Interlocked.Increment(ref nextSteerId);
+                            var accepted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                            steerRequests[id] = accepted;
+                            await SendAsync(socket, CreateSteerRequest(id, threadId, turnId!, text), token);
+                            using (token.Register(() => accepted.TrySetCanceled()))
+                            {
+                                return await accepted.Task;
+                            }
+                        };
+                        steering.Attach(sendDuringTurn);
+                    }
 
-                        ProcessNotification(message, response, progress, itemDetails);
-                        if (string.Equals(
-                                message.Value<string>("method"),
-                                "turn/completed",
-                                StringComparison.Ordinal))
+                    try
+                    {
+                        while (true)
                         {
-                            var turn = message["params"]?["turn"];
-                            var status = turn?.Value<string>("status");
-                            if (string.Equals(status, "failed", StringComparison.Ordinal))
+                            var message = await ReceiveAsync(socket, cancellationToken);
+                            if (message["method"] == null && message["id"]?.Type == JTokenType.Integer
+                                && steerRequests.TryRemove(message["id"]!.Value<long>(), out var steer))
                             {
-                                throw new InvalidOperationException(
-                                    turn?["error"]?.Value<string>("message")
-                                        ?? "Codex app-server reported a failed turn.");
+                                if (message["error"] != null)
+                                {
+                                    CppPilotLog.Info("Codex did not take the message sent during its turn: "
+                                        + message["error"]!.ToString(Formatting.None));
+                                }
+                                steer.TrySetResult(message["error"] == null);
+                                continue;
                             }
-                            if (string.Equals(status, "interrupted", StringComparison.Ordinal))
+                            if (message["method"] != null && message["id"] != null)
                             {
-                                throw new OperationCanceledException(
-                                    "The Codex operation was interrupted.",
-                                    cancellationToken);
+                                await HandleServerRequestAsync(
+                                    socket,
+                                    message,
+                                    permissionRequested,
+                                    approvedForOperation,
+                                    workingDirectory,
+                                    itemDetails,
+                                    cancellationToken,
+                                    progress,
+                                    questionRequested);
+                                continue;
                             }
-                            break;
+
+                            ProcessNotification(message, response, progress, itemDetails);
+                            if (string.Equals(
+                                    message.Value<string>("method"),
+                                    "turn/completed",
+                                    StringComparison.Ordinal))
+                            {
+                                var turn = message["params"]?["turn"];
+                                var status = turn?.Value<string>("status");
+                                if (string.Equals(status, "failed", StringComparison.Ordinal))
+                                {
+                                    throw new InvalidOperationException(
+                                        turn?["error"]?.Value<string>("message")
+                                            ?? "Codex app-server reported a failed turn.");
+                                }
+                                if (string.Equals(status, "interrupted", StringComparison.Ordinal))
+                                {
+                                    throw new OperationCanceledException(
+                                        "The Codex operation was interrupted.",
+                                        cancellationToken);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        if (sendDuringTurn != null)
+                        {
+                            steering!.Detach(sendDuringTurn);
+                        }
+                        foreach (var steer in steerRequests.Values)
+                        {
+                            steer.TrySetResult(false);
                         }
                     }
 
@@ -332,6 +382,28 @@ namespace CppPilot
                 // drained only to prevent the child process from blocking; retaining them would
                 // allow a verbose long-running session to grow CppPilot's memory without bound.
             }
+        }
+
+        internal static JObject CreateSteerRequest(long requestId, string threadId, string turnId, string text)
+        {
+            return new JObject
+            {
+                ["id"] = requestId,
+                ["method"] = "turn/steer",
+                ["params"] = new JObject
+                {
+                    ["threadId"] = threadId,
+                    ["expectedTurnId"] = turnId,
+                    ["input"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["type"] = "text",
+                            ["text"] = text
+                        }
+                    }
+                }
+            };
         }
 
         internal static JObject CreateInitializeRequest(long requestId)
@@ -860,17 +932,31 @@ namespace CppPilot
                 lastError);
         }
 
+        // A WebSocket sends one message at a time: permission answers and messages sent during
+        // the turn may overlap.
+        private static readonly ConditionalWeakTable<ClientWebSocket, SemaphoreSlim> SendGates =
+            new ConditionalWeakTable<ClientWebSocket, SemaphoreSlim>();
+
         private static async Task SendAsync(
             ClientWebSocket socket,
             JObject message,
             CancellationToken cancellationToken)
         {
             var bytes = new UTF8Encoding(false).GetBytes(message.ToString(Formatting.None));
-            await socket.SendAsync(
-                new ArraySegment<byte>(bytes),
-                WebSocketMessageType.Text,
-                endOfMessage: true,
-                cancellationToken);
+            var gate = SendGates.GetValue(socket, _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                await socket.SendAsync(
+                    new ArraySegment<byte>(bytes),
+                    WebSocketMessageType.Text,
+                    endOfMessage: true,
+                    cancellationToken);
+            }
+            finally
+            {
+                gate.Release();
+            }
         }
 
         private static async Task<JObject> ReceiveAsync(

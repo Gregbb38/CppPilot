@@ -50,6 +50,9 @@ namespace CppPilot
         // Answers the questions Codex or Claude ask during a chat turn; other actions cannot ask.
         internal Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? QuestionRequestedHandler { get; set; }
 
+        // Takes the messages the user sends in the chat while a chat turn runs.
+        internal AgentChatSteering ChatSteering { get; } = new AgentChatSteering();
+
         public async Task<string> ExplainAsync(
             string diagnostics,
             string workingDirectory,
@@ -293,7 +296,8 @@ namespace CppPilot
                         allowCommands: true,
                         permissionRequested: PermissionRequestedHandler,
                         mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
-                        questionRequested: QuestionRequestedHandler);
+                        questionRequested: QuestionRequestedHandler,
+                        steering: ChatSteering);
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -325,7 +329,8 @@ namespace CppPilot
                         allowCommands: true,
                         permissionRequested: PermissionRequestedHandler,
                         mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
-                        questionRequested: QuestionRequestedHandler);
+                        questionRequested: QuestionRequestedHandler,
+                        steering: ChatSteering);
                 }
                 if (string.IsNullOrWhiteSpace(turn.SessionId))
                 {
@@ -701,7 +706,8 @@ namespace CppPilot
                 cancellationToken,
                 mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
                 cloud: cloud,
-                questionRequested: persistAppServerSession ? QuestionRequestedHandler : null);
+                questionRequested: persistAppServerSession ? QuestionRequestedHandler : null,
+                steering: persistAppServerSession ? ChatSteering : null);
             threadStarted?.Invoke(appServerResult.ThreadId);
             return string.IsNullOrWhiteSpace(appServerResult.Response)
                 ? emptyOutputMessage
