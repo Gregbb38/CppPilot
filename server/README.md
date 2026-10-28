@@ -158,7 +158,7 @@ The service tests run with `dotnet test CppPilot.Cloud.Tests`.
 | Plan | Price (incl. VAT) | Model | Monthly allowance | Weekly allowance | Chat |
 |---|---|---|---|---|---|
 | free | 0 EUR | `gpt-6-luna`, low effort | 0.10 USD (about 40 actions) | none | no |
-| pro | 10 EUR per month | `gpt-6-luna`, medium effort | 2.00 USD (several hundred actions) | 0.70 USD | no |
+| pro | 10 EUR per month | `gpt-6-luna`, medium effort | 4.00 USD (several hundred actions) | 1.40 USD | no |
 
 The weekly allowance (`WeeklyLimitUsd`) covers the last seven UTC days, today included, so
 that a month's allowance is not spent in a day or two. It frees up progressively: each day
@@ -167,7 +167,7 @@ either allowance is used up, and the message says which one. Users see only perc
 CppPilot shows the weekly and the monthly share used.
 
 10 EUR including 20 % VAT nets about 7.45 EUR (about 8 USD) after Paddle's fee, so a
-pro subscriber who uses the whole allowance leaves about three quarters. The price is set in Paddle;
+pro subscriber who uses the whole allowance leaves about half. The price is set in Paddle;
 the model, allowance, and chat flag in `appsettings.json`.
 
 ## Measured cost per action (2026-10-23)
