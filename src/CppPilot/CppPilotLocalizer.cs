@@ -124,8 +124,9 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
-                { "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), forfait {1} jusqu’au {4}, {2} % du quota hebdomadaire et {3} % du quota mensuel utilisés" },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), forfait {1}, {2} % du quota hebdomadaire et {3} % du quota mensuel utilisés" },
+                { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "forfait {0} jusqu’au {3}, {1} % du quota hebdomadaire et {2} % du quota mensuel utilisés" },
+                { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
+                { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "forfait {0}, {1} % du quota hebdomadaire et {2} % du quota mensuel utilisés" },
                 { "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account.", "Le chat IA n’est pas inclus dans votre forfait CppPilot Cloud. Les autres actions de CppPilot restent disponibles. Pour discuter, désactivez CppPilot Cloud dans les paramètres du CLI IA et utilisez votre propre compte Codex ou Claude." },
                 { "Downloading Codex {0}: {1}%", "Téléchargement de Codex {0} : {1} %" },
                 { "Codex CLI is installed but is not signed in to ChatGPT.\n\nYes: sign in with your ChatGPT account in the browser.\nNo: use CppPilot Cloud instead, with no OpenAI account (free plan available).\nCancel: stop this operation.", "Codex CLI est installé mais n’est pas connecté à ChatGPT.\n\nOui : se connecter avec votre compte ChatGPT dans le navigateur.\nNon : utiliser CppPilot Cloud à la place, sans compte OpenAI (forfait gratuit disponible).\nAnnuler : arrêter cette opération." },
@@ -147,7 +148,7 @@ namespace CppPilot
                 { "Install Codex with the official OpenAI installer, or select an existing codex.exe. CppPilot never runs an installer itself.", "Installez Codex avec le programme d’installation officiel d’OpenAI, ou sélectionnez un codex.exe existant. CppPilot n’exécute jamais lui-même de programme d’installation." },
                 { "Account and plan...", "Compte et forfait..." },
                 { "Upgrade to Pro, or manage your subscription, installations, and data in the browser", "Passer à Pro, ou gérer votre abonnement, vos installations et vos données dans le navigateur" },
-                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), forfait {1} jusqu’au {3}, {2} % du quota mensuel utilisé" },
+                { "{0} plan until {2}, {1}% of the monthly allowance used", "forfait {0} jusqu’au {2}, {1} % du quota mensuel utilisé" },
                 { "CppPilot could not open the account page.\n\n{0}", "CppPilot n’a pas pu ouvrir la page du compte.\n\n{0}" },
                 { "Not signed in.", "Non connecté." },
                 { "Sign in...", "Se connecter..." },
@@ -160,7 +161,7 @@ namespace CppPilot
                 { "Signed in to CppPilot Cloud as {0}.", "Connecté à CppPilot Cloud en tant que {0}." },
                 { "CppPilot could not sign in to CppPilot Cloud.\n\n{0}", "CppPilot n’a pas pu se connecter à CppPilot Cloud.\n\n{0}" },
                 { "Signed out of CppPilot Cloud.", "Déconnecté de CppPilot Cloud." },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), forfait {1}, {2} % du quota mensuel utilisé" },
+                { "{0} plan, {1}% of the monthly allowance used", "forfait {0}, {1} % du quota mensuel utilisé" },
                 { "The CppPilot Cloud sign-in expired. Start it again.", "La connexion à CppPilot Cloud a expiré. Recommencez." },
                 { "CppPilot Cloud rejected the token. Sign in again.", "CppPilot Cloud a refusé le jeton. Reconnectez-vous." },
                 { "CppPilot Cloud (preview)", "CppPilot Cloud (aperçu)" },
@@ -647,8 +648,9 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
-                { "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), Tarif {1} bis {4}, {2} % des wöchentlichen und {3} % des monatlichen Kontingents verbraucht" },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), Tarif {1}, {2} % des wöchentlichen und {3} % des monatlichen Kontingents verbraucht" },
+                { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "Tarif {0} bis {3}, {1} % des wöchentlichen und {2} % des monatlichen Kontingents verbraucht" },
+                { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
+                { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "Tarif {0}, {1} % des wöchentlichen und {2} % des monatlichen Kontingents verbraucht" },
                 { "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account.", "Der KI-Chat ist in Ihrem CppPilot Cloud-Tarif nicht enthalten. Die anderen CppPilot-Aktionen bleiben verfügbar. Um zu chatten, schalten Sie CppPilot Cloud in den KI-CLI-Einstellungen aus und verwenden Sie Ihr eigenes Codex- oder Claude-Konto." },
                 { "Downloading Codex {0}: {1}%", "Codex {0} wird heruntergeladen: {1} %" },
                 { "Codex CLI is installed but is not signed in to ChatGPT.\n\nYes: sign in with your ChatGPT account in the browser.\nNo: use CppPilot Cloud instead, with no OpenAI account (free plan available).\nCancel: stop this operation.", "Codex CLI ist installiert, aber nicht bei ChatGPT angemeldet.\n\nJa: mit Ihrem ChatGPT-Konto im Browser anmelden.\nNein: stattdessen CppPilot Cloud verwenden, ohne OpenAI-Konto (kostenloser Tarif verfügbar).\nAbbrechen: diesen Vorgang beenden." },
@@ -670,7 +672,7 @@ namespace CppPilot
                 { "Install Codex with the official OpenAI installer, or select an existing codex.exe. CppPilot never runs an installer itself.", "Installieren Sie Codex mit dem offiziellen OpenAI-Installationsprogramm oder wählen Sie eine vorhandene codex.exe aus. CppPilot führt selbst nie ein Installationsprogramm aus." },
                 { "Account and plan...", "Konto und Tarif..." },
                 { "Upgrade to Pro, or manage your subscription, installations, and data in the browser", "Auf Pro upgraden oder Ihr Abonnement, Ihre Installationen und Ihre Daten im Browser verwalten" },
-                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), Tarif {1} bis {3}, {2} % des monatlichen Kontingents verbraucht" },
+                { "{0} plan until {2}, {1}% of the monthly allowance used", "Tarif {0} bis {2}, {1} % des monatlichen Kontingents verbraucht" },
                 { "CppPilot could not open the account page.\n\n{0}", "CppPilot konnte die Kontoseite nicht öffnen.\n\n{0}" },
                 { "Not signed in.", "Nicht angemeldet." },
                 { "Sign in...", "Anmelden..." },
@@ -683,7 +685,7 @@ namespace CppPilot
                 { "Signed in to CppPilot Cloud as {0}.", "Bei CppPilot Cloud angemeldet als {0}." },
                 { "CppPilot could not sign in to CppPilot Cloud.\n\n{0}", "CppPilot konnte sich nicht bei CppPilot Cloud anmelden.\n\n{0}" },
                 { "Signed out of CppPilot Cloud.", "Von CppPilot Cloud abgemeldet." },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), Tarif {1}, {2} % des monatlichen Kontingents verbraucht" },
+                { "{0} plan, {1}% of the monthly allowance used", "Tarif {0}, {1} % des monatlichen Kontingents verbraucht" },
                 { "The CppPilot Cloud sign-in expired. Start it again.", "Die Anmeldung bei CppPilot Cloud ist abgelaufen. Starten Sie sie erneut." },
                 { "CppPilot Cloud rejected the token. Sign in again.", "CppPilot Cloud hat das Token abgelehnt. Melden Sie sich erneut an." },
                 { "CppPilot Cloud (preview)", "CppPilot Cloud (Vorschau)" },
@@ -1157,8 +1159,9 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
-                { "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), piano {1} fino al {4}, {2}% della quota settimanale e {3}% della quota mensile utilizzati" },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), piano {1}, {2}% della quota settimanale e {3}% della quota mensile utilizzati" },
+                { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "piano {0} fino al {3}, {1}% della quota settimanale e {2}% della quota mensile utilizzati" },
+                { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
+                { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "piano {0}, {1}% della quota settimanale e {2}% della quota mensile utilizzati" },
                 { "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account.", "La chat IA non è inclusa nel tuo piano CppPilot Cloud. Le altre azioni di CppPilot restano disponibili. Per usare la chat, disattiva CppPilot Cloud nelle impostazioni della CLI IA e usa il tuo account Codex o Claude." },
                 { "Downloading Codex {0}: {1}%", "Download di Codex {0}: {1}%" },
                 { "Codex CLI is installed but is not signed in to ChatGPT.\n\nYes: sign in with your ChatGPT account in the browser.\nNo: use CppPilot Cloud instead, with no OpenAI account (free plan available).\nCancel: stop this operation.", "Codex CLI è installato ma non ha effettuato l’accesso a ChatGPT.\n\nSì: accedi con il tuo account ChatGPT nel browser.\nNo: usa invece CppPilot Cloud, senza account OpenAI (piano gratuito disponibile).\nAnnulla: interrompi questa operazione." },
@@ -1180,7 +1183,7 @@ namespace CppPilot
                 { "Install Codex with the official OpenAI installer, or select an existing codex.exe. CppPilot never runs an installer itself.", "Installa Codex con il programma di installazione ufficiale di OpenAI oppure seleziona un codex.exe esistente. CppPilot non esegue mai direttamente un programma di installazione." },
                 { "Account and plan...", "Account e piano..." },
                 { "Upgrade to Pro, or manage your subscription, installations, and data in the browser", "Passa a Pro o gestisci abbonamento, installazioni e dati nel browser" },
-                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), piano {1} fino al {3}, {2}% della quota mensile utilizzata" },
+                { "{0} plan until {2}, {1}% of the monthly allowance used", "piano {0} fino al {2}, {1}% della quota mensile utilizzata" },
                 { "CppPilot could not open the account page.\n\n{0}", "CppPilot non è riuscito ad aprire la pagina dell’account.\n\n{0}" },
                 { "Not signed in.", "Accesso non effettuato." },
                 { "Sign in...", "Accedi..." },
@@ -1193,7 +1196,7 @@ namespace CppPilot
                 { "Signed in to CppPilot Cloud as {0}.", "Accesso a CppPilot Cloud effettuato come {0}." },
                 { "CppPilot could not sign in to CppPilot Cloud.\n\n{0}", "CppPilot non è riuscito ad accedere a CppPilot Cloud.\n\n{0}" },
                 { "Signed out of CppPilot Cloud.", "Disconnesso da CppPilot Cloud." },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), piano {1}, {2}% della quota mensile utilizzata" },
+                { "{0} plan, {1}% of the monthly allowance used", "piano {0}, {1}% della quota mensile utilizzata" },
                 { "The CppPilot Cloud sign-in expired. Start it again.", "L’accesso a CppPilot Cloud è scaduto. Ricomincia." },
                 { "CppPilot Cloud rejected the token. Sign in again.", "CppPilot Cloud ha rifiutato il token. Accedi di nuovo." },
                 { "CppPilot Cloud (preview)", "CppPilot Cloud (anteprima)" },
@@ -1666,8 +1669,9 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
-                { "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), plan {1} hasta el {4}, {2} % de la cuota semanal y {3} % de la cuota mensual usados" },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used", "CppPilot Cloud ({0}), plan {1}, {2} % de la cuota semanal y {3} % de la cuota mensual usados" },
+                { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "plan {0} hasta el {3}, {1} % de la cuota semanal y {2} % de la cuota mensual usados" },
+                { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
+                { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "plan {0}, {1} % de la cuota semanal y {2} % de la cuota mensual usados" },
                 { "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account.", "El chat de IA no está incluido en su plan de CppPilot Cloud. Las demás acciones de CppPilot siguen disponibles. Para chatear, desactive CppPilot Cloud en la configuración de la CLI de IA y use su propia cuenta de Codex o Claude." },
                 { "Downloading Codex {0}: {1}%", "Descargando Codex {0}: {1} %" },
                 { "Codex CLI is installed but is not signed in to ChatGPT.\n\nYes: sign in with your ChatGPT account in the browser.\nNo: use CppPilot Cloud instead, with no OpenAI account (free plan available).\nCancel: stop this operation.", "Codex CLI está instalado pero no ha iniciado sesión en ChatGPT.\n\nSí: iniciar sesión con su cuenta de ChatGPT en el navegador.\nNo: usar CppPilot Cloud en su lugar, sin cuenta de OpenAI (plan gratuito disponible).\nCancelar: detener esta operación." },
@@ -1689,7 +1693,7 @@ namespace CppPilot
                 { "Install Codex with the official OpenAI installer, or select an existing codex.exe. CppPilot never runs an installer itself.", "Instale Codex con el instalador oficial de OpenAI o seleccione un codex.exe existente. CppPilot nunca ejecuta un instalador por sí mismo." },
                 { "Account and plan...", "Cuenta y plan..." },
                 { "Upgrade to Pro, or manage your subscription, installations, and data in the browser", "Mejorar a Pro o administrar su suscripción, instalaciones y datos en el navegador" },
-                { "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), plan {1} hasta el {3}, {2} % de la cuota mensual usada" },
+                { "{0} plan until {2}, {1}% of the monthly allowance used", "plan {0} hasta el {2}, {1} % de la cuota mensual usada" },
                 { "CppPilot could not open the account page.\n\n{0}", "CppPilot no pudo abrir la página de la cuenta.\n\n{0}" },
                 { "Not signed in.", "Sesión no iniciada." },
                 { "Sign in...", "Iniciar sesión..." },
@@ -1702,7 +1706,7 @@ namespace CppPilot
                 { "Signed in to CppPilot Cloud as {0}.", "Sesión iniciada en CppPilot Cloud como {0}." },
                 { "CppPilot could not sign in to CppPilot Cloud.\n\n{0}", "CppPilot no pudo iniciar sesión en CppPilot Cloud.\n\n{0}" },
                 { "Signed out of CppPilot Cloud.", "Sesión de CppPilot Cloud cerrada." },
-                { "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used", "CppPilot Cloud ({0}), plan {1}, {2} % de la cuota mensual usada" },
+                { "{0} plan, {1}% of the monthly allowance used", "plan {0}, {1} % de la cuota mensual usada" },
                 { "The CppPilot Cloud sign-in expired. Start it again.", "El inicio de sesión de CppPilot Cloud caducó. Vuelva a empezar." },
                 { "CppPilot Cloud rejected the token. Sign in again.", "CppPilot Cloud rechazó el token. Vuelva a iniciar sesión." },
                 { "CppPilot Cloud (preview)", "CppPilot Cloud (versión preliminar)" },

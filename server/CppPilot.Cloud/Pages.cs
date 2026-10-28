@@ -105,8 +105,7 @@ public static class Pages
             (notice == null ? string.Empty : "<p class=\"notice\">" + Encode(notice) + "</p>")
             + "<p>Signed in as <strong>" + Encode(account.Email) + "</strong>.</p>"
             + "<h2>Plan</h2><p>" + Encode(subscription) + "</p>"
-            + "<p>This month: " + Percent(usage.CostUsd, plan.MonthlyLimitUsd) + " of the monthly allowance used, "
-            + usage.Requests + " requests.</p>"
+            + "<p>This month: " + Percent(usage.CostUsd, plan.MonthlyLimitUsd) + " of the monthly allowance used.</p>"
             + (plan.WeeklyLimitUsd is { } weeklyLimit
                 ? "<p>Last seven days: " + Percent(weekCostUsd, weeklyLimit) + " of the weekly allowance used.</p>"
                 : string.Empty)

@@ -458,7 +458,7 @@ namespace CppPilot
                     CurrentOperationToken).ConfigureAwait(false);
                 var status = state.SignIn == null
                     ? string.Empty
-                    : await ReadCloudAccountStatusAsync(state.SignIn, CurrentOperationToken);
+                    : await ReadCloudAccountStatusAsync(state.SignIn, CurrentOperationToken, includeAccount: false);
 
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
                 var page = new CppPilotCloudView(state.Account, status, state.InUse);
@@ -620,9 +620,11 @@ namespace CppPilot
             return status.ToString();
         }
 
+        // The plan and its usage, after the account unless the page already shows it.
         private async Task<string> ReadCloudAccountStatusAsync(
             CppPilotCloudSettings cloud,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool includeAccount = true)
         {
             try
             {
@@ -639,21 +641,24 @@ namespace CppPilot
                 var monthly = account.FormatUsedPercent(culture);
                 var weekly = account.FormatWeeklyUsedPercent(culture);
                 var endsOn = account.EndsAt?.ToLocalTime().ToString("d", culture);
-                return weekly != null
+                var usage = weekly != null
                     ? (endsOn != null
                         ? CppPilotLocalizer.Format(
-                            "CppPilot Cloud ({0}), {1} plan until {4}, {2}% of the weekly and {3}% of the monthly allowance used",
-                            account.Email, account.Plan, weekly, monthly, endsOn)
+                            "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used",
+                            account.Plan, weekly, monthly, endsOn)
                         : CppPilotLocalizer.Format(
-                            "CppPilot Cloud ({0}), {1} plan, {2}% of the weekly and {3}% of the monthly allowance used",
-                            account.Email, account.Plan, weekly, monthly))
+                            "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used",
+                            account.Plan, weekly, monthly))
                     : (endsOn != null
                         ? CppPilotLocalizer.Format(
-                            "CppPilot Cloud ({0}), {1} plan until {3}, {2}% of the monthly allowance used",
-                            account.Email, account.Plan, monthly, endsOn)
+                            "{0} plan until {2}, {1}% of the monthly allowance used",
+                            account.Plan, monthly, endsOn)
                         : CppPilotLocalizer.Format(
-                            "CppPilot Cloud ({0}), {1} plan, {2}% of the monthly allowance used",
-                            account.Email, account.Plan, monthly));
+                            "{0} plan, {1}% of the monthly allowance used",
+                            account.Plan, monthly));
+                return includeAccount
+                    ? CppPilotLocalizer.Format("CppPilot Cloud ({0}), {1}", account.Email, usage)
+                    : char.ToUpper(usage[0], culture) + usage.Substring(1);
             }
             catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
             {
