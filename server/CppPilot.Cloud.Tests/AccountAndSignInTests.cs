@@ -40,13 +40,13 @@ public sealed class AccountAndSignInTests : IDisposable
     public void SigningInAgainFromAComputerReplacesItsEarlierSignIn()
     {
         var store = new AccountStore(directory);
-        var (account, lost) = store.IssueToken("dev@example.com", deviceName: "PORT-156");
+        var (account, lost) = store.IssueToken("dev@example.com", deviceName: "DESKTOP-1");
         var (_, laptop) = store.IssueToken("dev@example.com", deviceName: "LAPTOP");
-        var (_, current) = store.IssueToken("dev@example.com", deviceName: "PORT-156");
+        var (_, current) = store.IssueToken("dev@example.com", deviceName: "DESKTOP-1");
         Assert.Null(store.FindByToken(lost));
         Assert.NotNull(store.FindByToken(laptop));
         Assert.NotNull(store.FindByToken(current));
-        Assert.Equal(new[] { "LAPTOP", "PORT-156" },
+        Assert.Equal(new[] { "DESKTOP-1", "LAPTOP" },
             store.FindByToken(current)!.Devices.Select(device => device.Name).OrderBy(name => name, StringComparer.Ordinal));
         Assert.Equal(account.Id, store.FindByToken(current)!.Id);
     }
