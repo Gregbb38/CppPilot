@@ -25,6 +25,9 @@ All notable changes to CppPilot are documented here.
   where Visual Studio kept keys such as Delete and the arrows from reaching its
   fields.
 - Bring the browser to the front when CppPilot opens a page.
+- Show the Markdown links of AI answers as links: a file opens in Visual Studio,
+  at its line when the link names one, and a web page in the browser. They were
+  shown as raw text, such as `[App.vcxproj](/D:/repo/App/App.vcxproj)`.
 - Keep Home from waiting on the chat actions, and from showing the status of an
   earlier refresh.
 - Remove **Report issue**, which opened the issue form of a repository that is

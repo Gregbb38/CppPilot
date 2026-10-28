@@ -63,6 +63,44 @@ namespace CppPilot.Tests
             });
         }
 
+        private static void ChatMarkdownLinksShowTheirTextAndOpen()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = CreateChatControl("Changed [App.vcxproj](/D:/repo/App/App.vcxproj), "
+                    + "[`main.cpp`](D:/repo/main.cpp:12), [Core](file:///D:/repo/Core.cpp#L4) "
+                    + "and [the guide](https://example.com/guide); [ask](mailto:a@example.com).");
+                var paragraph = control.ResultDocument.Document.Blocks.OfType<Section>()
+                    .SelectMany(section => section.Blocks.OfType<Paragraph>())
+                    .Single(block => block.Inlines.OfType<Hyperlink>().Any());
+                var text = new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text;
+                Assert(!text.Contains("](") && text.Contains("main.cpp") && text.Contains(" ask."),
+                    "A Markdown link of an AI answer was shown as raw text: " + text);
+
+                var links = paragraph.Inlines.OfType<Hyperlink>().ToArray();
+                Assert(links.Select(link => new TextRange(link.ContentStart, link.ContentEnd).Text)
+                        .SequenceEqual(new[] { "App.vcxproj", "main.cpp", "Core", "the guide" }),
+                    "Markdown links did not keep their text.");
+                var opened = new List<BuildDiagnostic>();
+                control.OpenDiagnosticRequested = diagnostic =>
+                {
+                    opened.Add(diagnostic);
+                    return Task.CompletedTask;
+                };
+                foreach (var link in links.Take(3))
+                {
+                    link.RaiseEvent(new System.Windows.RoutedEventArgs(Hyperlink.ClickEvent, link));
+                }
+                Assert(opened.Count == 3
+                        && opened[0].FilePath == "D:/repo/App/App.vcxproj" && opened[0].Line == 1
+                        && opened[1].FilePath == "D:/repo/main.cpp" && opened[1].Line == 12
+                        && opened[2].FilePath == "D:/repo/Core.cpp" && opened[2].Line == 4,
+                    "A Markdown link to a file did not open that file at its line.");
+                Assert(links[3].ToolTip as string == "https://example.com/guide",
+                    "A Markdown link to a web page did not keep its address.");
+            });
+        }
+
         private static void ChatFileDropCoversEntireChat()
         {
             var root = FindRepositoryRoot();

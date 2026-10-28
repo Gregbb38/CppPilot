@@ -320,6 +320,7 @@ namespace CppPilot.Tests
                 ChatAutoScrollRespectsReaderPosition,
                 ChatFileDropCoversEntireChat,
                 ChatCodeLinksNavigateWithoutBringingTranscriptIntoView,
+                ChatMarkdownLinksShowTheirTextAndOpen,
                 ChatFileDropAttachesTextAndImages,
                 ChatFileDropIgnoresUnsupportedPayloads,
                 ChatFileDropReadsVisualStudioProjectItems,

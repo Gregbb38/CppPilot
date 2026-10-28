@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -1701,11 +1702,26 @@ namespace CppPilot
             return paragraph;
         }
 
+        // A Markdown link the AI writes: [App.vcxproj](/D:/repo/App/App.vcxproj) or [guide](https://...).
+        private static readonly Regex MarkdownLink = new Regex(
+            @"\[(?<text>[^\[\]\r\n]+)\]\((?<target>[^()\s]+)\)",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly Regex LineAnchor = new Regex(
+            @"#L(?<line>\d+)(?:C(?<column>\d+))?$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly Regex FilePath = new Regex(
+            @"^(?:[A-Za-z]:[\\/])?[^<>""|?*:]+\.[A-Za-z0-9_+-]{1,12}$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
         private void AppendInlineMarkdown(Paragraph paragraph, string content)
         {
             var position = 0;
             while (position < content.Length)
             {
+                var linkMatch = MarkdownLink.Match(content, position);
+                var linkStart = linkMatch.Success ? linkMatch.Index : -1;
                 var boldStart = content.IndexOf("**", position, StringComparison.Ordinal);
                 var codeStart = content.IndexOf('`', position);
                 var locationMatch = ReviewFindings.LocationMarker.Match(content, position);
@@ -1713,7 +1729,7 @@ namespace CppPilot
                 var fileLineMatch = ReviewFindings.FileLine.Match(content, position);
                 var fileLineStart = fileLineMatch.Success ? fileLineMatch.Index : -1;
                 var markerStart = MinPositive(
-                    MinPositive(boldStart, codeStart),
+                    MinPositive(MinPositive(boldStart, codeStart), linkStart),
                     MinPositive(locationStart, fileLineStart));
                 if (markerStart < 0)
                 {
@@ -1726,7 +1742,12 @@ namespace CppPilot
                     paragraph.Inlines.Add(new Run(content.Substring(position, markerStart - position)));
                 }
 
-                if (markerStart == locationStart)
+                if (markerStart == linkStart)
+                {
+                    AppendMarkdownLink(paragraph, linkMatch);
+                    position = linkMatch.Index + linkMatch.Length;
+                }
+                else if (markerStart == locationStart)
                 {
                     _ = int.TryParse(locationMatch.Groups["line"].Value, out var line);
                     _ = int.TryParse(locationMatch.Groups["column"].Value, out var column);
@@ -1793,6 +1814,99 @@ namespace CppPilot
                     position = codeEnd + 1;
                 }
             }
+        }
+
+        // A link to a file opens it in Visual Studio, a link to a web page in the browser; any
+        // other link shows its text only.
+        private void AppendMarkdownLink(Paragraph paragraph, Match link)
+        {
+            var text = link.Groups["text"].Value.Trim('`', ' ');
+            var target = link.Groups["target"].Value;
+            if (TryReadLinkedFile(target, out var file, out var line, out var column))
+            {
+                AddDiagnosticLink(
+                    paragraph,
+                    new BuildDiagnostic(file, line, column, string.Empty, string.Empty, text),
+                    text);
+                return;
+            }
+
+            if (Uri.TryCreate(target, UriKind.Absolute, out var page)
+                && (page.Scheme == Uri.UriSchemeHttps || page.Scheme == Uri.UriSchemeHttp))
+            {
+                var hyperlink = new Hyperlink(new Run(text)) { ToolTip = page.AbsoluteUri };
+                hyperlink.SetResourceReference(
+                    TextElement.ForegroundProperty,
+                    Microsoft.VisualStudio.Shell.VsBrushes.ControlLinkTextKey);
+                hyperlink.Click += (sender, e) =>
+                {
+                    e.Handled = true;
+                    try
+                    {
+                        CppPilotLinks.Open(page.AbsoluteUri);
+                    }
+                    catch (Exception exception)
+                    {
+                        CppPilotLog.Error("CppPilot could not open a link of an AI answer.", exception);
+                    }
+                };
+                paragraph.Inlines.Add(hyperlink);
+                return;
+            }
+
+            paragraph.Inlines.Add(new Run(text));
+        }
+
+        // The file a Markdown link points to: /D:/repo/file.cpp, D:/repo/file.cpp:12,
+        // file:///D:/repo/file.cpp#L12, or src/file.cpp; the first line when it names none.
+        internal static bool TryReadLinkedFile(string target, out string file, out int line, out int column)
+        {
+            file = string.Empty;
+            line = 1;
+            column = 1;
+            var path = Uri.UnescapeDataString(target);
+            if (path.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            {
+                path = path.Substring("file://".Length);
+            }
+
+            if (path.Length >= 3 && path[0] == '/' && char.IsLetter(path[1]) && path[2] == ':')
+            {
+                path = path.Substring(1);
+            }
+
+            var anchor = LineAnchor.Match(path);
+            if (anchor.Success)
+            {
+                _ = int.TryParse(anchor.Groups["line"].Value, out line);
+                if (!int.TryParse(anchor.Groups["column"].Value, out column))
+                {
+                    column = 1;
+                }
+
+                path = path.Substring(0, anchor.Index);
+            }
+
+            var located = ReviewFindings.FileLine.Match(path);
+            if (located.Success && located.Index == 0 && located.Length == path.Length)
+            {
+                file = located.Groups["file"].Value;
+                _ = int.TryParse(located.Groups["line"].Value, out line);
+                if (!int.TryParse(located.Groups["column"].Value, out column))
+                {
+                    column = 1;
+                }
+
+                return true;
+            }
+
+            if (!FilePath.IsMatch(path))
+            {
+                return false;
+            }
+
+            file = path;
+            return true;
         }
 
         private void AppendMatchingLocations(
