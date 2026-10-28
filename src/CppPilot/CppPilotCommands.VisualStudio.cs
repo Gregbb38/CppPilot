@@ -27,8 +27,11 @@ namespace CppPilot
                 var workingDirectory = latestWorkingDirectory ?? latestWarningWorkingDirectory;
                 if (!Path.IsPathRooted(filePath) && workingDirectory != null)
                 {
-                    filePath = Path.GetFullPath(Path.Combine(workingDirectory, filePath));
+                    filePath = Path.Combine(workingDirectory, filePath);
                 }
+                // The AI writes D:/repo/file.cpp; Visual Studio 2019 matches documents by their
+                // Windows path.
+                filePath = Path.GetFullPath(filePath);
 
                 if (!File.Exists(filePath))
                 {
@@ -39,7 +42,8 @@ namespace CppPilot
 
                 var window = dte.ItemOperations.OpenFile(filePath, EnvDTE.Constants.vsViewKindTextView);
                 window.Activate();
-                var selection = dte.ActiveDocument?.Selection as TextSelection;
+                // Visual Studio 2019 can still report the previous document as active here.
+                var selection = (window.Document?.Selection ?? dte.ActiveDocument?.Selection) as TextSelection;
                 if (selection != null)
                 {
                     selection.MoveToLineAndOffset(

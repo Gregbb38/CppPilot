@@ -2673,6 +2673,8 @@ Add-Scenario 80 "Liens Markdown d'une réponse de l'IA" -Ai {
         Assert ($null -ne $link) 'The link to clean.cpp is not clickable.'
         Invoke-Element $link
         Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 15 'Clicking the link did not open clean.cpp.'
+        # Visual Studio 2019 shows the document before it moves the caret.
+        try { Wait-Until { $vs.Dte.ActiveDocument.Selection.CurrentLine -eq 3 } 10 'line' } catch { }
         $line = $vs.Dte.ActiveDocument.Selection.CurrentLine
         Assert ($line -eq 3) ("clean.cpp opened on line $line instead of 3.")
     } finally { $vs.Dte.Documents.CloseAll(2) }
