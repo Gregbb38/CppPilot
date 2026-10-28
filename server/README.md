@@ -158,7 +158,7 @@ The service tests run with `dotnet test CppPilot.Cloud.Tests`.
 | Plan | Price (incl. VAT) | Model | Monthly allowance | Weekly allowance | Chat |
 |---|---|---|---|---|---|
 | free | 0 EUR | `gpt-6-luna`, low effort | 0.10 USD (about 40 actions) | none | no |
-| pro | 10 EUR per month | `gpt-6.1-sol` | 4.00 USD (about 65 actions on a large solution) | 1.40 USD | no |
+| pro | 10 EUR per month | `gpt-6-luna`, medium effort | 2.00 USD (several hundred actions) | 0.70 USD | no |
 
 The weekly allowance (`WeeklyLimitUsd`) covers the last seven UTC days, today included, so
 that a month's allowance is not spent in a day or two. It frees up progressively: each day
@@ -167,7 +167,7 @@ either allowance is used up, and the message says which one. Users see only perc
 CppPilot shows the weekly and the monthly share used.
 
 10 EUR including 20 % VAT nets about 7.45 EUR (about 8 USD) after Paddle's fee, so a
-pro subscriber who uses the whole allowance leaves about half. The price is set in Paddle;
+pro subscriber who uses the whole allowance leaves about three quarters. The price is set in Paddle;
 the model, allowance, and chat flag in `appsettings.json`.
 
 ## Measured cost per action (2026-10-23)
@@ -200,6 +200,22 @@ On a 645,000-line C++ solution (2,612 files), with the complete Codex 0.164 pack
 | Chat question | $0.0031 | $0.080 |
 
 Both models fixed both build errors and found both review bugs on that solution.
+
+## Pro on gpt-6-luna (2026-10-28)
+
+Pro moved from `gpt-6.1-sol` to `gpt-6-luna` with medium effort after a comparison through
+the live service, with Codex started by CppPilot 1.12.0:
+
+| Action | `gpt-6-luna`, medium effort | `gpt-6.1-sol` |
+|---|---|---|
+| Fix build errors (two, BrokenBuild) | correct, $0.005 | correct, $0.09 the same morning |
+| Fix the linker error (LinkerFailure) | correct, $0.003 | |
+| Analyze `tests/manual/ProjectAnalysis` | 9 of 11 defects, 1 extra valid finding, no false positive, $0.005 | 9 of 11 defects, no false positive, $0.097 |
+
+Both missed Tools' conformance mode; Luna missed the Legacy reference and Sol the character
+set of Core. Sol's cards name the Visual Studio property page of each change. To go back,
+set `Cloud__Plans__pro__Model` to `gpt-6.1-sol` on Render; its price may rise after its
+promotional rate ends.
 
 ## Deploying on Render
 

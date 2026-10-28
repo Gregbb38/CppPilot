@@ -76,7 +76,7 @@ public static class SitePages
 
         <h2>Questions</h2>
         <h3>Which AI model answers?</h3>
-        <p>OpenAI models, chosen by the plan: a fast economical model on the free plan, and a stronger model on Pro.</p>
+        <p>An OpenAI model chosen for fast, economical code work. The free plan uses light reasoning; Pro reasons more deeply for complex code.</p>
         <h3>What happens to my code?</h3>
         <p>The code and context an action needs are sent to OpenAI through CppPilot Cloud to produce the answer. CppPilot Cloud does not store
         or log them; it records only your account and how much AI each request used. See the <a href="/privacy">privacy policy</a>.</p>
@@ -97,14 +97,14 @@ public static class SitePages
           <div class="card"><h2>Free</h2><p class="price">0 EUR</p>
             <ul>
               <li>Build error explanations and fixes, Git reviews, crash analysis, and project checks</li>
-              <li>Economical OpenAI model</li>
+              <li>OpenAI model with light reasoning</li>
               <li>A small monthly AI allowance to try CppPilot Cloud</li>
               <li>No payment details needed</li>
             </ul></div>
           <div class="card highlight"><h2>Pro</h2><p class="price">{{Encode(site.ProPrice)}}</p>
             <ul>
               <li>Everything in Free</li>
-              <li>Stronger OpenAI model for complex code</li>
+              <li>Deeper reasoning for complex code</li>
               <li>A monthly AI allowance for regular use on large solutions</li>
               <li>Cancel at any time from your account</li>
             </ul></div>
