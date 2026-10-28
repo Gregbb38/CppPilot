@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44 et 80). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 et 81). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -136,6 +136,10 @@ Les scénarios 22 à 46 complètent ce guide :
   d'une réponse (IA, scénario 80) s'affichent par leur texte et ouvrent le
   fichier à la ligne indiquée. Ces scénarios ne cliquent jamais sur
   **Se déconnecter**.
+- scénario 81 (IA) : une question posée par Codex ou Claude pendant le chat
+  s'affiche au-dessus de la saisie avec ses options ; **Envoyer les réponses**
+  reste désactivé tant qu'aucune réponse n'est choisie, la réponse apparaît
+  dans la conversation et l'IA s'en sert pour répondre.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

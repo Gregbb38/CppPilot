@@ -47,6 +47,9 @@ namespace CppPilot
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
 
+        // Answers the questions Codex or Claude ask during a chat turn; other actions cannot ask.
+        internal Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? QuestionRequestedHandler { get; set; }
+
         public async Task<string> ExplainAsync(
             string diagnostics,
             string workingDirectory,
@@ -289,7 +292,8 @@ namespace CppPilot
                         additionalDirectories: attachmentDirectories,
                         allowCommands: true,
                         permissionRequested: PermissionRequestedHandler,
-                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
+                        questionRequested: QuestionRequestedHandler);
                 }
                 catch (FileNotFoundException exception)
                 {
@@ -320,7 +324,8 @@ namespace CppPilot
                         additionalDirectories: attachmentDirectories,
                         allowCommands: true,
                         permissionRequested: PermissionRequestedHandler,
-                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke());
+                        mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
+                        questionRequested: QuestionRequestedHandler);
                 }
                 if (string.IsNullOrWhiteSpace(turn.SessionId))
                 {
@@ -695,7 +700,8 @@ namespace CppPilot
                 progress,
                 cancellationToken,
                 mcpConfigurationPath: McpConfigurationPathProvider?.Invoke(),
-                cloud: cloud);
+                cloud: cloud,
+                questionRequested: persistAppServerSession ? QuestionRequestedHandler : null);
             threadStarted?.Invoke(appServerResult.ThreadId);
             return string.IsNullOrWhiteSpace(appServerResult.Response)
                 ? emptyOutputMessage

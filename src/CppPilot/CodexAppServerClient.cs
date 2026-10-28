@@ -101,7 +101,8 @@ namespace CppPilot
             IProgress<string>? progress,
             CancellationToken cancellationToken,
             string? mcpConfigurationPath = null,
-            CppPilotCloudSettings? cloud = null)
+            CppPilotCloudSettings? cloud = null,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null)
         {
             var port = ReserveLoopbackPort();
             var endpoint = new Uri("ws://127.0.0.1:" + port + "/");
@@ -110,6 +111,8 @@ namespace CppPilot
                 FileName = executable,
                 Arguments = AgentMcpConfiguration.CreateCodexArguments(mcpConfigurationPath)
                     + (cloud?.CreateCodexArguments(chat: persistSession) ?? string.Empty)
+                    // Outside Plan mode, Codex asks its questions only with this feature on.
+                    + (questionRequested != null ? " -c features.default_mode_request_user_input=true" : string.Empty)
                     + " app-server --listen " + endpoint.AbsoluteUri.TrimEnd('/'),
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false,
@@ -165,7 +168,8 @@ namespace CppPilot
                             null,
                             workingDirectory,
                             itemDetails,
-                            startup.Token);
+                            startup.Token,
+                            questionRequested);
                         await SendAsync(socket, new JObject
                         {
                             ["method"] = "initialized"
@@ -208,7 +212,8 @@ namespace CppPilot
                             null,
                             workingDirectory,
                             itemDetails,
-                            startup.Token);
+                            startup.Token,
+                            questionRequested);
                         threadId = threadResponse["result"]?["thread"]?.Value<string>("id")
                             ?? sessionId
                             ?? throw new InvalidOperationException(
@@ -258,7 +263,8 @@ namespace CppPilot
                         response,
                         workingDirectory,
                         itemDetails,
-                        cancellationToken);
+                        cancellationToken,
+                        questionRequested);
 
                     while (true)
                     {
@@ -273,7 +279,8 @@ namespace CppPilot
                                 workingDirectory,
                                 itemDetails,
                                 cancellationToken,
-                                progress);
+                                progress,
+                                questionRequested);
                             continue;
                         }
 
@@ -376,7 +383,8 @@ namespace CppPilot
             AgentMessageBuffer? response,
             string workingDirectory,
             IDictionary<string, string> itemDetails,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null)
         {
             while (true)
             {
@@ -391,7 +399,8 @@ namespace CppPilot
                         workingDirectory,
                         itemDetails,
                         cancellationToken,
-                        progress);
+                        progress,
+                        questionRequested);
                     continue;
                 }
 
@@ -421,7 +430,8 @@ namespace CppPilot
             string workingDirectory,
             IDictionary<string, string> itemDetails,
             CancellationToken cancellationToken,
-            IProgress<string>? progress = null)
+            IProgress<string>? progress = null,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null)
         {
             var response = await CreateServerResponseAsync(
                 request,
@@ -430,7 +440,8 @@ namespace CppPilot
                 workingDirectory,
                 cancellationToken,
                 itemDetails,
-                progress);
+                progress,
+                questionRequested);
             await SendAsync(socket, response, cancellationToken);
         }
 
@@ -442,7 +453,8 @@ namespace CppPilot
             string workingDirectory,
             CancellationToken cancellationToken,
             IDictionary<string, string>? itemDetails = null,
-            IProgress<string>? progress = null)
+            IProgress<string>? progress = null,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>? questionRequested = null)
         {
             var method = request.Value<string>("method") ?? string.Empty;
             var parameters = request["params"] as JObject ?? new JObject();
@@ -598,6 +610,13 @@ namespace CppPilot
                     ["action"] = "decline",
                     ["content"] = JValue.CreateNull()
                 };
+            }
+            else if (string.Equals(method, AgentQuestions.CodexMethod, StringComparison.Ordinal))
+            {
+                // Without an answer, Codex goes on with its own judgment.
+                response["result"] = AgentQuestions.CreateCodexResult(questionRequested == null
+                    ? null
+                    : await questionRequested(AgentQuestions.FromCodex(parameters), cancellationToken));
             }
             else if (string.Equals(method, "item/permissions/requestApproval", StringComparison.Ordinal))
             {

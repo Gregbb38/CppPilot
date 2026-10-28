@@ -109,6 +109,22 @@ namespace CppPilot
             }
         }
 
+        // Codex and Claude ask their questions during a chat turn; the answers go back to them.
+        private async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?> AskAgentQuestionsAsync(
+            AgentQuestionRequest request,
+            CancellationToken cancellationToken)
+        {
+            if (request.Questions.Count == 0)
+            {
+                return null;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            var view = await ShowToolWindowAsync("CppPilot Chat");
+            CppPilotLog.Info(request.Provider + " asked " + request.Questions.Count + " question(s) in the chat.");
+            return await view.AskQuestionsAsync(request, cancellationToken);
+        }
+
         private async Task<string> SendChatMessageAsync(
             string prompt,
             IReadOnlyList<string> imagePaths,

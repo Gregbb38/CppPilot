@@ -305,7 +305,9 @@ namespace CppPilot
             bool allowCommands = false,
             Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
                 permissionRequested = null,
-            string? mcpConfigurationPath = null)
+            string? mcpConfigurationPath = null,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>?
+                questionRequested = null)
         {
             var executable = FindInstalledExecutable();
             if (executable == null)
@@ -374,7 +376,8 @@ namespace CppPilot
                                     permissionRequested,
                                     operationApprovals,
                                     workingDirectory,
-                                    cancellationToken))
+                                    cancellationToken,
+                                    questionRequested))
                             {
                                 continue;
                             }
@@ -608,7 +611,9 @@ namespace CppPilot
                 permissionRequested,
             ISet<string> operationApprovals,
             string workingDirectory,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>>?
+                questionRequested = null)
         {
             JObject value;
             try
@@ -641,6 +646,23 @@ namespace CppPilot
                 || input == null)
             {
                 throw CreatePermissionProtocolException("incomplete can_use_tool request");
+            }
+
+            if (string.Equals(toolName, AgentQuestions.ClaudeToolName, StringComparison.Ordinal))
+            {
+                var answers = questionRequested == null
+                    ? null
+                    : await questionRequested(AgentQuestions.FromClaude(input), cancellationToken);
+                await WriteJsonLineAsync(
+                    process,
+                    CreateQuestionResponse(
+                        requestId!,
+                        answers == null ? null : AgentQuestions.CreateClaudeInput(input, answers),
+                        questionRequested == null
+                            ? AgentQuestions.UnavailableMessage
+                            : AgentQuestions.SkippedMessage),
+                    cancellationToken);
+                return true;
             }
 
             var exactInput = input.ToString(Formatting.None);
@@ -743,6 +765,34 @@ namespace CppPilot
                         {
                             ["behavior"] = "deny",
                             ["message"] = "Permission denied by the user in CppPilot."
+                        }
+                }
+            };
+        }
+
+        // The answers go back as the tool's input; without them, Claude is told to go on alone.
+        internal static JObject CreateQuestionResponse(
+            string requestId,
+            JObject? answeredInput,
+            string declinedMessage)
+        {
+            return new JObject
+            {
+                ["type"] = "control_response",
+                ["response"] = new JObject
+                {
+                    ["subtype"] = "success",
+                    ["request_id"] = requestId,
+                    ["response"] = answeredInput != null
+                        ? new JObject
+                        {
+                            ["behavior"] = "allow",
+                            ["updatedInput"] = answeredInput
+                        }
+                        : new JObject
+                        {
+                            ["behavior"] = "deny",
+                            ["message"] = declinedMessage
                         }
                 }
             };

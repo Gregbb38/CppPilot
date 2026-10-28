@@ -89,6 +89,7 @@
 | Paramètres du CLI IA : CppPilot Cloud | | |
 | Plus d'actions : Envoyer un retour, sans Signaler un problème | | |
 | Liens Markdown d'une réponse de l'IA | | |
+| Questions de l'IA dans le chat | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

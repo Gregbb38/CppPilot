@@ -679,8 +679,47 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Border Grid.Row="0"
+            <!-- The questions Codex or Claude ask during a turn, answered before it goes on. -->
+            <Border x:Name="ChatQuestionPanel"
+                    Grid.Row="0"
+                    Margin="0,0,0,8"
+                    Padding="12,10"
+                    Style="{StaticResource CppPilotComposerBorderStyle}"
+                    Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                    AutomationProperties.AutomationId="ChatQuestionPanel"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock x:Name="ChatQuestionTitle"
+                               Margin="0,0,0,8"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="320"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="ChatQuestionItems" />
+                    </ScrollViewer>
+                    <StackPanel Margin="0,4,0,0"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right">
+                        <Button x:Name="SkipQuestionsButton"
+                                Style="{StaticResource CppPilotButtonStyle}"
+                                MinWidth="86"
+                                Margin="0,0,8,0"
+                                Content="Skip"
+                                ToolTip="Let the AI continue with its own judgment"
+                                Click="SkipQuestionsButton_Click" />
+                        <Button x:Name="SendAnswersButton"
+                                Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                MinWidth="86"
+                                Content="Send answers"
+                                IsEnabled="False"
+                                Click="SendAnswersButton_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Grid.Row="1"
                     Style="{StaticResource CppPilotComposerBorderStyle}"
                     Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}">
                 <TextBox x:Name="ChatInput"
@@ -701,7 +740,7 @@
                          CaretBrush="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
                          BorderThickness="0" />
             </Border>
-            <Grid Grid.Row="1" Margin="0,8,0,0">
+            <Grid Grid.Row="2" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />

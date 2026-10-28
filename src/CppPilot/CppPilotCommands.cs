@@ -142,6 +142,7 @@ namespace CppPilot
                 MissingClaudeExecutableHandler = EnsureClaudeCliAsync,
                 AuthenticationRequiredHandler = AuthenticateCodexCliAsync,
                 PermissionRequestedHandler = RequestAgentPermissionAsync,
+                QuestionRequestedHandler = AskAgentQuestionsAsync,
                 ModelOverrideProvider = preferencesStore.GetAgentModel,
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 CloudSettingsProvider = preferencesStore.GetCloudSettings,

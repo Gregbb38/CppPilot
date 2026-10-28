@@ -2681,6 +2681,36 @@ Add-Scenario 80 "Liens Markdown d'une réponse de l'IA" -Ai {
     'The Markdown links of the answer show their text; clean.cpp opened on line 3.'
 }
 
+Add-Scenario 81 "Questions de l'IA dans le chat" -Ai {
+    param($vs)
+    $preferences = Read-Preferences
+    if ($preferences.CloudEnabled -and -not $preferences.CloudChatIncluded) {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Le forfait CppPilot Cloud n''inclut pas le chat : relance avec -WithoutCloud.' }
+    }
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ("Before you answer, ask me one question with your tool for asking the user questions " +
+        "(AskUserQuestion or request_user_input), not in plain text: which C++ standard I prefer, with exactly " +
+        "the options C++17 and C++20. Then reply with only the standard I chose. Do not use any other tool.")
+    Wait-Until { $null -ne (Find-Id $vs 'SendAnswersButton') } 300 'The question of the AI was not shown above the chat input.'
+    $choice = (Get-Window $vs).FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'C++20')),
+        (New-Object Windows.Automation.PropertyCondition($A::IsSelectionItemPatternAvailableProperty, $true)))))
+    Assert ($null -ne $choice) 'The option C++20 is not shown.'
+    $send = Find-Id $vs 'SendAnswersButton'
+    Assert (-not $send.Current.IsEnabled) 'Send answers is enabled before any answer.'
+    $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Wait-Until { (Find-Id $vs 'SendAnswersButton').Current.IsEnabled } 5 'Send answers stayed disabled after choosing an option.'
+    Invoke-Element (Find-Id $vs 'SendAnswersButton')
+    Wait-Until { $null -eq (Find-Id $vs 'SendAnswersButton') } 10 'The questions stayed shown after Send answers.'
+    $null = Wait-ChatEnd $vs $mark
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'asked 1 question\(s\) in the chat') 'The CppPilot log does not show the question.'
+    $text = Get-ResultText $vs
+    $reply = ($text -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' | '
+    Assert ($reply -match 'C\+\+20' -and $reply -notmatch 'C\+\+17\s*$') ('The AI did not use the answer: ' + $reply)
+    'The question was shown above the input, answered with C++20, and the AI replied with it: ' + $reply
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.

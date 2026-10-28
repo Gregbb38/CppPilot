@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -47,6 +48,9 @@ namespace CppPilot
         private int activityCharacters;
         private bool chatMode;
         private bool chatBusy;
+        private TaskCompletionSource<IReadOnlyDictionary<string, IReadOnlyList<string>>?>? pendingQuestions;
+        private readonly List<KeyValuePair<AgentQuestion, Func<IReadOnlyList<string>>>> questionAnswers =
+            new List<KeyValuePair<AgentQuestion, Func<IReadOnlyList<string>>>>();
         private bool updatingChatHistory;
         private string? activeChatConversationId;
         // The fix list shows build errors or build warnings; the buttons route accordingly.
@@ -2486,6 +2490,186 @@ namespace CppPilot
             }
 
             _ = RunUiActionAsync(action, callback);
+        }
+
+        // Shows the questions above the chat input until the user answers or skips them. The
+        // answers are keyed by question id; null means skipped or cancelled.
+        internal Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?> AskQuestionsAsync(
+            AgentQuestionRequest request,
+            System.Threading.CancellationToken cancellationToken)
+        {
+            CompleteQuestions(null);
+            var completion = new TaskCompletionSource<IReadOnlyDictionary<string, IReadOnlyList<string>>?>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            pendingQuestions = completion;
+            ChatQuestionTitle.Text = CppPilotLocalizer.Format("{0} needs your answer", request.Provider);
+            ChatQuestionItems.Children.Clear();
+            foreach (var question in request.Questions)
+            {
+                ChatQuestionItems.Children.Add(CreateQuestionView(question));
+            }
+            UpdateSendAnswersButton();
+            ChatQuestionPanel.Visibility = Visibility.Visible;
+            ChatQuestionPanel.BringIntoView();
+            cancellationToken.Register(() => _ = Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (ReferenceEquals(pendingQuestions, completion))
+                {
+                    CompleteQuestions(null);
+                }
+            }));
+            return completion.Task;
+        }
+
+        private UIElement CreateQuestionView(AgentQuestion question)
+        {
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+            if (question.Header.Length > 0 && !string.Equals(question.Header, question.Text, StringComparison.Ordinal))
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = question.Header,
+                    FontWeight = FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            panel.Children.Add(new TextBlock
+            {
+                Text = question.Text,
+                Margin = new Thickness(0, 2, 0, 6),
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            var group = "question-" + Guid.NewGuid().ToString("N");
+            var choices = new List<System.Windows.Controls.Primitives.ToggleButton>();
+            TextBox? other = null;
+            foreach (var option in question.Options)
+            {
+                var content = new StackPanel();
+                content.Children.Add(new TextBlock { Text = option.Label, TextWrapping = TextWrapping.Wrap });
+                if (option.Description.Length > 0)
+                {
+                    content.Children.Add(new TextBlock
+                    {
+                        Text = option.Description,
+                        Opacity = 0.75,
+                        FontSize = 11,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
+                System.Windows.Controls.Primitives.ToggleButton choice = question.MultiSelect
+                    ? new CheckBox()
+                    : new RadioButton { GroupName = group };
+                choice.Content = content;
+                choice.Tag = option.Label;
+                choice.Margin = new Thickness(0, 0, 0, 4);
+                choice.Foreground = ChatInput.Foreground;
+                AutomationProperties.SetName(choice, option.Label);
+                choice.Checked += (sender, e) =>
+                {
+                    // One choice, or a free answer: picking an option clears the typed one.
+                    if (!question.MultiSelect && other != null)
+                    {
+                        other.Clear();
+                    }
+                    UpdateSendAnswersButton();
+                };
+                choice.Unchecked += (sender, e) => UpdateSendAnswersButton();
+                choices.Add(choice);
+                panel.Children.Add(choice);
+            }
+
+            if (question.AllowOther)
+            {
+                if (question.Options.Count > 0)
+                {
+                    panel.Children.Add(new TextBlock
+                    {
+                        Text = CppPilotLocalizer.Text("Other answer:"),
+                        Margin = new Thickness(0, 4, 0, 2)
+                    });
+                }
+                other = new TextBox
+                {
+                    MinHeight = 24,
+                    Padding = new Thickness(4, 2, 4, 2),
+                    AcceptsReturn = false,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                AutomationProperties.SetName(other, question.Text);
+                other.TextChanged += (sender, e) =>
+                {
+                    if (!question.MultiSelect && other.Text.Trim().Length > 0)
+                    {
+                        foreach (var choice in choices)
+                        {
+                            choice.IsChecked = false;
+                        }
+                    }
+                    UpdateSendAnswersButton();
+                };
+                panel.Children.Add(other);
+            }
+
+            questionAnswers.Add(new KeyValuePair<AgentQuestion, Func<IReadOnlyList<string>>>(
+                question,
+                () => choices
+                    .Where(choice => choice.IsChecked == true)
+                    .Select(choice => (string)choice.Tag)
+                    .Concat(other != null && other.Text.Trim().Length > 0
+                        ? new[] { other.Text.Trim() }
+                        : Array.Empty<string>())
+                    .ToArray()));
+            return panel;
+        }
+
+        private void UpdateSendAnswersButton()
+        {
+            SendAnswersButton.IsEnabled = questionAnswers.Count > 0
+                && questionAnswers.All(answer => answer.Value().Count > 0);
+        }
+
+        private void SendAnswersButton_Click(object sender, RoutedEventArgs e)
+        {
+            var answers = questionAnswers.ToDictionary(
+                answer => answer.Key.Id,
+                answer => answer.Value(),
+                StringComparer.Ordinal);
+            if (answers.Values.Any(values => values.Count == 0))
+            {
+                return;
+            }
+
+            // The answers stay in the conversation, between the request and the AI's response.
+            var message = new ChatHistoryMessage
+            {
+                Author = "You",
+                Text = string.Join(
+                    Environment.NewLine,
+                    questionAnswers.Select(answer => "**"
+                        + (answer.Key.Header.Length > 0 ? answer.Key.Header : answer.Key.Text)
+                        + "**: " + string.Join(", ", answers[answer.Key.Id])))
+            };
+            chatMessages.Add(message);
+            TrimChatMessagesInMemory();
+            AppendChatMessageIncrementally(message);
+            CompleteQuestions(answers);
+        }
+
+        private void SkipQuestionsButton_Click(object sender, RoutedEventArgs e)
+        {
+            CompleteQuestions(null);
+        }
+
+        private void CompleteQuestions(IReadOnlyDictionary<string, IReadOnlyList<string>>? answers)
+        {
+            var completion = pendingQuestions;
+            pendingQuestions = null;
+            questionAnswers.Clear();
+            ChatQuestionItems.Children.Clear();
+            ChatQuestionPanel.Visibility = Visibility.Collapsed;
+            completion?.TrySetResult(answers);
         }
 
         private void SetChatBusy(bool busy)

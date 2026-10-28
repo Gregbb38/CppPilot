@@ -2,8 +2,16 @@
 
 All notable changes to CppPilot are documented here.
 
-## 1.12.1 - 2026-10-28
+## 1.12.2 - 2026-10-28
 
+1.12.1 was not published: 1.12.2 includes its fix.
+
+- Answer in AI Chat the questions Codex and Claude ask while they work. The
+  questions appear above the chat input with their options and a free answer;
+  **Send answers** returns the answers to the AI, which goes on with them, and
+  **Skip** lets it continue with its own judgment. Codex's questions used to
+  fail the turn, and Claude's were shown as a permission and never answered.
+  Outside the chat, the AI is told to continue without an answer.
 - Find a Claude Code CLI installed while Visual Studio is open, wherever the
   user or machine PATH points, and start Claude with that PATH, so that a
   `claude.cmd` installed with npm finds a Node.js installed since then. Until

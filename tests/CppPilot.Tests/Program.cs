@@ -281,6 +281,8 @@ namespace CppPilot.Tests
                 AgentPermissionQueueSerializesAndRecoversFromCancellation,
                 CodexAppServerPermissionDecisionsMatchProtocol,
                 CodexAppServerApprovalRequestsAreHandledEndToEnd,
+                CodexQuestionsAreAnsweredInsteadOfFailingTheTurn,
+                ClaudeQuestionsAreAnsweredThroughTheirInput,
                 CodexAppServerAgentDeltasAreCollected,
                 CodexProgressNotesStayOutOfTheAnswer,
                 CodexAppServerCommandsShowTheirArguments,
