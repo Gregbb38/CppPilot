@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44 et 80 à 82). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44 et 80 à 86). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -143,6 +143,11 @@ Les scénarios 22 à 46 complètent ce guide :
 - scénario 82 (IA) : pendant que l'IA exécute des commandes, la saisie du chat
   reste active ; le message envoyé rejoint la demande en cours, sans en ouvrir
   une autre, et la réponse en tient compte.
+- scénarios 83 à 86 (IA) : **Envoyer** reste désactivé tant qu'une question
+  attend sa réponse ; **Ignorer** laisse l'IA continuer sans réponse ; une
+  réponse libre (C++23) remplace les options ; annuler la demande ferme la
+  question et le chat répond ensuite normalement ; deux messages envoyés
+  pendant la réflexion rejoignent la demande dans l'ordre.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

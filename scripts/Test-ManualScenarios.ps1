@@ -2681,17 +2681,34 @@ Add-Scenario 80 "Liens Markdown d'une réponse de l'IA" -Ai {
     'The Markdown links of the answer show their text; clean.cpp opened on line 3.'
 }
 
-Add-Scenario 81 "Questions de l'IA dans le chat" -Ai {
-    param($vs)
+# The chat scenarios need a plan that includes the chat; null when it does.
+function Test-ChatUnavailable {
     $preferences = Read-Preferences
     if ($preferences.CloudEnabled -and -not $preferences.CloudChatIncluded) {
         return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Le forfait CppPilot Cloud n''inclut pas le chat : relance avec -WithoutCloud.' }
     }
-    $mark = Get-LogMark
+    return $null
+}
+
+# Asks the AI to ask which C++ standard the user prefers, and waits for the question.
+function Request-StandardQuestion($vs, [string]$then) {
     Send-ChatMessage $vs -New ("Before you answer, ask me one question with your tool for asking the user questions " +
         "(AskUserQuestion or request_user_input), not in plain text: which C++ standard I prefer, with exactly " +
-        "the options C++17 and C++20. Then reply with only the standard I chose. Do not use any other tool.")
+        "the options C++17 and C++20. Then $then Do not use any other tool.")
     Wait-Until { $null -ne (Find-Id $vs 'SendAnswersButton') } 300 'The question of the AI was not shown above the chat input.'
+}
+
+function Get-LastReply($vs) {
+    $text = Get-ResultText $vs
+    return ($text -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' | '
+}
+
+Add-Scenario 81 "Questions de l'IA dans le chat" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $mark = Get-LogMark
+    Request-StandardQuestion $vs 'reply with only the standard I chose.'
     $choice = (Get-Window $vs).FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
         (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'C++20')),
         (New-Object Windows.Automation.PropertyCondition($A::IsSelectionItemPatternAvailableProperty, $true)))))
@@ -2740,6 +2757,100 @@ Add-Scenario 82 "Message envoyé pendant la réflexion de l'IA" -Ai {
     Assert ($after -match 'BANANA[\s\S]*BANANA') ('The AI did not take the message sent during its request: ' + $after)
     $requests = ([regex]::Matches((Read-LogFrom $mark), 'Operation started: SendChatMessageAsync')).Count
     "The message joined the running request (requests: $requests); the reply ends with BANANA."
+}
+
+Add-Scenario 83 "Question de l'IA : Ignorer" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $mark = Get-LogMark
+    Request-StandardQuestion $vs 'reply with the standard I chose, or with the words NO ANSWER if I did not answer.'
+    # A message cannot go to the AI while it waits for an answer.
+    $input = Find-Id $vs 'ChatInput'
+    $input.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Something else')
+    Start-Sleep -Milliseconds 500
+    Assert (-not (Find-Id $vs 'SendChatButton').Current.IsEnabled) 'Send is enabled while the AI waits for an answer.'
+    $input.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('')
+    Invoke-Element (Find-Id $vs 'SkipQuestionsButton')
+    Wait-Until { $null -eq (Find-Id $vs 'SendAnswersButton') } 10 'The questions stayed shown after Skip.'
+    $null = Wait-ChatEnd $vs $mark
+    $reply = Get-LastReply $vs
+    Assert ($reply -notmatch 'C\+\+(17|20)\s*$') ('The AI acted as if the user had chosen a standard: ' + $reply)
+    'Send stayed disabled during the question; after Skip the AI went on alone: ' + $reply
+}
+
+Add-Scenario 84 "Question de l'IA : réponse libre" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $mark = Get-LogMark
+    Request-StandardQuestion $vs 'reply with only the standard I chose.'
+    $box = (Get-Window $vs).FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)),
+        (New-Object Windows.Automation.PropertyCondition($A::NameProperty, 'Which C++ standard do you prefer?')))))
+    if ($null -eq $box) {
+        # The AI words the question itself: the free answer is the edit box of the question panel.
+        $boxes = @((Get-Window $vs).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Edit))) |
+            Where-Object { $_.Current.AutomationId -ne 'ChatInput' -and -not $_.Current.IsOffscreen -and $_.Current.Name -match 'standard' })
+        $box = $boxes | Select-Object -First 1
+    }
+    Assert ($null -ne $box) 'The question has no field for a free answer.'
+    $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('C++23')
+    Wait-Until { (Find-Id $vs 'SendAnswersButton').Current.IsEnabled } 5 'Send answers stayed disabled after a free answer.'
+    Invoke-Element (Find-Id $vs 'SendAnswersButton')
+    $null = Wait-ChatEnd $vs $mark
+    $reply = Get-LastReply $vs
+    Assert ($reply -match 'C\+\+23') ('The AI did not use the free answer: ' + $reply)
+    'The free answer C++23 went to the AI: ' + $reply
+}
+
+Add-Scenario 85 "Question de l'IA : annuler la demande" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $mark = Get-LogMark
+    Request-StandardQuestion $vs 'reply with only the standard I chose.'
+    $cancel = Find-Id $vs 'CancelOperationButton'
+    Assert ($null -ne $cancel -and $cancel.Current.IsEnabled) 'The request cannot be cancelled while the AI waits for an answer.'
+    Invoke-Element $cancel
+    Wait-Until { $null -eq (Find-Id $vs 'SendAnswersButton') } 20 'The questions stayed shown after the request was cancelled.'
+    Wait-Log $mark 'Operation cancelled: SendChatMessageAsync' 60
+    $input = Find-Id $vs 'ChatInput'
+    $input.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Reply with the word READY.')
+    Wait-Until { (Find-Id $vs 'SendChatButton').Current.IsEnabled } 5 'Send stayed disabled after the cancelled request.'
+    $next = Get-LogMark
+    Invoke-Element (Find-Id $vs 'SendChatButton')
+    $null = Wait-ChatEnd $vs $next
+    Assert ((Get-LastReply $vs) -match 'READY') 'The chat did not work again after the cancelled request.'
+    'Cancelling closed the questions; the next message was answered.'
+}
+
+Add-Scenario 86 "Plusieurs messages pendant la réflexion de l'IA" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ("Run the shell command ""ping -n 6 127.0.0.1"" three times, one after the other, " +
+        "as three separate commands, then reply with the word DONE.")
+    Start-Sleep -Seconds 6
+    foreach ($word in 'APPLE', 'CHERRY') {
+        $input = Find-Id $vs 'ChatInput'
+        $input.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue("Also end your reply with the word $word.")
+        Wait-Until { (Find-Id $vs 'SendChatButton').Current.IsEnabled } 5 'Send stayed disabled while the AI works.'
+        Invoke-Element (Find-Id $vs 'SendChatButton')
+        Start-Sleep -Seconds 2
+    }
+    $null = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+    Start-Sleep -Seconds 2
+    Wait-Until {
+        $log = Read-LogFrom $mark
+        ([regex]::Matches($log, 'Operation started: SendChatMessageAsync')).Count -eq ([regex]::Matches($log, 'Operation (completed|failed|cancelled): SendChatMessageAsync')).Count
+    } 300 'A request started for a message sent during the turn did not end.'
+    $text = Get-ResultText $vs
+    $after = $text.Substring($text.LastIndexOf('Also end your reply with the word CHERRY.'))
+    Assert ($after -match 'APPLE' -and $after -match 'CHERRY[\s\S]*CHERRY') ('The AI did not take both messages: ' + $after)
+    Assert ($text.IndexOf('word APPLE.') -lt $text.IndexOf('word CHERRY.')) 'The messages are not in the order they were sent.'
+    'Both messages joined the request in order; the reply has APPLE and CHERRY.'
 }
 
 # ---------------------------------------------------------------- run

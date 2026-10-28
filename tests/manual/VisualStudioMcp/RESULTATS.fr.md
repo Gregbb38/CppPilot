@@ -91,6 +91,10 @@
 | Liens Markdown d'une réponse de l'IA | | |
 | Questions de l'IA dans le chat | | |
 | Message envoyé pendant la réflexion de l'IA | | |
+| Question de l'IA : Ignorer | | |
+| Question de l'IA : réponse libre | | |
+| Question de l'IA : annuler la demande | | |
+| Plusieurs messages pendant la réflexion de l'IA | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.
