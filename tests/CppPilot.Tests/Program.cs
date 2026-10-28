@@ -289,6 +289,7 @@ namespace CppPilot.Tests
                 CodexAppServerFilePathsAreCorrelated,
                 ClaudeDetectionCacheCanBeInvalidated,
                 ClaudeNativeWindowsInstallIsDetected,
+                ClaudeInstalledAfterVisualStudioStartedIsDetected,
                 ClaudeCommandFilesUseTheWindowsCommandProcessor,
                 ClaudeCommandFileExecutesAndResumesAJsonSession,
                 ClaudeHostPermissionRoundTripExecutes,

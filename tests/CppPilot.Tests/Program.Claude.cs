@@ -378,6 +378,38 @@ namespace CppPilot.Tests
             }
         }
 
+        private static void ClaudeInstalledAfterVisualStudioStartedIsDetected()
+        {
+            var directory = CreateTestDirectory();
+            try
+            {
+                var processDirectory = Path.Combine(directory, "process");
+                var npmDirectory = Path.Combine(directory, "npm");
+                Directory.CreateDirectory(processDirectory);
+                Directory.CreateDirectory(npmDirectory);
+                var executable = Path.Combine(npmDirectory, "claude.cmd");
+                File.WriteAllText(executable, "@echo off\r\n");
+
+                var path = ClaudeCli.MergePaths(
+                    processDirectory,
+                    npmDirectory + Path.PathSeparator + processDirectory + "\\",
+                    null);
+                AssertEqual(processDirectory + Path.PathSeparator + npmDirectory, path,
+                    "The user and machine PATH were not added once after Visual Studio's PATH.");
+                AssertEqual(executable, ClaudeCli.FindOnPath(path) ?? string.Empty,
+                    "A Claude installed on the user PATH after Visual Studio started was not detected.");
+                AssertEqual(string.Empty, ClaudeCli.FindOnPath(processDirectory) ?? string.Empty,
+                    "Claude was detected in a folder that does not contain it.");
+                Assert(ClaudeCli.CreateStartInfo(executable, "--version").EnvironmentVariables["PATH"]
+                        == ClaudeCli.CurrentPath,
+                    "Claude did not start with the user and machine PATH, which show Node.js for claude.cmd.");
+            }
+            finally
+            {
+                DeleteTestDirectory(directory);
+            }
+        }
+
         private static void ClaudeAuthenticationErrorsAreActionable()
         {
             var message = ClaudeCli.CreateActionableError("Error: not logged in");

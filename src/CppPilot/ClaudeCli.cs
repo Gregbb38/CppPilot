@@ -63,8 +63,42 @@ namespace CppPilot
                 return Path.GetFullPath(configured!);
             }
 
+            return FindOnPath(CurrentPath)
+                ?? FindKnownInstalledExecutable(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+        }
+
+        // Visual Studio keeps the PATH it started with: the user and machine PATH from the
+        // registry also show a Claude, or a Node.js for claude.cmd, installed since then.
+        internal static string CurrentPath => MergePaths(
+            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Process),
+            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
+            Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine));
+
+        internal static string MergePaths(params string?[] paths)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var directories = new List<string>();
+            foreach (var directory in paths
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .SelectMany(path => path!.Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries)))
+            {
+                var trimmed = directory.Trim();
+                if (trimmed.Length > 0 && seen.Add(trimmed.Trim('"').TrimEnd('\\')))
+                {
+                    directories.Add(trimmed);
+                }
+            }
+
+            return string.Join(Path.PathSeparator.ToString(), directories);
+        }
+
+        internal static string? FindOnPath(string path)
+        {
             var names = new[] { "claude.exe", "claude.cmd" };
-            foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            foreach (var directory in path
                 .Split(new[] { Path.PathSeparator }, StringSplitOptions.RemoveEmptyEntries))
             {
                 foreach (var name in names)
@@ -86,10 +120,7 @@ namespace CppPilot
                 }
             }
 
-            return FindKnownInstalledExecutable(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+            return null;
         }
 
         internal static string? FindKnownInstalledExecutable(
@@ -173,6 +204,7 @@ namespace CppPilot
             {
                 startInfo.WorkingDirectory = workingDirectory;
             }
+            startInfo.EnvironmentVariables["PATH"] = CurrentPath;
 
             return startInfo;
         }

@@ -1,4 +1,4 @@
-# CppPilot 1.12.0
+# CppPilot 1.12.1
 
 Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 
@@ -7,6 +7,10 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 Choose the locally installed Codex CLI or Claude Code CLI and use your existing provider authentication. CppPilot detects both CLIs and automatically selects the only available provider.
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
+
+## Fixed in 1.12.1
+
+A Claude Code CLI installed while Visual Studio is open is found without restarting Visual Studio.
 
 ## New in 1.12.0: CppPilot Cloud (preview)
 

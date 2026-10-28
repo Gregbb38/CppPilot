@@ -2,6 +2,13 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.12.1 - 2026-10-28
+
+- Find a Claude Code CLI installed while Visual Studio is open, wherever the
+  user or machine PATH points, and start Claude with that PATH, so that a
+  `claude.cmd` installed with npm finds a Node.js installed since then. Until
+  now, such a Claude was only found after restarting Visual Studio.
+
 ## 1.12.0 - 2026-10-28
 
 - Add CppPilot Cloud (preview), for developers without a Codex or Claude
