@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.13.0 - 2026-10-30
 
 - Add `debugger_evaluate` to the integrated Visual Studio MCP server: while the
   debugger is paused, Codex and Claude read a variable, a member, an array

@@ -1,0 +1,32 @@
+# CppPilot 1.13.0
+
+CppPilot 1.13.0 lets Codex and Claude debug with you: they read values while the
+program is paused, manage breakpoints, step through the program, and inspect its
+threads and modules. Every action that changes how the program runs or stops
+needs your approval.
+
+## What's new
+
+- **Read values while paused.** The AI evaluates a variable, a member, an array
+  element, or a comparison, in the current frame or a caller's frame, with its
+  members. Expressions that could change the program (assignments, increments,
+  function calls, `new`, `delete`) are refused, and your current frame is
+  restored.
+- **Breakpoints.** The AI lists the breakpoints, and sets or removes one, with an
+  optional read-only condition, after you approve it in Visual Studio.
+- **Step through the program.** After you approve it, once or until the request
+  ends, the AI continues, steps over, into, or out of a function, or breaks into
+  the running program, then gets the new location. It never starts or stops
+  debugging.
+- **Threads and modules.** The AI lists the threads of the paused program with
+  the top of their call stacks, for hangs and deadlocks, and the loaded modules
+  with their version and whether their symbols are loaded, when a breakpoint is
+  not hit.
+- **Code outline.** The AI gets the namespaces, classes, functions, and variables
+  of a file of the solution with their lines, from Visual Studio's code model.
+- **Includes.** The AI finds the file an `#include` names, searched as the
+  compiler does for the project and the active configuration, with the
+  directories searched in order.
+
+For the chat improvements of 1.12.4 (writing while the AI works, answering its
+questions), see the [1.12.4 release notes](RELEASE_NOTES_1.12.4.md).

@@ -1,4 +1,4 @@
-# CppPilot 1.12.4
+# CppPilot 1.13.0
 
 Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 
@@ -7,6 +7,16 @@ CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose 
 Choose the locally installed Codex CLI or Claude Code CLI and use your existing provider authentication. CppPilot detects both CLIs and automatically selects the only available provider.
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
+
+## New in 1.13.0: debug with the AI
+
+Codex and Claude now work with the Visual Studio debugger and the code model, through CppPilot's integrated MCP server:
+
+- **Read values while paused.** The AI evaluates a variable, a member, an array element, or a comparison in the current frame or a caller's, with its members. Expressions that could change the program are refused.
+- **Breakpoints.** The AI lists the breakpoints, and sets or removes one, with an optional condition, after you approve it.
+- **Step through the program.** After you approve it, the AI continues, steps over, into, or out of a function, or breaks into the running program, then sees where it stopped. It never starts or stops debugging.
+- **Threads and modules.** The AI reads the threads of the paused program with their call stacks, for hangs and deadlocks, and the loaded modules with whether their symbols are loaded, when a breakpoint is not hit.
+- **Code outline and includes.** The AI gets the classes, functions, and variables of a file with their lines, and finds the file an `#include` names, searched as the compiler does for the project and configuration.
 
 ## New in 1.12.4
 
@@ -69,7 +79,7 @@ Every result—an error explanation, a review, a crash analysis, a project analy
 
 ## Visual Studio integration for Codex and Claude
 
-An integrated MCP server gives both providers access to the open solution, its projects and their build settings, the active document and selection, the Error List, Build output, and bounded debugger snapshots. The AI can open a file at a given line and request a build of one project.
+An integrated MCP server gives both providers access to the open solution, its projects and their build settings, the active document and selection, the Error List, Build output, bounded debugger snapshots, threads, and modules, and the outline of a file and the resolution of its includes. While the debugger is paused, the AI can evaluate read-only expressions. The AI can open a file at a given line, and, after your approval, request a build of one project, set or remove a breakpoint, or step through the program.
 
 No additional extension or configuration is required. You can disable the integrated server in AI CLI Settings, and select one external MCP JSON configuration file shared between Codex and Claude.
 

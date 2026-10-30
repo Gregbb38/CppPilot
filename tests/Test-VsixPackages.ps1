@@ -1,5 +1,5 @@
 param(
-    [string]$ExpectedVersion = "1.12.4",
+    [string]$ExpectedVersion = "1.13.0",
     [string]$Vs2022Package = "src/CppPilot/bin/Release/net472/CppPilot.vsix",
     [string]$Vs2019Package = "src/CppPilot.VS2019/bin/Release/net472/CppPilot.VS2019.vsix"
 )
