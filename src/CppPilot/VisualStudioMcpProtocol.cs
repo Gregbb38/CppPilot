@@ -37,6 +37,9 @@ namespace CppPilot
                 ("debugger_status", "Read the debugger mode without changing execution."),
                 ("debugger_context", "Read a bounded call stack and locals snapshot while paused; does not evaluate arbitrary expressions."),
                 ("debugger_evaluate", "While the debugger is paused, evaluate a C++ expression that only reads values: a variable, a member, an array element, a dereference, a cast, or a comparison, with an optional format specifier such as ,x or ,10. Assignments, increments, function calls, new, and delete are refused. frame is the 0-based index in the current thread's call stack, as debugger_context lists it; 0 is the current frame. Returns the value, its type, and up to 50 members."),
+                ("debugger_control", "Request approval in Visual Studio, then continue, step over, step into, or step out of the paused program, or break into the running one. action is continue, step_over, step_into, step_out, or break. Waits up to 30 seconds for the program to pause again and returns the new location; never starts or stops debugging."),
+                ("debugger_threads", "While the debugger is paused, list the threads of the program, up to 100, with their current function, whether each is the current or a frozen thread, and the top frames of each call stack (frames, default 5, at most 20). Use it for hangs and deadlocks."),
+                ("debugger_modules", "List the modules (EXE and DLL) loaded by the programs being debugged, up to 300, with their path, version, whether their symbols (.pdb) are loaded, the symbol file, and the debugger's symbol message. Use it when breakpoints are not hit or call stacks lack function names."),
                 ("breakpoints_list", "List the breakpoints set in Visual Studio, up to 200, with their file, line, condition, and hit count."),
                 ("breakpoint_add", "Request approval in Visual Studio, then set a breakpoint at a 1-based line of a source file, with an optional condition that only reads values. Does not start debugging: tell the user to start or continue debugging."),
                 ("breakpoint_remove", "Request approval in Visual Studio, then remove the breakpoints at a 1-based line of a file."),
@@ -45,7 +48,8 @@ namespace CppPilot
             })
             {
                 var build = item.Item1 == "build_project";
-                var changesBreakpoints = item.Item1 == "breakpoint_add" || item.Item1 == "breakpoint_remove";
+                var changesBreakpoints = item.Item1 == "breakpoint_add" || item.Item1 == "breakpoint_remove"
+                    || item.Item1 == "debugger_control";
                 tools.Add(new JObject
                 {
                     ["name"] = item.Item1,
@@ -56,7 +60,7 @@ namespace CppPilot
                         // open_location changes the editor, not files; breakpoints change the debugging session.
                         ["readOnlyHint"] = !build && !changesBreakpoints && item.Item1 != "open_location",
                         ["destructiveHint"] = build || item.Item1 == "breakpoint_remove",
-                        ["idempotentHint"] = !build, ["openWorldHint"] = false
+                        ["idempotentHint"] = !build && item.Item1 != "debugger_control", ["openWorldHint"] = false
                     }
                 });
             }
@@ -104,6 +108,18 @@ namespace CppPilot
                 properties["projectUniqueName"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
                 required.Add("include");
                 required.Add("from");
+            }
+            else if (tool == "debugger_control")
+            {
+                properties["action"] = new JObject { ["type"] = "string", ["enum"] = new JArray(VisualStudioDebuggerService.ControlActions) };
+                required.Add("action");
+            }
+            else if (tool == "debugger_threads")
+            {
+                properties["frames"] = new JObject
+                {
+                    ["type"] = "integer", ["minimum"] = 0, ["maximum"] = VisualStudioDebuggerService.MaximumThreadFrames
+                };
             }
             else if (tool == "debugger_evaluate")
             {
@@ -195,6 +211,20 @@ namespace CppPilot
                 }
                 if (arguments["from"] == null) return "from, the absolute path of the including file, is required.";
                 return VisualStudioIncludeResolver.Validate((string?)arguments["include"]);
+            }
+            if (tool == "debugger_control")
+            {
+                var action = arguments["action"];
+                return arguments.Count != 1 || action?.Type != JTokenType.String
+                    || Array.IndexOf(VisualStudioDebuggerService.ControlActions, (string?)action) < 0
+                    ? "debugger_control requires an action: " + string.Join(", ", VisualStudioDebuggerService.ControlActions) + "." : null;
+            }
+            if (tool == "debugger_threads")
+            {
+                var frames = arguments["frames"];
+                return arguments.Count > (frames == null ? 0 : 1) || (frames != null && (frames.Type != JTokenType.Integer
+                    || (long)frames < 0 || (long)frames > VisualStudioDebuggerService.MaximumThreadFrames))
+                    ? "debugger_threads accepts a number of frames from 0 to " + VisualStudioDebuggerService.MaximumThreadFrames + "." : null;
             }
             if (tool == "debugger_evaluate")
             {

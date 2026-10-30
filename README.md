@@ -72,8 +72,9 @@ temporary connection files.
 The integrated tools are `solution_info`, `project_list`, `project_settings`,
 `document_active`, `document_text`, `errors_list`, `build_status`, `build_output`,
 `code_outline`, `resolve_include`, `debugger_status`, `debugger_context`,
-`debugger_evaluate`, `breakpoints_list`, `breakpoint_add`, `breakpoint_remove`,
-`open_location`, and `build_project`. `code_outline` lists the classes, functions,
+`debugger_evaluate`, `debugger_threads`, `debugger_modules`, `debugger_control`,
+`breakpoints_list`, `breakpoint_add`, `breakpoint_remove`, `open_location`, and
+`build_project`. `code_outline` lists the classes, functions,
 and other elements of a file of the solution with their lines, as IntelliSense
 reads them. `resolve_include` finds the file an `#include` names with the
 including project's evaluated include directories, in the compiler's order.
@@ -86,8 +87,12 @@ are not open in Visual Studio. `project_settings` reads one C++ project in the
 configuration the active solution configuration builds, as its property pages evaluate it:
 include directories, preprocessor definitions, C and C++ standards, toolset, warnings,
 runtime, precompiled header, and linked libraries, with property sheets and macros
-resolved. Lists are limited to 200 entries. The debugger tools read bounded snapshots;
-they do not launch, resume, or step. `debugger_evaluate` reads a value while the
+resolved. Lists are limited to 200 entries. The debugger tools read bounded snapshots.
+`debugger_threads` lists the threads of the paused program with the top of
+their call stacks, and `debugger_modules` the loaded modules with their symbol
+status. `debugger_control` continues, steps over, into, or out, or breaks into
+the running program, after you approve it in CppPilot's permission UI; it never
+starts or stops debugging. `debugger_evaluate` reads a value while the
 debugger is paused, in the current frame or a caller's frame, with up to 50
 members; it refuses expressions that could change the program, such as
 assignments, increments, function calls, `new`, and `delete`, and restores your

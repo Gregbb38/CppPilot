@@ -295,6 +295,81 @@ namespace CppPilot
             return matching.Count;
         }
 
+        public void Execute(string action)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var debugger = dte.Debugger;
+            switch (action)
+            {
+                case "continue": debugger.Go(false); break;
+                case "step_over": debugger.StepOver(false); break;
+                case "step_into": debugger.StepInto(false); break;
+                case "step_out": debugger.StepOut(false); break;
+                case "break": debugger.Break(false); break;
+                default: throw new ArgumentException("Unknown debugger action.");
+            }
+        }
+
+        public JObject CurrentLocation()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var frame = dte.Debugger.CurrentStackFrame;
+            var location = new JObject { ["function"] = frame == null ? null : FormatStackFrame(frame) };
+            if (frame is EnvDTE90a.StackFrame2 source && !string.IsNullOrEmpty(source.FileName))
+            {
+                location["file"] = source.FileName;
+                location["line"] = (long)source.LineNumber;
+            }
+            return location;
+        }
+
+        public JObject ListThreads(int maximumThreads, int maximumFrames)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var debugger = dte.Debugger;
+            var current = debugger.CurrentThread?.ID;
+            var threads = new JArray();
+            var truncated = false;
+            foreach (EnvDTE.Thread thread in debugger.CurrentProgram.Threads)
+            {
+                if (threads.Count >= maximumThreads)
+                {
+                    truncated = true;
+                    break;
+                }
+                var item = new JObject
+                {
+                    ["id"] = thread.ID,
+                    ["name"] = TruncateValue(thread.Name, 160),
+                    ["location"] = TruncateValue(thread.Location, 500),
+                    ["current"] = thread.ID == current,
+                    ["frozen"] = thread.IsFrozen
+                };
+                if (maximumFrames > 0)
+                {
+                    var frames = new JArray();
+                    try
+                    {
+                        foreach (EnvDTE.StackFrame frame in thread.StackFrames)
+                        {
+                            if (frames.Count >= maximumFrames)
+                            {
+                                break;
+                            }
+                            frames.Add(FormatStackFrame(frame));
+                        }
+                    }
+                    catch (COMException)
+                    {
+                        // The stack of this thread is not available, for example while it runs kernel code.
+                    }
+                    item["stack"] = frames;
+                }
+                threads.Add(item);
+            }
+            return new JObject { ["threads"] = threads, ["truncated"] = truncated };
+        }
+
         private static bool IsAt(Breakpoint breakpoint, string file, int line)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

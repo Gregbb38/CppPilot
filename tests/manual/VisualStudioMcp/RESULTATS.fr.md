@@ -100,6 +100,9 @@
 | Évaluer une expression depuis le chat | | |
 | Plan d'un fichier et résolution d'un #include | | |
 | Plan et #include depuis le chat | | |
+| debugger_control : pas à pas avec approbation | | |
+| Threads et modules du programme débogué | | |
+| Pas à pas et modules depuis le chat | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

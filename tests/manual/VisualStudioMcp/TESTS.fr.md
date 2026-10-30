@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86, 89 et 91). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86, 89, 91 et 94). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -164,6 +164,15 @@ Les scénarios 22 à 46 complètent ce guide :
   dans le chemin d'inclusion VC++, et montre les dossiers parcourus pour un
   en-tête introuvable, en commençant par celui du fichier. Depuis le chat (IA,
   scénario 91), l'IA s'en sert sans demander d'autorisation.
+- scénarios 92 à 94 : chaque `debugger_control` demande l'approbation ;
+  **Refuser** laisse le programme en place, `step_over` reste dans
+  `CalculateTotal`, `continue` s'arrête au `__debugbreak`, `step_out` revient
+  dans `RunBasket` ; `break` est refusé sur un programme en pause et
+  `continue` ne démarre jamais le débogage. `debugger_threads` montre le thread
+  courant avec `CalculateTotal` et `RunBasket` ; `debugger_modules` montre
+  `DebugSnapshot.exe` avec son `.pdb` chargé, `ntdll.dll` et `kernel32.dll`, et
+  rien sans session de débogage. Depuis le chat (IA, scénario 94), l'IA sort de
+  `CalculateTotal` après approbation et confirme les symboles chargés.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

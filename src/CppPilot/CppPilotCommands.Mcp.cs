@@ -88,6 +88,14 @@ namespace CppPilot
                         return new JObject { ["available"] = true, ["snapshot"] = snapshot.Context };
                     case "debugger_evaluate":
                         return debuggerService.Evaluate(arguments.Value<string>("expression")!, arguments.Value<int?>("frame") ?? 0);
+                    case "debugger_control":
+                        return await ControlMcpDebuggerAsync(arguments.Value<string>("action")!, linked.Token);
+                    case "debugger_threads":
+                        return debuggerService.ListThreads(arguments.Value<int?>("frames") ?? 5);
+                    case "debugger_modules":
+                        if (debuggerService.GetMode() == dbgDebugMode.dbgDesignMode)
+                            return new JObject { ["modules"] = new JArray(), ["note"] = "No program is being debugged." };
+                        return debugModules.List();
                     case "breakpoints_list":
                         var breakpoints = debuggerService.ListBreakpoints(200);
                         return new JObject { ["items"] = breakpoints, ["truncated"] = breakpoints.Count >= 200 };
@@ -164,6 +172,26 @@ namespace CppPilot
                 mcpOperationApprovals.Add(key);
             }
             return true;
+        }
+
+        // Stepping changes where the program stops: the user approves it, once or until the request ends.
+        private async Task<JToken> ControlMcpDebuggerAsync(string action, CancellationToken token)
+        {
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            // Refuses an action the debugger cannot take before asking the user.
+            var mode = debuggerService.GetMode();
+            if (mode == dbgDebugMode.dbgDesignMode || (action == "break") != (mode == dbgDebugMode.dbgRunMode))
+                return await debuggerService.ControlAsync(action, (milliseconds, cancel) => Task.Delay(milliseconds, cancel), token);
+            var key = "CppPilotMcp:debugger:" + dte.Solution.FullName;
+            var label = action.Replace('_', ' ');
+            if (!await RequestMcpApprovalAsync(key, "control the debugger", label, GetWorkingDirectory(dte),
+                    CppPilotLocalizer.Text("The AI requested to step through the program."), label, token))
+                return new JObject { ["action"] = action, ["done"] = false, ["reason"] = "Permission denied." };
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            var result = await debuggerService.ControlAsync(action, (milliseconds, cancel) => Task.Delay(milliseconds, cancel), token);
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            if (debuggerService.GetMode() == dbgDebugMode.dbgBreakMode) result["reason"] = currentDebuggerBreakReason.ToString();
+            return result;
         }
 
         // Breakpoints change how the user's next debugging session stops: each change is approved.

@@ -54,6 +54,7 @@ namespace CppPilot
         private readonly VisualStudioBuildService buildService;
         private readonly VisualStudioDiagnosticsService diagnosticsService;
         private readonly VisualStudioDebuggerService debuggerService;
+        private readonly VisualStudioDebugModules debugModules = new VisualStudioDebugModules();
         private readonly VisualStudioMcpHost visualStudioMcp;
         private readonly GitCli gitCli = new GitCli();
         private readonly ChatHistoryStore chatHistoryStore = new ChatHistoryStore();
@@ -157,6 +158,12 @@ namespace CppPilot
                     preferencesStore.GetMcpConfigurationPath(), preferencesStore.GetVisualStudioMcpEnabled())
             };
             debuggerEvents = dte.Events.DebuggerEvents;
+            // The modules of a debugging session are read from the programs its events announce.
+            // The callback stays advised for the life of Visual Studio, like the package.
+            if (Package.GetGlobalService(typeof(SVsShellDebugger)) is IVsDebugger shellDebugger)
+            {
+                shellDebugger.AdviseDebugEventCallback(debugModules);
+            }
             debuggerEvents.OnEnterBreakMode += OnEnterBreakMode;
             debuggerEvents.OnEnterDesignMode += OnEnterDesignMode;
             _ = package.JoinableTaskFactory.RunAsync(UpdateChatAvailabilityAsync);

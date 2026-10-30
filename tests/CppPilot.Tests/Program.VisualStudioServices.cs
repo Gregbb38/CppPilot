@@ -145,6 +145,65 @@ namespace CppPilot.Tests
             public JArray ListBreakpoints(int maximumCount) => new JArray();
             public JObject AddBreakpoint(string file, int line, string? condition) => new JObject { ["added"] = true };
             public int RemoveBreakpoints(string file, int line) => 0;
+            internal readonly List<string> Actions = new List<string>();
+            // The mode the program reaches after an action, once the given number of polls has passed.
+            internal dbgDebugMode ModeAfterAction = dbgDebugMode.dbgBreakMode;
+            internal int PollsBeforeModeChange;
+            public void Execute(string action)
+            {
+                Actions.Add(action);
+                Mode = dbgDebugMode.dbgRunMode;
+                if (PollsBeforeModeChange == 0) Mode = ModeAfterAction;
+            }
+            internal void Poll()
+            {
+                if (Mode == dbgDebugMode.dbgRunMode && --PollsBeforeModeChange <= 0) Mode = ModeAfterAction;
+            }
+            public JObject CurrentLocation() => new JObject { ["function"] = "CalculateTotal", ["file"] = @"C:\src\main.cpp", ["line"] = 19 };
+            public JObject ListThreads(int maximumThreads, int maximumFrames) => new JObject { ["threads"] = new JArray(), ["frames"] = maximumFrames };
+        }
+
+        // debugger_control steps only a paused program, never starts debugging, and waits for the next pause.
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "Console test runner without UI synchronization context.")]
+        private static void DebuggerControlStepsOnlyWhileDebugging()
+        {
+            var backend = new FakeDebuggerBackend();
+            var service = new VisualStudioDebuggerService(backend);
+            var polls = 0;
+            Task DelayAsync(int milliseconds, CancellationToken token)
+            {
+                polls++;
+                backend.Poll();
+                return Task.CompletedTask;
+            }
+            JObject Control(string action) => service.ControlAsync(action, DelayAsync, CancellationToken.None).GetAwaiter().GetResult();
+
+            backend.PollsBeforeModeChange = 3;
+            var step = Control("step_over");
+            Assert(step.Value<string>("mode") == "dbgBreakMode" && step["location"]!.Value<int>("line") == 19 && polls == 3,
+                "A step did not wait for the next pause and report its location: " + step);
+            backend.ModeAfterAction = dbgDebugMode.dbgRunMode;
+            backend.PollsBeforeModeChange = 0;
+            polls = 0;
+            var running = Control("continue");
+            Assert(running.Value<string>("mode") == "dbgRunMode" && running["note"] != null && polls == 100,
+                "A continue that does not pause again did not stop waiting after 10 seconds: " + running);
+            ExpectUserFacing(() => Control("step_into"), "A running program was stepped.");
+            backend.ModeAfterAction = dbgDebugMode.dbgBreakMode;
+            AssertEqual("dbgBreakMode", Control("break").Value<string>("mode")!, "break did not pause the running program.");
+            ExpectUserFacing(() => Control("break"), "A paused program was paused again.");
+            backend.ModeAfterAction = dbgDebugMode.dbgDesignMode;
+            Assert(Control("step_out")["note"]!.Value<string>()!.Contains("ended"), "The end of the program was not reported.");
+            var actions = backend.Actions.Count;
+            ExpectUserFacing(() => Control("continue"), "debugger_control started debugging.");
+            ExpectUserFacing(() => Control("stop"), "An unknown action reached the debugger.");
+            Assert(backend.Actions.Count == actions, "A refused action reached the debugger.");
+
+            backend.Mode = dbgDebugMode.dbgRunMode;
+            ExpectUserFacing(() => service.ListThreads(5), "Threads were read while the program was running.");
+            backend.Mode = dbgDebugMode.dbgBreakMode;
+            AssertEqual(5, service.ListThreads(5).Value<int>("frames"), "The number of frames per thread was not passed on.");
+            ExpectUserFacing(() => service.ListThreads(VisualStudioDebuggerService.MaximumThreadFrames + 1), "Too many frames were accepted.");
         }
 
         // debugger_evaluate only reads values, and only while the debugger is paused.

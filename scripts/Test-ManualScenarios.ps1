@@ -3018,6 +3018,82 @@ Add-Scenario 91 'Plan et #include depuis le chat' -Ai {
     'The agent listed the functions of main.cpp and found fixture_common.h in the include folder.'
 }
 
+# Answers the approval of one debugger_control call and returns its result.
+function Invoke-DebuggerControl($vs, [string]$action, [string]$answer = 'Allow once') {
+    $call = Start-McpCall $vs 'debugger_control' @{ action = $action }
+    Wait-PermissionPrompt $vs
+    Submit-PermissionPrompt $vs $answer
+    return (Wait-McpCall $call 60).Text | ConvertFrom-Json
+}
+
+Add-Scenario 92 'debugger_control : pas à pas avec approbation' {
+    param($vs)
+    Start-DebugSnapshotBreak $vs
+    try {
+        $start = $vs.Dte.Debugger.CurrentStackFrame.FunctionName
+        $denied = Invoke-DebuggerControl $vs 'step_over' 'Deny'
+        Assert ($denied.done -eq $false -and $vs.Dte.Debugger.CurrentStackFrame.FunctionName -eq $start) 'A denied step moved the program.'
+        $paused = Invoke-Mcp $vs 'debugger_control' @{ action = 'break' }
+        Assert ($paused.IsError -and $paused.Text -match 'already paused') ('break was accepted on a paused program: ' + $paused.Text)
+        $over = Invoke-DebuggerControl $vs 'step_over'
+        Assert ($over.mode -eq 'dbgBreakMode' -and $over.location.function -match 'CalculateTotal' -and $over.location.file -match 'main\.cpp$' -and $over.location.line -gt 0) ('step_over did not stop in CalculateTotal: ' + ($over | ConvertTo-Json -Compress -Depth 4))
+        # The program's __debugbreak stops it again, still in CalculateTotal.
+        @($vs.Dte.Debugger.Breakpoints) | ForEach-Object { $_.Delete() }
+        $continued = Invoke-DebuggerControl $vs 'continue'
+        Assert ($continued.mode -eq 'dbgBreakMode' -and $continued.location.function -match 'CalculateTotal') ('continue did not stop at __debugbreak: ' + ($continued | ConvertTo-Json -Compress -Depth 4))
+        $out = Invoke-DebuggerControl $vs 'step_out'
+        Assert ($out.location.function -match 'RunBasket') ('step_out did not return to RunBasket: ' + ($out | ConvertTo-Json -Compress -Depth 4))
+    } finally { Stop-DebugSnapshot $vs }
+    $stopped = Invoke-Mcp $vs 'debugger_control' @{ action = 'continue' }
+    Assert ($stopped.IsError -and $stopped.Text -match 'does not start debugging') ('debugger_control started debugging: ' + $stopped.Text)
+    'Deny kept the program in place; step_over, continue to __debugbreak, then step_out to RunBasket, each after approval.'
+}
+
+Add-Scenario 93 'Threads et modules du programme débogué' {
+    param($vs)
+    Start-DebugSnapshotBreak $vs
+    try {
+        $threads = (Invoke-Mcp $vs 'debugger_threads' @{ frames = 4 }).Text | ConvertFrom-Json
+        $current = @($threads.threads | Where-Object { $_.current })[0]
+        Assert ($null -ne $current -and ($current.stack -join ' ') -match 'CalculateTotal' -and ($current.stack -join ' ') -match 'RunBasket') ('The current thread and its stack are missing: ' + ($threads | ConvertTo-Json -Compress -Depth 4))
+        Assert (@($current.stack).Count -le 4) 'More frames than requested were returned.'
+        $modules = (Invoke-Mcp $vs 'debugger_modules').Text | ConvertFrom-Json
+        $program = @($modules.modules | Where-Object { $_.name -match '^DebugSnapshot\.exe$' })[0]
+        Assert ($null -ne $program -and $program.symbolsLoaded -and $program.symbolFile -match 'DebugSnapshot\.pdb$') ('DebugSnapshot.exe or its symbols are missing: ' + ($program | ConvertTo-Json -Compress))
+        Assert (@($modules.modules | Where-Object { $_.name -match '^(ntdll|kernel32)\.dll$' }).Count -ge 2) 'The system modules are missing.'
+    } finally { Stop-DebugSnapshot $vs }
+    $none = (Invoke-Mcp $vs 'debugger_modules').Text | ConvertFrom-Json
+    Assert (@($none.modules).Count -eq 0) 'Modules were listed without a debugging session.'
+    $threadsStopped = Invoke-Mcp $vs 'debugger_threads'
+    Assert ($threadsStopped.IsError) 'Threads were listed without a paused program.'
+    'The current thread shows CalculateTotal and RunBasket; DebugSnapshot.exe has its symbols, with ntdll and kernel32.'
+}
+
+Add-Scenario 94 'Pas à pas et modules depuis le chat' -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    Start-DebugSnapshotBreak $vs
+    try {
+        # Past the program's __debugbreak, stepping out of CalculateTotal returns to RunBasket.
+        @($vs.Dte.Debugger.Breakpoints) | ForEach-Object { $_.Delete() }
+        $vs.Dte.Debugger.Go($false)
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 30 'DebugSnapshot did not stop at __debugbreak.'
+        $mark = Get-LogMark
+        Send-ChatMessage $vs -New ('The program is paused. Use debugger_control to step out of the current function once, then ' +
+            'debugger_modules to check whether DebugSnapshot.exe has its symbols loaded. Reply exactly as ' +
+            'function=<the function you are in after stepping out>; symbols=<yes or no>. Do not build or modify any file.')
+        $prompts = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Visual Studio MCP tool called: debugger_control' -and $log -match 'Visual Studio MCP tool called: debugger_modules') 'The agent did not call debugger_control and debugger_modules.'
+        Assert ($prompts -ge 1) 'Stepping did not ask for approval.'
+        Assert ($vs.Dte.Debugger.CurrentStackFrame.FunctionName -match 'RunBasket') ('The program is not in RunBasket: ' + $vs.Dte.Debugger.CurrentStackFrame.FunctionName)
+        $reply = Get-LastReply $vs
+        Assert ($reply -match 'RunBasket' -and $reply -match 'symbols\W{0,3}yes') ('The answer is not function=RunBasket; symbols=yes: ' + $reply)
+    } finally { Stop-DebugSnapshot $vs }
+    'After approval, the agent stepped out to RunBasket and found the symbols of DebugSnapshot.exe loaded.'
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.

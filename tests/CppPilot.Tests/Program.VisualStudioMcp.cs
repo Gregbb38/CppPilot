@@ -76,7 +76,7 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 18 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 18,
+            Assert(tools.Count == 21 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 21,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
             var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
             Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
@@ -86,7 +86,7 @@ namespace CppPilot.Tests
             {
                 var toolName = tool.Value<string>("name");
                 var readOnly = toolName != "build_project" && toolName != "open_location"
-                    && toolName != "breakpoint_add" && toolName != "breakpoint_remove";
+                    && toolName != "breakpoint_add" && toolName != "breakpoint_remove" && toolName != "debugger_control";
                 Assert(tool["annotations"]!.Value<bool>("readOnlyHint") == readOnly,
                     "MCP gave incorrect read-only annotations to a tool.");
                 Assert(tool["annotations"]!.Value<bool>("destructiveHint") == (toolName == "build_project" || toolName == "breakpoint_remove"),
@@ -290,6 +290,13 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "<>", ["from"] = "C:\\a.cpp" } },
                 new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "*.h", ["from"] = "C:\\a.cpp" } },
                 new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "a.h", ["from"] = "C:\\a.cpp", ["system"] = true } },
+                new JObject { ["name"] = "debugger_control", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "debugger_control", ["arguments"] = new JObject { ["action"] = "start" } },
+                new JObject { ["name"] = "debugger_control", ["arguments"] = new JObject { ["action"] = "stop" } },
+                new JObject { ["name"] = "debugger_control", ["arguments"] = new JObject { ["action"] = "continue", ["count"] = 2 } },
+                new JObject { ["name"] = "debugger_threads", ["arguments"] = new JObject { ["frames"] = 21 } },
+                new JObject { ["name"] = "debugger_threads", ["arguments"] = new JObject { ["thread"] = 1 } },
+                new JObject { ["name"] = "debugger_modules", ["arguments"] = new JObject { ["name"] = "a.dll" } },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject() },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "count = 0" } },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "reset()" } },

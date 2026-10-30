@@ -19,6 +19,13 @@ All notable changes to CppPilot are documented here.
 - Add `resolve_include`: the file an `#include` names, searched as the
   compiler does for the including file's project and the active
   configuration, with the directories searched in order.
+- Add `debugger_control`: after the user approves it in Visual Studio, the AI
+  continues, steps over, into, or out of the paused program, or breaks into the
+  running one, then gets the new location. It never starts or stops debugging.
+- Add `debugger_threads` and `debugger_modules`: the threads of the paused
+  program with the top of their call stacks, for hangs and deadlocks, and the
+  loaded modules with whether their symbols are loaded and the debugger's
+  symbol message.
 
 ## 1.12.4 - 2026-10-28
 
