@@ -2963,6 +2963,61 @@ Add-Scenario 89 'Évaluer une expression depuis le chat' -Ai {
     'The agent read items[2].id=303 and the caller''s items[0].weight=2 with debugger_evaluate.'
 }
 
+Add-Scenario 90 'Plan d''un fichier et résolution d''un #include' {
+    param($vs)
+    Set-Configuration $vs 'Debug' 'x64'
+    $main = Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp'
+    # IntelliSense reads the file in the background after the solution opens.
+    Wait-Until {
+        $script:outline = (Invoke-Mcp $vs 'code_outline' @{ path = $main }).Text | ConvertFrom-Json
+        @($script:outline.elements | Where-Object { $_.kind -eq 'function' }).Count -ge 3
+    } 120 'code_outline did not list the functions of main.cpp.'
+    foreach ($function in 'CalculateTotal', 'RunBasket', 'main') {
+        $expected = (Select-String -Path $main -Pattern ('\b' + $function + '\(') | Select-Object -First 1).LineNumber
+        $element = @($script:outline.elements | Where-Object { $_.kind -eq 'function' -and $_.name -eq $function })[0]
+        Assert ($null -ne $element -and $element.line -eq $expected -and $element.endLine -gt $element.line) ("$function is not at line $expected" + ': ' + ($element | ConvertTo-Json -Compress))
+    }
+    $item = @($script:outline.elements | Where-Object { $_.kind -eq 'struct' -and $_.name -eq 'Item' })[0]
+    Assert ($null -ne $item) 'The struct Item is missing from the outline.'
+    Assert (@($script:outline.elements | Where-Object { $_.kind -eq 'variable' -and $_.name -eq 'weight' -and $_.depth -eq 1 }).Count -eq 1) 'The members of Item are missing.'
+    $header = Join-Path $vs.Workspace 'include\fixture_common.h'
+    $outside = Invoke-Mcp $vs 'code_outline' @{ path = $header }
+    Assert ($outside.IsError -and $outside.Text -match 'not in a project') ('A file outside the projects got an outline: ' + $outside.Text)
+
+    $clean = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    $common = (Invoke-Mcp $vs 'resolve_include' @{ include = '"fixture_common.h"'; from = $clean }).Text | ConvertFrom-Json
+    Assert ($common.found -eq $header) ('fixture_common.h was not found in the inherited include directory: ' + ($common | ConvertTo-Json -Compress))
+    Assert ($common.project -eq (Get-UniqueName 'CleanLibrary') -and $common.configuration -eq 'Debug|x64') ('Wrong project or configuration: ' + $common.project + ' ' + $common.configuration)
+    $vector = (Invoke-Mcp $vs 'resolve_include' @{ include = '<vector>'; from = $clean }).Text | ConvertFrom-Json
+    Assert ($vector.found -match '\\include\\vector$') ('<vector> was not found in the VC++ include path: ' + $vector.found)
+    $missing = (Invoke-Mcp $vs 'resolve_include' @{ include = 'missing_header.h'; from = $clean }).Text | ConvertFrom-Json
+    Assert ($null -eq $missing.found -and $missing.searched[0] -eq (Split-Path $clean) -and @($missing.searched) -contains (Split-Path $header)) ('The search of a missing header is wrong: ' + ($missing | ConvertTo-Json -Compress))
+    $unknown = Invoke-Mcp $vs 'resolve_include' @{ include = 'fixture_common.h'; from = $header }
+    Assert ($unknown.IsError -and $unknown.Text -match 'projectUniqueName') ('A file outside the projects was resolved without a project: ' + $unknown.Text)
+    $named = (Invoke-Mcp $vs 'resolve_include' @{ include = 'fixture_common.h'; from = $header; projectUniqueName = (Get-UniqueName 'CleanLibrary') }).Text | ConvertFrom-Json
+    Assert ($named.found -eq $header) 'A header was not resolved with the project given.'
+    'Outline: CalculateTotal, RunBasket, main and Item with their lines; fixture_common.h and <vector> resolved, a missing header shows its search.'
+}
+
+Add-Scenario 91 'Plan et #include depuis le chat' -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $main = Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp'
+    $clean = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ("Use code_outline on $main and resolve_include for ""fixture_common.h"" included from $clean. " +
+        'Reply exactly as functions=<the function names, comma-separated>; header=<the full path found>. Do not modify any file or build anything.')
+    $prompts = Wait-ChatEnd $vs $mark
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'Visual Studio MCP tool called: code_outline' -and $log -match 'Visual Studio MCP tool called: resolve_include') 'The agent did not call code_outline and resolve_include.'
+    Assert ($prompts -eq 0) 'Reading the outline or an include asked for a permission.'
+    $reply = Get-LastReply $vs
+    $header = [regex]::Escape((Join-Path $vs.Workspace 'include\fixture_common.h'))
+    Assert ($reply -match 'CalculateTotal' -and $reply -match 'RunBasket' -and $reply -match $header) ('The answer is incomplete: ' + $reply)
+    'The agent listed the functions of main.cpp and found fixture_common.h in the include folder.'
+}
+
 # ---------------------------------------------------------------- run
 $Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.

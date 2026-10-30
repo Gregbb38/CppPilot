@@ -76,7 +76,7 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 16 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 16,
+            Assert(tools.Count == 18 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 18,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
             var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
             Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
@@ -94,6 +94,37 @@ namespace CppPilot.Tests
                 Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
                     "MCP tool schemas allow unexpected inputs.");
             }
+        }
+
+        // resolve_include searches like MSVC: the including folder for "file", then /I, /external:I, INCLUDE.
+        private static void IncludesResolveInCompilerOrder()
+        {
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                @"C:\repo\src\local.h", @"C:\repo\include\local.h", @"C:\repo\include\api\widget.h",
+                @"C:\repo\external\fmt\core.h", @"C:\VC\include\vector"
+            };
+            JObject Resolve(string include) => VisualStudioIncludeResolver.Resolve(include, @"C:\repo\src\main.cpp", @"C:\repo\src",
+                @"..\include;$(Unresolved)\x;%(AdditionalIncludeDirectories)", @"C:\repo\external", @"C:\VC\include;C:\SDK\ucrt",
+                files.Contains);
+
+            AssertEqual(@"C:\repo\src\local.h", Resolve("\"local.h\"").Value<string>("found")!, "A quoted include did not start in its own folder.");
+            AssertEqual(@"C:\repo\include\local.h", Resolve("<local.h>").Value<string>("found")!, "An angle include searched the including folder.");
+            AssertEqual(@"C:\repo\include\api\widget.h", Resolve("#include \"api/widget.h\"").Value<string>("found")!,
+                "A relative include in an additional directory was not found.");
+            AssertEqual(@"C:\repo\external\fmt\core.h", Resolve("<fmt/core.h>").Value<string>("found")!, "An external include was not found.");
+            AssertEqual(@"C:\VC\include\vector", Resolve("<vector>").Value<string>("found")!, "A standard header was not found.");
+            var missing = Resolve("missing.h");
+            Assert(missing["found"]!.Type == JTokenType.Null && missing["note"] != null, "A missing include was reported as found.");
+            Assert(missing["searched"]!.Values<string>().SequenceEqual(new[]
+                {
+                    @"C:\repo\src", @"C:\repo\include", @"C:\repo\external", @"C:\VC\include", @"C:\SDK\ucrt"
+                }),
+                "The searched directories are not in compiler order, or kept unevaluated macros: "
+                    + string.Join(";", missing["searched"]!.Values<string>()));
+            Assert(VisualStudioIncludeResolver.Validate("<>") != null && VisualStudioIncludeResolver.Validate("a*.h") != null
+                    && VisualStudioIncludeResolver.Validate("<vector>") == null,
+                "Include names were not validated.");
         }
 
         // open_location only shows text files, at a position kept inside the document.
@@ -252,6 +283,13 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["column"] = "2" } },
                 new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["select"] = true } },
                 new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
+                new JObject { ["name"] = "code_outline", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "code_outline", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["depth"] = 2 } },
+                new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "a.h" } },
+                new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["from"] = "C:\\a.cpp" } },
+                new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "<>", ["from"] = "C:\\a.cpp" } },
+                new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "*.h", ["from"] = "C:\\a.cpp" } },
+                new JObject { ["name"] = "resolve_include", ["arguments"] = new JObject { ["include"] = "a.h", ["from"] = "C:\\a.cpp", ["system"] = true } },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject() },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "count = 0" } },
                 new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "reset()" } },

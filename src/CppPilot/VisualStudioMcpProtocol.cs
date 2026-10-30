@@ -28,6 +28,8 @@ namespace CppPilot
                 ("project_list", "List projects in the open solution, including their unique names."),
                 ("project_settings", "Read the evaluated settings of one C++ project (.vcxproj) in its active configuration: include directories, preprocessor definitions, C/C++ standard, toolset, warnings, runtime, and linked libraries, including values inherited from property sheets. Use an exact unique name from project_list."),
                 ("document_active", "Read the active editor document: path, cursor location, whether it has unsaved changes, and the selected text."),
+                ("code_outline", "List the namespaces, classes, structs, enums, functions, and variables of a C++ file of the solution, with their 1-based start and end lines, as Visual Studio's code model (IntelliSense) reads them. path is the absolute path of a file in a project. Up to 500 elements."),
+                ("resolve_include", "Find the file an #include names, as the compiler searches it for the including file's project and the active configuration: for \"file\", the including file's folder first, then the additional include directories, the external include directories, and the VC++ include path. include is the name as written, such as \"widget.h\" or <vector>; from is the absolute path of the including file; projectUniqueName is needed only when from is not in a project. Returns the file found, or null, and the directories searched in order."),
                 ("document_text", "Read the text of an open document as the editor shows it, including unsaved changes. Defaults to the active document; path must be an open document. Optional 1-based startLine and endLine; at most 2000 lines per call."),
                 ("errors_list", "Read up to 200 entries from Visual Studio's Error List."),
                 ("build_status", "Read the current build state and last build failure count (null until a build has completed)."),
@@ -86,6 +88,22 @@ namespace CppPilot
                 properties["line"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
                 properties["column"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
                 required.Add("path");
+            }
+            else if (tool == "code_outline")
+            {
+                properties["path"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
+                required.Add("path");
+            }
+            else if (tool == "resolve_include")
+            {
+                properties["include"] = new JObject
+                {
+                    ["type"] = "string", ["minLength"] = 1, ["maxLength"] = VisualStudioIncludeResolver.MaximumIncludeLength
+                };
+                properties["from"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
+                properties["projectUniqueName"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
+                required.Add("include");
+                required.Add("from");
             }
             else if (tool == "debugger_evaluate")
             {
@@ -159,6 +177,24 @@ namespace CppPilot
                         return "open_location accepts a path and a 1-based line and column.";
                 }
                 return null;
+            }
+            if (tool == "code_outline")
+            {
+                var path = arguments["path"];
+                return arguments.Count != 1 || path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)path)
+                    || ((string)path!).Length > 1024 ? "code_outline requires the absolute path of a file." : null;
+            }
+            if (tool == "resolve_include")
+            {
+                foreach (var property in arguments.Properties())
+                {
+                    var valid = (property.Name == "include" || property.Name == "from" || property.Name == "projectUniqueName")
+                        && property.Value.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string?)property.Value)
+                        && ((string)property.Value!).Length <= 1024;
+                    if (!valid) return "resolve_include accepts an include, the absolute path it is included from, and a projectUniqueName.";
+                }
+                if (arguments["from"] == null) return "from, the absolute path of the including file, is required.";
+                return VisualStudioIncludeResolver.Validate((string?)arguments["include"]);
             }
             if (tool == "debugger_evaluate")
             {

@@ -13,6 +13,12 @@ All notable changes to CppPilot are documented here.
 - Add `breakpoints_list`, `breakpoint_add`, and `breakpoint_remove`: the AI
   lists the breakpoints, and sets or removes one, with an optional read-only
   condition, after the user approves it in Visual Studio.
+- Add `code_outline`: the namespaces, classes, structs, enums, functions, and
+  variables of a file of the solution, with their lines, from Visual Studio's
+  code model.
+- Add `resolve_include`: the file an `#include` names, searched as the
+  compiler does for the including file's project and the active
+  configuration, with the directories searched in order.
 
 ## 1.12.4 - 2026-10-28
 

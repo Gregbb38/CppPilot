@@ -99,6 +99,11 @@ namespace CppPilot
                         return await StartMcpProjectBuildAsync(arguments.Value<string>("projectUniqueName")!, linked.Token);
                     case "project_settings":
                         return ReadMcpProjectSettings(arguments.Value<string>("projectUniqueName")!);
+                    case "code_outline":
+                        return ReadMcpCodeOutline(arguments.Value<string>("path")!);
+                    case "resolve_include":
+                        return ResolveMcpInclude(arguments.Value<string>("include")!, arguments.Value<string>("from")!,
+                            arguments.Value<string>("projectUniqueName"));
                     case "open_location":
                         return OpenMcpLocation(arguments.Value<string>("path")!, arguments.Value<int?>("line"), arguments.Value<int?>("column"));
                     default: throw new ArgumentException("Unknown Visual Studio MCP tool.");
@@ -229,10 +234,19 @@ namespace CppPilot
                 throw VisualStudioToolError.Mark(new InvalidOperationException(FolderWorkspaceNote));
             var project = FindMcpProject(dte.Solution.Projects, uniqueName, 0)
                 ?? throw VisualStudioToolError.Mark(new ArgumentException("Use an exact unique project name from the current solution."));
+            var read = CreateMcpRuleReader(project, uniqueName, out var configurationName);
+            return VisualStudioProjectSettings.Create(uniqueName, configurationName, read);
+        }
+
+        // Reads evaluated rule properties of the project configuration that the active solution
+        // configuration builds.
+        private static Func<string, string, string?> CreateMcpRuleReader(Project project, string uniqueName, out string configurationName)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
             if (!uniqueName.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase) || project.Object == null)
-                throw VisualStudioToolError.Mark(new ArgumentException("project_settings reads C++ projects (.vcxproj) only."));
+                throw VisualStudioToolError.Mark(new ArgumentException("Only C++ projects (.vcxproj) have these settings."));
             var active = project.ConfigurationManager?.ActiveConfiguration;
-            var configurationName = active == null ? string.Empty : active.ConfigurationName + "|" + active.PlatformName;
+            configurationName = active == null ? string.Empty : active.ConfigurationName + "|" + active.PlatformName;
             dynamic? configuration = null;
             dynamic configurations = ((dynamic)project.Object).Configurations;
             for (var index = 1; index <= (int)configurations.Count; index++)
@@ -244,7 +258,7 @@ namespace CppPilot
                 throw VisualStudioToolError.Mark(new InvalidOperationException(
                     "The project has no configuration matching the active solution configuration (" + configurationName + ")."));
             var rules = configuration.Rules;
-            return VisualStudioProjectSettings.Create(uniqueName, configurationName, (rule, property) =>
+            return (rule, property) =>
             {
                 ThreadHelper.ThrowIfNotOnUIThread();
                 try
@@ -258,7 +272,100 @@ namespace CppPilot
                     // Rules and properties missing from this project type or Visual Studio version.
                     return null;
                 }
-            });
+            };
+        }
+
+        private const int MaximumOutlineElements = 500;
+
+        // The elements of one file as Visual Studio's code model reads them.
+        private JObject ReadMcpCodeOutline(string path)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var refused = VisualStudioOpenLocation.Validate(path);
+            if (refused != null) throw VisualStudioToolError.Mark(new ArgumentException(refused));
+            var fullPath = System.IO.Path.GetFullPath(path);
+            if (!System.IO.File.Exists(fullPath))
+                throw VisualStudioToolError.Mark(new ArgumentException("The file does not exist: " + fullPath));
+            var item = dte.Solution.FindProjectItem(fullPath)
+                ?? throw VisualStudioToolError.Mark(new ArgumentException(
+                    "The file is not in a project of the solution; code_outline reads files of the solution's projects."));
+            var model = item.FileCodeModel
+                ?? throw VisualStudioToolError.Mark(new InvalidOperationException(
+                    "Visual Studio has no code model for this file. IntelliSense may still be loading: try again shortly."));
+            var elements = new JArray();
+            var truncated = false;
+            AppendMcpCodeElements(model.CodeElements, elements, 0, ref truncated);
+            return new JObject { ["path"] = fullPath, ["elements"] = elements, ["truncated"] = truncated };
+        }
+
+        private static void AppendMcpCodeElements(CodeElements items, JArray result, int depth, ref bool truncated)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            foreach (CodeElement element in items)
+            {
+                if (result.Count >= MaximumOutlineElements)
+                {
+                    truncated = true;
+                    return;
+                }
+                var kind = element.Kind switch
+                {
+                    vsCMElement.vsCMElementNamespace => "namespace",
+                    vsCMElement.vsCMElementClass => "class",
+                    vsCMElement.vsCMElementStruct => "struct",
+                    vsCMElement.vsCMElementUnion => "union",
+                    vsCMElement.vsCMElementEnum => "enum",
+                    vsCMElement.vsCMElementFunction => "function",
+                    vsCMElement.vsCMElementVariable => "variable",
+                    vsCMElement.vsCMElementTypeDef => "typedef",
+                    _ => null
+                };
+                if (kind == null) continue;
+                var entry = new JObject { ["kind"] = kind, ["name"] = BoundMcpText(element.Name ?? string.Empty, 500) };
+                try
+                {
+                    entry["fullName"] = BoundMcpText(element.FullName ?? string.Empty, 500);
+                    entry["line"] = element.StartPoint.Line;
+                    entry["endLine"] = element.EndPoint.Line;
+                }
+                catch (Exception exception) when (exception is COMException || exception is NotImplementedException)
+                {
+                    // Elements IntelliSense knows without a location in this file.
+                }
+                if (depth > 0) entry["depth"] = depth;
+                result.Add(entry);
+                if (depth < 10 && (kind == "namespace" || kind == "class" || kind == "struct" || kind == "union"))
+                {
+                    AppendMcpCodeElements(element.Children, result, depth + 1, ref truncated);
+                }
+            }
+        }
+
+        // Resolves an #include with the evaluated directories of the including file's project.
+        private JObject ResolveMcpInclude(string include, string from, string? uniqueName)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (buildService.GetStatus().IsFolderWorkspace)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(FolderWorkspaceNote));
+            if (!System.IO.Path.IsPathRooted(from))
+                throw VisualStudioToolError.Mark(new ArgumentException("from must be the absolute path of the including file."));
+            var fromPath = System.IO.Path.GetFullPath(from);
+            var project = uniqueName != null
+                ? FindMcpProject(dte.Solution.Projects, uniqueName, 0)
+                    ?? throw VisualStudioToolError.Mark(new ArgumentException("Use an exact unique project name from the current solution."))
+                : dte.Solution.FindProjectItem(fromPath)?.ContainingProject
+                    ?? throw VisualStudioToolError.Mark(new ArgumentException(
+                        "from is not in a project of the solution: pass the projectUniqueName that compiles it."));
+            var read = CreateMcpRuleReader(project, project.UniqueName, out var configurationName);
+            var result = VisualStudioIncludeResolver.Resolve(include, fromPath,
+                System.IO.Path.GetDirectoryName(project.FullName) ?? string.Empty,
+                read("CL", "AdditionalIncludeDirectories"),
+                read("ConfigurationDirectories", "ExternalIncludePath"),
+                read("ConfigurationDirectories", "IncludePath"),
+                System.IO.File.Exists);
+            result["project"] = project.UniqueName;
+            result["configuration"] = configurationName;
+            return result;
         }
 
         // Reads the editor buffer, so unsaved changes are included. Only documents open in Visual

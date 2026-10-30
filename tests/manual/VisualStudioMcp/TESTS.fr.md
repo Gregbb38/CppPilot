@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86 et 89). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86, 89 et 91). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -157,6 +157,13 @@ Les scénarios 22 à 46 complètent ce guide :
   s'arrête au troisième article puis est retiré. Depuis le chat (IA,
   scénario 89), l'IA lit les valeurs avec `debugger_evaluate` sans demander
   d'autorisation.
+- scénarios 90 et 91 : `code_outline` donne `Item`, ses membres,
+  `CalculateTotal`, `RunBasket` et `main` de `DebugSnapshot\main.cpp` à leurs
+  lignes, et refuse un fichier hors des projets. `resolve_include` trouve
+  `fixture_common.h` dans le répertoire hérité de `Common.props` et `<vector>`
+  dans le chemin d'inclusion VC++, et montre les dossiers parcourus pour un
+  en-tête introuvable, en commençant par celui du fichier. Depuis le chat (IA,
+  scénario 91), l'IA s'en sert sans demander d'autorisation.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

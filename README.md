@@ -71,8 +71,12 @@ temporary connection files.
 
 The integrated tools are `solution_info`, `project_list`, `project_settings`,
 `document_active`, `document_text`, `errors_list`, `build_status`, `build_output`,
-`debugger_status`, `debugger_context`, `debugger_evaluate`, `breakpoints_list`,
-`breakpoint_add`, `breakpoint_remove`, `open_location`, and `build_project`.
+`code_outline`, `resolve_include`, `debugger_status`, `debugger_context`,
+`debugger_evaluate`, `breakpoints_list`, `breakpoint_add`, `breakpoint_remove`,
+`open_location`, and `build_project`. `code_outline` lists the classes, functions,
+and other elements of a file of the solution with their lines, as IntelliSense
+reads them. `resolve_include` finds the file an `#include` names with the
+including project's evaluated include directories, in the compiler's order.
 `open_location` opens a file in the editor at a line and column so the agent can show
 you code; it does not change files and refuses solution, project, and binary files. `document_active` reports
 the active document, cursor, unsaved state, and selected text (up to 20000
