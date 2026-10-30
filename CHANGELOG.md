@@ -2,6 +2,18 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Add `debugger_evaluate` to the integrated Visual Studio MCP server: while the
+  debugger is paused, Codex and Claude read a variable, a member, an array
+  element, or a comparison, in the current frame or a caller's frame, with its
+  members. Expressions that could change the program (assignments,
+  increments, function calls, `new`, `delete`) are refused, and the user's
+  current frame is restored.
+- Add `breakpoints_list`, `breakpoint_add`, and `breakpoint_remove`: the AI
+  lists the breakpoints, and sets or removes one, with an optional read-only
+  condition, after the user approves it in Visual Studio.
+
 ## 1.12.4 - 2026-10-28
 
 1.12.1 to 1.12.3 were not published: 1.12.4 includes their changes.

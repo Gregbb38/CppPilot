@@ -71,7 +71,8 @@ temporary connection files.
 
 The integrated tools are `solution_info`, `project_list`, `project_settings`,
 `document_active`, `document_text`, `errors_list`, `build_status`, `build_output`,
-`debugger_status`, `debugger_context`, `open_location`, and `build_project`.
+`debugger_status`, `debugger_context`, `debugger_evaluate`, `breakpoints_list`,
+`breakpoint_add`, `breakpoint_remove`, `open_location`, and `build_project`.
 `open_location` opens a file in the editor at a line and column so the agent can show
 you code; it does not change files and refuses solution, project, and binary files. `document_active` reports
 the active document, cursor, unsaved state, and selected text (up to 20000
@@ -82,7 +83,13 @@ configuration the active solution configuration builds, as its property pages ev
 include directories, preprocessor definitions, C and C++ standards, toolset, warnings,
 runtime, precompiled header, and linked libraries, with property sheets and macros
 resolved. Lists are limited to 200 entries. The debugger tools read bounded snapshots;
-they do not launch, resume, step, or evaluate arbitrary expressions. `build_project`
+they do not launch, resume, or step. `debugger_evaluate` reads a value while the
+debugger is paused, in the current frame or a caller's frame, with up to 50
+members; it refuses expressions that could change the program, such as
+assignments, increments, function calls, `new`, and `delete`, and restores your
+current frame. `breakpoint_add` and `breakpoint_remove` set or remove a
+breakpoint at a line, with an optional read-only condition, after you approve
+the change in CppPilot's permission UI. `build_project`
 requires an exact project unique name from `project_list`, asks for approval through
 CppPilot's permission UI, and starts only that project in the active configuration.
 Use `build_status` and `build_output` afterward to inspect progress and results.

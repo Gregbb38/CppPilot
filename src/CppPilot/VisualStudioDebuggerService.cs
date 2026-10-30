@@ -1,5 +1,6 @@
 using System;
 using EnvDTE;
+using Newtonsoft.Json.Linq;
 
 namespace CppPilot
 {
@@ -7,6 +8,11 @@ namespace CppPilot
     {
         dbgDebugMode GetMode();
         string CaptureContext(dbgEventReason reason);
+        // Evaluates in a frame of the current thread, 0 being the current frame.
+        JObject Evaluate(string expression, int frame);
+        JArray ListBreakpoints(int maximumCount);
+        JObject AddBreakpoint(string file, int line, string? condition);
+        int RemoveBreakpoints(string file, int line);
     }
     internal sealed class VisualStudioDebuggerSnapshot
     {
@@ -40,6 +46,29 @@ namespace CppPilot
             return new VisualStudioDebuggerSnapshot(mode, context.Length <= MaximumSnapshotCharacters ? context
                 : context.Substring(0, MaximumSnapshotCharacters - omitted.Length) + omitted);
         }
+        // Reads a value while the debugger is paused; the expression is checked first so that it
+        // cannot change the program.
+        internal JObject Evaluate(string expression, int frame)
+        {
+            var refused = VisualStudioDebuggerExpressions.Validate(expression);
+            if (refused != null) throw VisualStudioToolError.Mark(new ArgumentException(refused));
+            if (frame < 0 || frame > VisualStudioDebuggerExpressions.MaximumFrame)
+                throw VisualStudioToolError.Mark(new ArgumentException(
+                    "frame must be between 0 and " + VisualStudioDebuggerExpressions.MaximumFrame + "."));
+            if (backend.GetMode() != dbgDebugMode.dbgBreakMode)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(
+                    "The debugger is not paused. Ask the user to break at the location to inspect."));
+            var result = backend.Evaluate(expression, frame);
+            if (backend.GetMode() != dbgDebugMode.dbgBreakMode)
+                throw VisualStudioToolError.Mark(new InvalidOperationException(
+                    "Execution resumed during the evaluation; the value is no longer current."));
+            return result;
+        }
+
+        internal JArray ListBreakpoints(int maximumCount) => backend.ListBreakpoints(maximumCount);
+        internal JObject AddBreakpoint(string file, int line, string? condition) => backend.AddBreakpoint(file, line, condition);
+        internal int RemoveBreakpoints(string file, int line) => backend.RemoveBreakpoints(file, line);
+
         internal string CaptureRequiredContext(dbgEventReason reason)
             => ReadContext(reason).Context ?? throw new InvalidOperationException(
                 "The debugger is no longer paused. Reproduce the crash and try again.");

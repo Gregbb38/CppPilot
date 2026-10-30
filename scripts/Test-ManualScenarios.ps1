@@ -710,7 +710,9 @@ function Start-McpCall($instance, [string]$tool, [hashtable]$arguments = @{}) {
 }
 function Wait-McpCall($call, [int]$seconds = 60) {
     Assert ($call.Wait([TimeSpan]::FromSeconds($seconds))) 'The MCP call did not answer.'
-    $result = ($call.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json).result
+    $reply = $call.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+    if ($null -ne $reply.error) { return [pscustomobject]@{ IsError = $true; Text = [string]$reply.error.message } }
+    $result = $reply.result
     [pscustomobject]@{ IsError = [bool]$result.isError; Text = [string]$result.content[0].text }
 }
 function Invoke-Mcp($instance, [string]$tool, [hashtable]$arguments = @{}) {
@@ -2851,6 +2853,114 @@ Add-Scenario 86 "Plusieurs messages pendant la réflexion de l'IA" -Ai {
     Assert ($after -match 'APPLE' -and $after -match 'CHERRY[\s\S]*CHERRY') ('The AI did not take both messages: ' + $after)
     Assert ($text.IndexOf('word APPLE.') -lt $text.IndexOf('word CHERRY.')) 'The messages are not in the order they were sent.'
     'Both messages joined the request in order; the reply has APPLE and CHERRY.'
+}
+
+# Pauses DebugSnapshot in CalculateTotal, after the total is computed (count=3, multiplier=2,
+# total=20, items 101/202/303 weighing 2/3/5).
+function Start-DebugSnapshotBreak($vs) {
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    @($vs.Dte.Debugger.Breakpoints) | ForEach-Object { $_.Delete() }
+    Invoke-ProjectBuild $vs 'DebugSnapshot'
+    $file = Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp'
+    $line = (Select-String -Path $file -Pattern 'if \(raiseException\)').LineNumber
+    $vs.Dte.Solution.SolutionBuild.StartupProjects = (Get-UniqueName 'DebugSnapshot')
+    $vs.Dte.Debugger.Breakpoints.Add('', $file, $line) | Out-Null
+    $vs.Dte.Debugger.Go($false)
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 90 'DebugSnapshot did not stop at the breakpoint.'
+}
+
+function Stop-DebugSnapshot($vs) {
+    if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    @($vs.Dte.Debugger.Breakpoints) | ForEach-Object { $_.Delete() }
+}
+
+Add-Scenario 87 'debugger_evaluate : valeurs, autre frame et refus' {
+    param($vs)
+    Start-DebugSnapshotBreak $vs
+    try {
+        foreach ($case in @(@('total', '20'), @('items[1].id', '202'), @('count * multiplier', '6'), @('total == 20', 'true'))) {
+            $value = (Invoke-Mcp $vs 'debugger_evaluate' @{ expression = $case[0] }).Text | ConvertFrom-Json
+            Assert ($value.valid -and $value.value -eq $case[1]) ("debugger_evaluate " + $case[0] + " returned " + ($value | ConvertTo-Json -Compress))
+        }
+        $item = (Invoke-Mcp $vs 'debugger_evaluate' @{ expression = 'items[0]' }).Text | ConvertFrom-Json
+        Assert (@($item.members | Where-Object { $_.name -eq 'id' -and $_.value -eq '101' }).Count -eq 1) ('The members of items[0] are missing: ' + ($item | ConvertTo-Json -Compress -Depth 4))
+        # The caller's frame: RunBasket owns the array.
+        $caller = (Invoke-Mcp $vs 'debugger_evaluate' @{ expression = 'items[2].weight'; frame = 1 }).Text | ConvertFrom-Json
+        Assert ($caller.value -eq '5' -and $caller.function -match 'RunBasket') ('frame 1 was not RunBasket: ' + ($caller | ConvertTo-Json -Compress))
+        Assert ($vs.Dte.Debugger.CurrentStackFrame.FunctionName -match 'CalculateTotal') 'The user''s current frame was not restored.'
+        foreach ($expression in 'total = 0', 'total++', 'RunBasket(false)') {
+            $refused = Invoke-Mcp $vs 'debugger_evaluate' @{ expression = $expression }
+            Assert ($refused.IsError) ("An expression that changes the program was accepted: $expression")
+        }
+        $after = (Invoke-Mcp $vs 'debugger_evaluate' @{ expression = 'total' }).Text | ConvertFrom-Json
+        Assert ($after.value -eq '20') 'A refused expression changed the program.'
+        Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'The evaluations resumed the program.'
+    } finally { Stop-DebugSnapshot $vs }
+    $stopped = Invoke-Mcp $vs 'debugger_evaluate' @{ expression = 'total' }
+    Assert ($stopped.IsError -and $stopped.Text -match 'not paused') ('An expression was evaluated without a paused debugger: ' + $stopped.Text)
+    'total=20, items[1].id=202, items[2].weight=5 in RunBasket; assignments, increments and calls refused.'
+}
+
+Add-Scenario 88 'Points d''arrêt par MCP avec approbation' {
+    param($vs)
+    Stop-DebugSnapshot $vs
+    $file = Join-Path $vs.Workspace 'projects\DebugSnapshot\main.cpp'
+    $line = (Select-String -Path $file -Pattern 'total \+= items').LineNumber
+    $denied = Start-McpCall $vs 'breakpoint_add' @{ path = $file; line = $line }
+    Wait-PermissionPrompt $vs
+    Submit-PermissionPrompt $vs 'Deny'
+    Assert ((Wait-McpCall $denied).Text -match '"changed":false') 'A denied breakpoint was set.'
+    Assert (@($vs.Dte.Debugger.Breakpoints).Count -eq 0) 'A breakpoint exists after Deny.'
+    $call = Start-McpCall $vs 'breakpoint_add' @{ path = $file; line = $line; condition = 'index == 2' }
+    Wait-PermissionPrompt $vs
+    Submit-PermissionPrompt $vs 'Allow once'
+    Assert ((Wait-McpCall $call).Text -match '"added":true') 'The approved breakpoint was not set.'
+    $breakpoint = @($vs.Dte.Debugger.Breakpoints)[0]
+    Assert ($breakpoint.FileLine -eq $line -and $breakpoint.Condition -eq 'index == 2') ('The breakpoint is not where it was asked: line ' + $breakpoint.FileLine + ' when ' + $breakpoint.Condition)
+    $list = (Invoke-Mcp $vs 'breakpoints_list').Text | ConvertFrom-Json
+    Assert (@($list.items | Where-Object { $_.line -eq $line -and $_.condition -eq 'index == 2' }).Count -eq 1) ('breakpoints_list does not show it: ' + ($list | ConvertTo-Json -Compress -Depth 4))
+    $refused = Invoke-Mcp $vs 'breakpoint_add' @{ path = $file; line = $line; condition = 'total = 0' }
+    Assert ($refused.IsError) 'A condition that changes the program was accepted.'
+    try {
+        # The condition stops the loop on its third item.
+        Invoke-ProjectBuild $vs 'DebugSnapshot'
+        $vs.Dte.Solution.SolutionBuild.StartupProjects = (Get-UniqueName 'DebugSnapshot')
+        $vs.Dte.Debugger.Go($false)
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 90 'DebugSnapshot did not stop at the conditional breakpoint.'
+        $index = (Invoke-Mcp $vs 'debugger_evaluate' @{ expression = 'index' }).Text | ConvertFrom-Json
+        Assert ($index.value -eq '2') ('The conditional breakpoint stopped with index=' + $index.value)
+    } finally {
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.'
+    }
+    $remove = Start-McpCall $vs 'breakpoint_remove' @{ path = $file; line = $line }
+    Wait-PermissionPrompt $vs
+    Submit-PermissionPrompt $vs 'Allow once'
+    Assert ((Wait-McpCall $remove).Text -match '"removed":1') 'The approved removal did not remove the breakpoint.'
+    Assert (@($vs.Dte.Debugger.Breakpoints).Count -eq 0) 'The breakpoint is still set after its removal.'
+    "Deny set nothing; the approved breakpoint at line $line stopped with index=2, then was removed."
+}
+
+Add-Scenario 89 'Évaluer une expression depuis le chat' -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    Start-DebugSnapshotBreak $vs
+    try {
+        $mark = Get-LogMark
+        Send-ChatMessage $vs -New ('Use debugger_evaluate to read items[2].id in the current frame and items[0].weight in the ' +
+            'caller''s frame. Reply exactly as id=<value>, weight=<value>. Do not resume execution, build anything or modify any file.')
+        $prompts = Wait-ChatEnd $vs $mark
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Visual Studio MCP tool called: debugger_evaluate') 'The agent did not call debugger_evaluate.'
+        Assert ($prompts -eq 0) 'Reading values asked for a permission.'
+        Assert ($vs.Dte.Debugger.CurrentMode -eq 2) 'The debugger left break mode.'
+        $reply = Get-LastReply $vs
+        Assert ($reply -match 'id\W{0,3}303\b' -and $reply -match 'weight\W{0,3}2\b') ('The answer does not give id=303, weight=2: ' + $reply)
+    } finally { Stop-DebugSnapshot $vs }
+    'The agent read items[2].id=303 and the caller''s items[0].weight=2 with debugger_evaluate.'
 }
 
 # ---------------------------------------------------------------- run

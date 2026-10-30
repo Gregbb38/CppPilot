@@ -193,6 +193,7 @@ namespace CppPilot.Tests
                 SharedDiagnosticsRetainsNormalizationAndHandlesUnavailableErrorList,
                 SharedDiagnosticsReadsErrorsInBatchesThatYieldToVisualStudio,
                 SharedDebuggerDoesNotCaptureWhileRunningOrStopped,
+                DebuggerEvaluationOnlyReadsWhilePaused,
                 SharedDebuggerRejectsSnapshotIfExecutionResumesDuringCapture,
                 SharedDebuggerUsesSameSnapshotAndBoundsForCrashAndMcp,
                 InvalidWindowsPathCharactersDoNotThrow,

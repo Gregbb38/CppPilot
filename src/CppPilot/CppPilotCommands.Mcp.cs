@@ -86,6 +86,15 @@ namespace CppPilot
                         var snapshot = debuggerService.ReadContext(currentDebuggerBreakReason);
                         if (!snapshot.Available) return new JObject { ["available"] = false, ["mode"] = snapshot.Mode.ToString() };
                         return new JObject { ["available"] = true, ["snapshot"] = snapshot.Context };
+                    case "debugger_evaluate":
+                        return debuggerService.Evaluate(arguments.Value<string>("expression")!, arguments.Value<int?>("frame") ?? 0);
+                    case "breakpoints_list":
+                        var breakpoints = debuggerService.ListBreakpoints(200);
+                        return new JObject { ["items"] = breakpoints, ["truncated"] = breakpoints.Count >= 200 };
+                    case "breakpoint_add":
+                    case "breakpoint_remove":
+                        return await ChangeMcpBreakpointAsync(name == "breakpoint_add", arguments.Value<string>("path")!,
+                            arguments.Value<int>("line"), arguments.Value<string>("condition"), linked.Token);
                     case "build_project":
                         return await StartMcpProjectBuildAsync(arguments.Value<string>("projectUniqueName")!, linked.Token);
                     case "project_settings":
@@ -116,22 +125,9 @@ namespace CppPilot
             var key = "CppPilotMcp:build:" + solutionPath + ":" + configuration + "|" + target.PlatformName + ":" + uniqueName;
             // Do not ask for approval of a build that cannot start (debugger running, build active...).
             buildService.EnsureCanStart(target, requireDesignMode: true);
-            var operation = activeOperationCancellation;
-            if (operation == null || !ReferenceEquals(mcpApprovalOperation, operation) || !mcpOperationApprovals.Contains(key))
-            {
-                var decision = await RequestAgentPermissionAsync(new AgentPermissionRequest(
-                    "CppPilot MCP", "build a project", uniqueName + " (" + configuration + ")", key,
-                    workingDirectory, CppPilotLocalizer.Text("The AI requested a targeted Visual Studio build."), uniqueName), token);
-                if (decision == AgentPermissionDecision.Deny) return new JObject { ["started"] = false, ["reason"] = "Permission denied." };
-                await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
-                if (decision == AgentPermissionDecision.AllowForOperation && operation != null
-                    && ReferenceEquals(activeOperationCancellation, operation))
-                {
-                    if (!ReferenceEquals(mcpApprovalOperation, operation)) mcpOperationApprovals.Clear();
-                    mcpApprovalOperation = operation;
-                    mcpOperationApprovals.Add(key);
-                }
-            }
+            if (!await RequestMcpApprovalAsync(key, "build a project", uniqueName + " (" + configuration + ")",
+                    workingDirectory, CppPilotLocalizer.Text("The AI requested a targeted Visual Studio build."), uniqueName, token))
+                return new JObject { ["started"] = false, ["reason"] = "Permission denied." };
             await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
             try
             {
@@ -142,6 +138,47 @@ namespace CppPilot
                 throw AddNoRetryGuidance(exception);
             }
             return new JObject { ["started"] = true, ["projectUniqueName"] = uniqueName, ["configuration"] = configuration };
+        }
+
+        // Asks the user in Visual Studio, unless they allowed the same change until the current request ends.
+        private async Task<bool> RequestMcpApprovalAsync(string key, string action, string exactDetails,
+            string workingDirectory, string reason, string details, CancellationToken token)
+        {
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            var operation = activeOperationCancellation;
+            if (operation != null && ReferenceEquals(mcpApprovalOperation, operation) && mcpOperationApprovals.Contains(key)) return true;
+            var decision = await RequestAgentPermissionAsync(new AgentPermissionRequest(
+                "CppPilot MCP", action, exactDetails, key, workingDirectory, reason, details), token);
+            if (decision == AgentPermissionDecision.Deny) return false;
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            if (decision == AgentPermissionDecision.AllowForOperation && operation != null
+                && ReferenceEquals(activeOperationCancellation, operation))
+            {
+                if (!ReferenceEquals(mcpApprovalOperation, operation)) mcpOperationApprovals.Clear();
+                mcpApprovalOperation = operation;
+                mcpOperationApprovals.Add(key);
+            }
+            return true;
+        }
+
+        // Breakpoints change how the user's next debugging session stops: each change is approved.
+        private async Task<JToken> ChangeMcpBreakpointAsync(bool add, string path, int line, string? condition, CancellationToken token)
+        {
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            var refused = VisualStudioOpenLocation.Validate(path);
+            if (refused != null) throw VisualStudioToolError.Mark(new ArgumentException(refused));
+            var fullPath = System.IO.Path.GetFullPath(path);
+            if (!System.IO.File.Exists(fullPath))
+                throw VisualStudioToolError.Mark(new ArgumentException("The file does not exist: " + fullPath));
+            var location = fullPath + ":" + line;
+            var key = "CppPilotMcp:breakpoints:" + dte.Solution.FullName;
+            var details = add && !string.IsNullOrEmpty(condition) ? location + " when " + condition : location;
+            if (!await RequestMcpApprovalAsync(key, add ? "set a breakpoint" : "remove a breakpoint", details,
+                    GetWorkingDirectory(dte), CppPilotLocalizer.Text("The AI requested a breakpoint change."), details, token))
+                return new JObject { ["changed"] = false, ["reason"] = "Permission denied." };
+            await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
+            if (add) return debuggerService.AddBreakpoint(fullPath, line, condition);
+            return new JObject { ["removed"] = debuggerService.RemoveBreakpoints(fullPath, line), ["file"] = fullPath, ["line"] = line };
         }
 
         // The approved build no longer matches Visual Studio (configuration, solution, debugger...).

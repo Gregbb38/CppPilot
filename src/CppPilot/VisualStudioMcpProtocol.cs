@@ -34,11 +34,16 @@ namespace CppPilot
                 ("build_output", "Read the last 32000 characters of the Build output pane."),
                 ("debugger_status", "Read the debugger mode without changing execution."),
                 ("debugger_context", "Read a bounded call stack and locals snapshot while paused; does not evaluate arbitrary expressions."),
+                ("debugger_evaluate", "While the debugger is paused, evaluate a C++ expression that only reads values: a variable, a member, an array element, a dereference, a cast, or a comparison, with an optional format specifier such as ,x or ,10. Assignments, increments, function calls, new, and delete are refused. frame is the 0-based index in the current thread's call stack, as debugger_context lists it; 0 is the current frame. Returns the value, its type, and up to 50 members."),
+                ("breakpoints_list", "List the breakpoints set in Visual Studio, up to 200, with their file, line, condition, and hit count."),
+                ("breakpoint_add", "Request approval in Visual Studio, then set a breakpoint at a 1-based line of a source file, with an optional condition that only reads values. Does not start debugging: tell the user to start or continue debugging."),
+                ("breakpoint_remove", "Request approval in Visual Studio, then remove the breakpoints at a 1-based line of a file."),
                 ("open_location", "Open a file in the Visual Studio editor at a 1-based line and column, to show the user a location. Use it only when the user wants to see code in the editor. Does not change files; solution, project, and binary files are refused."),
                 ("build_project", "Request approval in Visual Studio, then start building one project by its exact unique name. Never builds the whole solution. Poll build_status for completion.")
             })
             {
                 var build = item.Item1 == "build_project";
+                var changesBreakpoints = item.Item1 == "breakpoint_add" || item.Item1 == "breakpoint_remove";
                 tools.Add(new JObject
                 {
                     ["name"] = item.Item1,
@@ -46,8 +51,9 @@ namespace CppPilot
                     ["inputSchema"] = InputSchema(item.Item1),
                     ["annotations"] = new JObject
                     {
-                        // open_location changes the editor, not files.
-                        ["readOnlyHint"] = !build && item.Item1 != "open_location", ["destructiveHint"] = build,
+                        // open_location changes the editor, not files; breakpoints change the debugging session.
+                        ["readOnlyHint"] = !build && !changesBreakpoints && item.Item1 != "open_location",
+                        ["destructiveHint"] = build || item.Item1 == "breakpoint_remove",
                         ["idempotentHint"] = !build, ["openWorldHint"] = false
                     }
                 });
@@ -80,6 +86,32 @@ namespace CppPilot
                 properties["line"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
                 properties["column"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
                 required.Add("path");
+            }
+            else if (tool == "debugger_evaluate")
+            {
+                properties["expression"] = new JObject
+                {
+                    ["type"] = "string", ["minLength"] = 1, ["maxLength"] = VisualStudioDebuggerExpressions.MaximumExpressionLength
+                };
+                properties["frame"] = new JObject
+                {
+                    ["type"] = "integer", ["minimum"] = 0, ["maximum"] = VisualStudioDebuggerExpressions.MaximumFrame
+                };
+                required.Add("expression");
+            }
+            else if (tool == "breakpoint_add" || tool == "breakpoint_remove")
+            {
+                properties["path"] = new JObject { ["type"] = "string", ["minLength"] = 1, ["maxLength"] = 1024 };
+                properties["line"] = new JObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaximumLineNumber };
+                required.Add("path");
+                required.Add("line");
+                if (tool == "breakpoint_add")
+                {
+                    properties["condition"] = new JObject
+                    {
+                        ["type"] = "string", ["minLength"] = 1, ["maxLength"] = VisualStudioDebuggerExpressions.MaximumExpressionLength
+                    };
+                }
             }
             return new JObject
             {
@@ -125,6 +157,38 @@ namespace CppPilot
                     if ((property.Name != "line" && property.Name != "column") || property.Value.Type != JTokenType.Integer
                         || (long)property.Value < 1 || (long)property.Value > MaximumLineNumber)
                         return "open_location accepts a path and a 1-based line and column.";
+                }
+                return null;
+            }
+            if (tool == "debugger_evaluate")
+            {
+                foreach (var property in arguments.Properties())
+                {
+                    var valid = property.Name == "expression"
+                        ? property.Value.Type == JTokenType.String
+                        : property.Name == "frame" && property.Value.Type == JTokenType.Integer
+                            && (long)property.Value >= 0 && (long)property.Value <= VisualStudioDebuggerExpressions.MaximumFrame;
+                    if (!valid) return "debugger_evaluate accepts an expression and a 0-based frame.";
+                }
+                return arguments["expression"] == null ? "expression is required."
+                    : VisualStudioDebuggerExpressions.Validate((string?)arguments["expression"]);
+            }
+            if (tool == "breakpoint_add" || tool == "breakpoint_remove")
+            {
+                var path = arguments["path"];
+                var line = arguments["line"];
+                if (path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)path) || ((string)path!).Length > 1024
+                    || line?.Type != JTokenType.Integer || (long)line < 1 || (long)line > MaximumLineNumber)
+                    return tool + " requires the absolute path of a file and a 1-based line.";
+                foreach (var property in arguments.Properties())
+                {
+                    if (property.Name == "path" || property.Name == "line") continue;
+                    if (tool != "breakpoint_add" || property.Name != "condition" || property.Value.Type != JTokenType.String)
+                        return tool == "breakpoint_add"
+                            ? "breakpoint_add accepts a path, a 1-based line, and a condition."
+                            : "breakpoint_remove accepts a path and a 1-based line.";
+                    var refused = VisualStudioDebuggerExpressions.Validate((string?)property.Value);
+                    if (refused != null) return "condition: " + refused;
                 }
                 return null;
             }

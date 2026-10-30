@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
+using Newtonsoft.Json.Linq;
 
 namespace CppPilot.Tests
 {
@@ -125,6 +126,8 @@ namespace CppPilot.Tests
             internal int Captures;
             internal dbgEventReason CapturedReason;
             internal Action? DuringCapture;
+            internal int Evaluations;
+            internal Action? DuringEvaluation;
             public dbgDebugMode GetMode() => Mode;
             public string CaptureContext(dbgEventReason reason)
             {
@@ -133,6 +136,71 @@ namespace CppPilot.Tests
                 DuringCapture?.Invoke();
                 return Context;
             }
+            public JObject Evaluate(string expression, int frame)
+            {
+                Evaluations++;
+                DuringEvaluation?.Invoke();
+                return new JObject { ["expression"] = expression, ["frame"] = frame, ["valid"] = true, ["value"] = "3" };
+            }
+            public JArray ListBreakpoints(int maximumCount) => new JArray();
+            public JObject AddBreakpoint(string file, int line, string? condition) => new JObject { ["added"] = true };
+            public int RemoveBreakpoints(string file, int line) => 0;
+        }
+
+        // debugger_evaluate only reads values, and only while the debugger is paused.
+        private static void DebuggerEvaluationOnlyReadsWhilePaused()
+        {
+            foreach (var expression in new[]
+            {
+                "count", "items[3]", "node->next->value", "*pointer", "(int)flags", "static_cast<int>(kind)",
+                "values,10", "mask,x", "a == b", "a != b", "a <= b", "a >= b", "sizeof(Widget)", "!ready && size > 0",
+                "name,s8", "matrix[i][j]", "&object"
+            })
+            {
+                AssertEqual(string.Empty, VisualStudioDebuggerExpressions.Validate(expression) ?? string.Empty,
+                    "A read-only expression was refused: " + expression);
+            }
+            foreach (var expression in new[]
+            {
+                "", " ", "count = 3", "count += 1", "x <<= 2", "x >>= 1", "count++", "--count", "reset()", "items.size()",
+                "Widget::Create (1)", "new Widget", "delete pointer", "throw 1", "a; b", "{ a }", "\"text\"", "'c'",
+                "a\nb", new string('a', VisualStudioDebuggerExpressions.MaximumExpressionLength + 1), "(*callback)(1)", "table[0](2)"
+            })
+            {
+                Assert(VisualStudioDebuggerExpressions.Validate(expression) != null,
+                    "An expression that can change the program was accepted: " + expression);
+            }
+
+            var backend = new FakeDebuggerBackend();
+            var service = new VisualStudioDebuggerService(backend);
+            AssertEqual("3", service.Evaluate("count", 0).Value<string>("value"), "A paused evaluation did not return its value.");
+            foreach (var mode in new[] { dbgDebugMode.dbgRunMode, dbgDebugMode.dbgDesignMode })
+            {
+                backend.Mode = mode;
+                ExpectUserFacing(() => service.Evaluate("count", 0), "An expression was evaluated while the debugger was not paused.");
+            }
+            backend.Mode = dbgDebugMode.dbgBreakMode;
+            backend.DuringEvaluation = () => backend.Mode = dbgDebugMode.dbgRunMode;
+            ExpectUserFacing(() => service.Evaluate("count", 0), "A value read while execution resumed was returned.");
+            backend.Mode = dbgDebugMode.dbgBreakMode;
+            backend.DuringEvaluation = null;
+            var before = backend.Evaluations;
+            ExpectUserFacing(() => service.Evaluate("count = 0", 0), "An assignment reached the debugger.");
+            ExpectUserFacing(() => service.Evaluate("count", VisualStudioDebuggerExpressions.MaximumFrame + 1), "An unknown frame reached the debugger.");
+            Assert(backend.Evaluations == before, "A refused expression reached the debugger.");
+        }
+
+        private static void ExpectUserFacing(Action action, string message)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception) when (VisualStudioToolError.IsUserFacing(exception))
+            {
+                return;
+            }
+            throw new InvalidOperationException(message);
         }
 
         private static void SharedDebuggerDoesNotCaptureWhileRunningOrStopped()

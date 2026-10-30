@@ -76,7 +76,7 @@ namespace CppPilot.Tests
             var list = protocol.HandleAsync(JObject.Parse("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
                 CancellationToken.None).GetAwaiter().GetResult()!;
             var tools = (JArray)list["result"]!["tools"]!;
-            Assert(tools.Count == 12 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 12,
+            Assert(tools.Count == 16 && tools.Select(tool => tool.Value<string>("name")).Distinct().Count() == 16,
                 "The Visual Studio tool catalog is incomplete or contains duplicates.");
             var settings = tools.Single(tool => tool.Value<string>("name") == "project_settings");
             Assert(settings["inputSchema"]!["required"]!.Values<string>().SequenceEqual(new[] { "projectUniqueName" }),
@@ -85,10 +85,11 @@ namespace CppPilot.Tests
             foreach (var tool in tools)
             {
                 var toolName = tool.Value<string>("name");
-                var readOnly = toolName != "build_project" && toolName != "open_location";
+                var readOnly = toolName != "build_project" && toolName != "open_location"
+                    && toolName != "breakpoint_add" && toolName != "breakpoint_remove";
                 Assert(tool["annotations"]!.Value<bool>("readOnlyHint") == readOnly,
                     "MCP gave incorrect read-only annotations to a tool.");
-                Assert(tool["annotations"]!.Value<bool>("destructiveHint") == (toolName == "build_project"),
+                Assert(tool["annotations"]!.Value<bool>("destructiveHint") == (toolName == "build_project" || toolName == "breakpoint_remove"),
                     "MCP gave incorrect destructive annotations to a tool.");
                 Assert(tool["inputSchema"]!.Value<bool>("additionalProperties") == false,
                     "MCP tool schemas allow unexpected inputs.");
@@ -251,6 +252,17 @@ namespace CppPilot.Tests
                 new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["column"] = "2" } },
                 new JObject { ["name"] = "open_location", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["select"] = true } },
                 new JObject { ["name"] = "solution_info", ["arguments"] = new JObject { ["command"] = "Build.BuildSolution" } },
+                new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject() },
+                new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "count = 0" } },
+                new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "reset()" } },
+                new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "count", ["frame"] = -1 } },
+                new JObject { ["name"] = "debugger_evaluate", ["arguments"] = new JObject { ["expression"] = "count", ["thread"] = 2 } },
+                new JObject { ["name"] = "breakpoints_list", ["arguments"] = new JObject { ["file"] = "C:\\a.cpp" } },
+                new JObject { ["name"] = "breakpoint_add", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp" } },
+                new JObject { ["name"] = "breakpoint_add", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["line"] = 0 } },
+                new JObject { ["name"] = "breakpoint_add", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["line"] = 3, ["condition"] = "count = 0" } },
+                new JObject { ["name"] = "breakpoint_add", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["line"] = 3, ["hitCount"] = 2 } },
+                new JObject { ["name"] = "breakpoint_remove", ["arguments"] = new JObject { ["path"] = "C:\\a.cpp", ["line"] = 3, ["condition"] = "count > 1" } },
                 new JObject { ["name"] = "debugger_context", ["arguments"] = new JArray() },
                 new JObject { ["name"] = new JObject() }
             })

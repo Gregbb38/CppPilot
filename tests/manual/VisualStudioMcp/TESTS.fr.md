@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44 et 80 à 86). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86 et 89). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -148,6 +148,15 @@ Les scénarios 22 à 46 complètent ce guide :
   réponse libre (C++23) remplace les options ; annuler la demande ferme la
   question et le chat répond ensuite normalement ; deux messages envoyés
   pendant la réflexion rejoignent la demande dans l'ordre.
+- scénarios 87 à 89 : en pause dans `CalculateTotal`, `debugger_evaluate` lit
+  `total` (20), `items[1].id` (202) et, dans la frame de l'appelant,
+  `items[2].weight` (5), sans changer la frame de l'utilisateur ; les
+  affectations, incréments et appels sont refusés et ne changent rien.
+  `breakpoint_add` et `breakpoint_remove` demandent l'approbation : **Refuser**
+  ne pose rien, le point d'arrêt approuvé avec la condition `index == 2`
+  s'arrête au troisième article puis est retiré. Depuis le chat (IA,
+  scénario 89), l'IA lit les valeurs avec `debugger_evaluate` sans demander
+  d'autorisation.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

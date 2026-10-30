@@ -4,6 +4,7 @@ using System.Text;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Newtonsoft.Json.Linq;
 using static CppPilot.VisualStudioDebuggerService;
 
 namespace CppPilot
@@ -147,6 +148,158 @@ namespace CppPilot
                         MaximumCrashExpressionValueLength));
                 count++;
             }
+        }
+
+        public JObject Evaluate(string expression, int frame)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var debugger = dte.Debugger;
+            var original = debugger.CurrentStackFrame
+                ?? throw new InvalidOperationException("Visual Studio did not expose the current stack frame.");
+            EnvDTE.StackFrame? target = null;
+            if (frame > 0)
+            {
+                var index = 0;
+                foreach (EnvDTE.StackFrame candidate in debugger.CurrentThread.StackFrames)
+                {
+                    if (index++ == frame)
+                    {
+                        target = candidate;
+                        break;
+                    }
+                }
+                if (target == null)
+                {
+                    throw VisualStudioToolError.Mark(new ArgumentException(
+                        "The current thread has only " + index + " frames."));
+                }
+                // Visual Studio evaluates in its current frame: the user's frame is restored after.
+                debugger.CurrentStackFrame = target;
+            }
+            try
+            {
+                var value = debugger.GetExpression(expression, true, VisualStudioDebuggerExpressions.EvaluationTimeoutMilliseconds);
+                var result = new JObject
+                {
+                    ["expression"] = expression,
+                    ["frame"] = frame,
+                    ["function"] = FormatStackFrame(target ?? original),
+                    ["valid"] = value.IsValidValue,
+                    ["type"] = TruncateValue(value.Type, MaximumCrashExpressionTypeLength),
+                    ["value"] = TruncateValue(value.Value, 2000)
+                };
+                if (value.IsValidValue)
+                {
+                    var members = new JArray();
+                    var truncated = false;
+                    foreach (Expression member in value.DataMembers)
+                    {
+                        if (members.Count >= VisualStudioDebuggerExpressions.MaximumMembers)
+                        {
+                            truncated = true;
+                            break;
+                        }
+                        members.Add(new JObject
+                        {
+                            ["name"] = TruncateValue(member.Name, MaximumCrashExpressionNameLength),
+                            ["type"] = TruncateValue(member.Type, MaximumCrashExpressionTypeLength),
+                            ["value"] = TruncateValue(member.Value, MaximumCrashExpressionValueLength)
+                        });
+                    }
+                    if (members.Count > 0)
+                    {
+                        result["members"] = members;
+                        result["membersTruncated"] = truncated;
+                    }
+                }
+                return result;
+            }
+            finally
+            {
+                if (target != null)
+                {
+                    debugger.CurrentStackFrame = original;
+                }
+            }
+        }
+
+        public JArray ListBreakpoints(int maximumCount)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var result = new JArray();
+            foreach (Breakpoint breakpoint in dte.Debugger.Breakpoints)
+            {
+                if (result.Count >= maximumCount)
+                {
+                    break;
+                }
+                var item = new JObject { ["enabled"] = breakpoint.Enabled, ["hits"] = breakpoint.CurrentHits };
+                if (!string.IsNullOrEmpty(breakpoint.File))
+                {
+                    item["file"] = breakpoint.File;
+                    item["line"] = breakpoint.FileLine;
+                }
+                if (!string.IsNullOrEmpty(breakpoint.FunctionName))
+                {
+                    item["function"] = TruncateValue(breakpoint.FunctionName, 500);
+                }
+                if (!string.IsNullOrEmpty(breakpoint.Condition))
+                {
+                    item["condition"] = TruncateValue(breakpoint.Condition, 500);
+                }
+                result.Add(item);
+            }
+            return result;
+        }
+
+        public JObject AddBreakpoint(string file, int line, string? condition)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            foreach (Breakpoint existing in dte.Debugger.Breakpoints)
+            {
+                if (IsAt(existing, file, line))
+                {
+                    return new JObject { ["added"] = false, ["file"] = file, ["line"] = line, ["reason"] = "A breakpoint already exists at this line." };
+                }
+            }
+            dte.Debugger.Breakpoints.Add(
+                Function: string.Empty,
+                File: file,
+                Line: line,
+                Column: 1,
+                Condition: condition ?? string.Empty,
+                ConditionType: dbgBreakpointConditionType.dbgBreakpointConditionTypeWhenTrue);
+            var added = new JObject { ["added"] = true, ["file"] = file, ["line"] = line };
+            if (!string.IsNullOrEmpty(condition))
+            {
+                added["condition"] = condition;
+            }
+            return added;
+        }
+
+        public int RemoveBreakpoints(string file, int line)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var matching = new System.Collections.Generic.List<Breakpoint>();
+            foreach (Breakpoint breakpoint in dte.Debugger.Breakpoints)
+            {
+                if (IsAt(breakpoint, file, line))
+                {
+                    matching.Add(breakpoint);
+                }
+            }
+            foreach (var breakpoint in matching)
+            {
+                breakpoint.Delete();
+            }
+            return matching.Count;
+        }
+
+        private static bool IsAt(Breakpoint breakpoint, string file, int line)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return breakpoint.FileLine == line
+                && string.Equals(breakpoint.File, file, StringComparison.OrdinalIgnoreCase);
         }
 
     }
