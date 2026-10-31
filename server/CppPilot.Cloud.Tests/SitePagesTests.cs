@@ -83,7 +83,8 @@ public class SitePagesTests
     {
         var site = new SiteOptions { Url = "https://cpppilot.com" };
         var index = Html(SitePages.Errors(site));
-        foreach (var code in new[] { "lnk2019", "lnk2001", "lnk1104", "lnk2038", "c2065", "c1083", "c4996", "msb8020", "msb8036" })
+        foreach (var code in new[] { "lnk2019", "lnk2001", "lnk1104", "lnk2038", "c2065", "c1083", "c4996", "msb8020", "msb8036",
+            "lnk2005", "lnk1120", "lnk1168", "c2039", "c2440", "c2664", "c4430", "c2011", "c1010", "c2280" })
         {
             Assert.Contains("href=\"/errors/" + code + "\"", index);
             var guide = Html(SitePages.Error(site, code.ToUpperInvariant()));

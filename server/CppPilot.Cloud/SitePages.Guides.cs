@@ -39,7 +39,7 @@ public static partial class SitePages
                     + "means that <strong>Linker &gt; System &gt; SubSystem</strong> does not match the entry point: Console expects "
                     + "<code>main</code>, Windows expects <code>WinMain</code>."),
             ],
-            ["LNK2001", "LNK1104", "LNK2038"]),
+            ["LNK2001", "LNK1120", "LNK1104", "LNK2005"]),
         new("LNK2001", "unresolved external symbol",
             "error LNK2001: unresolved external symbol \"public: static int Counter::count\" (?count@Counter@@2HA)",
             "What LNK2001 unresolved external symbol means, how it differs from LNK2019, and how to fix static members, virtual functions, and globals.",
@@ -55,7 +55,7 @@ public static partial class SitePages
                 ("A library or a source file is missing.", "The causes of <a href=\"/errors/lnk2019\">LNK2019</a> apply too: check that the "
                     + "defining file is in the project and that its library is linked for this configuration and platform."),
             ],
-            ["LNK2019", "LNK2038"]),
+            ["LNK2019", "LNK1120", "LNK2038"]),
         new("LNK1104", "cannot open file",
             "fatal error LNK1104: cannot open file 'mylib.lib'",
             "Fix LNK1104 cannot open file in Visual Studio: missing library paths, libraries not built yet, and output files locked by a running program.",
@@ -72,7 +72,7 @@ public static partial class SitePages
                     + "<code>.dll</code>, close the running program or stop debugging; an antivirus scanning the file can also lock it "
                     + "briefly."),
             ],
-            ["LNK2019", "C1083"]),
+            ["LNK1168", "LNK2019", "C1083"]),
         new("LNK2038", "mismatch detected",
             "error LNK2038: mismatch detected for 'RuntimeLibrary': value 'MT_StaticRelease' doesn't match value 'MD_DynamicRelease' in main.obj",
             "Fix LNK2038 mismatch detected for RuntimeLibrary or _ITERATOR_DEBUG_LEVEL: make every project and library use the same runtime.",
@@ -106,7 +106,7 @@ public static partial class SitePages
                 ("The declaration is excluded by the preprocessor.", "Check the <code>#if</code> or <code>#ifdef</code> around it and the "
                     + "preprocessor definitions of the configuration."),
             ],
-            ["C1083", "LNK2019"]),
+            ["C2039", "C4430", "C1083", "C1010"]),
         new("C1083", "cannot open include file",
             "fatal error C1083: Cannot open include file: 'json.hpp': No such file or directory",
             "Fix C1083 cannot open include file in Visual Studio: include directories, configurations, quotes, and missing SDKs.",
@@ -163,6 +163,156 @@ public static partial class SitePages
                     + "components</strong>."),
             ],
             ["MSB8020", "C1083"]),
+        new("LNK2005", "symbol already defined",
+            "error LNK2005: \"int counter\" (?counter@@3HA) already defined in main.obj",
+            "Fix LNK2005 already defined in Visual Studio: definitions in headers, included .cpp files, and mixed runtime libraries.",
+            "The linker found two definitions of the same function or variable. C++ allows one definition per program; LNK1169 usually "
+            + "follows with the number of symbols defined more than once.",
+            [
+                ("A variable is defined in a header.", "Every <code>.cpp</code> file that includes the header defines it again. Declare it "
+                    + "<code>extern int counter;</code> in the header and define it in one <code>.cpp</code> file, or make it "
+                    + "<code>inline int counter = 0;</code> in C++17."),
+                ("A function is defined in a header without <code>inline</code>.", "Mark it <code>inline</code>, or keep only its "
+                    + "declaration in the header and move its body to a <code>.cpp</code> file. Member functions defined inside the class "
+                    + "are already inline."),
+                ("A <code>.cpp</code> file is included.", "<code>#include \"util.cpp\"</code> compiles that file twice. Include its header "
+                    + "instead."),
+                ("Runtime library symbols are defined twice.", "Symbols already defined in <code>LIBCMT.lib</code> or "
+                    + "<code>MSVCRT.lib</code> mean that libraries built with <code>/MT</code> and <code>/MD</code> are mixed: use the same "
+                    + "runtime everywhere, as for <a href=\"/errors/lnk2038\">LNK2038</a>."),
+                ("Two libraries define the same symbol.", "Link only one of them, or rename the symbol in the code you control."),
+            ],
+            ["LNK2038", "LNK2019"]),
+        new("LNK1120", "unresolved externals",
+            "fatal error LNK1120: 1 unresolved externals",
+            "LNK1120 counts the unresolved external symbols of a link: fix the LNK2019 and LNK2001 errors reported before it.",
+            "LNK1120 is a summary: it ends the link and counts the symbols the linker could not resolve. The errors to fix are the "
+            + "<a href=\"/errors/lnk2019\">LNK2019</a> and <a href=\"/errors/lnk2001\">LNK2001</a> errors listed before it.",
+            [
+                ("LNK2019 errors precede it.", "Each one names a function used but never defined. See <a href=\"/errors/lnk2019\">how to fix "
+                    + "LNK2019</a>."),
+                ("LNK2001 errors precede it.", "Each one names a static member, a virtual function, or a variable never defined. See "
+                    + "<a href=\"/errors/lnk2001\">how to fix LNK2001</a>."),
+                ("The Error List shows only LNK1120.", "Open the Build output: it lists every unresolved symbol, with the object file that "
+                    + "uses it."),
+            ],
+            ["LNK2019", "LNK2001"]),
+        new("LNK1168", "cannot open file for writing",
+            "fatal error LNK1168: cannot open C:\\Projects\\App\\x64\\Debug\\App.exe for writing",
+            "Fix LNK1168 cannot open for writing: the program you build is still running or another process locks it.",
+            "The linker could not overwrite the program it builds, because another process holds the file open.",
+            [
+                ("The program is still running.", "Close it, or stop debugging. A console program that waits for a key, or a process that "
+                    + "hangs after its window closed, keeps the file locked: end it in Task Manager."),
+                ("Another tool holds the file.", "An antivirus scanning the new file, a profiler, or a process that loaded the DLL can lock it "
+                    + "for a moment: build again, or close that tool."),
+                ("The file is read-only.", "Clear the read-only attribute of the output file or folder."),
+            ],
+            ["LNK1104"]),
+        new("C2039", "is not a member of",
+            "error C2039: 'filesystem': is not a member of 'std'",
+            "Fix C2039 is not a member of in MSVC: typos, missing headers, the C++ language standard, and members of another class.",
+            "The name after <code>.</code>, <code>-&gt;</code>, or <code>::</code> is not a member of that class or namespace, as far as "
+            + "the compiler knows at that point.",
+            [
+                ("The member name is misspelled.", "Check the spelling and the case, for example <code>push_back</code>."),
+                ("The header that declares it is not included.", "<code>std::filesystem</code> needs <code>&lt;filesystem&gt;</code>, "
+                    + "<code>std::optional</code> needs <code>&lt;optional&gt;</code>: include the header of what you use."),
+                ("The member needs a newer C++ standard.", "<code>std::filesystem</code> needs C++17, <code>starts_with</code> C++20: set "
+                    + "<strong>C/C++ &gt; Language &gt; C++ Language Standard</strong>."),
+                ("The member belongs to another class.", "The variable may have another type than you think, such as a pointer that needs "
+                    + "<code>-&gt;</code>, or a base class that does not declare the member."),
+            ],
+            ["C2065"]),
+        new("C2440", "cannot convert",
+            "error C2440: 'initializing': cannot convert from 'const char [6]' to 'char *'",
+            "Fix C2440 cannot convert in MSVC: string literals, const pointers, void pointers, and enum class values.",
+            "The compiler has no implicit conversion from the type of the value to the type it is assigned, returned, or cast to.",
+            [
+                ("A string literal is assigned to <code>char*</code>.", "String literals are constant. Since conformance mode "
+                    + "(<code>/permissive-</code>) is on in new projects, write <code>const char*</code> or use <code>std::string</code>."),
+                ("A <code>const</code> pointer becomes non-const.", "Make the destination <code>const</code> too, rather than casting "
+                    + "<code>const</code> away."),
+                ("A <code>void*</code> becomes a typed pointer.", "C++ needs an explicit <code>static_cast&lt;T*&gt;</code>, for example on "
+                    + "the result of <code>malloc</code>."),
+                ("An <code>enum class</code> is used as an integer.", "Scoped enumerations do not convert implicitly: use "
+                    + "<code>static_cast&lt;int&gt;</code>."),
+                ("The types are unrelated.", "No cast makes unrelated types compatible safely: check that you use the variable you meant."),
+            ],
+            ["C2664"]),
+        new("C2664", "cannot convert argument",
+            "error C2664: 'int MessageBoxW(HWND,LPCWSTR,LPCWSTR,UINT)': cannot convert argument 2 from 'const char [6]' to 'LPCWSTR'",
+            "Fix C2664 cannot convert argument in MSVC: Unicode strings, references to temporaries, and const arguments.",
+            "An argument of a function call cannot be converted to the type of its parameter.",
+            [
+                ("A narrow string is passed to a Unicode Windows function.", "With <strong>Character Set</strong> set to Unicode, "
+                    + "<code>MessageBox</code> is <code>MessageBoxW</code> and expects wide strings: write <code>L\"Hello\"</code>, call "
+                    + "<code>MessageBoxA</code>, or use <code>TEXT(\"Hello\")</code>."),
+                ("A temporary is passed to a non-const reference.", "A parameter <code>std::string&amp;</code> does not accept a literal or a "
+                    + "temporary: take <code>const std::string&amp;</code> when the function does not change it."),
+                ("A const object is passed to a non-const parameter.", "Make the parameter <code>const</code>, or pass a copy."),
+                ("The arguments are in the wrong order.", "Compare the call with the declaration the message shows; another overload may be "
+                    + "the one you meant."),
+            ],
+            ["C2440"]),
+        new("C4430", "missing type specifier",
+            "error C4430: missing type specifier - int assumed. Note: C++ does not support default-int",
+            "Fix C4430 missing type specifier in MSVC: unknown type names, missing includes, circular includes, and missing return types.",
+            "The compiler expected a type and did not find one. Most often, a type name is unknown at that point, and C2143 or C2061 errors "
+            + "come with it.",
+            [
+                ("The type is not declared yet.", "Include the header that declares it, before the line that uses it."),
+                ("Two headers include each other.", "With a circular include, one class is not declared when the other uses it. Replace the "
+                    + "include with a forward declaration (<code>class Widget;</code>) where a pointer or a reference is enough."),
+                ("A function has no return type.", "Write it, for example <code>void</code> or <code>int</code>: C++ has no default "
+                    + "<code>int</code>."),
+                ("The type is in a namespace.", "Qualify it, for example <code>std::string</code>."),
+            ],
+            ["C2065", "C2011"]),
+        new("C2011", "type redefinition",
+            "error C2011: 'sockaddr': 'struct' type redefinition",
+            "Fix C2011 type redefinition in MSVC: include guards, duplicate definitions, and winsock.h against winsock2.h.",
+            "The compiler saw the definition of a class, struct, or enum twice in the same file, usually through headers.",
+            [
+                ("A header has no include guard.", "Add <code>#pragma once</code> at the top of the header, so that including it twice "
+                    + "defines its types once."),
+                ("Two headers define the same type.", "Keep one definition, in one header, and include it from the other."),
+                ("<code>windows.h</code> is included before <code>winsock2.h</code>.", "<code>windows.h</code> includes the old "
+                    + "<code>winsock.h</code>, which redefines <code>sockaddr</code>: include <code>winsock2.h</code> first, or define "
+                    + "<code>WIN32_LEAN_AND_MEAN</code> before <code>windows.h</code>."),
+            ],
+            ["C4430"]),
+        new("C1010", "unexpected end of file while looking for precompiled header",
+            "fatal error C1010: unexpected end of file while looking for precompiled header. Did you forget to add '#include \"pch.h\"' "
+            + "to your source?",
+            "Fix C1010 in Visual Studio: include the precompiled header first, or turn precompiled headers off for that file.",
+            "The project uses a precompiled header, and this file never includes it.",
+            [
+                ("The file does not include the precompiled header.", "Add <code>#include \"pch.h\"</code>, or <code>stdafx.h</code> in older "
+                    + "projects, as the first line of the file."),
+                ("The file should not use it.", "For C files and third-party sources, set <strong>C/C++ &gt; Precompiled Headers &gt; "
+                    + "Precompiled Header</strong> to <strong>Not Using Precompiled Headers</strong> in that file's properties."),
+                ("The name does not match the setting.", "The include must name the file set in <strong>Precompiled Header File</strong>, "
+                    + "exactly."),
+            ],
+            ["C2065"]),
+        new("C2280", "attempting to reference a deleted function",
+            "error C2280: 'std::unique_ptr<Widget,std::default_delete<Widget>>::unique_ptr(const std::unique_ptr<Widget,"
+            + "std::default_delete<Widget>> &)': attempting to reference a deleted function",
+            "Fix C2280 attempting to reference a deleted function: copies of move-only types such as unique_ptr, mutex, and thread.",
+            "The code calls a function that is deleted, most often the copy constructor or the copy assignment of a type that can only be "
+            + "moved.",
+            [
+                ("A move-only object is copied.", "<code>std::unique_ptr</code>, <code>std::thread</code>, and <code>std::mutex</code> cannot be "
+                    + "copied: pass them by reference, or transfer them with <code>std::move</code>."),
+                ("A class that contains one is copied.", "A class with a <code>unique_ptr</code> member is move-only too: move it into "
+                    + "containers (<code>push_back(std::move(item))</code> or <code>emplace_back</code>), or define its copy yourself."),
+                ("A lambda that owns one is stored in <code>std::function</code>.", "<code>std::function</code> requires a copyable callable: "
+                    + "use <code>std::move_only_function</code> in C++23, or a <code>std::shared_ptr</code>."),
+                ("A member makes assignment impossible.", "A <code>const</code> or reference member deletes the copy assignment: assign "
+                    + "member by member, or store a pointer."),
+            ],
+            ["C2440"]),
     ];
 
     public static IResult Errors(SiteOptions site) => Page("Fix common MSVC build errors: LNK2019, C1083, C2065 and more",
@@ -171,10 +321,9 @@ public static partial class SitePages
         <h1>Fix common MSVC build errors</h1>
         <p class="lead">What the most frequent Visual Studio C++ compiler, linker, and MSBuild errors mean, why they happen, and how to fix
         each cause.</p>
-        <div class="grid">
-        {{string.Concat(Guides.Select(guide => "<a class=\"card guide\" href=\"" + guide.Path + "\"><h2>" + guide.Code + "</h2><p>"
-            + Encode(guide.Title) + "</p></a>"))}}
-        </div>
+        {{GuideGroup("Linker errors", "LNK")}}
+        {{GuideGroup("Compiler errors and warnings", "C")}}
+        {{GuideGroup("MSBuild errors", "MSB")}}
         {{GuideCallToAction(site)}}
         """);
 
@@ -248,6 +397,12 @@ public static partial class SitePages
         </ol>
         <p>Stuck on a specific error? See the <a href="/errors">guides to common MSVC build errors</a>.</p>
         """);
+
+    private static string GuideGroup(string title, string prefix) =>
+        "<h2>" + title + "</h2><div class=\"grid\">" + string.Concat(Guides
+            .Where(guide => guide.Code.StartsWith(prefix, StringComparison.Ordinal) && char.IsDigit(guide.Code[prefix.Length]))
+            .Select(guide => "<a class=\"card guide\" href=\"" + guide.Path + "\"><h3>" + guide.Code + "</h3><p>" + Encode(guide.Title)
+                + "</p></a>")) + "</div>";
 
     private static string GuideCallToAction(SiteOptions site) => $$"""
         <section class="cta">

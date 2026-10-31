@@ -391,7 +391,7 @@ public static partial class SitePages
             + ".cta h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
-            + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h2{margin:0 0 4px;color:var(--accent)}"
+            + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
             + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
             + ".button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}"
