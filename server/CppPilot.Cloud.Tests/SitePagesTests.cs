@@ -58,4 +58,22 @@ public class SitePagesTests
         }
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
     }
+
+    [Fact]
+    public void HomeShowsScreenshotsAndAnswersQuestionsForSearchEngines()
+    {
+        var site = new SiteOptions { Url = "https://cpppilot.com" };
+        var home = Html(SitePages.Home(site));
+        foreach (var image in new[] { "build-errors", "review", "crash-analysis", "project-analysis" })
+        {
+            Assert.Contains("<img src=\"/images/" + image + ".png\"", home);
+            Assert.IsType<FileStreamHttpResult>(SitePages.Image(image + ".png"));
+        }
+        Assert.IsType<NotFound>(SitePages.Image("missing.png"));
+        Assert.IsType<NotFound>(SitePages.Image("../favicon.png"));
+        Assert.Contains("<meta property=\"og:image\" content=\"https://cpppilot.com/images/build-errors.png\">", Html(SitePages.Pricing(site)));
+        Assert.Contains("\"@type\":\"FAQPage\"", home);
+        Assert.Contains("<summary>Is CppPilot free?</summary>", home);
+        Assert.DoesNotContain("<a href", home[home.IndexOf("\"FAQPage\"", StringComparison.Ordinal)..home.IndexOf("</script>", home.IndexOf("\"FAQPage\"", StringComparison.Ordinal), StringComparison.Ordinal)]);
+    }
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace CppPilot.Cloud;
 
@@ -28,31 +29,95 @@ public static class SitePages
     // The pages listed in the sitemap.
     private static readonly string[] Paths = ["/", "/pricing", "/terms", "/refunds", "/privacy"];
 
+    // The image shown when a page is shared on social networks or in chats.
+    private const string PreviewImage = "/images/build-errors.png";
+
+    // The questions of the home page, also given to search engines as an FAQ. The answers are HTML.
+    private static readonly (string Question, string Answer)[] Questions =
+    [
+        ("Is CppPilot free?", "Yes. The extension is free with your own OpenAI Codex or Claude Code account. CppPilot Cloud is for developers "
+            + "without one: its free plan includes a small monthly AI allowance, and the Pro plan is for regular use. See the "
+            + "<a href=\"/pricing\">plans</a>."),
+        ("Which versions of Visual Studio are supported?", "Visual Studio 2022 and later, including Visual Studio 2026, with the MSVC C++ build "
+            + "tools. A separate package is available for Visual Studio 2019. Git is needed for the review features."),
+        ("Does CppPilot change my code without asking?", "No. Explanations, reviews, and analyses never change a file. A fix starts only when "
+            + "you choose it, and every command, file change, build, breakpoint, or debugger step the AI asks for appears in Visual Studio "
+            + "for your approval."),
+        ("Which AI model answers?", "With your own account, the Codex or Claude model you choose in CppPilot. With CppPilot Cloud, an OpenAI "
+            + "model chosen for fast, economical code work: the free plan uses light reasoning, and Pro reasons more deeply for complex code."),
+        ("What happens to my code?", "CppPilot itself has no telemetry and sends nothing to its publisher. The code and context an action "
+            + "needs are sent by the Codex or Claude CLI to OpenAI or Anthropic. Through CppPilot Cloud, they are relayed to OpenAI without "
+            + "being stored or logged. See the <a href=\"/privacy\">privacy policy</a>."),
+        ("Is the AI chat included in CppPilot Cloud?", "Not in the free and Pro plans: they cover build fixes, reviews, crash analysis, and "
+            + "project checks. The chat remains available with your own Codex or Claude account."),
+    ];
+
     public static IResult Home(SiteOptions site) => Page("CppPilot: AI assistant for C++ in Visual Studio",
-        "Free Visual Studio extension that uses AI to fix MSVC build and linker errors, review Git changes, and explain C++ crashes, "
-        + "with Codex, Claude, or CppPilot Cloud.", "/", site, $$"""
+        "Free Visual Studio extension that uses AI to fix MSVC build and linker errors, review Git changes, explain C++ crashes and dumps, "
+        + "and debug with you, with Codex, Claude, or CppPilot Cloud.", "/", site, $$"""
         <section class="hero">
-          <h1>AI for C++ developers, inside Visual Studio</h1>
-          <p class="lead">CppPilot fixes MSVC build errors, reviews your Git changes before you commit, explains native crashes,
-          and checks your project settings, without leaving Visual Studio.</p>
-          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot on the Visual Studio Marketplace</a>
-          <a class="button secondary" href="/pricing">See CppPilot Cloud plans</a></p>
+          <h1>The AI assistant for C++ in Visual Studio</h1>
+          <p class="lead">CppPilot fixes MSVC build errors, reviews your Git changes before you commit, explains native crashes and dumps,
+          checks your project settings, and now debugs with you, without leaving Visual Studio.</p>
+          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot free</a>
+          <a class="button secondary" href="/pricing">No AI account? See CppPilot Cloud</a></p>
+          <ul class="badges">
+            <li>Free extension</li><li>Visual Studio 2019, 2022, and 2026</li><li>Codex, Claude, or CppPilot Cloud</li><li>No telemetry</li>
+          </ul>
         </section>
 
-        <h2>What CppPilot does</h2>
-        <div class="grid">
-          <div class="card"><h3>Fix build errors</h3><p>Open any compiler, linker, or MSBuild error, such as C2065, LNK2019, or MSB8020, from the Error List or the Build output.
-          Fix one diagnostic at a time or all of them; CppPilot rebuilds the project and follows each error until it is resolved.</p></div>
-          <div class="card"><h3>Review before you commit</h3><p>Start a review from the Git Changes window. Findings come with clickable file and
-          line references, a priority, and an optional focused correction. Review the current file, its changes, or a whole branch.</p></div>
-          <div class="card"><h3>Understand native crashes</h3><p>When the debugger breaks on an exception or an assertion, CppPilot reads the call
-          stack, arguments, and locals and explains the likely root cause. It also analyzes crash dumps with their symbols.</p></div>
-          <div class="card"><h3>Check your build settings</h3><p>Right-click a solution or a project to find inconsistent, slow, or outdated
-          settings, with the property sheet or line to change.</p></div>
-          <div class="card"><h3>Explain and explore code</h3><p>The AI reads code as it is in the editor, including unsaved changes, and opens the
-          files it refers to at the right line. A persistent chat is available with your own Codex or Claude account.</p></div>
-          <div class="card"><h3>You stay in control</h3><p>Every command or file change the AI asks for appears as a Visual Studio notification:
-          allow it once, for the operation, for the repository, or deny it. Every operation can be cancelled.</p></div>
+        <section class="feature">
+          <div>
+            <h2>Fix build errors in one click</h2>
+            <p>Open any compiler, linker, or MSBuild error, such as C2065, LNK2019, LNK2038, or MSB8020, from the Error List or the Build
+            output. CppPilot explains the likely cause, then fixes one error at a time or all of them: it rebuilds the project and follows
+            each error until it is resolved.</p>
+            <p>Warnings too: <strong>Check Last Build Warnings</strong> fixes the underlying issue instead of disabling the warning.</p>
+          </div>
+          {{Screenshot("build-errors", "CppPilot in Visual Studio listing two C2065 build errors, each with Fix and Open location, and the AI's explanation of their cause", true)}}
+        </section>
+
+        <section class="feature">
+          <div>
+            <h2>Review your changes before you commit</h2>
+            <p>Start <strong>Review with CppPilot</strong> from the Git Changes window. Each finding comes with a priority, a clickable file
+            and line, and an explanation; <strong>Fix review findings</strong> sends the ones you keep back to the AI for a focused correction.
+            Review the current file, its changes, or a whole branch against its parent.</p>
+          </div>
+          {{Screenshot("review", "A CppPilot review finding: a high-priority out-of-bounds read in a loop, with its location and the fix", false)}}
+        </section>
+
+        <section class="feature">
+          <div>
+            <h2>Understand native crashes and dumps</h2>
+            <p>When the debugger breaks on an exception, an assertion, or a debug break, CppPilot reads the call stack, arguments, and local
+            variables and explains the likely root cause. Choose <strong>Analyze Crash Dump...</strong> to do the same on a <code>.dmp</code>
+            file with its symbols.</p>
+          </div>
+          {{Screenshot("crash-analysis", "CppPilot crash analysis of a dump: a null-pointer dereference in ComputeTotal, with the evidence and a minimal fix", false)}}
+        </section>
+
+        <section class="feature">
+          <div>
+            <h2>Find what is wrong in your build settings</h2>
+            <p>Right-click a solution or a project to find inconsistent, slow, or outdated settings: mismatched runtime libraries (LNK2038),
+            shared intermediate directories, include directories that drop inherited values, no parallel compilation, old toolsets. Each
+            finding points to the property or line to change, as Visual Studio evaluates it, property sheets included.</p>
+          </div>
+          {{Screenshot("project-analysis", "CppPilot project analysis: runtime library conflicts and shared intermediate directories between projects", false)}}
+        </section>
+
+        <h2>And the AI sees your Visual Studio</h2>
+        <div class="grid four">
+          <div class="card highlight"><p class="new">New in 1.13</p><h3>Debug with the AI</h3><p>While your program is paused, Codex and Claude
+          read variables and expressions, list the threads and the loaded modules with their symbols, and, after your approval, set
+          breakpoints and step through the code.</p></div>
+          <div class="card"><h3>Your code as you see it</h3><p>The AI reads your code as it is in the editor, unsaved changes included, knows
+          your project's include paths and settings, and opens the files it talks about at the right line.</p></div>
+          <div class="card"><h3>A chat in your IDE</h3><p>Explain a selection, continue any result in a conversation, drag files from Solution
+          Explorer, and answer the AI's questions while it works. Available with your own Codex or Claude account.</p></div>
+          <div class="card"><h3>You stay in control</h3><p>Every command or file change the AI asks for appears in Visual Studio: allow it once,
+          for the operation, for the repository, or deny it. Every operation can be cancelled.</p></div>
         </div>
 
         <h2>Two ways to use it</h2>
@@ -75,18 +140,14 @@ public static class SitePages
         </ol>
 
         <h2>Questions</h2>
-        <h3>Which AI model answers?</h3>
-        <p>An OpenAI model chosen for fast, economical code work. The free plan uses light reasoning; Pro reasons more deeply for complex code.</p>
-        <h3>What happens to my code?</h3>
-        <p>The code and context an action needs are sent to OpenAI through CppPilot Cloud to produce the answer. CppPilot Cloud does not store
-        or log them; it records only your account and how much AI each request used. See the <a href="/privacy">privacy policy</a>.</p>
-        <h3>Is the AI chat included?</h3>
-        <p>Not in the free and Pro plans: they cover build fixes, reviews, crash analysis, and project checks. The chat remains available
-        with your own Codex or Claude account.</p>
-        <h3>What are the requirements?</h3>
-        <p>Windows with Visual Studio 2022 or later (a package also exists for Visual Studio 2019) and the MSVC C++ build tools. Git for the review features.</p>
+        {{string.Concat(Questions.Select(item => "<details><summary>" + Encode(item.Question) + "</summary><p>" + item.Answer + "</p></details>"))}}
+
+        <section class="cta">
+          <h2>Try it on your next build error</h2>
+          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot on the Visual Studio Marketplace</a></p>
+        </section>
         <p class="muted">CppPilot is an independent project. It is not an official Microsoft, OpenAI, or Anthropic product.</p>
-        """, SoftwareApplication(site));
+        """, SoftwareApplication(site) + Faq());
 
     public static IResult Pricing(SiteOptions site) => Page("CppPilot Cloud plans and pricing",
         "CppPilot Cloud includes the AI for CppPilot in Visual Studio, with no Codex or Claude account: start free, or choose Pro at "
@@ -229,6 +290,17 @@ public static class SitePages
     public static IResult Favicon() =>
         Results.Stream(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png")!, "image/png");
 
+    // The screenshots of the home page: only the embedded ones, by name.
+    public static IResult Image(string name) =>
+        typeof(SitePages).Assembly.GetManifestResourceStream("images/" + name) is { } image && name.EndsWith(".png", StringComparison.Ordinal)
+            ? Results.Stream(image, "image/png")
+            : Results.NotFound();
+
+    // Each screenshot opens full size; the first one loads with the page, the others when they are scrolled to.
+    private static string Screenshot(string name, string description, bool first) =>
+        "<a class=\"shot\" href=\"/images/" + name + ".png\"><img src=\"/images/" + name + ".png\" width=\"1590\" height=\"895\" alt=\""
+        + Encode(description) + "\"" + (first ? " fetchpriority=\"high\"" : " loading=\"lazy\"") + "></a>";
+
     // Lets search engines show CppPilot as a free developer tool for Windows.
     private static string SoftwareApplication(SiteOptions site) =>
         "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
@@ -242,6 +314,26 @@ public static class SitePages
             ["url"] = site.Url + "/",
             ["downloadUrl"] = site.MarketplaceUrl,
             ["offers"] = new Dictionary<string, string> { ["@type"] = "Offer", ["price"] = "0", ["priceCurrency"] = "EUR" },
+            ["screenshot"] = site.Url + PreviewImage,
+            ["featureList"] = "MSVC build error fixes, Git change reviews, native crash and dump analysis, project settings checks, AI debugging",
+        }) + "</script>";
+
+    // Lets search engines show the questions of the home page with their answers.
+    private static string Faq() =>
+        "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "FAQPage",
+            ["mainEntity"] = Questions.Select(item => new Dictionary<string, object>
+            {
+                ["@type"] = "Question",
+                ["name"] = item.Question,
+                ["acceptedAnswer"] = new Dictionary<string, string>
+                {
+                    ["@type"] = "Answer",
+                    ["text"] = WebUtility.HtmlDecode(Regex.Replace(item.Answer, "<[^>]+>", string.Empty)),
+                },
+            }).ToArray(),
         }) + "</script>";
 
     private static string Seller(SiteOptions site) => Field(site.SellerName);
@@ -269,19 +361,34 @@ public static class SitePages
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
             + Meta("og:type", "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", title)
-            + Meta("og:description", description) + Meta("og:url", site.Url + path) + head + "<style>"
+            + Meta("og:description", description) + Meta("og:url", site.Url + path) + Meta("og:image", site.Url + PreviewImage)
+            + Meta("og:image:width", "1590") + Meta("og:image:height", "895")
+            + "<meta name=\"twitter:card\" content=\"summary_large_image\">" + head + "<style>"
             + ":root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#1d1d22;--muted:#5d5d68;--accent:#6e56cf;--line:rgba(128,128,128,.25)}"
             + "@media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--card:#26262b;--text:#ececf1;--muted:#a0a0ab;--accent:#9d8cf0}}"
             + "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}"
-            + "header,main,footer{max-width:960px;margin:0 auto;padding:0 20px}"
+            + "header,main,footer{max-width:1120px;margin:0 auto;padding:0 20px}"
             + "header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:18px;padding-bottom:18px}"
             + "header .brand{font-weight:700;font-size:19px;color:var(--text);text-decoration:none;margin-right:auto}"
             + "header nav{display:flex;flex-wrap:wrap;gap:6px 16px}nav a{color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--text);font-weight:600}"
             + "main{padding-bottom:40px}h1{font-size:32px;line-height:1.2;margin:28px 0 12px}h2{font-size:22px;margin:36px 0 12px}h3{font-size:17px;margin:18px 0 6px}"
             + ".lead{font-size:19px;color:var(--muted)}.muted{color:var(--muted);font-size:14px}a{color:var(--accent)}"
-            + ".hero{padding:20px 0 8px}.button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
+            + ".feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center}"
+            + ".hero{text-align:center;padding:32px 0 8px}.hero .lead{max-width:760px;margin:0 auto}.hero .badges{justify-content:center}"
+            + ".feature{margin:48px 0}.feature:nth-of-type(odd)>div{order:2}"
+            + ".feature h2{margin-top:0}@media (max-width:820px){.feature{grid-template-columns:1fr}.feature:nth-of-type(odd)>div{order:0}}"
+            + ".shot{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.18)}"
+            + ".shot img{display:block;width:100%;height:auto}"
+            + ".badges{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:16px 0 0}"
+            + ".badges li{border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;color:var(--muted)}"
+            + ".new{display:inline-block;margin:0 0 6px;padding:1px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600}"
+            + "details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:10px 0}"
+            + "summary{cursor:pointer;font-weight:600}details p{margin:10px 0 2px}"
+            + ".cta{text-align:center;margin:48px 0 16px;padding:28px 20px;background:var(--card);border:1px solid var(--accent);border-radius:12px}"
+            + ".cta h2{margin-top:0}"
+            + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
             + ".button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}"
-            + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.grid.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}"
+            + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.grid.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.grid.four{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"
             + ".card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}.card h3,.card h2{margin-top:0}"
             + ".card.highlight{border-color:var(--accent)}.price{font-size:24px;font-weight:700;margin:0 0 8px}"
             + "mark{background:#ffd966;color:#1d1d22;padding:0 4px;border-radius:3px}"

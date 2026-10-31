@@ -70,6 +70,11 @@ app.MapGet("/robots.txt", (HttpContext context) => SitePages.Robots(options.Site
 app.MapGet("/sitemap.xml", () => SitePages.Sitemap(options.Site));
 app.MapGet("/favicon.png", () => SitePages.Favicon());
 app.MapGet("/favicon.ico", () => Results.Redirect("/favicon.png", permanent: true));
+app.MapGet("/images/{name}", (string name, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=86400";
+    return SitePages.Image(name);
+});
 
 // For the hosting platform's health check: the service runs and its database answers.
 app.MapGet("/healthz", () =>
