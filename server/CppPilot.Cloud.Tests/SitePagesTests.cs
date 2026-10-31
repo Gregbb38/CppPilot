@@ -79,6 +79,22 @@ public class SitePagesTests
     }
 
     [Fact]
+    public void VisitsAreCountedOnlyWhenATokenIsConfiguredAndThePrivacyPolicySaysSo()
+    {
+        var without = new SiteOptions();
+        Assert.DoesNotContain("cloudflareinsights", Html(SitePages.Home(without)));
+        Assert.DoesNotContain("Cloudflare", Html(SitePages.Privacy(without)));
+
+        var with = new SiteOptions { WebAnalyticsToken = " abc123 " };
+        foreach (var page in new[] { SitePages.Home(with), SitePages.Error(with, "LNK2019"), SitePages.Pricing(with) })
+        {
+            Assert.Contains("data-cf-beacon=\"{&quot;token&quot;:&quot;abc123&quot;}\"", Html(page));
+        }
+        Assert.DoesNotContain("x\"><script>", Html(SitePages.Home(new SiteOptions { WebAnalyticsToken = "x\"><script>" })));
+        Assert.Contains("Cloudflare Web Analytics", Html(SitePages.Privacy(with)));
+    }
+
+    [Fact]
     public void ErrorGuidesLinkToEachOtherAndToCppPilot()
     {
         var site = new SiteOptions { Url = "https://cpppilot.com" };

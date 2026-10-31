@@ -16,10 +16,13 @@ public sealed class SiteOptions
     public string MarketplaceUrl { get; set; } = "https://marketplace.visualstudio.com/items?itemName=CppPilot.CppPilot";
     public string ProPrice { get; set; } = "10 EUR per month, VAT included";
     public int RefundDays { get; set; } = 14;
-    public string UpdatedOn { get; set; } = "2026-10-24";
+    public string UpdatedOn { get; set; } = "2026-10-31";
 
     // The address search engines should index; the same pages served from another host point to it.
     public string Url { get; set; } = "https://cpppilot.com";
+
+    // The token of the site in Cloudflare Web Analytics, which counts visits without cookies. Empty: no analytics.
+    public string WebAnalyticsToken { get; set; } = string.Empty;
 }
 
 // The public website: what CppPilot does, the CppPilot Cloud plans, and the policies Paddle
@@ -249,6 +252,9 @@ public static partial class SitePages
           <li><strong>AI requests:</strong> the code, build diagnostics, and context an action needs are relayed to OpenAI to produce the answer.
           CppPilot Cloud does not store or log their content.</li>
           <li><strong>Account page:</strong> a session cookie, valid one hour, to keep you signed in to the page. No advertising or tracking cookies.</li>
+          {{(string.IsNullOrWhiteSpace(site.WebAnalyticsToken) ? string.Empty
+              : "<li><strong>Website visits:</strong> Cloudflare Web Analytics counts the visits of the public pages, such as the pages "
+                + "viewed, the referring site, and the country, without cookies and without identifying you. The account pages are not counted.</li>")}}
         </ul>
         <h2>Why</h2>
         <p>To provide the service you asked for (performance of the contract): signing you in, answering CppPilot's requests, applying your plan
@@ -260,6 +266,8 @@ public static partial class SitePages
           <li><strong>Paddle</strong>, our reseller, which processes payments, invoices, and taxes as Merchant of Record under its own privacy policy.
           We never see your card details.</li>
           <li><strong>Render</strong>, which hosts the service in the European Union (Frankfurt), and Brevo, which sends the sign-in emails.</li>
+          {{(string.IsNullOrWhiteSpace(site.WebAnalyticsToken) ? string.Empty
+              : "<li><strong>Cloudflare</strong>, which measures the visits of the public pages.</li>")}}
         </ul>
         <p>Some of these providers may process data outside the European Union, under the safeguards required by the GDPR, such as standard
         contractual clauses.</p>
@@ -409,9 +417,15 @@ public static partial class SitePages
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. Payments are processed by Paddle.</p>"
-            + "</footer></body></html>",
+            + "</footer>" + WebAnalytics(site) + "</body></html>",
             "text/html; charset=utf-8");
     }
+
+    // Cloudflare's beacon, on the public pages only: the account pages are rendered elsewhere.
+    private static string WebAnalytics(SiteOptions site) => string.IsNullOrWhiteSpace(site.WebAnalyticsToken)
+        ? string.Empty
+        : "<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon=\""
+          + Encode(JsonSerializer.Serialize(new Dictionary<string, string> { ["token"] = site.WebAnalyticsToken.Trim() })) + "\"></script>";
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 }
