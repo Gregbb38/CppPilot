@@ -7,11 +7,13 @@
               Publisher="CppPilot" />
     <DisplayName>CppPilot</DisplayName>
     <Description xml:space="preserve">Codex- or Claude-powered MSVC build diagnostics, Git reviews, crash analysis, and development chat for Visual Studio C++.</Description>
+    <MoreInfo>https://cpppilot.com/</MoreInfo>
     <License>LICENSE</License>
+    <GettingStartedGuide>https://cpppilot.com/get-started</GettingStartedGuide>
     <ReleaseNotes>CHANGELOG.md</ReleaseNotes>
     <Icon>Assets\CppPilot.png</Icon>
     <PreviewImage>Assets\CppPilot.png</PreviewImage>
-    <Tags>C++;MSVC;build;Codex;Claude;AI</Tags>
+    <Tags>C++;MSVC;build;linker;debugging;code review;crash dump;Codex;Claude;AI</Tags>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0,19.0)">

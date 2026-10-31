@@ -2,6 +2,11 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- The extension's Marketplace page links to cpppilot.com, its getting started
+  guide, and its guides to common MSVC errors, and has more search tags.
+
 ## 1.13.0 - 2026-10-30
 
 - Add `debugger_evaluate` to the integrated Visual Studio MCP server: while the

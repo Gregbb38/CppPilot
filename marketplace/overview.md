@@ -8,6 +8,8 @@ Choose the locally installed Codex CLI or Claude Code CLI and use your existing 
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
 
+New to CppPilot? [Get started in a few minutes](https://cpppilot.com/get-started), or visit [cpppilot.com](https://cpppilot.com).
+
 ## New in 1.13.0: debug with the AI
 
 Codex and Claude now work with the Visual Studio debugger and the code model, through CppPilot's integrated MCP server:
@@ -94,6 +96,8 @@ Fix one diagnostic at a time or use **Fix all errors** for progressive, multi-pa
 **Check Last Build Warnings** displays one card per warning, with **Open location** and **Fix** actions, plus **Fix all warnings**. Each fix is verified by rebuilding the warning's project, and the AI is instructed to correct the underlying issue without disabling the warning.
 
 Supported diagnostics include common MSVC compiler, linker, and MSBuild errors, including `Cxxxx`, `LNKxxxx`, and `MSBxxxx`. Supported source, project, props, and targets locations are clickable.
+
+What does an error mean? The [guides to common MSVC errors](https://cpppilot.com/errors) explain the causes and fixes of LNK2019, LNK2005, C1083, C2065, C2280, MSB8020, and more.
 
 ## Git reviews
 
