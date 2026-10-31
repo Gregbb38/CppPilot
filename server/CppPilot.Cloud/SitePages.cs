@@ -24,10 +24,10 @@ public sealed class SiteOptions
 
 // The public website: what CppPilot does, the CppPilot Cloud plans, and the policies Paddle
 // requires before it sells a product.
-public static class SitePages
+public static partial class SitePages
 {
     // The pages listed in the sitemap.
-    private static readonly string[] Paths = ["/", "/pricing", "/terms", "/refunds", "/privacy"];
+    private static readonly string[] Paths = ["/", "/get-started", "/errors", "/pricing", "/terms", "/refunds", "/privacy"];
 
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
@@ -73,6 +73,8 @@ public static class SitePages
             output. CppPilot explains the likely cause, then fixes one error at a time or all of them: it rebuilds the project and follows
             each error until it is resolved.</p>
             <p>Warnings too: <strong>Check Last Build Warnings</strong> fixes the underlying issue instead of disabling the warning.</p>
+            <p>See the <a href="/errors">guides to common MSVC errors</a>, such as <a href="/errors/lnk2019">LNK2019</a> and
+            <a href="/errors/c1083">C1083</a>.</p>
           </div>
           {{Screenshot("build-errors", "CppPilot in Visual Studio listing two C2065 build errors, each with Fix and Open location, and the AI's explanation of their cause", true)}}
         </section>
@@ -144,7 +146,8 @@ public static class SitePages
 
         <section class="cta">
           <h2>Try it on your next build error</h2>
-          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot on the Visual Studio Marketplace</a></p>
+          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot on the Visual Studio Marketplace</a>
+          <a class="button secondary" href="/get-started">Get started</a></p>
         </section>
         <p class="muted">CppPilot is an independent project. It is not an official Microsoft, OpenAI, or Anthropic product.</p>
         """, SoftwareApplication(site) + Faq());
@@ -280,7 +283,7 @@ public static class SitePages
     public static IResult Sitemap(SiteOptions site)
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        foreach (var path in Paths)
+        foreach (var path in Paths.Concat(Guides.Select(guide => guide.Path)))
         {
             xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc></url>\n");
         }
@@ -386,6 +389,10 @@ public static class SitePages
             + "summary{cursor:pointer;font-weight:600}details p{margin:10px 0 2px}"
             + ".cta{text-align:center;margin:48px 0 16px;padding:28px 20px;background:var(--card);border:1px solid var(--accent);border-radius:12px}"
             + ".cta h2{margin-top:0}"
+            + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
+            + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
+            + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h2{margin:0 0 4px;color:var(--accent)}"
+            + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
             + ".button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}"
             + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.grid.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.grid.four{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"
@@ -395,7 +402,8 @@ public static class SitePages
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
             + "</style></head><body><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
-            + Link("/", "Home") + Link("/pricing", "Pricing") + Link("/account", "Account")
+            + Link("/", "Home") + Link("/get-started", "Get started") + Link("/errors", "Error guides") + Link("/pricing", "Pricing")
+            + Link("/account", "Account")
             + "</nav></header><main>" + body + "</main><footer>"
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty

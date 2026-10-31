@@ -52,7 +52,7 @@ public class SitePagesTests
         Assert.Contains("Disallow: /\n", Html(SitePages.Robots(site, "api.cpppilot.com")));
 
         var sitemap = Html(SitePages.Sitemap(site));
-        foreach (var page in new[] { "/", "/pricing", "/terms", "/refunds", "/privacy" })
+        foreach (var page in new[] { "/", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/pricing", "/terms", "/refunds", "/privacy" })
         {
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc>", sitemap);
         }
@@ -74,6 +74,28 @@ public class SitePagesTests
         Assert.Contains("<meta property=\"og:image\" content=\"https://cpppilot.com/images/build-errors.png\">", Html(SitePages.Pricing(site)));
         Assert.Contains("\"@type\":\"FAQPage\"", home);
         Assert.Contains("<summary>Is CppPilot free?</summary>", home);
+        Assert.Contains("href=\"/get-started\"", home);
         Assert.DoesNotContain("<a href", home[home.IndexOf("\"FAQPage\"", StringComparison.Ordinal)..home.IndexOf("</script>", home.IndexOf("\"FAQPage\"", StringComparison.Ordinal), StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void ErrorGuidesLinkToEachOtherAndToCppPilot()
+    {
+        var site = new SiteOptions { Url = "https://cpppilot.com" };
+        var index = Html(SitePages.Errors(site));
+        foreach (var code in new[] { "lnk2019", "lnk2001", "lnk1104", "lnk2038", "c2065", "c1083", "c4996", "msb8020", "msb8036" })
+        {
+            Assert.Contains("href=\"/errors/" + code + "\"", index);
+            var guide = Html(SitePages.Error(site, code.ToUpperInvariant()));
+            Assert.Contains("<link rel=\"canonical\" href=\"https://cpppilot.com/errors/" + code + "\">", guide);
+            Assert.Contains("\"@type\":\"TechArticle\"", guide);
+            Assert.Contains("href=\"" + site.MarketplaceUrl + "\"", guide);
+            foreach (var related in System.Text.RegularExpressions.Regex.Matches(guide, "href=\"/errors/([a-z0-9]+)\"").Select(match => match.Groups[1].Value))
+            {
+                Assert.IsType<ContentHttpResult>(SitePages.Error(site, related));
+            }
+        }
+        Assert.IsType<NotFound>(SitePages.Error(site, "C9999"));
+        Assert.Contains("codex login", Html(SitePages.GetStarted(site)));
     }
 }

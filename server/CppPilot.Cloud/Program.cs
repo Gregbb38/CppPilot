@@ -62,6 +62,9 @@ var email = new EmailSender(options.Email, app.Logger, app.Services.GetRequiredS
 
 // The public website.
 app.MapGet("/", () => SitePages.Home(options.Site));
+app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
+app.MapGet("/errors", () => SitePages.Errors(options.Site));
+app.MapGet("/errors/{code}", (string code) => SitePages.Error(options.Site, code));
 app.MapGet("/pricing", () => SitePages.Pricing(options.Site));
 app.MapGet("/terms", () => SitePages.Terms(options.Site));
 app.MapGet("/refunds", () => SitePages.Refunds(options.Site));
