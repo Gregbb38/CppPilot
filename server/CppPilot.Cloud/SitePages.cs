@@ -22,7 +22,7 @@ public sealed class SiteOptions
     public string Url { get; set; } = "https://cpppilot.com";
 
     // The token of the site in Cloudflare Web Analytics, which counts visits without cookies. Empty: no analytics.
-    public string WebAnalyticsToken { get; set; } = string.Empty;
+    public string WebAnalyticsToken { get; set; } = "aab89cf4d0fb478b876f672b1a429148";
 }
 
 // The public website: what CppPilot does, the CppPilot Cloud plans, and the policies Paddle
@@ -424,7 +424,7 @@ public static partial class SitePages
     // Cloudflare's beacon, on the public pages only: the account pages are rendered elsewhere.
     private static string WebAnalytics(SiteOptions site) => string.IsNullOrWhiteSpace(site.WebAnalyticsToken)
         ? string.Empty
-        : "<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon=\""
+        : "<script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon=\""
           + Encode(JsonSerializer.Serialize(new Dictionary<string, string> { ["token"] = site.WebAnalyticsToken.Trim() })) + "\"></script>";
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);

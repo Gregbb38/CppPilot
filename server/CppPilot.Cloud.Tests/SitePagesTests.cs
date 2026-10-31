@@ -81,7 +81,7 @@ public class SitePagesTests
     [Fact]
     public void VisitsAreCountedOnlyWhenATokenIsConfiguredAndThePrivacyPolicySaysSo()
     {
-        var without = new SiteOptions();
+        var without = new SiteOptions { WebAnalyticsToken = string.Empty };
         Assert.DoesNotContain("cloudflareinsights", Html(SitePages.Home(without)));
         Assert.DoesNotContain("Cloudflare", Html(SitePages.Privacy(without)));
 

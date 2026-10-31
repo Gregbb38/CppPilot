@@ -54,6 +54,6 @@ services:
         sync: false
       - key: Cloud__Site__ContactEmail
         sync: false
-      # Optional: the site token of Cloudflare Web Analytics, to count the visits of the public pages.
+      # Optional: another Cloudflare Web Analytics site token; empty turns visit counting off.
       - key: Cloud__Site__WebAnalyticsToken
         sync: false
