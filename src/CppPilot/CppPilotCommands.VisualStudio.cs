@@ -48,17 +48,11 @@ namespace CppPilot
                     await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
                 }
 
-                // A link to a missing file leaves the result or the conversation in place.
                 if (filePath == null)
                 {
                     CppPilotLog.Info("CppPilot did not find the linked file " + diagnostic.FilePath + ".");
-                    if (await package.GetServiceAsync(typeof(SVsStatusbar)) is IVsStatusbar statusBar)
-                    {
-                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
-                        statusBar.SetText(CppPilotLocalizer.Text("CppPilot could not find the diagnostic source file.")
-                            + " " + diagnostic.FilePath);
-                    }
-
+                    await ShowStatusAsync(CppPilotLocalizer.Text("CppPilot could not find the diagnostic source file.")
+                        + " " + diagnostic.FilePath);
                     return;
                 }
 
@@ -68,15 +62,36 @@ namespace CppPilot
                 var selection = (window.Document?.Selection ?? dte.ActiveDocument?.Selection) as TextSelection;
                 if (selection != null)
                 {
-                    selection.MoveToLineAndOffset(
-                        Math.Max(1, diagnostic.Line),
-                        Math.Max(1, diagnostic.Column),
-                        Extend: false);
+                    // The AI may name a line the file no longer has: the position stays inside it.
+                    var text = selection.Parent;
+                    var position = VisualStudioOpenLocation.Clamp(diagnostic.Line, diagnostic.Column, text.EndPoint.Line, line =>
+                    {
+                        ThreadHelper.ThrowIfNotOnUIThread();
+                        var point = text.StartPoint.CreateEditPoint();
+                        point.MoveToLineAndOffset(line, 1);
+                        return point.LineLength;
+                    });
+                    selection.MoveToLineAndOffset(position.Line, position.Column, Extend: false);
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
+            // A link that cannot be opened leaves the result or the conversation in place.
             catch (Exception exception)
             {
-                await ShowExceptionAsync(exception);
+                CppPilotLog.Error("CppPilot could not open a location.", exception);
+                await ShowStatusAsync(exception.Message);
+            }
+        }
+
+        private async Task ShowStatusAsync(string text)
+        {
+            var service = await package.GetServiceAsync(typeof(SVsStatusbar));
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (service is IVsStatusbar statusBar)
+            {
+                statusBar.SetText(text);
             }
         }
 

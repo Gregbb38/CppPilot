@@ -2,6 +2,12 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- A link to a line the file no longer has opens the file at its last line
+  instead of failing with "Paramètre incorrect" (E_INVALIDARG). A link that
+  cannot be opened is reported in the status bar and keeps the conversation.
+
 ## 1.13.2 - 2026-11-02
 
 - Links of AI answers open their file when the AI names it alone or by part of
