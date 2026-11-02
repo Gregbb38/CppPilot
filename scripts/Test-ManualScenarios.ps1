@@ -325,8 +325,12 @@ function Get-ResultText($instance) {
 }
 
 function Send-ChatMessage($instance, [string]$text, [switch]$New) {
+    $opening = Get-LogMark
     Invoke-CppPilotCommand $instance 0x0108
     Wait-Until { $null -ne (Find-Id $instance 'ChatInput') } 30 'AI Chat did not open.'
+    # An open chat keeps its input while AI Chat runs: a message sent before AI Chat ends is
+    # refused as another operation. Visual Studio 2019 takes a second to show a long transcript.
+    try { Wait-Log $opening 'Operation (completed|failed|cancelled): OpenChatAsync' 15 } catch { }
     if ($New) {
         # A new conversation: earlier answers must not stand in for the tools under test.
         $button = Find-Id $instance 'NewChatButton'
