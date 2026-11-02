@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.13.3 - 2026-11-02
 
 - A link to a line the file no longer has opens the file at its last line
   instead of failing with "Paramètre incorrect" (E_INVALIDARG). A link that
