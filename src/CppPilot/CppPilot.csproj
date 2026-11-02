@@ -6,7 +6,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>CppPilot</RootNamespace>
     <AssemblyName>CppPilot</AssemblyName>
-    <Version>1.13.0</Version>
+    <Version>1.13.1</Version>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
     <VSSDKBuildToolsAutoSetup>true</VSSDKBuildToolsAutoSetup>

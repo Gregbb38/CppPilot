@@ -2,7 +2,7 @@
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
     <Identity Id="CppPilot.VS2019.e2b3ac36-7184-4e7d-be91-ba4c9984df91"
-              Version="1.13.0"
+              Version="1.13.1"
               Language="en-US"
               Publisher="CppPilot" />
     <DisplayName>CppPilot for Visual Studio 2019</DisplayName>

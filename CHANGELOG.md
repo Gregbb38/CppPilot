@@ -2,7 +2,9 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.13.1 - 2026-11-02
+
+1.13.0 was not published: 1.13.1 includes its changes.
 
 - The extension's Marketplace page links to cpppilot.com, its getting started
   guide, and its guides to common MSVC errors, and has more search tags.

@@ -1,4 +1,4 @@
-# CppPilot 1.13.0
+# CppPilot 1.13.1
 
 Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 
@@ -10,7 +10,7 @@ No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your 
 
 New to CppPilot? [Get started in a few minutes](https://cpppilot.com/get-started), or visit [cpppilot.com](https://cpppilot.com).
 
-## New in 1.13.0: debug with the AI
+## New in 1.13: debug with the AI
 
 Codex and Claude now work with the Visual Studio debugger and the code model, through CppPilot's integrated MCP server:
 

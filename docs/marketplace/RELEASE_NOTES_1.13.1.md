@@ -1,6 +1,6 @@
-# CppPilot 1.13.0
+# CppPilot 1.13.1
 
-CppPilot 1.13.0 lets Codex and Claude debug with you: they read values while the
+CppPilot 1.13.1 lets Codex and Claude debug with you: they read values while the
 program is paused, manage breakpoints, step through the program, and inspect its
 threads and modules. Every action that changes how the program runs or stops
 needs your approval.
@@ -27,6 +27,15 @@ needs your approval.
 - **Includes.** The AI finds the file an `#include` names, searched as the
   compiler does for the project and the active configuration, with the
   directories searched in order.
+
+## Also new
+
+- **Guides and getting started.** The Marketplace page and the extension's
+  details link to [cpppilot.com](https://cpppilot.com), its
+  [getting started guide](https://cpppilot.com/get-started), and its
+  [guides to common MSVC errors](https://cpppilot.com/errors).
+
+1.13.0 was not published: 1.13.1 includes its changes.
 
 For the chat improvements of 1.12.4 (writing while the AI works, answering its
 questions), see the [1.12.4 release notes](RELEASE_NOTES_1.12.4.md).
