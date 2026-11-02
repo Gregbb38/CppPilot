@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
@@ -23,21 +24,42 @@ namespace CppPilot
                     throw new InvalidOperationException("Visual Studio did not provide the DTE service.");
                 }
 
-                var filePath = diagnostic.FilePath.Trim().Trim('"');
+                // The AI writes D:/repo/file.cpp, src/file.cpp, or file.cpp alone; Visual Studio 2019
+                // matches documents by their Windows path.
+                var path = SourceFileLocator.Normalize(diagnostic.FilePath);
                 var workingDirectory = latestWorkingDirectory ?? latestWarningWorkingDirectory;
-                if (!Path.IsPathRooted(filePath) && workingDirectory != null)
+                var filePath = path == null ? null : SourceFileLocator.Resolve(path, workingDirectory, name =>
                 {
-                    filePath = Path.Combine(workingDirectory, filePath);
+                    ThreadHelper.ThrowIfNotOnUIThread();
+                    try
+                    {
+                        var item = dte.Solution.FindProjectItem(name);
+                        return item != null && item.FileCount > 0 ? item.FileNames[1] : null;
+                    }
+                    catch (Exception exception) when (exception is COMException || exception is ArgumentException)
+                    {
+                        return null;
+                    }
+                });
+                if (filePath == null && path != null && workingDirectory != null)
+                {
+                    var token = CurrentOperationToken;
+                    filePath = await Task.Run(() => SourceFileLocator.Search(workingDirectory, path, token), token);
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(token);
                 }
-                // The AI writes D:/repo/file.cpp; Visual Studio 2019 matches documents by their
-                // Windows path.
-                filePath = Path.GetFullPath(filePath);
 
-                if (!File.Exists(filePath))
+                // A link to a missing file leaves the result or the conversation in place.
+                if (filePath == null)
                 {
-                    throw new FileNotFoundException(
-                        "CppPilot could not find the diagnostic source file.",
-                        filePath);
+                    CppPilotLog.Info("CppPilot did not find the linked file " + diagnostic.FilePath + ".");
+                    if (await package.GetServiceAsync(typeof(SVsStatusbar)) is IVsStatusbar statusBar)
+                    {
+                        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+                        statusBar.SetText(CppPilotLocalizer.Text("CppPilot could not find the diagnostic source file.")
+                            + " " + diagnostic.FilePath);
+                    }
+
+                    return;
                 }
 
                 var window = dte.ItemOperations.OpenFile(filePath, EnvDTE.Constants.vsViewKindTextView);

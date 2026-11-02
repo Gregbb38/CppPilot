@@ -196,6 +196,7 @@ namespace CppPilot.Tests
                 DebuggerEvaluationOnlyReadsWhilePaused,
                 DebuggerControlStepsOnlyWhileDebugging,
                 IncludesResolveInCompilerOrder,
+                LinkedFilesAreFoundInTheWorkspace,
                 SharedDebuggerRejectsSnapshotIfExecutionResumesDuringCapture,
                 SharedDebuggerUsesSameSnapshotAndBoundsForCrashAndMcp,
                 InvalidWindowsPathCharactersDoNotThrow,

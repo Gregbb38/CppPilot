@@ -127,6 +127,44 @@ namespace CppPilot.Tests
                 "Include names were not validated.");
         }
 
+        // A link of an AI answer opens its file even when the AI names it alone, without its folder.
+        private static void LinkedFilesAreFoundInTheWorkspace()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "CppPilotLinks-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "Modules", "Patient"));
+                Directory.CreateDirectory(Path.Combine(root, "x64", "Release"));
+                Directory.CreateDirectory(Path.Combine(root, ".git"));
+                var source = Path.Combine(root, "Modules", "Patient", "PatientData.h");
+                File.WriteAllText(source, "#pragma once");
+                File.WriteAllText(Path.Combine(root, "x64", "Release", "Copy.h"), string.Empty);
+                File.WriteAllText(Path.Combine(root, ".git", "Hidden.h"), string.Empty);
+                string? NotInSolution(string name) => null;
+
+                AssertEqual(source, SourceFileLocator.Resolve(@"Modules\Patient\PatientData.h", root, NotInSolution)!,
+                    "A path relative to the workspace was not found.");
+                Assert(SourceFileLocator.Resolve("PatientData.h", root, NotInSolution) == null, "A file name alone was found at the root.");
+                AssertEqual(source, SourceFileLocator.Resolve("PatientData.h", root, name => source)!,
+                    "The file Visual Studio found in the solution was not used.");
+                Assert(SourceFileLocator.Resolve("Other.h", root, name => source) == null, "A solution file of another name was used.");
+                AssertEqual(source, SourceFileLocator.Search(root, SourceFileLocator.Normalize("PatientData.h")!, CancellationToken.None)!,
+                    "A file name alone was not found in the workspace.");
+                AssertEqual(source, SourceFileLocator.Search(root, SourceFileLocator.Normalize("Patient/PatientData.h")!, CancellationToken.None)!,
+                    "A partial path was not found in the workspace.");
+                Assert(SourceFileLocator.Search(root, "Copy.h", CancellationToken.None) == null
+                        && SourceFileLocator.Search(root, "Hidden.h", CancellationToken.None) == null
+                        && SourceFileLocator.Search(root, @"..\PatientData.h", CancellationToken.None) == null,
+                    "Build outputs, hidden folders, or a path outside the workspace were searched.");
+                Assert(SourceFileLocator.Normalize(" \"\" ") == null && SourceFileLocator.Normalize("dir/") == null,
+                    "A path that names no file was accepted.");
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
         // open_location only shows text files, at a position kept inside the document.
         private static void OpenLocationRefusesUnsafeFilesAndClampsPositions()
         {

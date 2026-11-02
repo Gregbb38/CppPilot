@@ -2,6 +2,13 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Links of AI answers open their file when the AI names it alone or by part of
+  its path, as Visual Studio finds it in the solution or in the workspace. A
+  link to a missing file is reported in the status bar and no longer replaces
+  the conversation with an error.
+
 ## 1.13.1 - 2026-11-02
 
 1.13.0 was not published: 1.13.1 includes its changes.
