@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.13.2 - 2026-11-02
 
 - Links of AI answers open their file when the AI names it alone or by part of
   its path, as Visual Studio finds it in the solution or in the workspace. A
