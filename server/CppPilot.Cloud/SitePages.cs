@@ -255,6 +255,8 @@ public static partial class SitePages
           {{(string.IsNullOrWhiteSpace(site.WebAnalyticsToken) ? string.Empty
               : "<li><strong>Website visits:</strong> Cloudflare Web Analytics counts the visits of the public pages, such as the pages "
                 + "viewed, the referring site, and the country, without cookies and without identifying you. The account pages are not counted.</li>")}}
+          <li><strong>Statistics:</strong> daily totals of the website pages opened from a link of CppPilot or of its Marketplace page, and of the
+          sign-ins, checkouts, and subscriptions. They contain no address, account, or other personal data.</li>
         </ul>
         <h2>Why</h2>
         <p>To provide the service you asked for (performance of the contract): signing you in, answering CppPilot's requests, applying your plan
@@ -283,7 +285,7 @@ public static partial class SitePages
     // Search engines may crawl the site on its own address only, and never the account pages or the API.
     public static IResult Robots(SiteOptions site, string host) => Results.Text(
         string.Equals(host, new Uri(site.Url).Host, StringComparison.OrdinalIgnoreCase)
-            ? "User-agent: *\nDisallow: /account\nDisallow: /signin/\nDisallow: /checkout\nDisallow: /v1/\nDisallow: /paddle/\n\n"
+            ? "User-agent: *\nDisallow: /account\nDisallow: /signin/\nDisallow: /checkout\nDisallow: /v1/\nDisallow: /paddle/\nDisallow: /stats\n\n"
               + "Sitemap: " + site.Url + "/sitemap.xml\n"
             : "User-agent: *\nDisallow: /\n",
         "text/plain; charset=utf-8");

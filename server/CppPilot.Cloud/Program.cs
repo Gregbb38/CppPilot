@@ -38,6 +38,7 @@ options.Paddle.ApiKey = Secret(options.Paddle.ApiKey, "PADDLE_API_KEY");
 options.Paddle.WebhookSecret = Secret(options.Paddle.WebhookSecret, "PADDLE_WEBHOOK_SECRET");
 options.Email.Password = Secret(options.Email.Password, "SMTP_PASSWORD");
 options.Email.BrevoApiKey = Secret(options.Email.BrevoApiKey, "BREVO_API_KEY");
+options.StatsPassword = Secret(options.StatsPassword, "STATS_PASSWORD");
 if (!string.IsNullOrWhiteSpace(options.PublicUrl))
 {
     options.Site.Url = options.PublicUrl.TrimEnd('/');
@@ -60,6 +61,18 @@ var running = new ConcurrentDictionary<string, SemaphoreSlim>();
 var signIns = new SignInStore();
 var email = new EmailSender(options.Email, app.Logger, app.Services.GetRequiredService<BrevoUnsubscribeRelease>());
 
+// Visits of the website from a tagged link (see Stats), counted once the page was served.
+app.Use(async (context, next) =>
+{
+    await next(context);
+    if (HttpMethods.IsGet(context.Request.Method) && context.Response.StatusCode == StatusCodes.Status200OK
+        && Stats.VisitSource(context.Request.Query["from"], context.Request.Headers.UserAgent) is { } source
+        && Stats.PageName(context.Request.Path.Value ?? string.Empty) is { } page)
+    {
+        CountEvent(source, page);
+    }
+});
+
 // The public website.
 app.MapGet("/", () => SitePages.Home(options.Site));
 app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
@@ -77,6 +90,22 @@ app.MapGet("/images/{name}", (string name, HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "public, max-age=86400";
     return SitePages.Image(name);
+});
+
+app.MapGet("/stats", (HttpContext context) =>
+{
+    if (string.IsNullOrEmpty(options.StatsPassword))
+    {
+        return Results.NotFound();
+    }
+    if (!Stats.IsAuthorized(context.Request.Headers.Authorization, options.StatsPassword))
+    {
+        context.Response.Headers.WWWAuthenticate = "Basic realm=\"CppPilot Cloud statistics\", charset=\"UTF-8\"";
+        return Results.Unauthorized();
+    }
+    context.Response.Headers.CacheControl = "no-store";
+    var now = DateTimeOffset.UtcNow;
+    return Stats.Page(store.GetEventCounts(now.AddDays(-89)), now);
 });
 
 // For the hosting platform's health check: the service runs and its database answers.
@@ -112,7 +141,7 @@ app.MapGet("/v1/cpppilot/account", (HttpContext context) =>
         weekly_limit_usd = plan.WeeklyLimitUsd,
         weekly_releases_at = plan.WeeklyLimitUsd == null ? null : week.NextRelease,
         ends_at = account.SubscriptionEndsAt,
-        account_url = PublicUrl(context) + "/account"
+        account_url = PublicUrl(context) + "/account?from=vs"
     });
 });
 
@@ -122,6 +151,7 @@ app.MapPost("/v1/cpppilot/auth/start", (HttpContext context, AuthStart? request)
     var device = (request?.Device ?? string.Empty).Trim();
     var (secret, publicId, userCode) = signIns.Start(
         DateTimeOffset.UtcNow, device.Length > 64 ? device.Substring(0, 64) : device);
+    CountEvent(Stats.Funnel, Stats.SignInStarted);
     return Results.Json(new
     {
         session = secret,
@@ -145,6 +175,7 @@ app.MapPost("/v1/cpppilot/auth/poll", (AuthPoll request) =>
     }
     var (account, token) = store.IssueToken(signedInEmail!, deviceName: deviceName);
     app.Logger.LogInformation("Account {Account} signed in a new installation.", account.Id);
+    CountEvent(Stats.Funnel, Stats.SignedIn);
     return Results.Json(new { status = "approved", token, email = account.Email, plan = account.Plan });
 });
 
@@ -229,9 +260,12 @@ app.MapGet("/checkout/{ticket}", (string ticket, HttpContext context) =>
 {
     var accountId = signIns.FindCheckoutAccount(ticket, DateTimeOffset.UtcNow);
     var account = accountId == null ? null : store.FindById(accountId);
-    return account == null || !options.Paddle.CheckoutConfigured
-        ? Pages.Message("Link expired", "Open the upgrade again from Visual Studio.", StatusCodes.Status410Gone)
-        : Pages.Checkout(options.Paddle, account.Email, account.Id, PublicUrl(context) + "/checkout-complete");
+    if (account == null || !options.Paddle.CheckoutConfigured)
+    {
+        return Pages.Message("Link expired", "Open the upgrade again from Visual Studio.", StatusCodes.Status410Gone);
+    }
+    CountEvent(Stats.Funnel, Stats.CheckoutOpened);
+    return Pages.Checkout(options.Paddle, account.Email, account.Id, PublicUrl(context) + "/checkout-complete");
 });
 
 app.MapGet("/checkout-complete", () => Pages.Message(
@@ -254,12 +288,17 @@ app.MapPost("/paddle/webhook", async (HttpContext context) =>
         return Results.Ok();
     }
     var plan = PaddleWebhook.PlanFor(subscription.Status);
+    var planBefore = subscription.AccountId == null ? null : store.FindById(subscription.AccountId)?.Plan;
     switch (store.ApplySubscription(subscription.AccountId, subscription.SubscriptionId, subscription.CustomerId,
         subscription.Status, plan, subscription.OccurredAt, subscription.EndsAt))
     {
         case SubscriptionUpdate.Applied:
             app.Logger.LogInformation("Paddle subscription {Subscription} is {Status}: plan {Plan}.",
                 subscription.SubscriptionId, subscription.Status, plan);
+            if (planBefore != null && planBefore != plan)
+            {
+                CountEvent(Stats.Funnel, plan == "pro" ? Stats.Subscribed : Stats.Unsubscribed);
+            }
             break;
         case SubscriptionUpdate.Outdated:
             app.Logger.LogInformation("Paddle subscription {Subscription}: an older {Status} event was ignored.",
@@ -499,9 +538,25 @@ async Task<string?> BillingLinkAsync(Account account, HttpContext context, Paddl
         return await paddle.CreatePortalLinkAsync(
             account.PaddleCustomerId, account.PaddleSubscriptionId, context.RequestAborted);
     }
-    return options.Paddle.CheckoutConfigured
-        ? PublicUrl(context) + "/checkout/" + signIns.CreateCheckoutTicket(account.Id, DateTimeOffset.UtcNow)
-        : null;
+    if (!options.Paddle.CheckoutConfigured)
+    {
+        return null;
+    }
+    CountEvent(Stats.Funnel, Stats.CheckoutLink);
+    return PublicUrl(context) + "/checkout/" + signIns.CreateCheckoutTicket(account.Id, DateTimeOffset.UtcNow);
+}
+
+// Statistics must never break the request they describe.
+void CountEvent(string source, string name)
+{
+    try
+    {
+        store.CountEvent(source, name, DateTimeOffset.UtcNow);
+    }
+    catch (Microsoft.Data.Sqlite.SqliteException exception)
+    {
+        app.Logger.LogWarning(exception, "The {Source} {Name} event could not be counted.", source, name);
+    }
 }
 
 IResult AccountPage(Account account, string formToken, string? notice = null) => Pages.Account(

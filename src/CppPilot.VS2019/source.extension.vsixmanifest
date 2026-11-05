@@ -7,9 +7,9 @@
               Publisher="CppPilot" />
     <DisplayName>CppPilot for Visual Studio 2019</DisplayName>
     <Description xml:space="preserve">Codex- or Claude-powered MSVC build diagnostics, Git reviews, crash analysis, and development chat for Visual Studio 2019 C++.</Description>
-    <MoreInfo>https://cpppilot.com/</MoreInfo>
+    <MoreInfo>https://cpppilot.com/?from=listing</MoreInfo>
     <License>LICENSE</License>
-    <GettingStartedGuide>https://cpppilot.com/get-started</GettingStartedGuide>
+    <GettingStartedGuide>https://cpppilot.com/get-started?from=listing</GettingStartedGuide>
     <ReleaseNotes>CHANGELOG.md</ReleaseNotes>
     <Icon>Assets\CppPilot.png</Icon>
     <PreviewImage>Assets\CppPilot.png</PreviewImage>

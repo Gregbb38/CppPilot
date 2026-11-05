@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace CppPilot.Cloud;
+
+// Where visitors of the website come from and how far they go toward a subscription, as daily
+// totals without cookies, addresses, or accounts. Links of the extension carry ?from=vs, links
+// of its manifest ?from=listing, and links of the Marketplace description ?from=marketplace:
+// Cloudflare Web Analytics ignores query strings, and a browser opened by Visual Studio sends no
+// referrer.
+public static class Stats
+{
+    public const string Funnel = "funnel";
+
+    public const string SignInStarted = "signin-started";
+    public const string SignedIn = "signed-in";
+    public const string CheckoutLink = "checkout-link";
+    public const string CheckoutOpened = "checkout-opened";
+    public const string Subscribed = "subscribed";
+    public const string Unsubscribed = "unsubscribed";
+
+    private static readonly (string Source, string Label)[] Sources =
+    {
+        ("vs", "CppPilot in Visual Studio"),
+        ("listing", "Extension links (Extensions dialog, Marketplace sidebar)"),
+        ("marketplace", "Marketplace description")
+    };
+
+    private static readonly (string Name, string Label)[] Steps =
+    {
+        (SignInStarted, "Sign-ins started from Visual Studio"),
+        (SignedIn, "Sign-ins completed"),
+        (CheckoutLink, "Checkout links given"),
+        (CheckoutOpened, "Checkout pages opened"),
+        (Subscribed, "Subscriptions started"),
+        (Unsubscribed, "Subscriptions ended")
+    };
+
+    private static readonly HashSet<string> CountedPages = new(StringComparer.Ordinal)
+    {
+        "/", "/get-started", "/pricing", "/errors", "/terms", "/refunds", "/privacy", "/account"
+    };
+
+    private static readonly string[] Robots = { "bot", "crawl", "spider", "slurp", "preview", "fetch", "monitor", "curl", "wget", "python" };
+
+    // The source of a page visit, or null when it comes from elsewhere or is not counted.
+    public static string? VisitSource(string? from, string? userAgent)
+    {
+        var source = Sources.FirstOrDefault(known => string.Equals(known.Source, from, StringComparison.Ordinal)).Source;
+        if (source == null || string.IsNullOrWhiteSpace(userAgent))
+        {
+            return null;
+        }
+        return Robots.Any(robot => userAgent.Contains(robot, StringComparison.OrdinalIgnoreCase)) ? null : source;
+    }
+
+    // The counted name of a path: each error page is counted with the others.
+    public static string? PageName(string path)
+    {
+        var page = path.Length > 1 ? path.TrimEnd('/') : path;
+        if (CountedPages.Contains(page))
+        {
+            return page;
+        }
+        return page.StartsWith("/errors/", StringComparison.Ordinal) && page.Length > "/errors/".Length ? "/errors/*" : null;
+    }
+
+    // HTTP Basic authentication with any user name: the password is the configured one. With no
+    // password configured, the page does not exist.
+    public static bool IsAuthorized(string? header, string password)
+    {
+        if (string.IsNullOrEmpty(password) || header == null || !header.StartsWith("Basic ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        string decoded;
+        try
+        {
+            decoded = Encoding.UTF8.GetString(Convert.FromBase64String(header.Substring(6).Trim()));
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        var separator = decoded.IndexOf(':');
+        if (separator < 0)
+        {
+            return false;
+        }
+        return CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(Encoding.UTF8.GetBytes(decoded.Substring(separator + 1))),
+            SHA256.HashData(Encoding.UTF8.GetBytes(password)));
+    }
+
+    public static IResult Page(IReadOnlyList<EventCount> counts, DateTimeOffset now)
+    {
+        var today = AccountStore.CurrentDay(now);
+        var periods = new[] { (Days: 1, Label: "Today"), (Days: 7, Label: "7 days"), (Days: 30, Label: "30 days"), (Days: 90, Label: "90 days") };
+        var firstDays = periods.Select(period => AccountStore.CurrentDay(now.AddDays(1 - period.Days))).ToArray();
+
+        string Cells(Func<EventCount, bool> match) => string.Concat(firstDays.Select(first =>
+            "<td>" + counts.Where(count => string.CompareOrdinal(count.Day, first) >= 0 && match(count)).Sum(count => count.Count)
+                .ToString(CultureInfo.InvariantCulture) + "</td>"));
+
+        var header = "<tr><th></th>" + string.Concat(periods.Select(period => "<th>" + period.Label + "</th>")) + "</tr>";
+        var body = new StringBuilder();
+        body.Append("<p class=\"muted\">UTC days, today is ").Append(today)
+            .Append(". Visits count the pages opened from a tagged link, robots excluded.</p>");
+
+        body.Append("<h2>Toward a subscription</h2><table>").Append(header);
+        foreach (var (name, label) in Steps)
+        {
+            body.Append("<tr><td>").Append(Encode(label)).Append("</td>")
+                .Append(Cells(count => count.Source == Funnel && count.Name == name)).Append("</tr>");
+        }
+        body.Append("</table>");
+
+        foreach (var (source, label) in Sources)
+        {
+            var pages = counts.Where(count => count.Source == source).Select(count => count.Name).Distinct()
+                .OrderBy(name => name, StringComparer.Ordinal).ToList();
+            body.Append("<h2>Visits from ").Append(Encode(label)).Append("</h2><table>").Append(header)
+                .Append("<tr><td><strong>All pages</strong></td>").Append(Cells(count => count.Source == source)).Append("</tr>");
+            foreach (var page in pages)
+            {
+                body.Append("<tr><td>").Append(Encode(page)).Append("</td>")
+                    .Append(Cells(count => count.Source == source && count.Name == page)).Append("</tr>");
+            }
+            body.Append("</table>");
+        }
+        return Pages.Page("CppPilot Cloud statistics", body.ToString());
+    }
+
+    private static string Encode(string value) => WebUtility.HtmlEncode(value);
+}

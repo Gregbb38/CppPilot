@@ -217,6 +217,17 @@ set of Core. Sol's cards name the Visual Studio property page of each change. To
 set `Cloud__Plans__pro__Model` to `gpt-6.1-sol` on Render; its price may rise after its
 promotional rate ends.
 
+## Statistics
+
+`/stats` shows daily totals, kept in the `event_counts` table: the pages opened from a link
+of the extension (`?from=vs`), of its manifest (`?from=listing`, shown in the Extensions
+dialog and the Marketplace sidebar) or of the Marketplace description (`?from=marketplace`),
+and the steps toward a subscription (sign-ins started and completed, checkout links given and
+opened, subscriptions started and ended). It asks for the `STATS_PASSWORD` password with any
+user name; without that variable the page does not exist. Cloudflare Web Analytics cannot
+make these distinctions: it ignores query strings, and a browser opened by Visual Studio
+sends no referrer.
+
 ## Deploying on Render
 
 The service runs as one Docker web service with a persistent disk, described by
@@ -236,6 +247,7 @@ mounted on `/var/data`, health check `/healthz`).
      `SMTP_PASSWORD`;
    - legal details: `Cloud__Site__SellerName`, `Cloud__Site__SellerAddress`,
      `Cloud__Site__ContactEmail`.
+   - optionally `STATS_PASSWORD`, the password of the statistics page (see below).
 3. Optionally add a custom domain in Render (it provides the HTTPS certificate), then update
    `Cloud__PublicUrl`.
 4. In Paddle, point the notification destination to `<PublicUrl>/paddle/webhook`, and

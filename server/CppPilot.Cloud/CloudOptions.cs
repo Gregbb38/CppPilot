@@ -20,6 +20,10 @@ public sealed class CloudOptions
     // or an abuse stops there instead of draining the provider account.
     public decimal MaximumDailySpendUsd { get; set; } = 50;
 
+    // The password of the statistics page (/stats, any user name); read from the STATS_PASSWORD
+    // environment variable when empty. Without one, the page does not exist.
+    public string StatsPassword { get; set; } = string.Empty;
+
     // Daily database copies kept in the backups folder of the data folder.
     public int BackupsKept { get; set; } = 14;
 

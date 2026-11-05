@@ -54,6 +54,9 @@ services:
         sync: false
       - key: Cloud__Site__ContactEmail
         sync: false
+      # Optional: the password of the statistics page /stats; empty: no statistics page.
+      - key: STATS_PASSWORD
+        sync: false
       # Optional: another Cloudflare Web Analytics site token; empty turns visit counting off.
       - key: Cloud__Site__WebAnalyticsToken
         sync: false

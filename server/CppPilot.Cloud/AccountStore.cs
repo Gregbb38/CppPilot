@@ -40,6 +40,8 @@ public sealed class Device
     public DateTimeOffset? LastUsedAt { get; set; }
 }
 
+public sealed record EventCount(string Day, string Source, string Name, int Count);
+
 public enum SubscriptionUpdate
 {
     Applied,
@@ -128,6 +130,12 @@ public sealed class AccountStore
                 CREATE TABLE IF NOT EXISTS deleted_subscriptions (
                     subscription_id TEXT PRIMARY KEY,
                     deleted_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS event_counts (
+                    day TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    count INTEGER NOT NULL,
+                    PRIMARY KEY (day, source, name));
                 """);
         }
         ImportJson(dataDirectory);
@@ -331,6 +339,32 @@ public sealed class AccountStore
     }
 
     // What the service spent on the AI provider that UTC day, all accounts together.
+    // Anonymous totals for the statistics page: a counter per day, source, and event, never
+    // tied to an account or a visitor.
+    public void CountEvent(string source, string name, DateTimeOffset now)
+    {
+        using var connection = Open();
+        Execute(connection, null, """
+            INSERT INTO event_counts (day, source, name, count) VALUES ($day, $source, $name, 1)
+            ON CONFLICT (day, source, name) DO UPDATE SET count = count + 1
+            """, ("$day", CurrentDay(now)), ("$source", source), ("$name", name));
+    }
+
+    public List<EventCount> GetEventCounts(DateTimeOffset since)
+    {
+        using var connection = Open();
+        using var command = Command(connection, null,
+            "SELECT day, source, name, count FROM event_counts WHERE day >= $day ORDER BY day",
+            ("$day", CurrentDay(since)));
+        using var reader = command.ExecuteReader();
+        var counts = new List<EventCount>();
+        while (reader.Read())
+        {
+            counts.Add(new EventCount(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
+        }
+        return counts;
+    }
+
     public decimal GetDailySpend(DateTimeOffset now)
     {
         using var connection = Open();

@@ -8,7 +8,7 @@ Choose the locally installed Codex CLI or Claude Code CLI and use your existing 
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
 
-New to CppPilot? [Get started in a few minutes](https://cpppilot.com/get-started), or visit [cpppilot.com](https://cpppilot.com).
+New to CppPilot? [Get started in a few minutes](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
 
 ## New in 1.13: debug with the AI
 
@@ -30,7 +30,7 @@ Codex and Claude now work with the Visual Studio debugger and the code model, th
 
 No Codex or Claude account? Sign in to CppPilot Cloud with your email address, and CppPilot uses the AI included in your plan. There is nothing else to set up: CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, checks it against the checksum built into CppPilot, and runs no installer.
 
-- **Start free:** the free plan includes a small monthly allowance to try CppPilot. The Pro plan is for daily use. See [plans and prices](https://cpppilot.com/pricing).
+- **Start free:** the free plan includes a small monthly allowance to try CppPilot. The Pro plan is for daily use. See [plans and prices](https://cpppilot.com/pricing?from=marketplace).
 - **Everything in the CppPilot window:** the CppPilot Cloud page shows your plan and the share of your allowance used, and opens your account to upgrade, manage your subscription and installations, or delete your data.
 - **There when you need it:** Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
 - **Your choice:** turn CppPilot Cloud off at any time to use your own CLI again.
@@ -97,7 +97,7 @@ Fix one diagnostic at a time or use **Fix all errors** for progressive, multi-pa
 
 Supported diagnostics include common MSVC compiler, linker, and MSBuild errors, including `Cxxxx`, `LNKxxxx`, and `MSBxxxx`. Supported source, project, props, and targets locations are clickable.
 
-What does an error mean? The [guides to common MSVC errors](https://cpppilot.com/errors) explain the causes and fixes of LNK2019, LNK2005, C1083, C2065, C2280, MSB8020, and more.
+What does an error mean? The [guides to common MSVC errors](https://cpppilot.com/errors?from=marketplace) explain the causes and fixes of LNK2019, LNK2005, C1083, C2065, C2280, MSB8020, and more.
 
 ## Git reviews
 
@@ -153,6 +153,6 @@ CppPilot runs your locally installed Codex or Claude CLI under your own authenti
 
 CppPilot itself has no telemetry and sends nothing to its publisher. Conversations, preferences, and logs stay on your computer.
 
-With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy).
+With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy?from=marketplace).
 
 CppPilot is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.

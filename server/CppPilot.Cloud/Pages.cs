@@ -154,7 +154,7 @@ public static class Pages
         + "<p class=\"muted\">Continue only if Visual Studio shows the same code.</p>";
 
     // Account, sign-in, and checkout pages are personal; search engines must not index them.
-    private static IResult Page(string title, string body, int statusCode = 200) => Results.Content(
+    internal static IResult Page(string title, string body, int statusCode = 200) => Results.Content(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
         + "<title>" + Encode(title) + "</title><style>"
