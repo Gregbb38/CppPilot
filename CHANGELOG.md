@@ -2,6 +2,13 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.13.4 - 2026-11-09
+
+- Links from Visual Studio and from the extension's details to cpppilot.com say
+  where they come from (`?from=vs`, `?from=listing`), so the site can count
+  visits by origin as anonymous daily totals. CppPilot itself still sends
+  nothing.
+
 ## 1.13.3 - 2026-11-02
 
 - A link to a line the file no longer has opens the file at its last line

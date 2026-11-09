@@ -1,4 +1,4 @@
-# CppPilot 1.13.3
+# CppPilot 1.13.4
 
 Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
 

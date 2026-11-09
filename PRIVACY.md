@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: October 28, 2026
+Last updated: November 9, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user, or, when the user chooses it, the official
@@ -8,7 +8,10 @@ Codex CLI connected to CppPilot Cloud.
 CppPilot has no telemetry: it sends no usage, failure, or status data to its
 publisher or to any other service. Earlier versions offered optional anonymous
 telemetry; it was removed in version 1.11.0. Only a user who signs in to
-CppPilot Cloud sends data to its publisher, as described below.
+CppPilot Cloud sends data to its publisher, as described below. Links that
+CppPilot opens in the browser to cpppilot.com carry a `from` parameter naming
+their origin (for example `?from=vs`); the site counts these visits only as
+anonymous daily totals.
 
 ## Data processed by the selected AI CLI
 
