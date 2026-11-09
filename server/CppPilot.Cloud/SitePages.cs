@@ -32,6 +32,10 @@ public static partial class SitePages
     // The pages listed in the sitemap.
     private static readonly string[] Paths = ["/", "/get-started", "/errors", "/pricing", "/terms", "/refunds", "/privacy"];
 
+    // The last day the content of the public pages changed, given to search engines in the sitemap.
+    // Update it with the pages, never automatically: a date that changes without the content is ignored.
+    private const string ContentUpdated = "2026-11-05";
+
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
 
@@ -295,7 +299,7 @@ public static partial class SitePages
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
         foreach (var path in Paths.Concat(Guides.Select(guide => guide.Path)))
         {
-            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc></url>\n");
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentUpdated).Append("</lastmod></url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }

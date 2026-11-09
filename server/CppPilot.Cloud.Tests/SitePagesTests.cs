@@ -54,7 +54,7 @@ public class SitePagesTests
         var sitemap = Html(SitePages.Sitemap(site));
         foreach (var page in new[] { "/", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc>", sitemap);
+            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-05</lastmod>", sitemap);
         }
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
     }

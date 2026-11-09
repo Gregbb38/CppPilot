@@ -73,6 +73,28 @@ app.Use(async (context, next) =>
     }
 });
 
+// HEAD requests (link checkers, some crawlers) get the headers of the GET page. Kestrel sends no
+// body for a HEAD request, and the method is restored before the visit counter above looks at it.
+app.Use(async (context, next) =>
+{
+    if (!HttpMethods.IsHead(context.Request.Method))
+    {
+        await next(context);
+        return;
+    }
+    context.Request.Method = HttpMethods.Get;
+    try
+    {
+        await next(context);
+    }
+    finally
+    {
+        context.Request.Method = HttpMethods.Head;
+    }
+});
+// Routing must choose the endpoint after the method above was rewritten.
+app.UseRouting();
+
 // The public website.
 app.MapGet("/", () => SitePages.Home(options.Site));
 app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
