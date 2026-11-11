@@ -52,10 +52,12 @@ public class SitePagesTests
         Assert.Contains("Disallow: /\n", Html(SitePages.Robots(site, "api.cpppilot.com")));
 
         var sitemap = Html(SitePages.Sitemap(site));
-        foreach (var page in new[] { "/", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/pricing", "/terms", "/refunds", "/privacy" })
+        foreach (var page in new[] { "/", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
+            "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-05</lastmod>", sitemap);
+            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-11</lastmod>", sitemap);
         }
+        Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
     }
 
@@ -100,13 +102,16 @@ public class SitePagesTests
         var site = new SiteOptions { Url = "https://cpppilot.com" };
         var index = Html(SitePages.Errors(site));
         foreach (var code in new[] { "lnk2019", "lnk2001", "lnk1104", "lnk2038", "c2065", "c1083", "c4996", "msb8020", "msb8036",
-            "lnk2005", "lnk1120", "lnk1168", "c2039", "c2440", "c2664", "c4430", "c2011", "c1010", "c2280" })
+            "lnk2005", "lnk1120", "lnk1168", "c2039", "c2440", "c2664", "c4430", "c2011", "c1010", "c2280",
+            "c2143", "c2061", "c2027", "c3861", "c2512", "c2259", "c2084", "c1004", "c2001", "c4244", "c4267",
+            "lnk1112", "lnk1181", "lnk4098", "lnk2026", "msb3073", "msb6006" })
         {
             Assert.Contains("href=\"/errors/" + code + "\"", index);
             var guide = Html(SitePages.Error(site, code.ToUpperInvariant()));
             Assert.Contains("<link rel=\"canonical\" href=\"https://cpppilot.com/errors/" + code + "\">", guide);
             Assert.Contains("\"@type\":\"TechArticle\"", guide);
-            Assert.Contains("href=\"" + site.MarketplaceUrl + "\"", guide);
+            Assert.Contains("href=\"/install?page=%2Ferrors%2F" + code + "\" rel=\"nofollow\"", guide);
+            Assert.DoesNotContain("href=\"" + site.MarketplaceUrl, guide);
             foreach (var related in System.Text.RegularExpressions.Regex.Matches(guide, "href=\"/errors/([a-z0-9]+)\"").Select(match => match.Groups[1].Value))
             {
                 Assert.IsType<ContentHttpResult>(SitePages.Error(site, related));
@@ -114,5 +119,38 @@ public class SitePagesTests
         }
         Assert.IsType<NotFound>(SitePages.Error(site, "C9999"));
         Assert.Contains("codex login", Html(SitePages.GetStarted(site)));
+    }
+
+    [Fact]
+    public void HowToGuidesAndFeaturePagesLinkOnlyToPagesThatExist()
+    {
+        var site = new SiteOptions { Url = "https://cpppilot.com" };
+        var guides = Html(SitePages.HowToIndex(site));
+        var features = Html(SitePages.FeatureIndex(site));
+        var home = Html(SitePages.Home(site));
+        foreach (var path in new[] { "/guides/speed-up-cpp-builds", "/guides/precompiled-headers", "/guides/vcpkg-visual-studio",
+            "/guides/upgrade-cpp-project", "/guides/analyze-crash-dump", "/features/fix-build-errors", "/features/code-review",
+            "/features/crash-analysis", "/features/project-analysis", "/features/debugging" })
+        {
+            Assert.Contains("href=\"" + path + "\"", path.StartsWith("/guides/", StringComparison.Ordinal) ? guides : features);
+            var page = Html(SitePages.TopicPage(site, path));
+            Assert.Contains("<link rel=\"canonical\" href=\"https://cpppilot.com" + path + "\">", page);
+            Assert.Contains("href=\"/install?page=" + Uri.EscapeDataString(path) + "\"", page);
+            Assert.Equal(path.StartsWith("/guides/", StringComparison.Ordinal), page.Contains("\"@type\":\"TechArticle\"", StringComparison.Ordinal));
+            foreach (var link in System.Text.RegularExpressions.Regex.Matches(page, "href=\"(/(?:errors|guides|features)[a-z0-9/-]*)\"")
+                .Select(match => match.Groups[1].Value))
+            {
+                Assert.True(SitePages.IsPublicPage(link), link + " on " + path);
+            }
+        }
+        foreach (var feature in new[] { "/features/fix-build-errors", "/features/code-review", "/features/crash-analysis",
+            "/features/project-analysis", "/features/debugging" })
+        {
+            Assert.Contains("href=\"" + feature + "\"", home);
+        }
+        Assert.Contains("href=\"/guides\"", home);
+        Assert.Contains("href=\"/install?page=%2F\" rel=\"nofollow\"", home);
+        Assert.IsType<NotFound>(SitePages.TopicPage(site, "/guides/missing"));
+        Assert.IsType<NotFound>(SitePages.TopicPage(site, "/features/../guides"));
     }
 }

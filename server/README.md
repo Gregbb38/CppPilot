@@ -222,7 +222,8 @@ promotional rate ends.
 `/stats` shows daily totals, kept in the `event_counts` table: the pages opened from a link
 of the extension (`?from=vs`), of its manifest (`?from=listing`, shown in the Extensions
 dialog and the Marketplace sidebar) or of the Marketplace description (`?from=marketplace`),
-and the steps toward a subscription (sign-ins started and completed, checkout links given and
+the clicks on the website's links to the Marketplace, by page (they go through `/install`,
+which counts them and redirects), and the steps toward a subscription (sign-ins started and completed, checkout links given and
 opened, subscriptions started and ended). It asks for the `STATS_PASSWORD` password with any
 user name; without that variable the page does not exist. Cloudflare Web Analytics cannot
 make these distinctions: it ignores query strings, and a browser opened by Visual Studio

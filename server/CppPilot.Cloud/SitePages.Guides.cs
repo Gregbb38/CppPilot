@@ -89,7 +89,7 @@ public static partial class SitePages
                 ("A prebuilt third-party library uses another runtime.", "Use the variant built for your runtime, or rebuild it with your "
                     + "settings, for example with the matching vcpkg triplet."),
             ],
-            ["LNK2019", "LNK2001"]),
+            ["LNK4098", "LNK2019", "LNK2001"]),
         new("C2065", "undeclared identifier",
             "error C2065: 'cout': undeclared identifier",
             "What C2065 undeclared identifier means in MSVC and how to fix typos, missing headers, namespaces, and precompiled header mistakes.",
@@ -106,7 +106,7 @@ public static partial class SitePages
                 ("The declaration is excluded by the preprocessor.", "Check the <code>#if</code> or <code>#ifdef</code> around it and the "
                     + "preprocessor definitions of the configuration."),
             ],
-            ["C2039", "C4430", "C1083", "C1010"]),
+            ["C3861", "C2039", "C4430", "C1083", "C1010"]),
         new("C1083", "cannot open include file",
             "fatal error C1083: Cannot open include file: 'json.hpp': No such file or directory",
             "Fix C1083 cannot open include file in Visual Studio: include directories, configurations, quotes, and missing SDKs.",
@@ -258,8 +258,8 @@ public static partial class SitePages
         new("C4430", "missing type specifier",
             "error C4430: missing type specifier - int assumed. Note: C++ does not support default-int",
             "Fix C4430 missing type specifier in MSVC: unknown type names, missing includes, circular includes, and missing return types.",
-            "The compiler expected a type and did not find one. Most often, a type name is unknown at that point, and C2143 or C2061 errors "
-            + "come with it.",
+            "The compiler expected a type and did not find one. Most often, a type name is unknown at that point, and "
+            + "<a href=\"/errors/c2143\">C2143</a> or <a href=\"/errors/c2061\">C2061</a> errors come with it.",
             [
                 ("The type is not declared yet.", "Include the header that declares it, before the line that uses it."),
                 ("Two headers include each other.", "With a circular include, one class is not declared when the other uses it. Replace the "
@@ -268,7 +268,7 @@ public static partial class SitePages
                     + "<code>int</code>."),
                 ("The type is in a namespace.", "Qualify it, for example <code>std::string</code>."),
             ],
-            ["C2065", "C2011"]),
+            ["C2143", "C2061", "C2065", "C2011"]),
         new("C2011", "type redefinition",
             "error C2011: 'sockaddr': 'struct' type redefinition",
             "Fix C2011 type redefinition in MSVC: include guards, duplicate definitions, and winsock.h against winsock2.h.",
@@ -312,7 +312,247 @@ public static partial class SitePages
                 ("A member makes assignment impossible.", "A <code>const</code> or reference member deletes the copy assignment: assign "
                     + "member by member, or store a pointer."),
             ],
-            ["C2440"]),
+            ["C2440", "C2512"]),
+        new("C2143", "syntax error: missing ';' before",
+            "error C2143: syntax error: missing ';' before '*'",
+            "Fix C2143 syntax error missing ';' in MSVC: unknown type names, a class without its closing semicolon, and circular includes.",
+            "The compiler stopped at a token it did not expect. The missing <code>;</code> is often not the real problem: most of the time, "
+            + "the word just before the reported token is a type name the compiler does not know at that point.",
+            [
+                ("A type name is unknown.", "In <code>Widget* widget;</code>, if <code>Widget</code> is not declared, the compiler reads it as a "
+                    + "variable and expects <code>;</code> before <code>*</code>. Include its header, qualify it with its namespace, or "
+                    + "forward-declare it (<code>class Widget;</code>)."),
+                ("A class or struct definition does not end with <code>;</code>.", "Write <code>};</code> after the closing brace. The error "
+                    + "then appears on the first line after the class, often in another file that includes the header."),
+                ("Two headers include each other.", "One of the two classes is not declared yet when the other uses it. Replace one include "
+                    + "with a forward declaration where a pointer or a reference is enough."),
+                ("The previous statement is not finished.", "Look at the line before the one reported: a missing <code>;</code>, an unclosed "
+                    + "parenthesis, or a macro that expands to something unexpected."),
+            ],
+            ["C4430", "C2061", "C2065"]),
+        new("C2061", "syntax error: identifier",
+            "error C2061: syntax error: identifier 'Widget'",
+            "Fix C2061 syntax error identifier in MSVC: unknown types in parameter lists, circular includes, and typename in templates.",
+            "The compiler found a name where it expected a type it knows, most often in the parameter list of a function.",
+            [
+                ("The type is not declared at that point.", "Include its header before the declaration, or qualify it with its namespace, for "
+                    + "example <code>std::string</code>."),
+                ("Two headers include each other.", "With a circular include, the type is not declared yet. Forward-declare it "
+                    + "(<code>class Widget;</code>) when the function takes a pointer or a reference, and include the header in the "
+                    + "<code>.cpp</code> file."),
+                ("A dependent type in a template has no <code>typename</code>.", "Write <code>typename T::value_type</code>: inside a template, "
+                    + "a name that depends on a template parameter is not a type unless you say so."),
+            ],
+            ["C2143", "C4430", "C2027"]),
+        new("C2027", "use of undefined type",
+            "error C2027: use of undefined type 'Widget'",
+            "Fix C2027 use of undefined type in MSVC: forward declarations, incomplete types, circular includes, and unique_ptr members.",
+            "The type is declared but not defined at that point: the compiler knows its name, not its size or its members. A forward "
+            + "declaration such as <code>class Widget;</code> allows pointers and references, nothing more.",
+            [
+                ("The code uses a member of a forward-declared class.", "Include the header that defines the class in the <code>.cpp</code> "
+                    + "file that calls its members, creates it, or copies it."),
+                ("Two headers include each other.", "Keep the forward declaration in one header, move the code that uses the members to the "
+                    + "<code>.cpp</code> file, and include the full header there."),
+                ("A <code>std::unique_ptr</code> member points to an incomplete type.", "With the pimpl idiom, the destructor must be defined "
+                    + "where the type is complete: declare <code>~Owner();</code> in the header and define <code>Owner::~Owner() = default;</code> "
+                    + "in the <code>.cpp</code> file, after the include."),
+                ("A class contains an object of its own type.", "A class cannot contain itself by value: use a pointer or a container such as "
+                    + "<code>std::vector</code>."),
+            ],
+            ["C2061", "C2143"]),
+        new("C3861", "identifier not found",
+            "error C3861: 'Compute': identifier not found",
+            "Fix C3861 identifier not found in MSVC: functions called before their declaration, missing headers, and namespaces.",
+            "The code calls a function the compiler has not seen declared at that point. Unlike C, C++ never declares a function implicitly.",
+            [
+                ("The function is defined below the call.", "Declare it before the call (<code>int Compute(int);</code>), in a header or at the "
+                    + "top of the file, or move its definition above."),
+                ("The header that declares it is not included.", "Include it: <code>std::max</code> needs <code>&lt;algorithm&gt;</code>, "
+                    + "<code>printf</code> needs <code>&lt;cstdio&gt;</code>."),
+                ("The function is in a namespace.", "Qualify it, for example <code>std::sort</code> or <code>utils::Compute</code>."),
+                ("The function is inside <code>#ifdef</code>.", "Its declaration may be excluded for this configuration or platform: check the "
+                    + "preprocessor definitions of the configuration you build."),
+            ],
+            ["C2065", "LNK2019"]),
+        new("C2512", "no appropriate default constructor available",
+            "error C2512: 'Point': no appropriate default constructor available",
+            "Fix C2512 no appropriate default constructor in MSVC: user constructors, members and base classes, and std::map operator[].",
+            "The code creates an object without arguments, and its class has no constructor that takes none. Declaring any constructor removes "
+            + "the one the compiler would generate.",
+            [
+                ("The class declares only constructors with parameters.", "Pass the arguments, or add a default constructor: "
+                    + "<code>Point() = default;</code> with default member values."),
+                ("A member or a base class has no default constructor.", "Initialize it in the member initializer list of every constructor: "
+                    + "<code>Line() : start(0, 0), end(0, 0) {}</code>."),
+                ("A container creates elements without arguments.", "<code>std::map::operator[]</code>, <code>vector::resize</code>, and arrays "
+                    + "need a default constructor: use <code>map.at</code>, <code>try_emplace</code>, or <code>emplace_back</code> instead."),
+            ],
+            ["C2280", "C2259"]),
+        new("C2259", "cannot instantiate abstract class",
+            "error C2259: 'Circle': cannot instantiate abstract class",
+            "Fix C2259 cannot instantiate abstract class in MSVC: pure virtual functions not overridden and signatures that do not match.",
+            "The class still has at least one pure virtual function (<code>= 0</code>) without an implementation, so no object of it can be "
+            + "created. The messages that follow name each function still missing.",
+            [
+                ("A pure virtual function is not implemented.", "Implement every pure virtual function of the base classes in the derived class."),
+                ("The signature differs from the base class.", "A missing <code>const</code>, another parameter type, or another calling "
+                    + "convention declares a new function instead of overriding. Write <code>override</code> on each override: the compiler then "
+                    + "reports the mismatch directly (C3668)."),
+                ("The base class is created directly.", "Create the derived class, and use a pointer or a reference to the base."),
+            ],
+            ["C2512"]),
+        new("C2084", "function already has a body",
+            "error C2084: function 'int Compute(int)' already has a body",
+            "Fix C2084 function already has a body in MSVC: headers included twice, definitions in a class and outside it, and .cpp includes.",
+            "The same function is defined twice in one source file, often because a header that defines it is included twice.",
+            [
+                ("A header that defines functions has no include guard.", "Add <code>#pragma once</code> to the header."),
+                ("A function is defined in the class and again outside.", "Keep one definition: either the body in the class, or a declaration "
+                    + "in the class and the body in the <code>.cpp</code> file."),
+                ("A <code>.cpp</code> file is included.", "Include headers, never <code>.cpp</code> files."),
+            ],
+            ["LNK2005", "C2011"]),
+        new("C1004", "unexpected end-of-file found",
+            "fatal error C1004: unexpected end-of-file found",
+            "Fix C1004 unexpected end-of-file in MSVC: unbalanced braces in a class, a namespace, or a header.",
+            "The file ended while a block was still open, most often because a closing brace is missing.",
+            [
+                ("A closing brace is missing.", "Look for an unclosed function, class, or namespace above the end of the file. Editor "
+                    + "outlining (the collapse markers in the margin) shows where a block does not end where you expect."),
+                ("An included header leaves a block open.", "A header that ends inside a namespace or an <code>extern \"C\" {</code> moves the "
+                    + "error to the file that includes it: check the headers included last."),
+                ("A macro hides a brace.", "A macro that opens a block, such as <code>BEGIN_MESSAGE_MAP</code>, needs its closing macro."),
+            ],
+            ["C2143"]),
+        new("C2001", "newline in constant",
+            "error C2001: newline in constant",
+            "Fix C2001 newline in constant in MSVC: unterminated strings, backslashes in paths, and UTF-8 source files without a BOM.",
+            "A string or character literal is not closed before the end of the line.",
+            [
+                ("The closing quote is missing.", "Close the string on the same line. To continue a long string, close it and open another "
+                    + "one on the next line: adjacent literals are joined."),
+                ("A path ends with a backslash.", "In <code>\"C:\\Data\\\"</code>, <code>\\\"</code> is an escaped quote. Double the backslashes, "
+                    + "or write a raw string: <code>R\"(C:\\Data\\)\"</code>."),
+                ("The file is UTF-8 and contains non-ASCII characters.", "Without a BOM, MSVC reads the file in the system code page, and on "
+                    + "Chinese, Japanese, or Korean Windows a multi-byte character can absorb the closing quote. Add <code>/utf-8</code> to "
+                    + "<strong>C/C++ &gt; Command Line &gt; Additional Options</strong>, or save the file as UTF-8 with signature."),
+            ],
+            ["C2143"]),
+        new("C4244", "conversion, possible loss of data",
+            "warning C4244: '=': conversion from 'double' to 'int', possible loss of data",
+            "Fix warning C4244 possible loss of data in MSVC: floating-point to integer and wide to narrow integer conversions.",
+            "A value is converted implicitly to a type that cannot hold every value of the original type: the fractional part or the high "
+            + "bits may be lost.",
+            [
+                ("The destination type is too small.", "Use a type that holds the value, for example <code>double</code> for a result that has "
+                    + "a fractional part, or <code>int64_t</code> for a large count."),
+                ("The conversion is intended.", "Make it explicit with <code>static_cast&lt;int&gt;(value)</code>, and round first when "
+                    + "truncation is not what you want: <code>std::lround(value)</code>."),
+                ("Arithmetic on small types is assigned back.", "<code>char</code> and <code>short</code> are promoted to <code>int</code> in "
+                    + "expressions: cast the result when you store it in the smaller type."),
+            ],
+            ["C4267", "C4996"]),
+        new("C4267", "conversion from 'size_t', possible loss of data",
+            "warning C4267: 'initializing': conversion from 'size_t' to 'int', possible loss of data",
+            "Fix warning C4267 conversion from size_t to int in x64 builds: container sizes, loop indexes, and Windows API lengths.",
+            "In x64 builds, <code>size_t</code> has 64 bits and <code>int</code> 32. The warning appears when a size, such as "
+            + "<code>vector::size()</code> or <code>strlen</code>, is stored in an <code>int</code>.",
+            [
+                ("A size or an index is stored in <code>int</code>.", "Use <code>size_t</code>, or <code>auto</code>: "
+                    + "<code>for (size_t i = 0; i &lt; items.size(); ++i)</code>, or a range-based <code>for</code>."),
+                ("An API needs an <code>int</code> or a <code>DWORD</code>.", "Check that the size fits, then cast explicitly: "
+                    + "<code>static_cast&lt;int&gt;(text.size())</code>."),
+            ],
+            ["C4244"]),
+        new("LNK1112", "module machine type conflicts with target machine type",
+            "fatal error LNK1112: module machine type 'x64' conflicts with target machine type 'x86'",
+            "Fix LNK1112 module machine type x64 conflicts with x86: libraries and object files built for another platform.",
+            "An object file or a library was built for another processor architecture than the program being linked.",
+            [
+                ("A library was built for the other platform.", "Link the x64 build of the library in x64 configurations and the x86 one in "
+                    + "Win32, with platform-specific paths in <strong>Linker &gt; General &gt; Additional Library Directories</strong>, such "
+                    + "as <code>lib\\$(PlatformTarget)</code>."),
+                ("The target machine is set by hand.", "Set <strong>Linker &gt; Advanced &gt; Target Machine</strong> back to "
+                    + "<strong>Not Set</strong>, or remove <code>/MACHINE</code> from the additional options."),
+                ("Old object files remain in a shared folder.", "When Win32 and x64 share the intermediate directory, objects of one platform "
+                    + "are linked into the other: include <code>$(Platform)</code> in <strong>Intermediate Directory</strong> and rebuild."),
+            ],
+            ["LNK1104", "LNK2019"]),
+        new("LNK1181", "cannot open input file",
+            "fatal error LNK1181: cannot open input file 'zlib.lib'",
+            "Fix LNK1181 cannot open input file: a library name or folder that does not exist, or a library not built yet.",
+            "The linker was told to read an object file or a library that it cannot find.",
+            [
+                ("The library name is wrong.", "Check the name in <strong>Linker &gt; Input &gt; Additional Dependencies</strong> against the "
+                    + "file on disk, for example <code>zlibd.lib</code> in Debug."),
+                ("Its folder is not in the library directories.", "Add it to <strong>Linker &gt; General &gt; Additional Library "
+                    + "Directories</strong> for every configuration and platform."),
+                ("The library is built by another project that has not run yet.", "Add a project reference to that project, so that "
+                    + "Visual Studio builds it first and links it."),
+                ("The name contains a space.", "An unquoted name with spaces in the additional options is read as two files: quote it."),
+            ],
+            ["LNK1104", "LNK2019"]),
+        new("LNK4098", "defaultlib conflicts with use of other libs",
+            "warning LNK4098: defaultlib 'MSVCRT' conflicts with use of other libs; use /NODEFAULTLIB:library",
+            "Fix LNK4098 defaultlib MSVCRT conflicts with use of other libs: link every library with the same C runtime.",
+            "The object files and libraries of the program were compiled with different C runtime libraries, such as <code>/MD</code> and "
+            + "<code>/MT</code>, or Debug and Release. The program may crash when memory or objects cross between them.",
+            [
+                ("A library uses another runtime library.", "Build all projects and libraries with the same <strong>C/C++ &gt; Code Generation "
+                    + "&gt; Runtime Library</strong>: <code>/MD</code> with <code>/MDd</code> in Debug, or <code>/MT</code> with "
+                    + "<code>/MTd</code>. Use the library build that matches."),
+                ("A Release library is linked in Debug.", "Link the Debug build of the library in the Debug configuration."),
+                ("<code>/NODEFAULTLIB</code> hides the conflict.", "Ignoring the default library silences the warning without making the "
+                    + "runtimes compatible: use it only for a library you know is not needed."),
+            ],
+            ["LNK2038", "LNK2005"]),
+        new("LNK2026", "module unsafe for SAFESEH image",
+            "error LNK2026: module unsafe for SAFESEH image.",
+            "Fix LNK2026 module unsafe for SAFESEH image in Win32 builds: old libraries and assembly files without safe exception handlers.",
+            "In Win32 (x86) builds, the linker creates a table of safe exception handlers, and a module it links does not provide one. "
+            + "The error does not exist in x64 builds.",
+            [
+                ("A library was built by an old compiler.", "Rebuild the library with the current toolset, or get a recent build of it."),
+                ("An assembly file is assembled without <code>/safeseh</code>.", "Set <strong>Microsoft Macro Assembler &gt; Advanced &gt; Use "
+                    + "Safe Exception Handlers</strong> to Yes."),
+                ("The library cannot be rebuilt.", "Set <strong>Linker &gt; Advanced &gt; Image Has Safe Exception Handlers</strong> to "
+                    + "<strong>No (/SAFESEH:NO)</strong>, for Win32 only. This removes a protection, so prefer rebuilding."),
+            ],
+            ["LNK1112"]),
+        new("MSB3073", "command exited with code",
+            "error MSB3073: The command \"copy C:\\Projects\\App\\config.json C:\\Projects\\App\\x64\\Debug\\\" exited with code 1.",
+            "Fix MSB3073 command exited with code 1, 4, or 9009: failing pre-build and post-build events in Visual Studio.",
+            "A pre-build, pre-link, or post-build event, or a custom build step, returned an error. The code itself compiled; the message "
+            + "shows the command and its exit code, and the lines before it in the Output window show why it failed.",
+            [
+                ("A path contains spaces.", "Quote every path in the command: <code>copy \"$(ProjectDir)config.json\" \"$(OutDir)\"</code>."),
+                ("The command or program is not found (code 9009).", "Use the full path of the program, or a macro such as "
+                    + "<code>$(SolutionDir)</code>; the event runs in the project folder, not in the solution folder."),
+                ("A copy tool reports success as an error.", "<code>xcopy</code> returns 4 when there is nothing to copy, and "
+                    + "<code>robocopy</code> returns 1 to 7 when it succeeds: for robocopy, end the command with "
+                    + "<code>if %errorlevel% lss 8 exit 0</code>."),
+                ("The destination file is locked.", "The program or another process still holds it: close it and build again."),
+            ],
+            ["MSB6006", "LNK1168"]),
+        new("MSB6006", "exited with code",
+            "error MSB6006: \"CL.exe\" exited with code 2.",
+            "Fix MSB6006 CL.exe or cmd.exe exited with code 2: find the real error above it, out-of-memory compiler crashes, and custom tools.",
+            "A tool that MSBuild started, most often the compiler, the linker, or <code>cmd.exe</code>, failed without reporting its error in "
+            + "a form MSBuild understands. The real error is usually in the lines before it in the Output window.",
+            [
+                ("The real error is printed earlier.", "Open <strong>View &gt; Output</strong>, show the Build output, and look for the first "
+                    + "error above MSB6006. Set <strong>Tools &gt; Options &gt; Projects and Solutions &gt; Build and Run &gt; MSBuild "
+                    + "project build output verbosity</strong> to Detailed to see more."),
+                ("The compiler ran out of memory.", "Errors such as C1060 or C1076 before MSB6006 mean memory pressure, often with parallel "
+                    + "builds and large templates: lower <strong>Maximum concurrent C++ compilations</strong> or the <code>/MP</code> count, "
+                    + "or use the 64-bit toolset."),
+                ("A custom build step failed.", "For <code>cmd.exe</code>, the same causes as <a href=\"/errors/msb3073\">MSB3073</a> apply: "
+                    + "quote the paths and check the tool it runs."),
+                ("An antivirus blocks the tool.", "A blocked or quarantined <code>CL.exe</code> or temporary file stops the build: add an "
+                    + "exclusion for the build folders."),
+            ],
+            ["MSB3073", "MSB8020"]),
     ];
 
     public static IResult Errors(SiteOptions site) => Page("Fix common MSVC build errors: LNK2019, C1083, C2065 and more",
@@ -321,7 +561,7 @@ public static partial class SitePages
         <h1>Fix common MSVC build errors</h1>
         <p class="lead">What the most frequent Visual Studio C++ compiler, linker, and MSBuild errors mean, why they happen, and how to fix
         each cause.</p>
-        {{GuideGroup("Linker errors", "LNK")}}
+        {{GuideGroup("Linker errors and warnings", "LNK")}}
         {{GuideGroup("Compiler errors and warnings", "C")}}
         {{GuideGroup("MSBuild errors", "MSB")}}
         {{GuideCallToAction(site)}}

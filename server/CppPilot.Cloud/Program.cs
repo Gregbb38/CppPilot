@@ -100,7 +100,21 @@ app.MapGet("/", () => SitePages.Home(options.Site));
 app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
 app.MapGet("/errors", () => SitePages.Errors(options.Site));
 app.MapGet("/errors/{code}", (string code) => SitePages.Error(options.Site, code));
+app.MapGet("/guides", () => SitePages.HowToIndex(options.Site));
+app.MapGet("/guides/{slug}", (string slug) => SitePages.TopicPage(options.Site, "/guides/" + slug));
+app.MapGet("/features", () => SitePages.FeatureIndex(options.Site));
+app.MapGet("/features/{slug}", (string slug) => SitePages.TopicPage(options.Site, "/features/" + slug));
 app.MapGet("/pricing", () => SitePages.Pricing(options.Site));
+// The website's links to the Marketplace: count the click with its page, then go to the Marketplace.
+app.MapGet("/install", (HttpContext context, string? page) =>
+{
+    if (Stats.InstallPage(page, context.Request.Headers.UserAgent) is { } from)
+    {
+        CountEvent(Stats.Install, from);
+    }
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Redirect(options.Site.MarketplaceUrl);
+});
 app.MapGet("/terms", () => SitePages.Terms(options.Site));
 app.MapGet("/refunds", () => SitePages.Refunds(options.Site));
 app.MapGet("/privacy", () => SitePages.Privacy(options.Site));

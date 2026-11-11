@@ -38,9 +38,32 @@ public sealed class StatsTests : IDisposable
         Assert.Equal("/pricing", Stats.PageName("/pricing/"));
         Assert.Equal("/account", Stats.PageName("/account"));
         Assert.Equal("/errors/*", Stats.PageName("/errors/lnk2019"));
+        Assert.Equal("/guides", Stats.PageName("/guides"));
+        Assert.Equal("/guides/*", Stats.PageName("/guides/precompiled-headers"));
+        Assert.Equal("/features/*", Stats.PageName("/features/code-review"));
+        Assert.Null(Stats.PageName("/install"));
         Assert.Null(Stats.PageName("/checkout/abc"));
         Assert.Null(Stats.PageName("/stats"));
         Assert.Null(Stats.PageName("/v1/responses"));
+    }
+
+    [Fact]
+    public void InstallClicksAreCountedByPageOfTheWebsite()
+    {
+        Assert.Equal("/errors/lnk2019", Stats.InstallPage("/errors/lnk2019", Browser));
+        Assert.Equal("/", Stats.InstallPage("/", Browser));
+        Assert.Equal("/guides/speed-up-cpp-builds", Stats.InstallPage("/guides/speed-up-cpp-builds", Browser));
+        Assert.Null(Stats.InstallPage("/errors/c9999", Browser));
+        Assert.Null(Stats.InstallPage("/account", Browser));
+        Assert.Null(Stats.InstallPage(null, Browser));
+        Assert.Null(Stats.InstallPage("/", "Mozilla/5.0 (compatible; bingbot/2.0)"));
+        Assert.Null(Stats.InstallPage("/", null));
+
+        var store = new AccountStore(directory);
+        store.CountEvent(Stats.Install, "/errors/lnk2019", Now);
+        var html = Render(Stats.Page(store.GetEventCounts(Now.AddDays(-89)), Now));
+        Assert.Contains("<h2>Install clicks on the website, by page</h2>", html);
+        Assert.Contains("<tr><td>/errors/lnk2019</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
     }
 
     [Fact]

@@ -30,11 +30,11 @@ public sealed class SiteOptions
 public static partial class SitePages
 {
     // The pages listed in the sitemap.
-    private static readonly string[] Paths = ["/", "/get-started", "/errors", "/pricing", "/terms", "/refunds", "/privacy"];
+    private static readonly string[] Paths = ["/", "/features", "/get-started", "/errors", "/guides", "/pricing", "/terms", "/refunds", "/privacy"];
 
     // The last day the content of the public pages changed, given to search engines in the sitemap.
     // Update it with the pages, never automatically: a date that changes without the content is ignored.
-    private const string ContentUpdated = "2026-11-05";
+    private const string ContentUpdated = "2026-11-11";
 
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
@@ -82,6 +82,7 @@ public static partial class SitePages
             <p>Warnings too: <strong>Check Last Build Warnings</strong> fixes the underlying issue instead of disabling the warning.</p>
             <p>See the <a href="/errors">guides to common MSVC errors</a>, such as <a href="/errors/lnk2019">LNK2019</a> and
             <a href="/errors/c1083">C1083</a>.</p>
+            <p><a href="/features/fix-build-errors">More about build error fixes</a></p>
           </div>
           {{Screenshot("build-errors", "CppPilot in Visual Studio listing two C2065 build errors, each with Fix and Open location, and the AI's explanation of their cause", true)}}
         </section>
@@ -92,6 +93,7 @@ public static partial class SitePages
             <p>Start <strong>Review with CppPilot</strong> from the Git Changes window. Each finding comes with a priority, a clickable file
             and line, and an explanation; <strong>Fix review findings</strong> sends the ones you keep back to the AI for a focused correction.
             Review the current file, its changes, or a whole branch against its parent.</p>
+            <p><a href="/features/code-review">More about reviews</a></p>
           </div>
           {{Screenshot("review", "A CppPilot review finding: a high-priority out-of-bounds read in a loop, with its location and the fix", false)}}
         </section>
@@ -102,6 +104,7 @@ public static partial class SitePages
             <p>When the debugger breaks on an exception, an assertion, or a debug break, CppPilot reads the call stack, arguments, and local
             variables and explains the likely root cause. Choose <strong>Analyze Crash Dump...</strong> to do the same on a <code>.dmp</code>
             file with its symbols.</p>
+            <p><a href="/features/crash-analysis">More about crash analysis</a></p>
           </div>
           {{Screenshot("crash-analysis", "CppPilot crash analysis of a dump: a null-pointer dereference in ComputeTotal, with the evidence and a minimal fix", false)}}
         </section>
@@ -112,6 +115,7 @@ public static partial class SitePages
             <p>Right-click a solution or a project to find inconsistent, slow, or outdated settings: mismatched runtime libraries (LNK2038),
             shared intermediate directories, include directories that drop inherited values, no parallel compilation, old toolsets. Each
             finding points to the property or line to change, as Visual Studio evaluates it, property sheets included.</p>
+            <p><a href="/features/project-analysis">More about project analysis</a></p>
           </div>
           {{Screenshot("project-analysis", "CppPilot project analysis: runtime library conflicts and shared intermediate directories between projects", false)}}
         </section>
@@ -120,7 +124,7 @@ public static partial class SitePages
         <div class="grid four">
           <div class="card highlight"><p class="new">New in 1.13</p><h3>Debug with the AI</h3><p>While your program is paused, Codex and Claude
           read variables and expressions, list the threads and the loaded modules with their symbols, and, after your approval, set
-          breakpoints and step through the code.</p></div>
+          breakpoints and step through the code.</p><p><a href="/features/debugging">More about AI debugging</a></p></div>
           <div class="card"><h3>Your code as you see it</h3><p>The AI reads your code as it is in the editor, unsaved changes included, knows
           your project's include paths and settings, and opens the files it talks about at the right line.</p></div>
           <div class="card"><h3>A chat in your IDE</h3><p>Explain a selection, continue any result in a conversation, drag files from Solution
@@ -259,8 +263,8 @@ public static partial class SitePages
           {{(string.IsNullOrWhiteSpace(site.WebAnalyticsToken) ? string.Empty
               : "<li><strong>Website visits:</strong> Cloudflare Web Analytics counts the visits of the public pages, such as the pages "
                 + "viewed, the referring site, and the country, without cookies and without identifying you. The account pages are not counted.</li>")}}
-          <li><strong>Statistics:</strong> daily totals of the website pages opened from a link of CppPilot or of its Marketplace page, and of the
-          sign-ins, checkouts, and subscriptions. They contain no address, account, or other personal data.</li>
+          <li><strong>Statistics:</strong> daily totals of the website pages opened from a link of CppPilot or of its Marketplace page, of the
+          clicks on the website's links to the Marketplace, and of the sign-ins, checkouts, and subscriptions. They contain no address, account, or other personal data.</li>
         </ul>
         <h2>Why</h2>
         <p>To provide the service you asked for (performance of the contract): signing you in, answering CppPilot's requests, applying your plan
@@ -289,20 +293,27 @@ public static partial class SitePages
     // Search engines may crawl the site on its own address only, and never the account pages or the API.
     public static IResult Robots(SiteOptions site, string host) => Results.Text(
         string.Equals(host, new Uri(site.Url).Host, StringComparison.OrdinalIgnoreCase)
-            ? "User-agent: *\nDisallow: /account\nDisallow: /signin/\nDisallow: /checkout\nDisallow: /v1/\nDisallow: /paddle/\nDisallow: /stats\n\n"
-              + "Sitemap: " + site.Url + "/sitemap.xml\n"
+            ? "User-agent: *\nDisallow: /account\nDisallow: /signin/\nDisallow: /checkout\nDisallow: /v1/\nDisallow: /paddle/\nDisallow: /stats\n"
+              + "Disallow: /install\n\nSitemap: " + site.Url + "/sitemap.xml\n"
             : "User-agent: *\nDisallow: /\n",
         "text/plain; charset=utf-8");
 
     public static IResult Sitemap(SiteOptions site)
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        foreach (var path in Paths.Concat(Guides.Select(guide => guide.Path)))
+        foreach (var path in PublicPaths)
         {
             xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentUpdated).Append("</lastmod></url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
+
+    // Every page of the public website, as listed in the sitemap.
+    private static IEnumerable<string> PublicPaths =>
+        Paths.Concat(Guides.Select(guide => guide.Path)).Concat(HowTos.Select(topic => topic.Path)).Concat(Features.Select(topic => topic.Path));
+
+    // Whether the path is a page of the public website, as /install names the page a click came from.
+    public static bool IsPublicPage(string? path) => path != null && PublicPaths.Contains(path, StringComparer.Ordinal);
 
     public static IResult Favicon() =>
         Results.Stream(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png")!, "image/png");
@@ -416,9 +427,10 @@ public static partial class SitePages
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
             + "</style></head><body><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
-            + Link("/", "Home") + Link("/get-started", "Get started") + Link("/errors", "Error guides") + Link("/pricing", "Pricing")
+            + Link("/", "Home") + Link("/features", "Features") + Link("/get-started", "Get started") + Link("/errors", "Error guides")
+            + Link("/guides", "How-to guides") + Link("/pricing", "Pricing")
             + Link("/account", "Account")
-            + "</nav></header><main>" + body + "</main><footer>"
+            + "</nav></header><main>" + InstallLinks(body, path, site) + "</main><footer>"
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
@@ -426,6 +438,13 @@ public static partial class SitePages
             + "</footer>" + WebAnalytics(site) + "</body></html>",
             "text/html; charset=utf-8");
     }
+
+    // The links to the Marketplace go through /install, which counts the click with the page it came from
+    // (see Stats) and redirects to the Marketplace. Search engines do not follow them.
+    private static string InstallLinks(string body, string path, SiteOptions site) => body.Replace(
+        "href=\"" + Encode(site.MarketplaceUrl) + "\"",
+        "href=\"/install?page=" + Uri.EscapeDataString(path) + "\" rel=\"nofollow\"",
+        StringComparison.Ordinal);
 
     // Cloudflare's beacon, on the public pages only: the account pages are rendered elsewhere.
     private static string WebAnalytics(SiteOptions site) => string.IsNullOrWhiteSpace(site.WebAnalyticsToken)

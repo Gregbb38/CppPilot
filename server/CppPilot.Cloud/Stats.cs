@@ -9,7 +9,7 @@ namespace CppPilot.Cloud;
 // totals without cookies, addresses, or accounts. Links of the extension carry ?from=vs, links
 // of its manifest ?from=listing, and links of the Marketplace description ?from=marketplace:
 // Cloudflare Web Analytics ignores query strings, and a browser opened by Visual Studio sends no
-// referrer.
+// referrer. The website's links to the Marketplace go through /install, counted by page.
 public static class Stats
 {
     public const string Funnel = "funnel";
@@ -20,6 +20,9 @@ public static class Stats
     public const string CheckoutOpened = "checkout-opened";
     public const string Subscribed = "subscribed";
     public const string Unsubscribed = "unsubscribed";
+
+    // The source of the clicks on the website's links to the Marketplace; the name is the page.
+    public const string Install = "install";
 
     private static readonly (string Source, string Label)[] Sources =
     {
@@ -40,8 +43,11 @@ public static class Stats
 
     private static readonly HashSet<string> CountedPages = new(StringComparer.Ordinal)
     {
-        "/", "/get-started", "/pricing", "/errors", "/terms", "/refunds", "/privacy", "/account"
+        "/", "/features", "/get-started", "/pricing", "/errors", "/guides", "/terms", "/refunds", "/privacy", "/account"
     };
+
+    // The pages counted together under "<prefix>*".
+    private static readonly string[] CountedSections = { "/errors/", "/guides/", "/features/" };
 
     private static readonly string[] Robots = { "bot", "crawl", "spider", "slurp", "preview", "fetch", "monitor", "curl", "wget", "python" };
 
@@ -49,14 +55,17 @@ public static class Stats
     public static string? VisitSource(string? from, string? userAgent)
     {
         var source = Sources.FirstOrDefault(known => string.Equals(known.Source, from, StringComparison.Ordinal)).Source;
-        if (source == null || string.IsNullOrWhiteSpace(userAgent))
-        {
-            return null;
-        }
-        return Robots.Any(robot => userAgent.Contains(robot, StringComparison.OrdinalIgnoreCase)) ? null : source;
+        return source == null || IsRobot(userAgent) ? null : source;
     }
 
-    // The counted name of a path: each error page is counted with the others.
+    // The page an install click came from, or null when it is not a page of the website or comes from a robot.
+    public static string? InstallPage(string? page, string? userAgent) =>
+        SitePages.IsPublicPage(page) && !IsRobot(userAgent) ? page : null;
+
+    private static bool IsRobot(string? userAgent) =>
+        string.IsNullOrWhiteSpace(userAgent) || Robots.Any(robot => userAgent.Contains(robot, StringComparison.OrdinalIgnoreCase));
+
+    // The counted name of a path: each error guide, how-to guide, or feature page is counted with the others of its kind.
     public static string? PageName(string path)
     {
         var page = path.Length > 1 ? path.TrimEnd('/') : path;
@@ -64,7 +73,8 @@ public static class Stats
         {
             return page;
         }
-        return page.StartsWith("/errors/", StringComparison.Ordinal) && page.Length > "/errors/".Length ? "/errors/*" : null;
+        var section = CountedSections.FirstOrDefault(prefix => page.StartsWith(prefix, StringComparison.Ordinal) && page.Length > prefix.Length);
+        return section == null ? null : section + "*";
     }
 
     // HTTP Basic authentication with any user name: the password is the configured one. With no
@@ -117,11 +127,11 @@ public static class Stats
         }
         body.Append("</table>");
 
-        foreach (var (source, label) in Sources)
+        foreach (var (source, label) in Sources.Append((Install, "Install clicks on the website, by page")))
         {
             var pages = counts.Where(count => count.Source == source).Select(count => count.Name).Distinct()
                 .OrderBy(name => name, StringComparer.Ordinal).ToList();
-            body.Append("<h2>Visits from ").Append(Encode(label)).Append("</h2><table>").Append(header)
+            body.Append("<h2>").Append(source == Install ? string.Empty : "Visits from ").Append(Encode(label)).Append("</h2><table>").Append(header)
                 .Append("<tr><td><strong>All pages</strong></td>").Append(Cells(count => count.Source == source)).Append("</tr>");
             foreach (var page in pages)
             {
