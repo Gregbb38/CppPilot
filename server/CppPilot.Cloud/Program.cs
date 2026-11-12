@@ -92,6 +92,20 @@ app.Use(async (context, next) =>
         context.Request.Method = HttpMethods.Head;
     }
 });
+// Consolidate case and trailing-slash variants of known website pages. Preserve attribution
+// parameters; never normalize API paths, sign-in tokens, or unknown URLs into public pages.
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "/";
+    if (HttpMethods.IsGet(context.Request.Method) && SitePages.CanonicalPublicPath(path) is { } canonical
+        && !string.Equals(path, canonical, StringComparison.Ordinal))
+    {
+        context.Response.Redirect(canonical + context.Request.QueryString, permanent: true);
+        return;
+    }
+    await next(context);
+});
+
 // Routing must choose the endpoint after the method above was rewritten.
 app.UseRouting();
 

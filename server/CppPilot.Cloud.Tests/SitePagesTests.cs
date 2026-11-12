@@ -8,6 +8,99 @@ public class SitePagesTests
 {
     private static string Html(IResult result) => Assert.IsType<ContentHttpResult>(result).ResponseContent!;
 
+    [Theory]
+    [InlineData("/Errors/C2065/", "/errors/c2065")]
+    [InlineData("/GUIDES/Precompiled-Headers/", "/guides/precompiled-headers")]
+    [InlineData("/Pricing/", "/pricing")]
+    [InlineData("/", "/")]
+    [InlineData("/errors/c9999", null)]
+    [InlineData("/signin/AbC/", null)]
+    [InlineData("/v1/Responses", null)]
+    public void OnlyKnownWebsitePathsAreCanonicalized(string path, string? expected)
+    {
+        Assert.Equal(expected, SitePages.CanonicalPublicPath(path));
+    }
+
+    private static System.Text.Json.JsonElement[] StructuredData(string html) =>
+        System.Text.RegularExpressions.Regex.Matches(html, "<script type=\"application/ld\\+json\">(.*?)</script>")
+            .Select(match =>
+            {
+                using var document = System.Text.Json.JsonDocument.Parse(match.Groups[1].Value);
+                return document.RootElement.Clone();
+            }).ToArray();
+
+    [Fact]
+    public void SiteIdentityAndArticleBreadcrumbsUseTheCanonicalAddress()
+    {
+        var site = new SiteOptions { Url = "https://cpppilot.com" };
+        var graph = Assert.Single(StructuredData(Html(SitePages.Home(site))), item => item.TryGetProperty("@graph", out _))
+            .GetProperty("@graph");
+        var website = Assert.Single(graph.EnumerateArray(), item => item.GetProperty("@type").GetString() == "WebSite");
+        Assert.Equal("CppPilot", website.GetProperty("name").GetString());
+        Assert.Equal("https://cpppilot.com/", website.GetProperty("url").GetString());
+
+        foreach (var (path, page) in new[]
+        {
+            ("/errors/c2065", SitePages.Error(site, "C2065")),
+            ("/guides/precompiled-headers", SitePages.TopicPage(site, "/guides/precompiled-headers")),
+        })
+        {
+            var html = Html(page);
+            var data = StructuredData(html);
+            var article = Assert.Single(data, item => item.GetProperty("@type").GetString() == "TechArticle");
+            Assert.Equal(site.Url + path, article.GetProperty("mainEntityOfPage").GetProperty("@id").GetString());
+            Assert.Equal("CppPilot", article.GetProperty("author").GetProperty("name").GetString());
+            Assert.Equal("en", article.GetProperty("inLanguage").GetString());
+            Assert.Contains("<time datetime=\"" + article.GetProperty("dateModified").GetString() + "\">", html);
+            Assert.Contains("<meta property=\"og:type\" content=\"article\">", html);
+            var breadcrumb = Assert.Single(data, item => item.GetProperty("@type").GetString() == "BreadcrumbList");
+            var items = breadcrumb.GetProperty("itemListElement");
+            Assert.Equal(3, items.GetArrayLength());
+            Assert.Equal(site.Url + "/", items[0].GetProperty("item").GetString());
+            Assert.Equal(site.Url + path, items[2].GetProperty("item").GetString());
+        }
+    }
+
+    [Fact]
+    public void SitemapPagesHaveUniqueSearchMetadataAndOneVisibleHeading()
+    {
+        var site = new SiteOptions();
+        var sitemap = System.Xml.Linq.XDocument.Parse(Html(SitePages.Sitemap(site)));
+        System.Xml.Linq.XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        var titles = new HashSet<string>(StringComparer.Ordinal);
+        var descriptions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var loc in sitemap.Descendants(ns + "loc"))
+        {
+            var path = new Uri(loc.Value).AbsolutePath;
+            var page = path switch
+            {
+                "/" => SitePages.Home(site),
+                "/features" => SitePages.FeatureIndex(site),
+                "/get-started" => SitePages.GetStarted(site),
+                "/errors" => SitePages.Errors(site),
+                "/guides" => SitePages.HowToIndex(site),
+                "/pricing" => SitePages.Pricing(site),
+                "/terms" => SitePages.Terms(site),
+                "/refunds" => SitePages.Refunds(site),
+                "/privacy" => SitePages.Privacy(site),
+                _ when path.StartsWith("/errors/", StringComparison.Ordinal) => SitePages.Error(site, path["/errors/".Length..]),
+                _ => SitePages.TopicPage(site, path),
+            };
+            var html = Html(page);
+            var title = System.Text.RegularExpressions.Regex.Match(html, "<title>(.*?)</title>").Groups[1].Value;
+            var description = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"description\" content=\"([^\"]+)\">").Groups[1].Value;
+            Assert.Contains("CppPilot", title);
+            Assert.True(titles.Add(title), "Duplicate title: " + path);
+            Assert.False(string.IsNullOrWhiteSpace(description), path);
+            Assert.True(descriptions.Add(description), "Duplicate description: " + path);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "<h1(?:>| )"));
+            Assert.Contains("<link rel=\"canonical\" href=\"" + loc.Value + "\">", html);
+            Assert.DoesNotContain("content=\"noindex", html);
+            StructuredData(html); // Every JSON-LD block must parse, including titles containing quotes.
+        }
+        Assert.Contains("<meta name=\"robots\" content=\"noindex\">", Html(Pages.AccountSignIn()));
+    }
+
     [Fact]
     public void MissingLegalDetailsAreFlagged()
     {

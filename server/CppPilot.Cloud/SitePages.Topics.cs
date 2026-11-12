@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using System.Text.Json;
 
 namespace CppPilot.Cloud;
 
@@ -440,14 +439,15 @@ public static partial class SitePages
         var parent = topic.IsGuide ? "<a href=\"/guides\">How-to guides</a>" : "<a href=\"/features\">Features</a>";
         var image = topic.Image == null ? string.Empty : Screenshot(topic.Image, topic.ImageAlt, true);
         return Page(topic.Headline, topic.Description, topic.Path, site, $$"""
-            <p class="muted">{{parent}} &gt; {{Encode(topic.Title)}}</p>
+            <nav class="muted" aria-label="Breadcrumb">{{parent}} &gt; {{Encode(topic.Title)}}</nav>
             <h1>{{Encode(topic.Title)}}</h1>
             <p class="lead">{{topic.Lead}}</p>
+            {{(topic.IsGuide ? ArticleByline() : string.Empty)}}
             {{image}}
             {{sections}}
             {{GuideCallToAction(site)}}
             <p>See also: {{related}}.</p>
-            """, topic.IsGuide ? TopicArticle(site, topic) : string.Empty);
+            """, topic.IsGuide ? ArticleData(site, topic.Path, topic.Title, topic.Description) : string.Empty);
     }
 
     private static string TitleOf(string path) =>
@@ -464,16 +464,4 @@ public static partial class SitePages
         "<div class=\"grid\">" + string.Concat(topics.Select(topic => "<a class=\"card guide\" href=\"" + topic.Path + "\"><h3>"
             + Encode(topic.Title) + "</h3><p>" + Encode(topic.Description) + "</p></a>")) + "</div>";
 
-    // Lets search engines show a how-to guide as a technical article of the site.
-    private static string TopicArticle(SiteOptions site, Topic topic) =>
-        "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
-        {
-            ["@context"] = "https://schema.org",
-            ["@type"] = "TechArticle",
-            ["headline"] = topic.Title,
-            ["description"] = topic.Description,
-            ["url"] = site.Url + topic.Path,
-            ["about"] = "Microsoft Visual C++ (MSVC)",
-            ["publisher"] = new Dictionary<string, string> { ["@type"] = "Organization", ["name"] = "CppPilot", ["url"] = site.Url + "/" },
-        }) + "</script>";
 }

@@ -168,7 +168,7 @@ public static partial class SitePages
         {{string.Concat(Questions.Select(item => "<details><summary>" + Encode(item.Question) + "</summary><p>" + item.Answer + "</p></details>"))}}
 
         <p class="muted">CppPilot is an independent project. It is not an official Microsoft, OpenAI, or Anthropic product.</p>
-        """, SoftwareApplication(site) + Faq());
+        """, SoftwareApplication(site) + SiteIdentity(site) + Faq());
 
     public static IResult Pricing(SiteOptions site) => Page("Using CppPilot: your own account or Cloud plans",
         "Use CppPilot with your own Codex or Claude account, with no CppPilot subscription. Optional Cloud access: Free plan and Pro at "
@@ -374,7 +374,7 @@ public static partial class SitePages
             ["featureList"] = "MSVC build error fixes, Git change reviews, native crash and dump analysis, project settings checks, AI debugging",
         }) + "</script>";
 
-    // Lets search engines show the questions of the home page with their answers.
+    // Machine-readable copy of the visible questions; no particular search appearance is assumed.
     private static string Faq() =>
         "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
         {
@@ -404,6 +404,9 @@ public static partial class SitePages
 
     private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "")
     {
+        var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
+        var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
+        var isErrorReference = path == "/errors" || path.StartsWith("/errors/", StringComparison.Ordinal);
         string Link(string href, string text) =>
             "<a href=\"" + href + "\"" + (href == path ? " aria-current=\"page\"" : string.Empty) + ">" + text + "</a>";
         string Meta(string property, string content) =>
@@ -412,14 +415,20 @@ public static partial class SitePages
         return Results.Content(
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            + "<title>" + Encode(title) + "</title>"
+            + "<title>" + Encode(searchTitle) + "</title>"
             + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
-            + Meta("og:type", "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", title)
+            + Meta("og:type", isArticle ? "article" : "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", searchTitle)
             + Meta("og:description", description) + Meta("og:url", site.Url + path) + Meta("og:image", site.Url + PreviewImage)
             + Meta("og:image:width", "1590") + Meta("og:image:height", "895")
-            + "<meta name=\"twitter:card\" content=\"summary_large_image\">" + head + "<style>"
+            + Meta("og:image:alt", "CppPilot build diagnostics in Visual Studio")
+            + "<meta name=\"twitter:card\" content=\"summary_large_image\">"
+            + "<meta name=\"twitter:title\" content=\"" + Encode(searchTitle) + "\">"
+            + "<meta name=\"twitter:description\" content=\"" + Encode(description) + "\">"
+            + "<meta name=\"twitter:image\" content=\"" + Encode(site.Url + PreviewImage) + "\">"
+            + "<meta name=\"twitter:image:alt\" content=\"CppPilot build diagnostics in Visual Studio\">"
+            + head + BreadcrumbData(site, path, title) + "<style>"
             + ":root{color-scheme:light dark;--bg:#f6f6f8;--card:#fff;--text:#1d1d22;--muted:#5d5d68;--accent:#6e56cf;--line:rgba(128,128,128,.25)}"
             + "@media (prefers-color-scheme:dark){:root{--bg:#1b1b1f;--card:#26262b;--text:#ececf1;--muted:#a0a0ab;--accent:#9d8cf0}}"
             + "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}"
@@ -429,6 +438,7 @@ public static partial class SitePages
             + "header nav{display:flex;flex-wrap:wrap;gap:6px 16px}nav a{color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--text);font-weight:600}"
             + "main{padding-bottom:40px}h1{font-size:32px;line-height:1.2;margin:28px 0 12px}h2{font-size:22px;margin:36px 0 12px}h3{font-size:17px;margin:18px 0 6px}"
             + ".lead{font-size:19px;color:var(--muted)}.muted{color:var(--muted);font-size:14px}a{color:var(--accent)}"
+            + ".article-byline{font-size:12px;color:var(--muted);margin:16px 0 0}.article-byline>span{padding:0 6px}"
             + ".feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center}"
             + ".hero{padding:24px 0 8px;max-width:850px}.hero .lead{margin:0}"
             + ".feature{margin:48px 0}.feature:nth-of-type(odd)>div{order:2}"
@@ -443,7 +453,7 @@ public static partial class SitePages
             + ".setup-note{margin:40px 0 16px;padding-top:16px;border-top:1px solid var(--line)}.setup-note h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
-            + ErrorGuideStyles
+            + (isErrorReference ? ErrorGuideStyles : string.Empty)
             + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
             + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
@@ -454,7 +464,7 @@ public static partial class SitePages
             + "mark{background:#ffd966;color:#1d1d22;padding:0 4px;border-radius:3px}"
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
-            + "</style></head><body" + (path == "/errors" || path.StartsWith("/errors/", StringComparison.Ordinal) ? " class=\"reference-page\"" : string.Empty)
+            + "</style></head><body" + (isErrorReference ? " class=\"reference-page\"" : string.Empty)
             + "><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
             + Link("/", "Home") + Link("/features", "Features") + Link("/get-started", "Get started") + Link("/errors", "Error guides")
             + Link("/guides", "How-to guides") + Link("/pricing", "Pricing")

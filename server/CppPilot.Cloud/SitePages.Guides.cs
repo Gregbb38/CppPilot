@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 
 namespace CppPilot.Cloud;
 
@@ -11,6 +10,14 @@ public static partial class SitePages
         string Code, string Title, string Message, string Description, string Intro, (string Cause, string Fix)[] Causes, string[] Related)
     {
         public string Path => "/errors/" + Code.ToLowerInvariant();
+        public string SearchTitle => Code + ": " + (Code switch
+        {
+            "C1010" => "missing precompiled header",
+            "C2512" => "no default constructor",
+            "C4267" => "size_t conversion warning",
+            "LNK1112" => "x86/x64 machine type mismatch",
+            _ => Title,
+        });
     }
 
     private static readonly Guide[] Guides =
@@ -564,7 +571,7 @@ public static partial class SitePages
         <div class="error-index">
         <section class="error-hero">
           <p class="error-eyebrow">C++ / Visual Studio reference</p>
-          <h1>Understand the error.<br>Find the cause.</h1>
+          <h1>MSVC build errors,<br>explained.</h1>
           <p class="lead">Compiler, linker, and MSBuild diagnostics explained with focused examples of the problem and its correction.</p>
           <p class="error-meta">36 error guides <span aria-hidden="true">/</span> 133 worked examples</p>
         </section>
@@ -596,13 +603,14 @@ public static partial class SitePages
             "<a href=\"/errors/" + other.ToLowerInvariant() + "\">" + other + "</a>"));
         var family = guide.Code.StartsWith("LNK", StringComparison.Ordinal) ? "Linker"
             : guide.Code.StartsWith("MSB", StringComparison.Ordinal) ? "MSBuild" : "Compiler";
-        return Page(guide.Code + ": " + guide.Title + " - how to fix it in Visual Studio", guide.Description, guide.Path, site, $$"""
+        return Page(guide.SearchTitle, guide.Description, guide.Path, site, $$"""
             <article class="error-guide">
-              <p class="error-breadcrumb"><a href="/errors">Error reference</a><span aria-hidden="true">/</span>{{guide.Code}}</p>
+              <nav class="error-breadcrumb" aria-label="Breadcrumb"><a href="/errors">MSVC build errors</a><span aria-hidden="true">/</span>{{guide.Code}}</nav>
               <section class="error-hero">
                 <p class="error-eyebrow">{{family}} diagnostic <span aria-hidden="true">/</span> Visual Studio C++</p>
-                <h1><span class="error-code">{{guide.Code}}</span>{{Encode(guide.Title)}}</h1>
+                <h1><span class="error-code">{{guide.Code}}</span> {{Encode(guide.Title)}}</h1>
                 <p class="lead">{{guide.Intro}}</p>
+                {{ArticleByline()}}
                 <div class="diagnostic-output"><div class="diagnostic-label">Build output</div><pre><code>{{Encode(guide.Message)}}</code></pre></div>
               </section>
               <div class="error-layout">
@@ -627,7 +635,7 @@ public static partial class SitePages
                 </div>
               </div>
             </article>
-            """, Article(site, guide));
+            """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description));
     }
 
     public static IResult GetStarted(SiteOptions site) => Page("Get started with CppPilot in Visual Studio",
@@ -692,16 +700,4 @@ public static partial class SitePages
         </section>
         """;
 
-    // Lets search engines show a guide as a technical article of the site.
-    private static string Article(SiteOptions site, Guide guide) =>
-        "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(new Dictionary<string, object>
-        {
-            ["@context"] = "https://schema.org",
-            ["@type"] = "TechArticle",
-            ["headline"] = guide.Code + ": " + guide.Title,
-            ["description"] = guide.Description,
-            ["url"] = site.Url + guide.Path,
-            ["about"] = "Microsoft Visual C++ (MSVC)",
-            ["publisher"] = new Dictionary<string, string> { ["@type"] = "Organization", ["name"] = "CppPilot", ["url"] = site.Url + "/" },
-        }) + "</script>";
 }
