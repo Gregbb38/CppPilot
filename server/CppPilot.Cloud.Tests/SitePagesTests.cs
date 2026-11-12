@@ -112,6 +112,15 @@ public class SitePagesTests
             Assert.Contains("\"@type\":\"TechArticle\"", guide);
             Assert.Contains("href=\"/install?page=%2Ferrors%2F" + code + "\" rel=\"nofollow\"", guide);
             Assert.DoesNotContain("href=\"" + site.MarketplaceUrl, guide);
+            var causeCount = System.Text.RegularExpressions.Regex.Matches(guide, "<li id=\"cause-[0-9]+\">").Count;
+            Assert.True(causeCount > 0, code);
+            Assert.Equal(causeCount, System.Text.RegularExpressions.Regex.Matches(guide, "<figure class=\"error-example\">").Count);
+            Assert.Equal(causeCount, System.Text.RegularExpressions.Regex.Matches(guide, "<h3>Problem</h3>").Count);
+            Assert.Equal(causeCount, System.Text.RegularExpressions.Regex.Matches(guide, "<h3>Correction</h3>").Count);
+            for (var example = 1; example <= causeCount; example++)
+            {
+                Assert.Contains("href=\"#cause-" + example + "\"", guide);
+            }
             foreach (var related in System.Text.RegularExpressions.Regex.Matches(guide, "href=\"/errors/([a-z0-9]+)\"").Select(match => match.Groups[1].Value))
             {
                 Assert.IsType<ContentHttpResult>(SitePages.Error(site, related));
@@ -119,6 +128,9 @@ public class SitePagesTests
         }
         Assert.IsType<NotFound>(SitePages.Error(site, "C9999"));
         Assert.Contains("codex login", Html(SitePages.GetStarted(site)));
+        var undeclared = Html(SitePages.Error(site, "C2065"));
+        Assert.Contains("#include &lt;iostream&gt;", undeclared);
+        Assert.DoesNotContain("#include <iostream>", undeclared);
     }
 
     [Fact]

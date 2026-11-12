@@ -299,12 +299,13 @@ public static partial class SitePages
         new("C2280", "attempting to reference a deleted function",
             "error C2280: 'std::unique_ptr<Widget,std::default_delete<Widget>>::unique_ptr(const std::unique_ptr<Widget,"
             + "std::default_delete<Widget>> &)': attempting to reference a deleted function",
-            "Fix C2280 attempting to reference a deleted function: copies of move-only types such as unique_ptr, mutex, and thread.",
+            "Fix C2280 attempting to reference a deleted function: copies of non-copyable types such as unique_ptr, mutex, and thread.",
             "The code calls a function that is deleted, most often the copy constructor or the copy assignment of a type that can only be "
             + "moved.",
             [
                 ("A move-only object is copied.", "<code>std::unique_ptr</code>, <code>std::thread</code>, and <code>std::mutex</code> cannot be "
-                    + "copied: pass them by reference, or transfer them with <code>std::move</code>."),
+                    + "copied: pass them by reference, or transfer movable types with <code>std::move</code>. A <code>std::mutex</code> "
+                    + "cannot be moved either; share it by reference."),
                 ("A class that contains one is copied.", "A class with a <code>unique_ptr</code> member is move-only too: move it into "
                     + "containers (<code>push_back(std::move(item))</code> or <code>emplace_back</code>), or define its copy yourself."),
                 ("A lambda that owns one is stored in <code>std::function</code>.", "<code>std::function</code> requires a copyable callable: "
@@ -529,9 +530,11 @@ public static partial class SitePages
                 ("A path contains spaces.", "Quote every path in the command: <code>copy \"$(ProjectDir)config.json\" \"$(OutDir)\"</code>."),
                 ("The command or program is not found (code 9009).", "Use the full path of the program, or a macro such as "
                     + "<code>$(SolutionDir)</code>; the event runs in the project folder, not in the solution folder."),
-                ("A copy tool reports success as an error.", "<code>xcopy</code> returns 4 when there is nothing to copy, and "
-                    + "<code>robocopy</code> returns 1 to 7 when it succeeds: for robocopy, end the command with "
-                    + "<code>if %errorlevel% lss 8 exit 0</code>."),
+                ("A copy tool uses nonzero codes for non-failure outcomes.", "<code>robocopy</code> uses codes below 8 for non-failure outcomes. "
+                    + "Normalize those to zero while preserving codes of 8 or higher. <code>xcopy</code> uses different codes: 1 means no files "
+                    + "were found to copy, and 4 is an initialization error. See Microsoft's "
+                    + "<a href=\"https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/robocopy\">robocopy</a> and "
+                    + "<a href=\"https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/xcopy\">xcopy</a> reference pages."),
                 ("The destination file is locked.", "The program or another process still holds it: close it and build again."),
             ],
             ["MSB6006", "LNK1168"]),
@@ -549,8 +552,8 @@ public static partial class SitePages
                     + "or use the 64-bit toolset."),
                 ("A custom build step failed.", "For <code>cmd.exe</code>, the same causes as <a href=\"/errors/msb3073\">MSB3073</a> apply: "
                     + "quote the paths and check the tool it runs."),
-                ("An antivirus blocks the tool.", "A blocked or quarantined <code>CL.exe</code> or temporary file stops the build: add an "
-                    + "exclusion for the build folders."),
+                ("An antivirus blocks the tool.", "Check the security product's detection log. If trusted build tools were blocked, restore "
+                    + "or repair them after reviewing the detection, and use a narrowly scoped exception only when appropriate."),
             ],
             ["MSB3073", "MSB8020"]),
     ];
@@ -575,9 +578,12 @@ public static partial class SitePages
             return Results.NotFound();
         }
         var causes = new StringBuilder();
-        foreach (var (cause, fix) in guide.Causes)
+        for (var index = 0; index < guide.Causes.Length; index++)
         {
-            causes.Append("<li><strong>").Append(cause).Append("</strong> ").Append(fix).Append("</li>");
+            var (cause, fix) = guide.Causes[index];
+            causes.Append("<li id=\"cause-").Append((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append("\"><h2>").Append(cause).Append("</h2><p>").Append(fix).Append("</p>")
+                .Append(IllustrateError(guide.Code, index)).Append("</li>");
         }
         var related = string.Join(", ", guide.Related.Select(other =>
             "<a href=\"/errors/" + other.ToLowerInvariant() + "\">" + other + "</a>"));
@@ -586,7 +592,11 @@ public static partial class SitePages
             <h1>{{guide.Code}}: {{Encode(guide.Title)}}</h1>
             <pre><code>{{Encode(guide.Message)}}</code></pre>
             <p class="lead">{{guide.Intro}}</p>
-            <h2>Causes and fixes</h2>
+            <p>Each example pairs a problem with a correction. Code and settings are focused excerpts; use the headers, language standard,
+            and build configuration indicated in the explanation.</p>
+            <nav class="error-sections" aria-label="On this page"><strong>Causes on this page</strong><ol>
+            {{string.Concat(guide.Causes.Select((cause, index) => "<li><a href=\"#cause-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\">" + cause.Cause + "</a></li>"))}}
+            </ol></nav>
             <ol class="causes">{{causes}}</ol>
             <h2>Investigate {{guide.Code}} with CppPilot</h2>
             <p>CppPilot gives the selected AI the diagnostic, relevant code, and the project settings Visual Studio evaluates for the active
