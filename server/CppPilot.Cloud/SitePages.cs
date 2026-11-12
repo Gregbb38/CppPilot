@@ -443,14 +443,7 @@ public static partial class SitePages
             + ".setup-note{margin:40px 0 16px;padding-top:16px;border-top:1px solid var(--line)}.setup-note h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
-            + ".causes{list-style:none;padding:0;counter-reset:cause}.causes>li{counter-increment:cause;margin:36px 0;scroll-margin-top:20px}"
-            + ".causes>li>h2:before{content:counter(cause) '. ';color:var(--muted)}.error-sections{border-bottom:1px solid var(--line);padding:16px 0}"
-            + ".error-example{margin:18px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}"
-            + ".error-example figcaption{padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}"
-            + ".example-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.example-comparison>div{min-width:0;padding:14px 16px}"
-            + ".example-comparison h3{margin:0 0 8px;font-size:14px}.example-before{border-right:1px solid var(--line)}"
-            + ".example-comparison pre{margin:0;border:0;border-radius:0;padding:0;background:transparent;white-space:pre;overflow-x:auto;font-size:13px}"
-            + "@media(max-width:720px){.example-comparison{grid-template-columns:1fr}.example-before{border-right:0;border-bottom:1px solid var(--line)}}"
+            + ErrorGuideStyles
             + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
             + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
@@ -461,7 +454,8 @@ public static partial class SitePages
             + "mark{background:#ffd966;color:#1d1d22;padding:0 4px;border-radius:3px}"
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
-            + "</style></head><body><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
+            + "</style></head><body" + (path == "/errors" || path.StartsWith("/errors/", StringComparison.Ordinal) ? " class=\"reference-page\"" : string.Empty)
+            + "><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
             + Link("/", "Home") + Link("/features", "Features") + Link("/get-started", "Get started") + Link("/errors", "Error guides")
             + Link("/guides", "How-to guides") + Link("/pricing", "Pricing")
             + Link("/account", "Account")

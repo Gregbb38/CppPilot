@@ -254,11 +254,13 @@ public static partial class SitePages
     private static string IllustrateError(string code, int index)
     {
         var example = ErrorExamples[code][index];
-        return "<figure class=\"error-example\"><figcaption>Example "
-            + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + Encode(example.Caption)
-            + "</figcaption><div class=\"example-comparison\">"
-            + "<div class=\"example-before\"><h3>Problem</h3><pre><code>" + Encode(example.Before) + "</code></pre></div>"
-            + "<div class=\"example-after\"><h3>Correction</h3><pre><code>" + Encode(example.After) + "</code></pre></div>"
-            + "</div></figure>";
+        return "<figure class=\"error-example\"><div class=\"example-comparison\">"
+            + "<div class=\"example-pane example-before\"><h3>Problem</h3><pre><code>"
+            + FormatExampleCode(example.Before, example.After) + "</code></pre></div>"
+            + "<div class=\"example-pane example-after\"><h3>Correction</h3><pre><code>"
+            + FormatExampleCode(example.After, example.Before) + "</code></pre></div></div>"
+            + "<figcaption><span class=\"example-note\">Note "
+            + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "</span><span>"
+            + Encode(example.Caption) + "</span></figcaption></figure>";
     }
 }

@@ -561,13 +561,18 @@ public static partial class SitePages
     public static IResult Errors(SiteOptions site) => Page("Fix common MSVC build errors: LNK2019, C1083, C2065 and more",
         "Guides to common Visual Studio C++ compiler, linker, and MSBuild errors: what each means, why it happens, and how to fix it.",
         "/errors", site, $$"""
-        <h1>Fix common MSVC build errors</h1>
-        <p class="lead">What the most frequent Visual Studio C++ compiler, linker, and MSBuild errors mean, why they happen, and how to fix
-        each cause.</p>
+        <div class="error-index">
+        <section class="error-hero">
+          <p class="error-eyebrow">C++ / Visual Studio reference</p>
+          <h1>Understand the error.<br>Find the cause.</h1>
+          <p class="lead">Compiler, linker, and MSBuild diagnostics explained with focused examples of the problem and its correction.</p>
+          <p class="error-meta">36 error guides <span aria-hidden="true">/</span> 133 worked examples</p>
+        </section>
         {{GuideGroup("Linker errors and warnings", "LNK")}}
         {{GuideGroup("Compiler errors and warnings", "C")}}
         {{GuideGroup("MSBuild errors", "MSB")}}
         {{GuideCallToAction(site)}}
+        </div>
         """);
 
     public static IResult Error(SiteOptions site, string code)
@@ -581,29 +586,47 @@ public static partial class SitePages
         for (var index = 0; index < guide.Causes.Length; index++)
         {
             var (cause, fix) = guide.Causes[index];
-            causes.Append("<li id=\"cause-").Append((index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))
-                .Append("\"><h2>").Append(cause).Append("</h2><p>").Append(fix).Append("</p>")
+            var number = (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            causes.Append("<li id=\"cause-").Append(number)
+                .Append("\"><div class=\"cause-heading\"><span class=\"cause-number\" aria-hidden=\"true\">")
+                .Append(number.PadLeft(2, '0')).Append("</span><h2>").Append(cause).Append("</h2></div><p>").Append(fix).Append("</p>")
                 .Append(IllustrateError(guide.Code, index)).Append("</li>");
         }
         var related = string.Join(", ", guide.Related.Select(other =>
             "<a href=\"/errors/" + other.ToLowerInvariant() + "\">" + other + "</a>"));
+        var family = guide.Code.StartsWith("LNK", StringComparison.Ordinal) ? "Linker"
+            : guide.Code.StartsWith("MSB", StringComparison.Ordinal) ? "MSBuild" : "Compiler";
         return Page(guide.Code + ": " + guide.Title + " - how to fix it in Visual Studio", guide.Description, guide.Path, site, $$"""
-            <p class="muted"><a href="/errors">MSVC build errors</a> &gt; {{guide.Code}}</p>
-            <h1>{{guide.Code}}: {{Encode(guide.Title)}}</h1>
-            <pre><code>{{Encode(guide.Message)}}</code></pre>
-            <p class="lead">{{guide.Intro}}</p>
-            <p>Each example pairs a problem with a correction. Code and settings are focused excerpts; use the headers, language standard,
-            and build configuration indicated in the explanation.</p>
-            <nav class="error-sections" aria-label="On this page"><strong>Causes on this page</strong><ol>
-            {{string.Concat(guide.Causes.Select((cause, index) => "<li><a href=\"#cause-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\">" + cause.Cause + "</a></li>"))}}
-            </ol></nav>
-            <ol class="causes">{{causes}}</ol>
-            <h2>Investigate {{guide.Code}} with CppPilot</h2>
-            <p>CppPilot gives the selected AI the diagnostic, relevant code, and the project settings Visual Studio evaluates for the active
-            configuration. The AI suggests a likely cause. Choose <strong>Fix</strong> to request a correction; CppPilot rebuilds the relevant
-            project to check whether the error remains. Review the proposed changes through Visual Studio's approval prompts.</p>
-            {{GuideCallToAction(site)}}
-            <p>Related errors: {{related}}. See <a href="/errors">all guides</a>.</p>
+            <article class="error-guide">
+              <p class="error-breadcrumb"><a href="/errors">Error reference</a><span aria-hidden="true">/</span>{{guide.Code}}</p>
+              <section class="error-hero">
+                <p class="error-eyebrow">{{family}} diagnostic <span aria-hidden="true">/</span> Visual Studio C++</p>
+                <h1><span class="error-code">{{guide.Code}}</span>{{Encode(guide.Title)}}</h1>
+                <p class="lead">{{guide.Intro}}</p>
+                <div class="diagnostic-output"><div class="diagnostic-label">Build output</div><pre><code>{{Encode(guide.Message)}}</code></pre></div>
+              </section>
+              <div class="error-layout">
+                <aside class="error-sidebar">
+                  <nav class="error-sections" aria-label="On this page"><p class="error-eyebrow">On this page</p><ol>
+                    {{string.Concat(guide.Causes.Select((cause, index) => "<li><a href=\"#cause-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"><span class=\"toc-number\" aria-hidden=\"true\">" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(2, '0') + "</span><span>" + cause.Cause + "</span></a></li>"))}}
+                  </ol><a class="error-back" href="/errors">All error guides <span aria-hidden="true">&rarr;</span></a></nav>
+                </aside>
+                <div class="error-main">
+                  <div class="examples-intro"><p class="error-eyebrow">Causes &amp; corrections</p>
+                  <p>Find the case that matches your build. Each example shows what changes and why.</p></div>
+                  <ol class="causes">{{causes}}</ol>
+                  <section class="error-workflow">
+                    <p class="error-eyebrow">In your workspace</p><h2>Investigate {{guide.Code}} with CppPilot</h2>
+                    <p>CppPilot gives the selected AI the diagnostic, relevant code, and project settings for the active configuration.
+                    Choose <strong>Fix</strong> to request a correction, then check the result with a rebuild.</p>
+                    <p>Use your own Codex or Claude account, or optional CppPilot Cloud access.
+                    <a href="/get-started">Setup instructions <span aria-hidden="true">&rarr;</span></a></p>
+                    <a class="error-marketplace" href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a>
+                  </section>
+                  <div class="error-related"><p class="error-eyebrow">Related diagnostics</p><p>{{related}}</p></div>
+                </div>
+              </div>
+            </article>
             """, Article(site, guide));
     }
 

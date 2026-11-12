@@ -129,7 +129,7 @@ public class SitePagesTests
         Assert.IsType<NotFound>(SitePages.Error(site, "C9999"));
         Assert.Contains("codex login", Html(SitePages.GetStarted(site)));
         var undeclared = Html(SitePages.Error(site, "C2065"));
-        Assert.Contains("#include &lt;iostream&gt;", undeclared);
+        Assert.Contains("#include &lt;iostream&gt;", System.Text.RegularExpressions.Regex.Replace(undeclared, "</?span[^>]*>", string.Empty));
         Assert.DoesNotContain("#include <iostream>", undeclared);
     }
 
