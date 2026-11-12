@@ -588,10 +588,10 @@ public static partial class SitePages
             <p class="lead">{{guide.Intro}}</p>
             <h2>Causes and fixes</h2>
             <ol class="causes">{{causes}}</ol>
-            <h2>Fix {{guide.Code}} with CppPilot</h2>
-            <p>CppPilot reads the error, your code, and the project settings Visual Studio evaluates for the active configuration, then explains
-            which of these causes applies. Choose <strong>Fix</strong> and the AI corrects it; CppPilot rebuilds the project and checks that the
-            error is gone. Every change appears in Visual Studio for your approval.</p>
+            <h2>Investigate {{guide.Code}} with CppPilot</h2>
+            <p>CppPilot gives the selected AI the diagnostic, relevant code, and the project settings Visual Studio evaluates for the active
+            configuration. The AI suggests a likely cause. Choose <strong>Fix</strong> to request a correction; CppPilot rebuilds the relevant
+            project to check whether the error remains. Review the proposed changes through Visual Studio's approval prompts.</p>
             {{GuideCallToAction(site)}}
             <p>Related errors: {{related}}. See <a href="/errors">all guides</a>.</p>
             """, Article(site, guide));
@@ -601,29 +601,34 @@ public static partial class SitePages
         "Install CppPilot, connect Codex, Claude, or CppPilot Cloud, and fix your first C++ build error in Visual Studio.",
         "/get-started", site, $$"""
         <h1>Get started with CppPilot</h1>
-        <p class="lead">Install the extension, choose the AI, and fix your first build error, in a few minutes.</p>
-        <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot free</a></p>
+        <p class="lead">Connect your Codex or Claude account to Visual Studio. If you have neither, use CppPilot Cloud with an email sign-in.</p>
+        <p>The extension is free. Choose one of the three options below; you do not need both Codex and Claude.</p>
         <ol class="steps">
           <li><h2>Install CppPilot</h2>
           <p>In Visual Studio 2022 or later, open <strong>Extensions &gt; Manage Extensions</strong>, search for CppPilot, install it, and
           restart Visual Studio. You can also install it from the <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a>.
           A separate CppPilot package exists for Visual Studio 2019. The MSVC C++ build tools are required, and Git for reviews.</p></li>
           <li><h2>Choose the AI</h2>
-          <p>Open <strong>Extensions &gt; CppPilot &gt; AI CLI Settings...</strong> and pick one:</p>
+          <p>Open <strong>Extensions &gt; CppPilot &gt; AI CLI Settings...</strong> and pick one.
+          With your own Codex or Claude account, no CppPilot Cloud subscription is required.</p>
           <ul>
-            <li><strong>Codex CLI</strong>, with your ChatGPT account. When Codex is not signed in, CppPilot offers <strong>Sign In</strong>,
+            <li><strong>Your Codex account:</strong> install the Codex CLI on your computer and select Codex.
+            When Codex is not signed in, CppPilot offers <strong>Sign In</strong>,
             which starts the official <code>codex login</code> in your browser.</li>
-            <li><strong>Claude Code CLI</strong>, with your Claude account. If Claude reports that it is not signed in, run
+            <li><strong>Your Claude account:</strong> install the Claude Code CLI on your computer and select Claude.
+            If Claude reports that it is not signed in, run
             <code>claude</code> once in a terminal to sign in.</li>
-            <li><strong>CppPilot Cloud</strong>, with no AI account: sign in with your email address and start with the
-            <a href="/pricing">free plan</a>. CppPilot downloads the official Codex CLI, verifies it, and runs no installer.</li>
+            <li><strong>Neither account? CppPilot Cloud:</strong> open <strong>AI CLI Settings &gt; CppPilot Cloud</strong> and sign in
+            with your email address, then confirm the emailed link. We provide AI access with a <a href="/pricing">Free or Pro plan</a>.
+            CppPilot downloads and verifies the official Codex CLI; no separate Codex or Claude account is needed.</li>
           </ul>
           <p>When neither Codex nor Claude is installed, <strong>Extensions &gt; CppPilot &gt; Home</strong> offers CppPilot Cloud or the
-          official installation guides.</p></li>
+          official installation guides. AI chat and interactive debugging require your own Codex or Claude account;
+          the Cloud Free and Pro plans cover build fixes, reviews, crash analysis, and project checks.</p></li>
           <li><h2>Fix your first build error</h2>
           <p>Build your solution. When it fails, choose <strong>Extensions &gt; CppPilot &gt; Check Last Build Errors</strong>, or
           right-click an error in the Error List and choose <strong>Fix with CppPilot</strong>. Pick an error and choose <strong>Fix</strong>,
-          or <strong>Fix all errors</strong>: CppPilot explains the cause, corrects the code, rebuilds, and checks the result. Every command
+          or <strong>Fix all errors</strong>: the selected AI proposes corrections, and CppPilot rebuilds to check the result. Every command
           or file change the AI asks for appears for your approval.</p></li>
           <li><h2>Go further</h2>
           <ul>
@@ -645,11 +650,12 @@ public static partial class SitePages
                 + "</p></a>")) + "</div>";
 
     private static string GuideCallToAction(SiteOptions site) => $$"""
-        <section class="cta">
-          <h2>Let the AI fix it in Visual Studio</h2>
-          <p>CppPilot is a free extension that explains and fixes MSVC build errors with Codex, Claude, or CppPilot Cloud.</p>
-          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot free</a>
-          <a class="button secondary" href="/get-started">Get started</a></p>
+        <section class="setup-note">
+          <h2>Using CppPilot in Visual Studio</h2>
+          <p>CppPilot connects your own Codex or Claude account to Visual Studio. If you have neither, CppPilot Cloud provides AI access
+          for build fixes, reviews, crash analysis, and project checks. AI chat requires your own Codex or Claude account.</p>
+          <p><a href="/get-started">Setup instructions</a> &middot;
+          <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></p>
         </section>
         """;
 

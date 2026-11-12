@@ -60,7 +60,7 @@ public static partial class SitePages
                       files and rebuild more than needed.</li>
                     </ul>
                     """),
-                ("Find the slow settings with CppPilot", """
+                ("Check build settings with CppPilot", """
                     <p>Right-click the solution and choose <strong>CppPilot &gt; Build Performance and Modernization</strong>. CppPilot reads
                     the settings Visual Studio evaluates for every configuration, property sheets included, and lists the projects without
                     parallel compilation, large projects without a precompiled header, whole program optimization or no incremental linking in
@@ -188,10 +188,11 @@ public static partial class SitePages
                     no longer exist (<a href="/errors/lnk2019">LNK2019</a> on <code>__iob_func</code> or <code>sprintf</code>).
                     <code>legacy_stdio_definitions.lib</code> restores the old <code>printf</code> family, but rebuilding is the lasting fix.</p>
                     """),
-                ("Find what is outdated with CppPilot", """
+                ("Review project settings with CppPilot", """
                     <p>Right-click the solution and choose <strong>CppPilot &gt; Build Performance and Modernization</strong>: CppPilot lists
                     old toolsets, the Windows 8.1 SDK, C++14, conformance mode off, and inconsistent settings between projects. Then build and
-                    choose <strong>Fix all errors</strong>: CppPilot fixes the new errors one after another and rebuilds to check each fix.</p>
+                    choose <strong>Fix all errors</strong> to request corrections from the selected AI. CppPilot rebuilds the relevant project
+                    to check which errors remain.</p>
                     """),
             ],
             ["/features/project-analysis", "/errors/msb8020", "/errors/c2440"]),
@@ -236,10 +237,10 @@ public static partial class SitePages
                     </ul>
                     <p>In Release builds, some variables are shown as optimized away: look at the caller's frame, or at the registers.</p>
                     """),
-                ("Let CppPilot explain it", """
+                ("Analyze the dump with CppPilot", """
                     <p>Choose <strong>Extensions &gt; CppPilot &gt; Analyze Crash Dump...</strong>, pick the <code>.dmp</code> file and the
                     folders of the <code>.pdb</code> files. CppPilot opens the dump with these symbols, reads the exception, the call stack,
-                    the arguments, and the local variables, and explains the likely root cause with a minimal fix.</p>
+                    the arguments, and the local variables, then asks the selected AI for a likely cause and a proposed correction.</p>
                     """),
             ],
             ["/features/crash-analysis", "/features/debugging"]),
@@ -251,7 +252,7 @@ public static partial class SitePages
             "Fix MSVC build errors with AI in Visual Studio - CppPilot",
             "CppPilot explains and fixes MSVC compiler, linker, and MSBuild errors and warnings in Visual Studio, then rebuilds to check each fix.",
             "CppPilot reads each compiler, linker, or MSBuild error with your code and the project settings Visual Studio evaluates, explains its "
-            + "cause, and fixes it: one error at a time, or all of them until the build succeeds.",
+            + "likely cause, and lets you request corrections. Rebuilds show whether each correction resolved the diagnostic.",
             "build-errors", "CppPilot in Visual Studio listing two C2065 build errors, each with Fix and Open location, and the AI's explanation",
             [
                 ("From the Error List or the Build output", """
@@ -260,20 +261,20 @@ public static partial class SitePages
                     <strong>Open location</strong>, and <strong>Fix</strong>. Compiler (<code>Cxxxx</code>), linker (<code>LNKxxxx</code>), and
                     MSBuild (<code>MSBxxxx</code>) errors are supported, with clickable source, project, props, and targets locations.</p>
                     """),
-                ("Fix all errors, checked by a rebuild", """
-                    <p><strong>Fix all errors</strong> corrects the errors progressively, in several passes. After each fix, CppPilot rebuilds
+                ("Request fixes and check the result", """
+                    <p><strong>Fix all errors</strong> asks the AI to work through the errors in several passes. After each fix, CppPilot rebuilds
                     the C++ project concerned and follows every error through its states: ready, correcting, verifying, resolved, or still
                     present. A fix that does not remove the error is visible at once.</p>
                     """),
-                ("Warnings fixed, not silenced", """
+                ("Review and correct warnings", """
                     <p><strong>Check Last Build Warnings</strong> shows one card per warning, with <strong>Fix</strong> and <strong>Fix all
                     warnings</strong>. The AI is instructed to correct the underlying issue, such as a narrowing conversion or an unsafe call,
                     without disabling the warning, and each fix is verified by rebuilding.</p>
                     """),
-                ("It knows your project", """
+                ("Project context sent to the AI", """
                     <p>Linker errors often come from settings, not code. CppPilot gives the AI the include directories, preprocessor
                     definitions, C++ standard, runtime library, and linked libraries of the project, as Visual Studio evaluates them for the
-                    active configuration, property sheets included. That is how it tells a missing library from a mismatched signature in
+                    active configuration, property sheets included. This context helps it investigate a missing library or a mismatched signature in
                     <a href="/errors/lnk2019">LNK2019</a>, or which project uses another runtime in <a href="/errors/lnk2038">LNK2038</a>.</p>
                     """),
                 ("You approve every change", """
@@ -285,7 +286,7 @@ public static partial class SitePages
         new("/features/code-review", "Review Git changes with AI",
             "AI code review of Git changes in Visual Studio - CppPilot",
             "Review your C++ Git changes with AI before you commit, from the Git Changes window of Visual Studio, and fix the findings you keep.",
-            "Start a review from the Git Changes window before you commit. CppPilot asks Codex or Claude to find bugs, risks, and mistakes in "
+            "Start a review from the Git Changes window before you commit. CppPilot asks your selected AI to look for bugs and risks in "
             + "your changes, and shows each finding with its priority and location.",
             "review", "A CppPilot review finding: a high-priority out-of-bounds read in a loop, with its location and the fix",
             [
@@ -294,7 +295,7 @@ public static partial class SitePages
                     changes. You can also review the current file, only the changes of the current file, or a whole branch against the parent
                     branch CppPilot detects.</p>
                     """),
-                ("Findings you can act on", """
+                ("Read the findings", """
                     <p>Each finding is a card with a priority, a clear title, a clickable file and line, and an explanation: an out-of-bounds
                     read, a leaked handle, a missing lock, an unchecked return value. The review itself never changes a file.</p>
                     """),
@@ -309,13 +310,13 @@ public static partial class SitePages
             "AI analysis of C++ crashes and crash dumps in Visual Studio - CppPilot",
             "CppPilot explains native C++ crashes in Visual Studio from the call stack, arguments, and local variables, live or from a .dmp file.",
             "When your program crashes under the debugger, or when a user sends you a crash dump, CppPilot reads what the debugger sees and "
-            + "explains the likely root cause, with the evidence and a minimal fix.",
+            + "asks the selected AI for a likely cause, supporting evidence, and a proposed correction.",
             "crash-analysis", "CppPilot crash analysis of a dump: a null-pointer dereference in ComputeTotal, with the evidence and a minimal fix",
             [
                 ("When the debugger breaks", """
                     <p>When Visual Studio breaks on a native exception, an assertion, or a debug break, CppPilot offers an analysis in a
                     notification that does not interrupt you. It captures a bounded snapshot of the active location, the call stack, the
-                    arguments, and the local variables, and the AI explains what went wrong. You can turn these notifications off.</p>
+                    arguments, and the local variables, and asks the AI to explain the likely cause. You can turn these notifications off.</p>
                     """),
                 ("From a crash dump", """
                     <p>Choose <strong>Extensions &gt; CppPilot &gt; Analyze Crash Dump...</strong>, pick the <code>.dmp</code> file and the
@@ -333,7 +334,7 @@ public static partial class SitePages
             "Analyze Visual Studio C++ solution and project settings - CppPilot",
             "CppPilot finds inconsistent, accidental, slow, and outdated settings in Visual Studio C++ solutions, property sheets included.",
             "Many build problems are settings problems: a project linked with another runtime, a Release configuration that builds a Debug "
-            + "project, an include directory that drops inherited values. CppPilot finds them before they become errors.",
+            + "project, an include directory that drops inherited values. CppPilot checks for these patterns and explains its findings.",
             "project-analysis", "CppPilot project analysis: runtime library conflicts and shared intermediate directories between projects",
             [
                 ("Analyze a solution or a project", """
@@ -342,7 +343,7 @@ public static partial class SitePages
                     <code>.sln</code> or <code>.slnx</code> file and the <code>.vcxproj</code> files, with the values Visual Studio evaluates
                     for every configuration and platform, property sheets included.</p>
                     """),
-                ("What it finds", """
+                ("Settings checked", """
                     <ul>
                       <li><strong>Inconsistent:</strong> static libraries linked with another runtime library (<a href="/errors/lnk2038">LNK2038</a>),
                       a Release configuration that builds a Debug project, different toolsets or C++ standards, two projects sharing an
@@ -358,16 +359,17 @@ public static partial class SitePages
                     """),
                 ("Each finding points to the line to change", """
                     <p>Findings name the property, the configuration, and the file and line where it is set, a property sheet included. The
-                    AI confirms and explains each one, and <strong>Fix review findings</strong> can correct the project files after your
+                    AI reviews and explains each one, and <strong>Fix review findings</strong> can correct the project files after your
                     approval. The analysis itself never changes a file.</p>
                     """),
             ],
             ["/guides/speed-up-cpp-builds", "/guides/upgrade-cpp-project", "/features/fix-build-errors"]),
         new("/features/debugging", "Debug with the AI",
-            "Debug C++ with Codex and Claude in the Visual Studio debugger - CppPilot",
-            "With CppPilot, Codex and Claude read variables, threads, and modules of your paused C++ program, set breakpoints, and step, with your approval.",
-            "CppPilot connects Codex and Claude to the Visual Studio debugger. While your program is paused, the AI reads its state, and, after "
-            + "your approval, sets breakpoints and steps through the code to find a bug with you.", null, "",
+            "Debug C++ with Codex or Claude in the Visual Studio debugger - CppPilot",
+            "Use your own Codex or Claude account to inspect a paused C++ program in Visual Studio and request debugger actions with your approval.",
+            "CppPilot connects either Codex or Claude to the Visual Studio debugger using your own account. While your program is paused, "
+            + "the AI can inspect its state and request breakpoints or stepping, with your approval. This workflow uses AI chat, which is "
+            + "not included in CppPilot Cloud Free or Pro.", null, "",
             [
                 ("Read values while paused", """
                     <p>The AI evaluates a variable, a member, an array element, or a comparison in the current frame or a caller's, with its
@@ -390,7 +392,7 @@ public static partial class SitePages
                 ("How to use it", """
                     <p>Debugging with the AI works in <strong>Extensions &gt; CppPilot &gt; AI Chat...</strong> with your own Codex or Claude
                     account: pause your program, then ask, for example, why a value is wrong or which thread holds a lock. The tools come from
-                    CppPilot's integrated MCP server; nothing else is needed.</p>
+                    CppPilot's integrated MCP server, which is configured by the extension.</p>
                     """),
             ],
             ["/features/crash-analysis", "/guides/analyze-crash-dump", "/get-started"]),
@@ -412,7 +414,10 @@ public static partial class SitePages
         "What CppPilot does in Visual Studio: AI build error fixes, Git reviews, crash and dump analysis, project settings checks, and AI debugging.",
         "/features", site, $$"""
         <h1>CppPilot features</h1>
-        <p class="lead">CppPilot brings Codex, Claude, or CppPilot Cloud into Visual Studio for the work C++ developers do every day.</p>
+        <p class="lead">CppPilot connects Codex or Claude to your C++ workspace in Visual Studio. If you have neither account,
+        CppPilot Cloud provides AI access for build fixes, reviews, crash analysis, and project checks.</p>
+        <p>AI chat and interactive debugging require your own Codex or Claude account.
+        See <a href="/get-started">how to connect each option</a>.</p>
         {{TopicCards(Features)}}
         {{GuideCallToAction(site)}}
         """);

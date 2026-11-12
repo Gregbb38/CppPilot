@@ -10,6 +10,8 @@ public static class Pages
     public static IResult SignIn(string publicId, string userCode, string? error = null) => Page(
         "Sign in to CppPilot Cloud",
         Code(userCode)
+        + "<p>CppPilot Cloud provides optional AI access. You can also use the extension with your own Codex or Claude account, "
+        + "without a CppPilot subscription. <a href=\"/get-started\">Setup instructions</a>.</p>"
         + "<p>Enter your email address. We will send you a sign-in link.</p>"
         + (error == null ? string.Empty : "<p class=\"error\">" + Encode(error) + "</p>")
         + "<form method=\"post\" action=\"/signin/" + Encode(publicId) + "\">"
@@ -48,8 +50,10 @@ public static class Pages
         });
         var environment = paddle.IsLive ? string.Empty : "Paddle.Environment.set(\"sandbox\");";
         return Page(
-            "Upgrade to CppPilot Cloud Pro",
-            "<p>The secure Paddle checkout opens on this page. Paddle is the reseller and merchant of record for CppPilot Cloud.</p>"
+            "CppPilot Cloud Pro checkout",
+            "<p>This subscription is for CppPilot Cloud. The extension is free with your own Codex or Claude account; "
+            + "no CppPilot subscription is required for that option. <a href=\"/pricing\">Usage options and Cloud plans</a>.</p>"
+            + "<p>The Paddle checkout opens on this page. Paddle is the reseller and merchant of record for CppPilot Cloud.</p>"
             + "<button type=\"button\" onclick=\"Paddle.Checkout.open(checkout)\">Open the checkout</button>"
             + "<script src=\"https://cdn.paddle.com/paddle/v2/paddle.js\"></script>"
             + "<script>" + environment
@@ -61,6 +65,8 @@ public static class Pages
     public static IResult AccountSignIn(string? error = null) => Page(
         "Your CppPilot Cloud account",
         "<p>Enter the email address of your account. We will send you a sign-in link.</p>"
+        + "<p>This account is only needed for CppPilot Cloud. To use your own Codex or Claude account instead, "
+        + "connect it in the extension's AI CLI Settings. <a href=\"/get-started\">Setup instructions</a>.</p>"
         + (error == null ? string.Empty : "<p class=\"error\">" + Encode(error) + "</p>")
         + "<form method=\"post\" action=\"/account/signin\">"
         + "<input type=\"email\" name=\"email\" required autocomplete=\"email\" placeholder=\"you@example.com\">"
@@ -104,6 +110,8 @@ public static class Pages
             "Your CppPilot Cloud account",
             (notice == null ? string.Empty : "<p class=\"notice\">" + Encode(notice) + "</p>")
             + "<p>Signed in as <strong>" + Encode(account.Email) + "</strong>.</p>"
+            + "<p>This page manages CppPilot Cloud. You can also use the extension with your own Codex or Claude account, "
+            + "without a CppPilot subscription. <a href=\"/get-started\">Setup instructions</a>.</p>"
             + "<h2>Plan</h2><p>" + Encode(subscription) + "</p>"
             + "<p>This month: " + Percent(usage.CostUsd, plan.MonthlyLimitUsd) + " of the monthly allowance used.</p>"
             + (plan.WeeklyLimitUsd is { } weeklyLimit

@@ -55,7 +55,7 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-11</lastmod>", sitemap);
+            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-12</lastmod>", sitemap);
         }
         Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));

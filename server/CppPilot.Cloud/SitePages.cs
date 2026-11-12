@@ -34,7 +34,7 @@ public static partial class SitePages
 
     // The last day the content of the public pages changed, given to search engines in the sitemap.
     // Update it with the pages, never automatically: a date that changes without the content is ignored.
-    private const string ContentUpdated = "2026-11-11";
+    private const string ContentUpdated = "2026-11-12";
 
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
@@ -42,8 +42,12 @@ public static partial class SitePages
     // The questions of the home page, also given to search engines as an FAQ. The answers are HTML.
     private static readonly (string Question, string Answer)[] Questions =
     [
-        ("Is CppPilot free?", "Yes. The extension is free with your own OpenAI Codex or Claude Code account. CppPilot Cloud is for developers "
-            + "without one: its free plan includes a small monthly AI allowance, and the Pro plan is for regular use. See the "
+        ("Do I need both Codex and Claude?", "No. Choose either Codex or Claude Code with your own account. If you have neither, "
+            + "CppPilot Cloud provides AI access through an email sign-in, without a separate Codex or Claude account. "
+            + "See <a href=\"/get-started\">how to set up each option</a>."),
+        ("Is CppPilot free?", "The extension is free. With your own Codex or Claude account, no CppPilot subscription is required; "
+            + "your provider's terms and usage limits apply. If you have neither account, CppPilot Cloud offers Free and Pro plans with "
+            + "different AI allowances. See the "
             + "<a href=\"/pricing\">plans</a>."),
         ("Which versions of Visual Studio are supported?", "Visual Studio 2022 and later, including Visual Studio 2026, with the MSVC C++ build "
             + "tools. A separate package is available for Visual Studio 2019. Git is needed for the review features."),
@@ -51,35 +55,57 @@ public static partial class SitePages
             + "you choose it, and every command, file change, build, breakpoint, or debugger step the AI asks for appears in Visual Studio "
             + "for your approval."),
         ("Which AI model answers?", "With your own account, the Codex or Claude model you choose in CppPilot. With CppPilot Cloud, an OpenAI "
-            + "model chosen for fast, economical code work: the free plan uses light reasoning, and Pro reasons more deeply for complex code."),
-        ("What happens to my code?", "CppPilot itself has no telemetry and sends nothing to its publisher. The code and context an action "
-            + "needs are sent by the Codex or Claude CLI to OpenAI or Anthropic. Through CppPilot Cloud, they are relayed to OpenAI without "
+            + "model configured by the service: the free plan uses light reasoning, and Pro uses a higher reasoning effort."),
+        ("What happens to my code?", "The extension has no telemetry. With your own account, the code and context an action "
+            + "needs are sent by the Codex or Claude CLI to OpenAI or Anthropic, without passing through CppPilot Cloud. With Cloud, "
+            + "requests are relayed by our service to OpenAI without their content "
             + "being stored or logged. See the <a href=\"/privacy\">privacy policy</a>."),
         ("Is the AI chat included in CppPilot Cloud?", "Not in the free and Pro plans: they cover build fixes, reviews, crash analysis, and "
             + "project checks. The chat remains available with your own Codex or Claude account."),
     ];
 
-    public static IResult Home(SiteOptions site) => Page("CppPilot: AI assistant for C++ in Visual Studio",
-        "Free Visual Studio extension that uses AI to fix MSVC build and linker errors, review Git changes, explain C++ crashes and dumps, "
-        + "and debug with you, with Codex, Claude, or CppPilot Cloud.", "/", site, $$"""
+    public static IResult Home(SiteOptions site) => Page("CppPilot: Codex or Claude in Visual Studio for C++",
+        "Connect Codex or Claude to Visual Studio for C++ build diagnostics, reviews, and debugging. "
+        + "If you have neither account, CppPilot Cloud provides AI access.", "/", site, $$"""
         <section class="hero">
-          <h1>The AI assistant for C++ in Visual Studio</h1>
-          <p class="lead">CppPilot fixes MSVC build errors, reviews your Git changes before you commit, explains native crashes and dumps,
-          checks your project settings, and now debugs with you, without leaving Visual Studio.</p>
-          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot free</a>
-          <a class="button secondary" href="/pricing">No AI account? See CppPilot Cloud</a></p>
-          <ul class="badges">
-            <li>Free extension</li><li>Visual Studio 2019, 2022, and 2026</li><li>Codex, Claude, or CppPilot Cloud</li><li>No telemetry</li>
-          </ul>
+          <h1>Use Codex or Claude in Visual Studio for C++</h1>
+          <p class="lead">CppPilot connects your chosen AI to your code, build output, project settings, and debugger.
+          Use your own Codex or Claude account. If you have neither, we provide AI access through CppPilot Cloud.</p>
+          <p>The extension is free. Your AI usage is covered by your provider account or your CppPilot Cloud plan.</p>
+          <p><a class="button" href="/get-started">Set up CppPilot</a>
+          <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></p>
+          <p class="muted">Visual Studio 2022 and later with the MSVC C++ build tools. A separate package supports Visual Studio 2019.</p>
         </section>
 
+        <section aria-labelledby="ai-options">
+          <h2 id="ai-options">Choose how to connect the AI</h2>
+          <p>You only need one of these options. A CppPilot Cloud account is optional if you already use Codex or Claude.</p>
+          <div class="grid">
+            <div class="card"><h3>Your Codex account</h3>
+              <p>CppPilot runs the Codex CLI installed on your computer, using your existing sign-in and provider plan.
+              Select Codex in <strong>AI CLI Settings</strong>.</p>
+              <p>No CppPilot subscription is required. AI chat is available with this option.</p></div>
+            <div class="card"><h3>Your Claude account</h3>
+              <p>CppPilot runs the Claude Code CLI installed on your computer, using your existing sign-in and provider plan.
+              Select Claude in <strong>AI CLI Settings</strong>.</p>
+              <p>No CppPilot subscription is required. AI chat is available with this option.</p></div>
+            <div class="card"><h3>Neither? CppPilot Cloud</h3>
+              <p>Sign in with your email address. We provide AI access through CppPilot Cloud, so you do not need a separate
+              Codex or Claude account. CppPilot sets up the required Codex CLI.</p>
+              <p>Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, and project checks.
+              AI chat is not included. <a href="/pricing">Cloud plans and limits</a>.</p></div>
+          </div>
+          <p><a href="/get-started">Setup instructions for each option</a></p>
+        </section>
+
+        <h2>What you can do in Visual Studio</h2>
         <section class="feature">
           <div>
-            <h2>Fix build errors in one click</h2>
+            <h2>Understand and fix build errors</h2>
             <p>Open any compiler, linker, or MSBuild error, such as C2065, LNK2019, LNK2038, or MSB8020, from the Error List or the Build
-            output. CppPilot explains the likely cause, then fixes one error at a time or all of them: it rebuilds the project and follows
-            each error until it is resolved.</p>
-            <p>Warnings too: <strong>Check Last Build Warnings</strong> fixes the underlying issue instead of disabling the warning.</p>
+            output. CppPilot asks the selected AI to explain the likely cause. Choose a fix for one error or a batch of errors;
+            CppPilot rebuilds the relevant project to check which diagnostics remain.</p>
+            <p><strong>Check Last Build Warnings</strong> uses the same workflow, with instructions to address the cause rather than disable the warning.</p>
             <p>See the <a href="/errors">guides to common MSVC errors</a>, such as <a href="/errors/lnk2019">LNK2019</a> and
             <a href="/errors/c1083">C1083</a>.</p>
             <p><a href="/features/fix-build-errors">More about build error fixes</a></p>
@@ -111,7 +137,7 @@ public static partial class SitePages
 
         <section class="feature">
           <div>
-            <h2>Find what is wrong in your build settings</h2>
+            <h2>Check your build settings</h2>
             <p>Right-click a solution or a project to find inconsistent, slow, or outdated settings: mismatched runtime libraries (LNK2038),
             shared intermediate directories, include directories that drop inherited values, no parallel compilation, old toolsets. Each
             finding points to the property or line to change, as Visual Studio evaluates it, property sheets included.</p>
@@ -120,77 +146,75 @@ public static partial class SitePages
           {{Screenshot("project-analysis", "CppPilot project analysis: runtime library conflicts and shared intermediate directories between projects", false)}}
         </section>
 
-        <h2>And the AI sees your Visual Studio</h2>
+        <h2>Editor and debugger integration</h2>
         <div class="grid four">
-          <div class="card highlight"><p class="new">New in 1.13</p><h3>Debug with the AI</h3><p>While your program is paused, Codex and Claude
+          <div class="card"><h3>Debug with Codex or Claude</h3><p>With your own Codex or Claude account, while your program is paused, the AI can
           read variables and expressions, list the threads and the loaded modules with their symbols, and, after your approval, set
           breakpoints and step through the code.</p><p><a href="/features/debugging">More about AI debugging</a></p></div>
           <div class="card"><h3>Your code as you see it</h3><p>The AI reads your code as it is in the editor, unsaved changes included, knows
           your project's include paths and settings, and opens the files it talks about at the right line.</p></div>
           <div class="card"><h3>A chat in your IDE</h3><p>Explain a selection, continue any result in a conversation, drag files from Solution
           Explorer, and answer the AI's questions while it works. Available with your own Codex or Claude account.</p></div>
-          <div class="card"><h3>You stay in control</h3><p>Every command or file change the AI asks for appears in Visual Studio: allow it once,
+          <div class="card"><h3>Review requested actions</h3><p>Every command or file change the AI asks for appears in Visual Studio: allow it once,
           for the operation, for the repository, or deny it. Every operation can be cancelled.</p></div>
         </div>
 
-        <h2>Two ways to use it</h2>
-        <div class="grid two">
-          <div class="card"><h3>With your own AI account: free</h3><p>CppPilot uses the OpenAI Codex CLI or the Claude Code CLI installed on your
-          computer, with your own ChatGPT or Claude subscription. CppPilot itself is free, has no telemetry, and sends
-          nothing to its publisher.</p></div>
-          <div class="card highlight"><h3>With CppPilot Cloud: no AI account needed</h3><p>Sign in with your email address and the AI is included.
-          CppPilot downloads the official Codex CLI from OpenAI's releases, verifies it, and sends its requests through CppPilot Cloud.
-          Start free; upgrade to Pro for regular use.</p><p><a href="/pricing">Plans and prices</a></p></div>
-        </div>
-
-        <h2>How CppPilot Cloud works</h2>
-        <ol>
-          <li>In Visual Studio, open <strong>CppPilot Home</strong> and choose <strong>Use CppPilot Cloud</strong>, offered when CppPilot finds
-          no AI command-line tool, or <strong>AI CLI Settings &gt; CppPilot Cloud</strong>.</li>
-          <li>Confirm the link sent to your email address. Each Visual Studio installation gets its own sign-in, which you can revoke from your
-          <a href="/account">account</a>.</li>
-          <li>Use CppPilot as usual. Your plan's monthly AI allowance and its use appear in CppPilot Home.</li>
-        </ol>
+        <h2>Where your code goes</h2>
+        <p>With your own account, the selected CLI sends the code and context needed for an action to OpenAI or Anthropic.
+        With CppPilot Cloud, requests pass through our service to OpenAI; their content is not stored or logged by CppPilot Cloud.
+        The extension has no telemetry. See the <a href="/privacy">privacy policy</a>.</p>
 
         <h2>Questions</h2>
         {{string.Concat(Questions.Select(item => "<details><summary>" + Encode(item.Question) + "</summary><p>" + item.Answer + "</p></details>"))}}
 
-        <section class="cta">
-          <h2>Try it on your next build error</h2>
-          <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Get CppPilot on the Visual Studio Marketplace</a>
-          <a class="button secondary" href="/get-started">Get started</a></p>
-        </section>
         <p class="muted">CppPilot is an independent project. It is not an official Microsoft, OpenAI, or Anthropic product.</p>
         """, SoftwareApplication(site) + Faq());
 
-    public static IResult Pricing(SiteOptions site) => Page("CppPilot Cloud plans and pricing",
-        "CppPilot Cloud includes the AI for CppPilot in Visual Studio, with no Codex or Claude account: start free, or choose Pro at "
+    public static IResult Pricing(SiteOptions site) => Page("Using CppPilot: your own account or Cloud plans",
+        "Use CppPilot with your own Codex or Claude account, with no CppPilot subscription. Optional Cloud access: Free plan and Pro at "
         + site.ProPrice + ".", "/pricing", site, $$"""
-        <h1>CppPilot Cloud plans</h1>
-        <p class="lead">CppPilot is free with your own Codex or Claude account. CppPilot Cloud includes the AI, for developers without one.</p>
+        <h1>Use your own account or CppPilot Cloud</h1>
+        <p class="lead">CppPilot is a free Visual Studio extension. You can use your own Codex or Claude account,
+        or choose CppPilot Cloud if you have neither.</p>
+        <section aria-labelledby="own-account">
+          <h2 id="own-account">With your own Codex or Claude account</h2>
+          <p>No CppPilot subscription is required. Connect either the Codex CLI or the Claude Code CLI in
+          <strong>AI CLI Settings</strong>, using your existing sign-in. Your AI provider's pricing and usage limits apply.</p>
+          <p>This option supports the extension's build fixes, reviews, crash analysis, and project checks, as well as AI chat and
+          interactive debugging. See the <a href="/get-started">setup instructions</a>.</p>
+        </section>
+        <h2>Without a Codex or Claude account: CppPilot Cloud</h2>
+        <p>Cloud is optional. Sign in with your email address for AI access provided through our service.
+        The plans below apply only to CppPilot Cloud.</p>
         <div class="grid two">
           <div class="card"><h2>Free</h2><p class="price">0 EUR</p>
             <ul>
               <li>Build error explanations and fixes, Git reviews, crash analysis, and project checks</li>
               <li>OpenAI model with light reasoning</li>
-              <li>A small monthly AI allowance to try CppPilot Cloud</li>
+              <li>A small monthly AI allowance</li>
               <li>No payment details needed</li>
             </ul></div>
-          <div class="card highlight"><h2>Pro</h2><p class="price">{{Encode(site.ProPrice)}}</p>
+          <div class="card"><h2>Pro</h2><p class="price">{{Encode(site.ProPrice)}}</p>
             <ul>
               <li>Everything in Free</li>
-              <li>Deeper reasoning for complex code</li>
-              <li>A monthly AI allowance for regular use on large solutions</li>
+              <li>Higher reasoning effort than Free</li>
+              <li>A larger monthly AI allowance, with a rolling seven-day limit</li>
               <li>Cancel at any time from your account</li>
             </ul></div>
         </div>
         <p>The AI chat is not included in these plans; it remains available with your own Codex or Claude account.</p>
-        <p>Each action uses part of the monthly allowance, depending on how much code the AI reads and writes. CppPilot Home shows the share used.
-        When it is used up, actions resume at the start of the next month (UTC), or right away after an upgrade.</p>
+        <p>Each action uses part of the allowance, depending on how much code the AI reads and writes. CppPilot Home shows the share used.
+        The monthly allowance resets on the first day of the month (UTC). Pro also has a rolling seven-day limit, which frees up
+        progressively as earlier usage leaves that window. Actions pause when either applicable limit is reached.</p>
         <p>Subscriptions are sold by our reseller Paddle, which handles payment, invoices, and sales tax. Prices include VAT where it applies.
         See the <a href="/terms">terms of sale</a> and the <a href="/refunds">refund policy</a>.</p>
-        <p><a class="button" href="{{Encode(site.MarketplaceUrl)}}">Install CppPilot</a>, then upgrade from
-        <strong>CppPilot Home &gt; CppPilot Cloud &gt; Account and plan</strong> or from your <a href="/account">account</a>.</p>
+        <h2>Connect CppPilot Cloud</h2>
+        <p>Install the extension from the <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a>, then open
+        <strong>AI CLI Settings &gt; CppPilot Cloud</strong> and sign in with your email address.
+        CppPilot downloads and verifies the official Codex CLI and relays its requests to OpenAI through CppPilot Cloud.</p>
+        <p>Your plan and usage are shown in CppPilot Home. Manage your subscription from
+        <strong>CppPilot Home &gt; CppPilot Cloud &gt; Account and plan</strong> or your <a href="/account">account</a>.
+        You can turn Cloud off in settings to use your own Codex or Claude account.</p>
         """);
 
     public static IResult Terms(SiteOptions site) => Page("Terms of sale - CppPilot Cloud",
@@ -200,6 +224,8 @@ public static partial class SitePages
         <h2>1. The service</h2>
         <p>CppPilot Cloud is provided by {{Seller(site)}} ("we"). It gives the CppPilot extension for Visual Studio access to AI models
         within the monthly allowance of the chosen plan. The CppPilot extension itself is free.</p>
+        <p>These terms of sale concern CppPilot Cloud. Using the extension with your own Codex or Claude account does not require
+        a CppPilot Cloud subscription.</p>
         <h2>2. Reseller</h2>
         <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle
         provides all customer service inquiries and handles returns.</p>
@@ -234,6 +260,8 @@ public static partial class SitePages
         "How to ask for a refund of a CppPilot Cloud Pro subscription.", "/refunds", site, $$"""
         <h1>Refund policy</h1>
         <p class="muted">Last updated: {{Encode(site.UpdatedOn)}}</p>
+        <p>This policy concerns paid CppPilot Cloud subscriptions. The extension is free and can also be used with your own
+        Codex or Claude account, without a CppPilot subscription.</p>
         <p>If CppPilot Cloud Pro does not suit you, ask for a refund within {{site.RefundDays.ToString(CultureInfo.InvariantCulture)}} days of
         your first payment and you will be refunded in full. After that, a cancelled subscription stays active until the end of the period
         already paid and is not renewed; that period is not refunded.</p>
@@ -336,7 +364,7 @@ public static partial class SitePages
             ["@context"] = "https://schema.org",
             ["@type"] = "SoftwareApplication",
             ["name"] = "CppPilot",
-            ["description"] = "AI assistant for C++ in Visual Studio: fixes MSVC build errors, reviews Git changes, and explains native crashes.",
+            ["description"] = "Connect Codex or Claude to Visual Studio for C++ diagnostics, reviews, and debugging, or use optional CppPilot Cloud access.",
             ["applicationCategory"] = "DeveloperApplication",
             ["operatingSystem"] = "Windows",
             ["url"] = site.Url + "/",
@@ -402,7 +430,7 @@ public static partial class SitePages
             + "main{padding-bottom:40px}h1{font-size:32px;line-height:1.2;margin:28px 0 12px}h2{font-size:22px;margin:36px 0 12px}h3{font-size:17px;margin:18px 0 6px}"
             + ".lead{font-size:19px;color:var(--muted)}.muted{color:var(--muted);font-size:14px}a{color:var(--accent)}"
             + ".feature{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center}"
-            + ".hero{text-align:center;padding:32px 0 8px}.hero .lead{max-width:760px;margin:0 auto}.hero .badges{justify-content:center}"
+            + ".hero{padding:24px 0 8px;max-width:850px}.hero .lead{margin:0}"
             + ".feature{margin:48px 0}.feature:nth-of-type(odd)>div{order:2}"
             + ".feature h2{margin-top:0}@media (max-width:820px){.feature{grid-template-columns:1fr}.feature:nth-of-type(odd)>div{order:0}}"
             + ".shot{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.18)}"
@@ -412,8 +440,7 @@ public static partial class SitePages
             + ".new{display:inline-block;margin:0 0 6px;padding:1px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600}"
             + "details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:10px 0}"
             + "summary{cursor:pointer;font-weight:600}details p{margin:10px 0 2px}"
-            + ".cta{text-align:center;margin:48px 0 16px;padding:28px 20px;background:var(--card);border:1px solid var(--accent);border-radius:12px}"
-            + ".cta h2{margin-top:0}"
+            + ".setup-note{margin:40px 0 16px;padding-top:16px;border-top:1px solid var(--line)}.setup-note h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
             + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
@@ -434,7 +461,8 @@ public static partial class SitePages
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
-            + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. Payments are processed by Paddle.</p>"
+            + "<p>The extension is free with your own Codex or Claude account. <a href=\"/pricing\">CppPilot Cloud</a> is optional.</p>"
+            + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. CppPilot Cloud payments are processed by Paddle.</p>"
             + "</footer>" + WebAnalytics(site) + "</body></html>",
             "text/html; charset=utf-8");
     }
