@@ -12,9 +12,9 @@ Reviewed on 12 November 2026. Website source: `server/CppPilot.Cloud`.
 - Other public pages have BreadcrumbList data. The 41 technical articles include their canonical mainEntityOfPage, language, author, publisher, and modification date, matching the visible byline.
 - Open Graph and Twitter metadata include the page title, description, image, and image alternative text. Articles use the Open Graph article type.
 - The sitemap contains the public pages only. Account, sign-in, and checkout pages retain noindex metadata. The robots file limits crawling on alternate hosts and excludes service endpoints.
-- The reference-page stylesheet is included only on error pages.
+- The reference-page stylesheets are included only on errors, features, how-to guides, and getting started.
 
-Dates are explicit editorial values, not generated from the request time. Update ContentUpdated when the public content changes; do not advance it just to suggest freshness.
+Dates are explicit editorial values, not generated from the request time. ContentDate selects the applicable date for each page family. The features, how-to guides, and getting-started pages were illustrated and expanded on 13 November 2026; their dates changed without advancing those of the unchanged error guides. Update the relevant date when content changes, not just to suggest freshness.
 
 ## Verification
 

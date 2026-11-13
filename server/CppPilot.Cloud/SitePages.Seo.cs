@@ -93,13 +93,13 @@ public static partial class SitePages
             ["url"] = site.Url + path,
             ["mainEntityOfPage"] = new Dictionary<string, string> { ["@type"] = "WebPage", ["@id"] = site.Url + path },
             ["inLanguage"] = "en",
-            ["dateModified"] = ContentUpdated,
+            ["dateModified"] = ContentDate(path),
             ["author"] = Publisher(site),
             ["publisher"] = Publisher(site),
             ["about"] = "Microsoft Visual C++ (MSVC)",
         });
 
-    private static string ArticleByline() => "<p class=\"article-byline\">By CppPilot <span aria-hidden=\"true\">&middot;</span> Updated <time datetime=\""
-        + ContentUpdated + "\">" + DateOnly.ParseExact(ContentUpdated, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+    private static string ArticleByline(string path = "/errors") => "<p class=\"article-byline\">By CppPilot <span aria-hidden=\"true\">&middot;</span> Updated <time datetime=\""
+        + ContentDate(path) + "\">" + DateOnly.ParseExact(ContentDate(path), "yyyy-MM-dd", CultureInfo.InvariantCulture)
             .ToString("d MMMM yyyy", CultureInfo.InvariantCulture) + "</time></p>";
 }

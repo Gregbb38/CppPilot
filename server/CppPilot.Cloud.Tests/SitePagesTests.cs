@@ -148,7 +148,9 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>2026-11-12</lastmod>", sitemap);
+            var date = page is "/features" or "/guides" or "/get-started" || page.StartsWith("/features/", StringComparison.Ordinal)
+                || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
+            Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
         Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
@@ -239,6 +241,10 @@ public class SitePagesTests
         {
             Assert.Contains("href=\"" + path + "\"", path.StartsWith("/guides/", StringComparison.Ordinal) ? guides : features);
             var page = Html(SitePages.TopicPage(site, path));
+            Assert.Contains("<figure class=\"workflow-figure\">", page);
+            Assert.Contains("<figure class=\"error-example topic-example\">", page);
+            Assert.Contains("class=\"topic-section\" id=\"section-1\"", page);
+            Assert.Contains("href=\"#section-1\"", page);
             Assert.Contains("<link rel=\"canonical\" href=\"https://cpppilot.com" + path + "\">", page);
             Assert.Contains("href=\"/install?page=" + Uri.EscapeDataString(path) + "\"", page);
             Assert.Equal(path.StartsWith("/guides/", StringComparison.Ordinal), page.Contains("\"@type\":\"TechArticle\"", StringComparison.Ordinal));
@@ -255,7 +261,28 @@ public class SitePagesTests
         }
         Assert.Contains("href=\"/guides\"", home);
         Assert.Contains("href=\"/install?page=%2F\" rel=\"nofollow\"", home);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(guides, "<svg ").Count);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(features, "<svg ").Count);
         Assert.IsType<NotFound>(SitePages.TopicPage(site, "/guides/missing"));
         Assert.IsType<NotFound>(SitePages.TopicPage(site, "/features/../guides"));
+    }
+
+    [Fact]
+    public void GettingStartedHasThreeIndependentConnectionRoutesAndPracticalChecks()
+    {
+        var html = Html(SitePages.GetStarted(new SiteOptions()));
+        foreach (var anchor in new[] { "requirements", "install", "choose-ai", "codex-route", "claude-route", "cloud-route", "first-action", "permissions", "troubleshooting" })
+        {
+            Assert.Contains("id=\"" + anchor + "\"", html);
+            Assert.Contains("href=\"#" + anchor + "\"", html);
+        }
+        Assert.Contains("no CppPilot subscription is required", html);
+        Assert.Contains("codex login", html);
+        Assert.Contains("claude --version", html);
+        Assert.Contains("codex-command-runner.exe", html);
+        Assert.Contains("<figure class=\"error-example topic-example\">", html);
+        Assert.Contains("/images/build-errors.png", html);
+        Assert.Contains("how these limits reset", html);
+        Assert.Contains("<summary>AI Chat is unavailable with Cloud</summary>", html);
     }
 }

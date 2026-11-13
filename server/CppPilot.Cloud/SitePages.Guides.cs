@@ -638,52 +638,6 @@ public static partial class SitePages
             """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description));
     }
 
-    public static IResult GetStarted(SiteOptions site) => Page("Get started with CppPilot in Visual Studio",
-        "Install CppPilot, connect Codex, Claude, or CppPilot Cloud, and fix your first C++ build error in Visual Studio.",
-        "/get-started", site, $$"""
-        <h1>Get started with CppPilot</h1>
-        <p class="lead">Connect your Codex or Claude account to Visual Studio. If you have neither, use CppPilot Cloud with an email sign-in.</p>
-        <p>The extension is free. Choose one of the three options below; you do not need both Codex and Claude.</p>
-        <ol class="steps">
-          <li><h2>Install CppPilot</h2>
-          <p>In Visual Studio 2022 or later, open <strong>Extensions &gt; Manage Extensions</strong>, search for CppPilot, install it, and
-          restart Visual Studio. You can also install it from the <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a>.
-          A separate CppPilot package exists for Visual Studio 2019. The MSVC C++ build tools are required, and Git for reviews.</p></li>
-          <li><h2>Choose the AI</h2>
-          <p>Open <strong>Extensions &gt; CppPilot &gt; AI CLI Settings...</strong> and pick one.
-          With your own Codex or Claude account, no CppPilot Cloud subscription is required.</p>
-          <ul>
-            <li><strong>Your Codex account:</strong> install the Codex CLI on your computer and select Codex.
-            When Codex is not signed in, CppPilot offers <strong>Sign In</strong>,
-            which starts the official <code>codex login</code> in your browser.</li>
-            <li><strong>Your Claude account:</strong> install the Claude Code CLI on your computer and select Claude.
-            If Claude reports that it is not signed in, run
-            <code>claude</code> once in a terminal to sign in.</li>
-            <li><strong>Neither account? CppPilot Cloud:</strong> open <strong>AI CLI Settings &gt; CppPilot Cloud</strong> and sign in
-            with your email address, then confirm the emailed link. We provide AI access with a <a href="/pricing">Free or Pro plan</a>.
-            CppPilot downloads and verifies the official Codex CLI; no separate Codex or Claude account is needed.</li>
-          </ul>
-          <p>When neither Codex nor Claude is installed, <strong>Extensions &gt; CppPilot &gt; Home</strong> offers CppPilot Cloud or the
-          official installation guides. AI chat and interactive debugging require your own Codex or Claude account;
-          the Cloud Free and Pro plans cover build fixes, reviews, crash analysis, and project checks.</p></li>
-          <li><h2>Fix your first build error</h2>
-          <p>Build your solution. When it fails, choose <strong>Extensions &gt; CppPilot &gt; Check Last Build Errors</strong>, or
-          right-click an error in the Error List and choose <strong>Fix with CppPilot</strong>. Pick an error and choose <strong>Fix</strong>,
-          or <strong>Fix all errors</strong>: the selected AI proposes corrections, and CppPilot rebuilds to check the result. Every command
-          or file change the AI asks for appears for your approval.</p></li>
-          <li><h2>Go further</h2>
-          <ul>
-            <li><strong>Review before you commit:</strong> <strong>Review with CppPilot</strong> in the Git Changes window.</li>
-            <li><strong>Crashes:</strong> when the debugger breaks on an exception, CppPilot offers to explain it; <strong>Extensions &gt;
-            CppPilot &gt; Analyze Crash Dump...</strong> opens a <code>.dmp</code> file.</li>
-            <li><strong>Build settings:</strong> right-click the solution and choose <strong>CppPilot &gt; Analyze Solution</strong>.</li>
-            <li><strong>Questions about your code:</strong> right-click a selection and choose <strong>Explain with CppPilot</strong>, or open
-            <strong>Extensions &gt; CppPilot &gt; AI Chat...</strong> with your own Codex or Claude account.</li>
-          </ul></li>
-        </ol>
-        <p>Stuck on a specific error? See the <a href="/errors">guides to common MSVC build errors</a>.</p>
-        """);
-
     private static string GuideGroup(string title, string prefix) =>
         "<h2>" + title + "</h2><div class=\"grid\">" + string.Concat(Guides
             .Where(guide => guide.Code.StartsWith(prefix, StringComparison.Ordinal) && char.IsDigit(guide.Code[prefix.Length]))

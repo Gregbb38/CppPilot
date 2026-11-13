@@ -35,6 +35,11 @@ public static partial class SitePages
     // The last day the content of the public pages changed, given to search engines in the sitemap.
     // Update it with the pages, never automatically: a date that changes without the content is ignored.
     private const string ContentUpdated = "2026-11-12";
+    private const string TopicsUpdated = "2026-11-13";
+
+    private static string ContentDate(string path) => path is "/features" or "/guides" or "/get-started"
+        || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
+            ? TopicsUpdated : ContentUpdated;
 
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
@@ -331,7 +336,7 @@ public static partial class SitePages
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
         foreach (var path in PublicPaths)
         {
-            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentUpdated).Append("</lastmod></url>\n");
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(path)).Append("</lastmod></url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
@@ -406,7 +411,9 @@ public static partial class SitePages
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
         var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
-        var isErrorReference = path == "/errors" || path.StartsWith("/errors/", StringComparison.Ordinal);
+        var isReferencePage = path is "/errors" or "/guides" or "/features" or "/get-started"
+            || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
+            || path.StartsWith("/features/", StringComparison.Ordinal);
         string Link(string href, string text) =>
             "<a href=\"" + href + "\"" + (href == path ? " aria-current=\"page\"" : string.Empty) + ">" + text + "</a>";
         string Meta(string property, string content) =>
@@ -453,7 +460,7 @@ public static partial class SitePages
             + ".setup-note{margin:40px 0 16px;padding-top:16px;border-top:1px solid var(--line)}.setup-note h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
-            + (isErrorReference ? ErrorGuideStyles : string.Empty)
+            + (isReferencePage ? ErrorGuideStyles + TopicStyles : string.Empty)
             + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
             + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
@@ -464,7 +471,7 @@ public static partial class SitePages
             + "mark{background:#ffd966;color:#1d1d22;padding:0 4px;border-radius:3px}"
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
-            + "</style></head><body" + (isErrorReference ? " class=\"reference-page\"" : string.Empty)
+            + "</style></head><body" + (isReferencePage ? " class=\"reference-page\"" : string.Empty)
             + "><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
             + Link("/", "Home") + Link("/features", "Features") + Link("/get-started", "Get started") + Link("/errors", "Error guides")
             + Link("/guides", "How-to guides") + Link("/pricing", "Pricing")

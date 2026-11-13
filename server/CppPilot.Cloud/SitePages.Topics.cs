@@ -402,23 +402,29 @@ public static partial class SitePages
     public static IResult HowToIndex(SiteOptions site) => Page("C++ in Visual Studio: how-to guides",
         "Practical guides for C++ developers in Visual Studio: faster builds, precompiled headers, vcpkg, upgrading old projects, and crash dumps.",
         "/guides", site, $$"""
+        <div class="topic-index"><section class="error-hero"><p class="error-eyebrow">C++ / Practical guides</p>
         <h1>How-to guides for C++ in Visual Studio</h1>
         <p class="lead">Step-by-step answers to the tasks C++ developers meet in Visual Studio. For a specific error code, see the
         <a href="/errors">guides to MSVC build errors</a>.</p>
+        </section>
         {{TopicCards(HowTos)}}
         {{GuideCallToAction(site)}}
+        </div>
         """);
 
     public static IResult FeatureIndex(SiteOptions site) => Page("CppPilot features: AI for C++ in Visual Studio",
         "What CppPilot does in Visual Studio: AI build error fixes, Git reviews, crash and dump analysis, project settings checks, and AI debugging.",
         "/features", site, $$"""
+        <div class="topic-index"><section class="error-hero"><p class="error-eyebrow">CppPilot / In Visual Studio</p>
         <h1>CppPilot features</h1>
         <p class="lead">CppPilot connects Codex or Claude to your C++ workspace in Visual Studio. If you have neither account,
         CppPilot Cloud provides AI access for build fixes, reviews, crash analysis, and project checks.</p>
         <p>AI chat and interactive debugging require your own Codex or Claude account.
         See <a href="/get-started">how to connect each option</a>.</p>
+        </section>
         {{TopicCards(Features)}}
         {{GuideCallToAction(site)}}
+        </div>
         """);
 
     // A how-to guide or a feature page; not found when the path names neither.
@@ -430,23 +436,44 @@ public static partial class SitePages
             return Results.NotFound();
         }
         var sections = new StringBuilder();
-        foreach (var (heading, html) in topic.Sections)
+        for (var index = 0; index < topic.Sections.Length; index++)
         {
-            sections.Append("<h2>").Append(Encode(heading)).Append("</h2>").Append(html);
+            var (heading, html) = topic.Sections[index];
+            var number = (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            sections.Append("<section class=\"topic-section\" id=\"section-").Append(number)
+                .Append("\"><div class=\"cause-heading\"><span class=\"cause-number\" aria-hidden=\"true\">")
+                .Append(number.PadLeft(2, '0')).Append("</span><h2>").Append(Encode(heading)).Append("</h2></div>")
+                .Append(html).Append(TopicSectionIllustration(topic.Path, index));
+            if (index == 0 && topic.Image != null)
+            {
+                sections.Append("<figure class=\"product-screenshot\">").Append(Screenshot(topic.Image, topic.ImageAlt, false))
+                    .Append("<figcaption>").Append(Encode(topic.ImageAlt)).Append("</figcaption></figure>");
+            }
+            sections.Append("</section>");
         }
         var related = string.Join(", ", topic.Related.Select(other =>
             "<a href=\"" + other + "\">" + Encode(TitleOf(other)) + "</a>"));
         var parent = topic.IsGuide ? "<a href=\"/guides\">How-to guides</a>" : "<a href=\"/features\">Features</a>";
-        var image = topic.Image == null ? string.Empty : Screenshot(topic.Image, topic.ImageAlt, true);
         return Page(topic.Headline, topic.Description, topic.Path, site, $$"""
-            <nav class="muted" aria-label="Breadcrumb">{{parent}} &gt; {{Encode(topic.Title)}}</nav>
-            <h1>{{Encode(topic.Title)}}</h1>
-            <p class="lead">{{topic.Lead}}</p>
-            {{(topic.IsGuide ? ArticleByline() : string.Empty)}}
-            {{image}}
-            {{sections}}
-            {{GuideCallToAction(site)}}
-            <p>See also: {{related}}.</p>
+            <article class="topic-guide">
+              <nav class="error-breadcrumb" aria-label="Breadcrumb">{{parent}}<span aria-hidden="true">/</span>{{Encode(topic.Title)}}</nav>
+              <section class="error-hero"><p class="error-eyebrow">{{(topic.IsGuide ? "Practical guide" : "CppPilot feature")}} <span aria-hidden="true">/</span> Visual Studio C++</p>
+                <h1>{{Encode(topic.Title)}}</h1>
+                <p class="lead">{{topic.Lead}}</p>
+                {{(topic.IsGuide ? ArticleByline(topic.Path) : string.Empty)}}
+              </section>
+              <div class="error-layout">
+                <aside class="error-sidebar"><nav class="error-sections" aria-label="On this page"><p class="error-eyebrow">On this page</p><ol>
+                  {{string.Concat(topic.Sections.Select((section, index) => "<li><a href=\"#section-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"><span class=\"toc-number\" aria-hidden=\"true\">" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(2, '0') + "</span><span>" + Encode(section.Heading) + "</span></a></li>"))}}
+                </ol><a class="error-back" href="{{(topic.IsGuide ? "/guides" : "/features")}}">{{(topic.IsGuide ? "All how-to guides" : "All features")}} <span aria-hidden="true">&rarr;</span></a></nav></aside>
+                <div class="error-main">
+                  {{IllustrateWorkflow(TopicWorkflows[topic.Path])}}
+                  {{sections}}
+                  {{GuideCallToAction(site)}}
+                  <div class="error-related"><p class="error-eyebrow">Related reading</p><p>{{related}}</p></div>
+                </div>
+              </div>
+            </article>
             """, topic.IsGuide ? ArticleData(site, topic.Path, topic.Title, topic.Description) : string.Empty);
     }
 
@@ -461,7 +488,9 @@ public static partial class SitePages
         };
 
     private static string TopicCards(IEnumerable<Topic> topics) =>
-        "<div class=\"grid\">" + string.Concat(topics.Select(topic => "<a class=\"card guide\" href=\"" + topic.Path + "\"><h3>"
-            + Encode(topic.Title) + "</h3><p>" + Encode(topic.Description) + "</p></a>")) + "</div>";
+        "<div class=\"topic-cards\">" + string.Concat(topics.Select(topic => "<a class=\"card guide topic-card\" href=\"" + topic.Path
+            + "\"><div class=\"topic-card-art\">" + TopicIcon(topic.Path) + "</div><div><p class=\"error-eyebrow\">"
+            + (topic.IsGuide ? "How-to guide" : "Feature") + "</p><h2>" + Encode(topic.Title) + "</h2><p>" + Encode(topic.Description)
+            + "</p><span class=\"card-read\">Read " + (topic.IsGuide ? "guide" : "details") + " <span aria-hidden=\"true\">&rarr;</span></span></div></a>")) + "</div>";
 
 }
