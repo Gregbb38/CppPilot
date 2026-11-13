@@ -413,7 +413,8 @@ public static partial class SitePages
         ? Missing("contact email")
         : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">" + Encode(site.ContactEmail) + "</a>";
 
-    private static string Field(string value) => string.IsNullOrWhiteSpace(value) ? Missing("to be completed") : Encode(value);
+    private static string Field(string value) => string.IsNullOrWhiteSpace(value) ? Missing("to be completed")
+        : "<span data-site-value=\"true\">" + Encode(value) + "</span>";
 
     private static string Missing(string what) => "<mark>[" + Encode(what) + "]</mark>";
 

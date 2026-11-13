@@ -167,23 +167,6 @@ public static class WebsiteTranslations
             parts.Add(content);
             return "{" + number.ToString(CultureInfo.InvariantCulture) + "}";
         }
-        void AddText(string value)
-        {
-            var known = new[] { site.SellerName, site.SellerAddress, site.ContactEmail }.Where(item => item.Length > 0).Distinct().OrderByDescending(item => item.Length).ToArray();
-            if (known.Length > 0)
-            {
-                var pattern = string.Join('|', known.Select(Regex.Escape));
-                var position = 0;
-                foreach (Match match in Regex.Matches(value, pattern, RegexOptions.CultureInvariant))
-                {
-                    AddVariables(value[position..match.Index]);
-                    result.Append(Slot(WebUtility.HtmlEncode(match.Value)));
-                    position = match.Index + match.Length;
-                }
-                AddVariables(value[position..]);
-            }
-            else AddVariables(value);
-        }
         void AddVariables(string value)
         {
             var position = 0;
@@ -196,7 +179,7 @@ public static class WebsiteTranslations
         }
         void Add(XNode node)
         {
-            if (node is XText text) AddText(text.Value);
+            if (node is XText text) AddVariables(text.Value);
             else if (node is XElement child)
             {
                 if (IsProtected(child) || child.Name.LocalName is "br" or "time") result.Append(Slot(child.ToString(SaveOptions.DisableFormatting)));

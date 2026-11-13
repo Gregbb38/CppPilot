@@ -14,10 +14,12 @@ public class WebsiteTranslationTests
     private static string[] Code(string html) => Regex.Matches(html, "<pre\\b[^>]*>(.*?)</pre>", RegexOptions.Singleline)
         .Select(match => WebUtility.HtmlDecode(Regex.Replace(match.Groups[1].Value, "<[^>]+>", string.Empty))).ToArray();
 
-    [Fact]
-    public void EveryPublicPageHasACompleteFrenchBodyAndPreservesCode()
+    [Theory]
+    [InlineData("Example Publisher")]
+    [InlineData("CppPilot")]
+    public void EveryPublicPageHasACompleteFrenchBodyAndPreservesCode(string seller)
     {
-        var site = new SiteOptions { SellerName = "Example Publisher", SellerAddress = "1 Example Street", ContactEmail = "contact@example.invalid", WebAnalyticsToken = "preview" };
+        var site = new SiteOptions { SellerName = seller, SellerAddress = "1 Example Street", ContactEmail = "contact@example.invalid", WebAnalyticsToken = "preview" };
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
         var paths = XDocument.Parse(Assert.IsType<ContentHttpResult>(SitePages.Sitemap(site)).ResponseContent!)
             .Descendants(ns + "loc").Select(loc => new Uri(loc.Value).AbsolutePath).Where(path => !path.StartsWith("/fr", StringComparison.Ordinal)).ToArray();
@@ -34,6 +36,9 @@ public class WebsiteTranslationTests
                     Assert.True(WebsiteTranslations.HasTranslation(unit), path + " metadata: " + unit);
             }
             var french = Render(site, SitePages.FrenchPath(path));
+            var untranslated = WebsiteTranslations.HtmlUnits(Body(french), site)
+                .Where(unit => WebsiteTranslations.Catalog.TryGetValue(unit, out var translation) && translation != unit);
+            Assert.True(!untranslated.Any(), path + " still contains English: " + string.Join("\n", untranslated));
             Assert.Contains("<html lang=\"fr\">", french);
             Assert.Contains("<link rel=\"canonical\" href=\"" + site.Url + SitePages.FrenchPath(path) + "\">", french);
             Assert.Contains("hreflang=\"en\" href=\"" + site.Url + path + "\">", french);
