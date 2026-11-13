@@ -30,8 +30,9 @@ public static partial class SitePages
                     shows the files that take longest to compile and the headers included most often.</p>
                     """),
                 ("Compile files in parallel", """
-                    <p>By default, MSVC compiles the files of a project one after another. Set <strong>C/C++ &gt; General &gt; Multi-processor
-                    Compilation</strong> to Yes (<code>/MP</code>) in every configuration. Visual Studio also builds independent projects in
+                    <p>For MSBuild C++ projects, check <strong>C/C++ &gt; General &gt; Multi-processor Compilation</strong> (<code>/MP</code>):
+                    it lets an MSVC compiler invocation compile multiple source files in parallel. It may already be enabled by your project
+                    template. Visual Studio also builds independent MSBuild projects in
                     parallel: <strong>Tools &gt; Options &gt; Projects and Solutions &gt; Build and Run &gt; maximum number of parallel project
                     builds</strong>.</p>
                     <p>If the compiler then runs out of memory (C1060, C1076, or <a href="/errors/msb6006">MSB6006</a>), lower
@@ -70,8 +71,8 @@ public static partial class SitePages
         new("/guides/precompiled-headers", "Precompiled headers in Visual Studio",
             "Precompiled headers in Visual Studio: set up pch.h and fix C1010 and C1083 errors",
             "How to set up a precompiled header (pch.h, /Yc and /Yu) in a Visual Studio C++ project, what to put in it, and how to fix its errors.",
-            "A precompiled header compiles a set of headers once, and every source file of the project reuses the result. Set up well, it "
-            + "can divide the build time of a large project.", null, "",
+            "A precompiled header saves compiled state for a set of headers, which compatible source files can reuse. Each build "
+            + "configuration needs compatible compiler options and its own output. This can reduce repeated header parsing.", null, "",
             [
                 ("Set it up", """
                     <ol>
@@ -182,8 +183,11 @@ public static partial class SitePages
                     use <code>std::filesystem</code>, <code>std::optional</code>, and newer features, in every project of the solution.</p>
                     """),
                 ("Rebuild old libraries", """
-                    <p>Libraries built with Visual Studio 2015 to 2026 are binary compatible, as long as the program is linked by the newest of
-                    the toolsets. Libraries built with Visual Studio 2013 or older must be rebuilt: they reference C runtime functions that
+                    <p>MSVC libraries built with Visual Studio 2015 to 2026 have a binary-compatibility guarantee with restrictions. The linker
+                    and Redistributable must be at least as recent as the newest input's build tools. Objects and static libraries compiled
+                    with <code>/GL</code> or used with <code>/LTCG</code> require exactly matching build tools, including minor versions;
+                    otherwise a rebuild may be needed. See <a href="https://learn.microsoft.com/en-us/cpp/porting/binary-compat-2015-2017">Microsoft's compatibility rules</a>.</p>
+                    <p>Libraries built with Visual Studio 2013 or older do not have this guarantee and generally need rebuilding. They can reference C runtime functions that
                     no longer exist (<a href="/errors/lnk2019">LNK2019</a> on <code>__iob_func</code> or <code>sprintf</code>).
                     <code>legacy_stdio_definitions.lib</code> restores the old <code>printf</code> family, but rebuilding is the lasting fix.</p>
                     """),
@@ -341,6 +345,8 @@ public static partial class SitePages
                     <strong>Analyze Selected Project</strong>, or <strong>Build Performance and Modernization</strong>. CppPilot reads the
                     <code>.sln</code> or <code>.slnx</code> file and the <code>.vcxproj</code> files, with the values Visual Studio evaluates
                     for every configuration and platform, property sheets included.</p>
+                    <p>This analysis targets Visual Studio MSBuild C++ project files. A folder-based CMake workspace does not provide the same
+                    <code>.vcxproj</code> settings model; use its targets and presets to inspect configuration.</p>
                     """),
                 ("Settings checked", """
                     <ul>
@@ -461,6 +467,7 @@ public static partial class SitePages
                 <h1>{{Encode(topic.Title)}}</h1>
                 <p class="lead">{{topic.Lead}}</p>
                 {{(topic.IsGuide ? ArticleByline(topic.Path) : string.Empty)}}
+                {{(topic.IsGuide ? ReferenceContext(topic.Path) : string.Empty)}}
               </section>
               <div class="error-layout">
                 <aside class="error-sidebar"><nav class="error-sections" aria-label="On this page"><p class="error-eyebrow">On this page</p><ol>
@@ -469,6 +476,7 @@ public static partial class SitePages
                 <div class="error-main">
                   {{IllustrateWorkflow(TopicWorkflows[topic.Path])}}
                   {{sections}}
+                  {{SourceNotes(topic.Path)}}
                   {{GuideCallToAction(site)}}
                   <div class="error-related"><p class="error-eyebrow">Related reading</p><p>{{related}}</p></div>
                 </div>

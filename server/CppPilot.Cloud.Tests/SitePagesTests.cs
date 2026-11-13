@@ -12,6 +12,8 @@ public class SitePagesTests
     [InlineData("/Errors/C2065/", "/errors/c2065")]
     [InlineData("/GUIDES/Precompiled-Headers/", "/guides/precompiled-headers")]
     [InlineData("/Pricing/", "/pricing")]
+    [InlineData("/DOCS/", "/docs")]
+    [InlineData("/SEARCH/", "/search")]
     [InlineData("/", "/")]
     [InlineData("/errors/c9999", null)]
     [InlineData("/signin/AbC/", null)]
@@ -75,6 +77,7 @@ public class SitePagesTests
             var page = path switch
             {
                 "/" => SitePages.Home(site),
+                "/docs" => SitePages.Documentation(site),
                 "/features" => SitePages.FeatureIndex(site),
                 "/get-started" => SitePages.GetStarted(site),
                 "/errors" => SitePages.Errors(site),
@@ -145,10 +148,11 @@ public class SitePagesTests
         Assert.Contains("Disallow: /\n", Html(SitePages.Robots(site, "api.cpppilot.com")));
 
         var sitemap = Html(SitePages.Sitemap(site));
-        foreach (var page in new[] { "/", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
+        foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            var date = page is "/features" or "/guides" or "/get-started" || page.StartsWith("/features/", StringComparison.Ordinal)
+            var date = page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+                || page.StartsWith("/errors/", StringComparison.Ordinal) || page.StartsWith("/features/", StringComparison.Ordinal)
                 || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
@@ -260,7 +264,7 @@ public class SitePagesTests
             Assert.Contains("href=\"" + feature + "\"", home);
         }
         Assert.Contains("href=\"/guides\"", home);
-        Assert.Contains("href=\"/install?page=%2F\" rel=\"nofollow\"", home);
+        Assert.Contains("href=\"/docs\"", home);
         Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(guides, "<svg ").Count);
         Assert.Equal(5, System.Text.RegularExpressions.Regex.Matches(features, "<svg ").Count);
         Assert.IsType<NotFound>(SitePages.TopicPage(site, "/guides/missing"));

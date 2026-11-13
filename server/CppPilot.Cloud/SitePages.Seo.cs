@@ -13,7 +13,7 @@ public static partial class SitePages
         {
             normalized = "/";
         }
-        return IsPublicPage(normalized) ? normalized : null;
+        return IsPublicPage(normalized) || normalized == "/search" ? normalized : null;
     }
 
     private static string JsonLd(object value) =>

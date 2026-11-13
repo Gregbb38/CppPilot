@@ -43,7 +43,7 @@ public static class Stats
 
     private static readonly HashSet<string> CountedPages = new(StringComparer.Ordinal)
     {
-        "/", "/features", "/get-started", "/pricing", "/errors", "/guides", "/terms", "/refunds", "/privacy", "/account"
+        "/", "/docs", "/features", "/get-started", "/pricing", "/errors", "/guides", "/terms", "/refunds", "/privacy", "/account"
     };
 
     // The pages counted together under "<prefix>*".

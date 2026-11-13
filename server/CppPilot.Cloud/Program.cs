@@ -111,6 +111,9 @@ app.UseRouting();
 
 // The public website.
 app.MapGet("/", () => SitePages.Home(options.Site));
+app.MapGet("/docs", () => SitePages.Documentation(options.Site));
+app.MapGet("/search", (HttpContext context) => SitePages.Search(options.Site, context.Request.Query["q"], context.Request.Query["kind"],
+    context.Request.Query["project"], context.Request.Query["area"], int.TryParse(context.Request.Query["page"], out var page) ? page : 1));
 app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
 app.MapGet("/errors", () => SitePages.Errors(options.Site));
 app.MapGet("/errors/{code}", (string code) => SitePages.Error(options.Site, code));

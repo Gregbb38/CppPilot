@@ -50,8 +50,9 @@ public static partial class SitePages
         new("LNK2001", "unresolved external symbol",
             "error LNK2001: unresolved external symbol \"public: static int Counter::count\" (?count@Counter@@2HA)",
             "What LNK2001 unresolved external symbol means, how it differs from LNK2019, and how to fix static members, virtual functions, and globals.",
-            "Like <a href=\"/errors/lnk2019\">LNK2019</a>, the linker found no definition of a symbol, but here no function references it "
-            + "directly: the reference comes from data, such as a virtual function table or a variable.",
+            "The linker could not find a matching definition for a referenced function or variable in the object files and libraries it "
+            + "searched. Unlike <a href=\"/errors/lnk2019\">LNK2019</a>, this message does not name a referencing function in the same "
+            + "diagnostic. It can involve functions, global variables, static members, or virtual functions.",
             [
                 ("A static data member is declared but not defined.", "Define it once in a <code>.cpp</code> file "
                     + "(<code>int Counter::count = 0;</code>), or declare it <code>inline static</code> in C++17."),
@@ -173,8 +174,9 @@ public static partial class SitePages
         new("LNK2005", "symbol already defined",
             "error LNK2005: \"int counter\" (?counter@@3HA) already defined in main.obj",
             "Fix LNK2005 already defined in Visual Studio: definitions in headers, included .cpp files, and mixed runtime libraries.",
-            "The linker found two definitions of the same function or variable. C++ allows one definition per program; LNK1169 usually "
-            + "follows with the number of symbols defined more than once.",
+            "The linker found conflicting definitions of the same symbol in different inputs. Ordinary externally linked functions and "
+            + "non-inline variables need a single definition; inline functions, inline variables, and templates have additional rules. "
+            + "LNK1169 usually follows as a summary.",
             [
                 ("A variable is defined in a header.", "Every <code>.cpp</code> file that includes the header defines it again. Declare it "
                     + "<code>extern int counter;</code> in the header and define it in one <code>.cpp</code> file, or make it "
@@ -196,9 +198,9 @@ public static partial class SitePages
             "LNK1120 is a summary: it ends the link and counts the symbols the linker could not resolve. The errors to fix are the "
             + "<a href=\"/errors/lnk2019\">LNK2019</a> and <a href=\"/errors/lnk2001\">LNK2001</a> errors listed before it.",
             [
-                ("LNK2019 errors precede it.", "Each one names a function used but never defined. See <a href=\"/errors/lnk2019\">how to fix "
+                ("LNK2019 errors precede it.", "Each one names an unresolved symbol and the function that references it. See <a href=\"/errors/lnk2019\">how to fix "
                     + "LNK2019</a>."),
-                ("LNK2001 errors precede it.", "Each one names a static member, a virtual function, or a variable never defined. See "
+                ("LNK2001 errors precede it.", "Each one names an unresolved symbol, which may be a function, static member, or variable. See "
                     + "<a href=\"/errors/lnk2001\">how to fix LNK2001</a>."),
                 ("The Error List shows only LNK1120.", "Open the Build output: it lists every unresolved symbol, with the object file that "
                     + "uses it."),
@@ -227,8 +229,9 @@ public static partial class SitePages
                     + "<code>std::optional</code> needs <code>&lt;optional&gt;</code>: include the header of what you use."),
                 ("The member needs a newer C++ standard.", "<code>std::filesystem</code> needs C++17, <code>starts_with</code> C++20: set "
                     + "<strong>C/C++ &gt; Language &gt; C++ Language Standard</strong>."),
-                ("The member belongs to another class.", "The variable may have another type than you think, such as a pointer that needs "
-                    + "<code>-&gt;</code>, or a base class that does not declare the member."),
+                ("The member belongs to another class.", "Check the expression's static type. A base-class reference does not expose a "
+                    + "member declared only by a derived class. Access through a pointer uses <code>-&gt;</code>, but incorrect pointer syntax "
+                    + "can produce a different diagnostic."),
             ],
             ["C2065"]),
         new("C2440", "cannot convert",
@@ -238,7 +241,7 @@ public static partial class SitePages
             [
                 ("A string literal is assigned to <code>char*</code>.", "String literals are constant. Since conformance mode "
                     + "(<code>/permissive-</code>) is on in new projects, write <code>const char*</code> or use <code>std::string</code>."),
-                ("A <code>const</code> pointer becomes non-const.", "Make the destination <code>const</code> too, rather than casting "
+                ("A pointer to const data is assigned to a pointer to mutable data.", "Preserve the pointed-to type's <code>const</code>, rather than casting "
                     + "<code>const</code> away."),
                 ("A <code>void*</code> becomes a typed pointer.", "C++ needs an explicit <code>static_cast&lt;T*&gt;</code>, for example on "
                     + "the result of <code>malloc</code>."),
@@ -310,11 +313,13 @@ public static partial class SitePages
             "The code calls a function that is deleted, most often the copy constructor or the copy assignment of a type that can only be "
             + "moved.",
             [
-                ("A move-only object is copied.", "<code>std::unique_ptr</code>, <code>std::thread</code>, and <code>std::mutex</code> cannot be "
+                ("A non-copyable object is copied.", "<code>std::unique_ptr</code>, <code>std::thread</code>, and <code>std::mutex</code> cannot be "
                     + "copied: pass them by reference, or transfer movable types with <code>std::move</code>. A <code>std::mutex</code> "
                     + "cannot be moved either; share it by reference."),
-                ("A class that contains one is copied.", "A class with a <code>unique_ptr</code> member is move-only too: move it into "
-                    + "containers (<code>push_back(std::move(item))</code> or <code>emplace_back</code>), or define its copy yourself."),
+                ("A class that contains one is copied.", "A class with a <code>unique_ptr</code> member cannot normally be copied. If it has "
+                    + "an available move constructor, move it into containers (<code>push_back(std::move(item))</code>), or construct it with "
+                    + "<code>emplace_back</code>. A user-declared destructor can prevent an implicit move constructor; inspect the class's "
+                    + "special members. Implement copying explicitly only if the type has meaningful copy semantics."),
                 ("A lambda that owns one is stored in <code>std::function</code>.", "<code>std::function</code> requires a copyable callable: "
                     + "use <code>std::move_only_function</code> in C++23, or a <code>std::shared_ptr</code>."),
                 ("A member makes assignment impossible.", "A <code>const</code> or reference member deletes the copy assignment: assign "
@@ -356,7 +361,8 @@ public static partial class SitePages
             "error C2027: use of undefined type 'Widget'",
             "Fix C2027 use of undefined type in MSVC: forward declarations, incomplete types, circular includes, and unique_ptr members.",
             "The type is declared but not defined at that point: the compiler knows its name, not its size or its members. A forward "
-            + "declaration such as <code>class Widget;</code> allows pointers and references, nothing more.",
+            + "declaration such as <code>class Widget;</code> permits declarations using pointers or references, but creating an object, "
+            + "accessing its members, or taking its size requires a complete type.",
             [
                 ("The code uses a member of a forward-declared class.", "Include the header that defines the class in the <code>.cpp</code> "
                     + "file that calls its members, creates it, or copies it."),
@@ -424,13 +430,17 @@ public static partial class SitePages
         new("C1004", "unexpected end-of-file found",
             "fatal error C1004: unexpected end-of-file found",
             "Fix C1004 unexpected end-of-file in MSVC: unbalanced braces in a class, a namespace, or a header.",
-            "The file ended while a block was still open, most often because a closing brace is missing.",
+            "The compiler reached the end of the file with a construct still open. Check block delimiters and conditional compilation, "
+            + "including headers and macros that can hide the unmatched construct.",
             [
                 ("A closing brace is missing.", "Look for an unclosed function, class, or namespace above the end of the file. Editor "
                     + "outlining (the collapse markers in the margin) shows where a block does not end where you expect."),
                 ("An included header leaves a block open.", "A header that ends inside a namespace or an <code>extern \"C\" {</code> moves the "
                     + "error to the file that includes it: check the headers included last."),
                 ("A macro hides a brace.", "A macro that opens a block, such as <code>BEGIN_MESSAGE_MAP</code>, needs its closing macro."),
+                ("A conditional compilation block has no <code>#endif</code>.", "Match every <code>#if</code>, <code>#ifdef</code>, and "
+                    + "<code>#ifndef</code> with its <code>#endif</code>, even when the condition is false. An unterminated conditional "
+                    + "can also produce a more specific diagnostic such as C1070, depending on compiler version and context."),
             ],
             ["C2143"]),
         new("C2001", "newline in constant",
@@ -531,8 +541,9 @@ public static partial class SitePages
         new("MSB3073", "command exited with code",
             "error MSB3073: The command \"copy C:\\Projects\\App\\config.json C:\\Projects\\App\\x64\\Debug\\\" exited with code 1.",
             "Fix MSB3073 command exited with code 1, 4, or 9009: failing pre-build and post-build events in Visual Studio.",
-            "A pre-build, pre-link, or post-build event, or a custom build step, returned an error. The code itself compiled; the message "
-            + "shows the command and its exit code, and the lines before it in the Output window show why it failed.",
+            "An executable run by MSBuild's Exec task reported an error condition. This can happen before compilation, during a custom step, "
+            + "or after linking. The message names the command and its exit code; inspect that tool's output to find the cause. A custom "
+            + "error-matching expression can also make Exec report failure even when the executable exits with code zero.",
             [
                 ("A path contains spaces.", "Quote every path in the command: <code>copy \"$(ProjectDir)config.json\" \"$(OutDir)\"</code>."),
                 ("The command or program is not found (code 9009).", "Use the full path of the program, or a macro such as "
@@ -573,7 +584,7 @@ public static partial class SitePages
           <p class="error-eyebrow">C++ / Visual Studio reference</p>
           <h1>MSVC build errors,<br>explained.</h1>
           <p class="lead">Compiler, linker, and MSBuild diagnostics explained with focused examples of the problem and its correction.</p>
-          <p class="error-meta">36 error guides <span aria-hidden="true">/</span> 133 worked examples</p>
+          <p class="error-meta">{{Guides.Length}} error guides <span aria-hidden="true">/</span> {{Guides.Sum(guide => guide.Causes.Length)}} worked examples</p>
         </section>
         {{GuideGroup("Linker errors and warnings", "LNK")}}
         {{GuideGroup("Compiler errors and warnings", "C")}}
@@ -611,6 +622,7 @@ public static partial class SitePages
                 <h1><span class="error-code">{{guide.Code}}</span> {{Encode(guide.Title)}}</h1>
                 <p class="lead">{{guide.Intro}}</p>
                 {{ArticleByline()}}
+                {{ReferenceContext(guide.Path)}}
                 <div class="diagnostic-output"><div class="diagnostic-label">Build output</div><pre><code>{{Encode(guide.Message)}}</code></pre></div>
               </section>
               <div class="error-layout">
@@ -623,6 +635,7 @@ public static partial class SitePages
                   <div class="examples-intro"><p class="error-eyebrow">Causes &amp; corrections</p>
                   <p>Find the case that matches your build. Each example shows what changes and why.</p></div>
                   <ol class="causes">{{causes}}</ol>
+                  {{SourceNotes(guide.Path)}}
                   <section class="error-workflow">
                     <p class="error-eyebrow">In your workspace</p><h2>Investigate {{guide.Code}} with CppPilot</h2>
                     <p>CppPilot gives the selected AI the diagnostic, relevant code, and project settings for the active configuration.

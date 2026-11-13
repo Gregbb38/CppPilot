@@ -192,6 +192,7 @@ public static partial class SitePages
                 new("int main() {\n    return 0;\n// End of file", "int main() {\n    return 0;\n}", "Match opening and closing braces, starting at the earliest unclosed block."),
                 new("// api.h\nnamespace api {\nvoid run();\n// No closing namespace brace", "// api.h\nnamespace api {\nvoid run();\n}", "A header should close the blocks it opens instead of leaving them to includers."),
                 new("#define BEGIN_SCOPE {\n#define END_SCOPE }\nvoid run() BEGIN_SCOPE\n    int n = 0;", "#define BEGIN_SCOPE {\n#define END_SCOPE }\nvoid run() BEGIN_SCOPE\n    int n = 0;\nEND_SCOPE", "Paired macros can hide an unmatched brace; inspect the expanded source."),
+                new("#if ENABLE_FEATURE\nvoid feature() {}\n// Missing #endif", "#if ENABLE_FEATURE\nvoid feature() {}\n#endif", "Every conditional block needs its closing directive, including blocks skipped by the preprocessor. The exact diagnostic can vary by context."),
             ],
             ["C2001"] =
             [

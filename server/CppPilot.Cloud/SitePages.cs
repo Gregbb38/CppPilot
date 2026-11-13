@@ -30,15 +30,15 @@ public sealed class SiteOptions
 public static partial class SitePages
 {
     // The pages listed in the sitemap.
-    private static readonly string[] Paths = ["/", "/features", "/get-started", "/errors", "/guides", "/pricing", "/terms", "/refunds", "/privacy"];
+    private static readonly string[] Paths = ["/", "/docs", "/features", "/get-started", "/errors", "/guides", "/pricing", "/terms", "/refunds", "/privacy"];
 
     // The last day the content of the public pages changed, given to search engines in the sitemap.
     // Update it with the pages, never automatically: a date that changes without the content is ignored.
     private const string ContentUpdated = "2026-11-12";
     private const string TopicsUpdated = "2026-11-13";
 
-    private static string ContentDate(string path) => path is "/features" or "/guides" or "/get-started"
-        || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
+    private static string ContentDate(string path) => path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+        || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
             ? TopicsUpdated : ContentUpdated;
 
     // The image shown when a page is shared on social networks or in chats.
@@ -69,20 +69,21 @@ public static partial class SitePages
             + "project checks. The chat remains available with your own Codex or Claude account."),
     ];
 
-    public static IResult Home(SiteOptions site) => Page("CppPilot: Codex or Claude in Visual Studio for C++",
-        "Connect Codex or Claude to Visual Studio for C++ build diagnostics, reviews, and debugging. "
-        + "If you have neither account, CppPilot Cloud provides AI access.", "/", site, $$"""
+    public static IResult Home(SiteOptions site) => Page("CppPilot: C++ and MSVC guides for Visual Studio",
+        "Understand MSVC build errors, configure C++ projects, and investigate crashes in Visual Studio with practical guides, worked examples, and CppPilot.", "/", site, $$"""
         <section class="hero">
-          <h1>Use Codex or Claude in Visual Studio for C++</h1>
-          <p class="lead">CppPilot connects your chosen AI to your code, build output, project settings, and debugger.
-          Use your own Codex or Claude account. If you have neither, we provide AI access through CppPilot Cloud.</p>
-          <p>The extension is free. Your AI usage is covered by your provider account or your CppPilot Cloud plan.</p>
-          <p><a class="button" href="/get-started">Set up CppPilot</a>
-          <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></p>
-          <p class="muted">Visual Studio 2022 and later with the MSVC C++ build tools. A separate package supports Visual Studio 2019.</p>
+          <p class="error-eyebrow">C++ / MSVC / Visual Studio</p>
+          <h1>C++ in Visual Studio,<br>one problem at a time.</h1>
+          <p class="lead">Understand build errors, inspect project settings, and investigate native crashes.
+          Find a diagnostic or follow a practical guide, with focused examples and official references.</p>
+          {{SearchForm()}}
+          <p><a href="/docs">Browse documentation &rarr;</a> <span class="home-link-separator" aria-hidden="true">/</span>
+          <a href="/get-started">Set up the CppPilot extension</a></p>
         </section>
+        {{HomeDocumentation()}}
 
         <section aria-labelledby="ai-options">
+          <p class="error-eyebrow">The CppPilot extension</p>
           <h2 id="ai-options">Choose how to connect the AI</h2>
           <p>You only need one of these options. A CppPilot Cloud account is optional if you already use Codex or Claude.</p>
           <div class="grid">
@@ -407,11 +408,11 @@ public static partial class SitePages
 
     private static string Missing(string what) => "<mark>[" + Encode(what) + "]</mark>";
 
-    private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "")
+    private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "", bool indexable = true)
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
         var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
-        var isReferencePage = path is "/errors" or "/guides" or "/features" or "/get-started"
+        var isReferencePage = path is "/docs" or "/search" or "/errors" or "/guides" or "/features" or "/get-started"
             || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
             || path.StartsWith("/features/", StringComparison.Ordinal);
         string Link(string href, string text) =>
@@ -424,6 +425,7 @@ public static partial class SitePages
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             + "<title>" + Encode(searchTitle) + "</title>"
             + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
+            + (indexable ? string.Empty : "<meta name=\"robots\" content=\"noindex,follow\">")
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
             + Meta("og:type", isArticle ? "article" : "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", searchTitle)
@@ -461,6 +463,7 @@ public static partial class SitePages
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
             + (isReferencePage ? ErrorGuideStyles + TopicStyles : string.Empty)
+            + DocumentationStyles
             + "a.guide{color:var(--text);text-decoration:none}a.guide:hover{border-color:var(--accent)}a.guide h3{margin:0 0 4px;font-size:20px;color:var(--accent)}"
             + "a.guide p{margin:0;color:var(--muted)}.steps h2{font-size:19px;margin:24px 0 6px}"
             + ".button{display:inline-block;margin:8px 10px 0 0;padding:11px 18px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}"
@@ -471,13 +474,13 @@ public static partial class SitePages
             + "mark{background:#ffd966;color:#1d1d22;padding:0 4px;border-radius:3px}"
             + "footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:32px;color:var(--muted);font-size:14px}"
             + "footer a{color:var(--muted);margin-right:14px}"
-            + "</style></head><body" + (isReferencePage ? " class=\"reference-page\"" : string.Empty)
+            + "</style></head><body" + (isReferencePage ? " class=\"reference-page\"" : path == "/" ? " class=\"home-page\"" : string.Empty)
             + "><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
-            + Link("/", "Home") + Link("/features", "Features") + Link("/get-started", "Get started") + Link("/errors", "Error guides")
-            + Link("/guides", "How-to guides") + Link("/pricing", "Pricing")
-            + Link("/account", "Account")
+            + Link("/docs", "Documentation") + Link("/errors", "Error guides") + Link("/guides", "How-to guides") + Link("/search", "Search")
+            + Link("/features", "CppPilot") + Link("/get-started", "Get started")
             + "</nav></header><main>" + InstallLinks(body, path, site) + "</main><footer>"
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
+            + Link("/pricing", "Cloud plans") + Link("/account", "Account")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
             + "<p>The extension is free with your own Codex or Claude account. <a href=\"/pricing\">CppPilot Cloud</a> is optional.</p>"
