@@ -110,18 +110,15 @@ app.Use(async (context, next) =>
 app.UseRouting();
 
 // The public website.
-app.MapGet("/", () => SitePages.Home(options.Site));
-app.MapGet("/docs", () => SitePages.Documentation(options.Site));
-app.MapGet("/search", (HttpContext context) => SitePages.Search(options.Site, context.Request.Query["q"], context.Request.Query["kind"],
-    context.Request.Query["project"], context.Request.Query["area"], int.TryParse(context.Request.Query["page"], out var page) ? page : 1));
-app.MapGet("/get-started", () => SitePages.GetStarted(options.Site));
-app.MapGet("/errors", () => SitePages.Errors(options.Site));
-app.MapGet("/errors/{code}", (string code) => SitePages.Error(options.Site, code));
-app.MapGet("/guides", () => SitePages.HowToIndex(options.Site));
-app.MapGet("/guides/{slug}", (string slug) => SitePages.TopicPage(options.Site, "/guides/" + slug));
-app.MapGet("/features", () => SitePages.FeatureIndex(options.Site));
-app.MapGet("/features/{slug}", (string slug) => SitePages.TopicPage(options.Site, "/features/" + slug));
-app.MapGet("/pricing", () => SitePages.Pricing(options.Site));
+IResult PublicPage(HttpContext context)
+{
+    var path = context.Request.Path.Value ?? "/";
+    context.Response.Headers.ContentLanguage = path.StartsWith("/fr/", StringComparison.Ordinal) ? "fr" : "en";
+    return SitePages.RenderPublicPage(options.Site, path, context.Request.QueryString.Value ?? string.Empty);
+}
+foreach (var route in new[] { "/", "/docs", "/search", "/get-started", "/errors", "/errors/{code}",
+    "/guides", "/guides/{slug}", "/features", "/features/{slug}", "/pricing", "/terms", "/refunds", "/privacy", "/fr/{**page}" })
+    app.MapGet(route, PublicPage);
 // The website's links to the Marketplace: count the click with its page, then go to the Marketplace.
 app.MapGet("/install", (HttpContext context, string? page) =>
 {
@@ -132,9 +129,6 @@ app.MapGet("/install", (HttpContext context, string? page) =>
     context.Response.Headers.CacheControl = "no-store";
     return Results.Redirect(options.Site.MarketplaceUrl);
 });
-app.MapGet("/terms", () => SitePages.Terms(options.Site));
-app.MapGet("/refunds", () => SitePages.Refunds(options.Site));
-app.MapGet("/privacy", () => SitePages.Privacy(options.Site));
 app.MapGet("/robots.txt", (HttpContext context) => SitePages.Robots(options.Site, context.Request.Host.Host));
 app.MapGet("/sitemap.xml", () => SitePages.Sitemap(options.Site));
 app.MapGet("/favicon.png", () => SitePages.Favicon());

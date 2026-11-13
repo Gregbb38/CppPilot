@@ -19,11 +19,20 @@ public static partial class SitePages
          ("cmake", "CMake and presets"), ("debugging", "Debugging and dumps"), ("performance", "Build performance")];
 
     private static readonly Lazy<DocumentationEntry[]> DocumentationCatalog = new(BuildDocumentationCatalog);
+    private static readonly Lazy<Dictionary<string, (string Title, string Text)>> FrenchSearchFields = new(() => DocumentationCatalog.Value.ToDictionary(
+        entry => entry.Path, entry => (NormalizeSearch(WebsiteTranslations.Text(entry.Title, new SiteOptions())),
+            NormalizeSearch(FrenchDescription(entry, new SiteOptions()))), StringComparer.Ordinal));
     private static readonly Regex PlainTags = new("<[^>]+>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex SearchWords = new(@"[\p{L}\p{N}_+]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex DiagnosticCodes = new(@"\b(?:LNK|MSB|C)\d{4}\b", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly HashSet<string> SearchStopWords = new(StringComparer.Ordinal)
         { "the", "a", "an", "is", "in", "of", "for", "to", "with", "how", "my", "i", "and", "not", "does", "why", "on", "it", "this", "de", "le", "la", "les", "un", "une", "des", "du", "est", "pas", "mon", "ma" };
+
+    public static IEnumerable<string> TranslationTextSources() => DocumentationCatalog.Value.SelectMany(entry => entry.Kind == "example" ? new[] { entry.Title } : new[] { entry.Title, entry.Description })
+        .Concat(SearchKinds.Select(kind => kind.Label)).Concat(["MSBuild", "MSBuild + CMake", "CMake", "External"]).Distinct(StringComparer.Ordinal);
+
+    private static string FrenchDescription(DocumentationEntry entry, SiteOptions site) => entry.Kind == "example"
+        ? PlainText(WebsiteTranslations.Html("<div>" + entry.Description + "</div>", site)) : WebsiteTranslations.Text(entry.Description, site);
 
     private static string PlainText(string html) => WebUtility.HtmlDecode(PlainTags.Replace(html, " "));
 
@@ -87,7 +96,7 @@ public static partial class SitePages
                 var cause = guide.Causes[index];
                 var example = ErrorExamples[guide.Code][index];
                 entries.Add(new(guide.Path + "#cause-" + (index + 1).ToString(CultureInfo.InvariantCulture),
-                    guide.Code + ": " + PlainText(cause.Cause), ShortDescription(cause.Fix), "example", ProjectScope(guide.Path), ErrorAreas(guide.Code),
+                    guide.Code + ": " + PlainText(cause.Cause), cause.Fix, "example", ProjectScope(guide.Path), ErrorAreas(guide.Code),
                     NormalizeSearch(PlainText(cause.Fix) + " " + example.Before + " " + example.After + " " + example.Caption), NormalizeSearch(guide.Code)));
             }
         }
@@ -103,7 +112,7 @@ public static partial class SitePages
                 if (illustration.Length == 0) continue;
                 var section = topic.Sections[index];
                 entries.Add(new(topic.Path + "#section-" + (index + 1).ToString(CultureInfo.InvariantCulture), topic.Title + ": " + section.Heading,
-                    ShortDescription(section.Html), "example", ProjectScope(topic.Path), areas, NormalizeSearch(PlainText(illustration) + " " + PlainText(section.Html)), NormalizeSearch(aliases)));
+                    section.Html, "example", ProjectScope(topic.Path), areas, NormalizeSearch(PlainText(illustration) + " " + PlainText(section.Html)), NormalizeSearch(aliases)));
             }
         }
         entries.AddRange(ExternalDocumentation.Select(item => new DocumentationEntry(item.Url, item.Title, item.Description, "reference", item.Project,
@@ -111,7 +120,7 @@ public static partial class SitePages
         return entries.ToArray();
     }
 
-    private static SearchHit[] FindDocumentation(string query, string kind, string project, string area)
+    private static SearchHit[] FindDocumentation(string query, string kind, string project, string area, bool french = false)
     {
         var normalized = NormalizeSearch(query);
         var words = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length >= 2 && !SearchStopWords.Contains(word))
@@ -124,8 +133,8 @@ public static partial class SitePages
                 && (area.Length == 0 || entry.Areas.Contains(area, StringComparer.Ordinal)))
             .Select(entry =>
             {
-                var title = NormalizeSearch(entry.Title);
-                var searchable = title + " " + entry.Text + " " + entry.Aliases;
+                var title = NormalizeSearch(entry.Title) + (french ? " " + FrenchSearchFields.Value[entry.Path].Title : string.Empty);
+                var searchable = title + " " + entry.Text + " " + entry.Aliases + (french ? " " + FrenchSearchFields.Value[entry.Path].Text : string.Empty);
                 var score = 0;
                 if (normalized.Length > 0)
                 {
@@ -183,7 +192,7 @@ public static partial class SitePages
         kind = SearchKinds.Any(option => option.Value == kind) ? kind! : string.Empty;
         project = SearchProjects.Any(option => option.Value == project) ? project! : string.Empty;
         area = SearchAreas.Any(option => option.Value == area) ? area! : string.Empty;
-        var hits = FindDocumentation(query, kind, project, area);
+        var hits = FindDocumentation(query, kind, project, area, site.Language == "fr");
         const int pageSize = 20;
         var pages = Math.Max(1, (hits.Length + pageSize - 1) / pageSize);
         page = Math.Clamp(page, 1, pages);
@@ -192,15 +201,16 @@ public static partial class SitePages
         var resultHtml = string.Concat(hits.Skip((page - 1) * pageSize).Take(pageSize).Select(hit =>
             "<li class=\"search-result\"><div class=\"result-meta\"><span>" + Encode(SearchKinds.Single(item => item.Value == hit.Entry.Kind).Label)
             + "</span><span>" + (hit.Entry.Project == "msbuild" ? "MSBuild" : hit.Entry.Project == "cmake" ? "CMake" : "MSBuild + CMake")
-            + (hit.Entry.Kind == "reference" ? " · External" : string.Empty) + "</span></div><h2><a href=\"" + Encode(hit.Entry.Path) + "\">"
-            + Encode(hit.Entry.Title) + "</a></h2><p>" + Encode(hit.Entry.Description) + "</p></li>"));
+            + "</span>" + (hit.Entry.Kind == "reference" ? "<span>External</span>" : string.Empty) + "</div><h2><a href=\"" + Encode(hit.Entry.Path) + "\">"
+            + Encode(site.Language == "fr" ? WebsiteTranslations.Text(hit.Entry.Title, site) : hit.Entry.Title) + "</a></h2><p>"
+            + Encode(ShortDescription(site.Language == "fr" ? FrenchDescription(hit.Entry, site) : hit.Entry.Description)) + "</p></li>"));
         return Page("Search C++ and Visual Studio documentation", "Search error guides, worked examples, practical guides, and official references for C++ in Visual Studio.",
             "/search", site, $$"""
             <div class="documentation-page search-page"><section class="error-hero"><p class="error-eyebrow">C++ / Documentation search</p>
               <h1>Find the error. Find the next step.</h1><p class="lead">Search by diagnostic code, copied message, or symptom. Filter by content and project system.</p>
               {{SearchForm(query, kind, project, area, filters: true)}}
             </section>
-            <div class="search-results-header"><p>{{hits.Length.ToString(CultureInfo.InvariantCulture)}} results{{(query.Length > 0 ? " for “" + Encode(query) + "”" : string.Empty)}}</p><a href="/docs">Browse documentation &rarr;</a></div>
+            <div class="search-results-header"><p>{{hits.Length.ToString(CultureInfo.InvariantCulture)}} results{{(query.Length > 0 ? " for “<span data-user-content=\"true\">" + Encode(query) + "</span>”" : string.Empty)}}</p><a href="/docs">Browse documentation &rarr;</a></div>
             {{(hits.Length == 0 ? "<div class=\"search-empty\"><h2>No matching guide yet</h2><p>Try a diagnostic code such as <a href=\"/search?q=LNK2019\">LNK2019</a>, remove a filter, or use a shorter phrase. The documentation currently covers MSVC diagnostics and selected Visual Studio workflows.</p></div>" : "<ol class=\"search-results\">" + resultHtml + "</ol>")}}
             <nav class="search-pagination" aria-label="Search result pages">
               {{(page > 1 ? "<a rel=\"prev\" href=\"" + PageLink(page - 1) + "\">&larr; Previous</a>" : string.Empty)}}

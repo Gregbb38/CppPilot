@@ -74,21 +74,7 @@ public class SitePagesTests
         foreach (var loc in sitemap.Descendants(ns + "loc"))
         {
             var path = new Uri(loc.Value).AbsolutePath;
-            var page = path switch
-            {
-                "/" => SitePages.Home(site),
-                "/docs" => SitePages.Documentation(site),
-                "/features" => SitePages.FeatureIndex(site),
-                "/get-started" => SitePages.GetStarted(site),
-                "/errors" => SitePages.Errors(site),
-                "/guides" => SitePages.HowToIndex(site),
-                "/pricing" => SitePages.Pricing(site),
-                "/terms" => SitePages.Terms(site),
-                "/refunds" => SitePages.Refunds(site),
-                "/privacy" => SitePages.Privacy(site),
-                _ when path.StartsWith("/errors/", StringComparison.Ordinal) => SitePages.Error(site, path["/errors/".Length..]),
-                _ => SitePages.TopicPage(site, path),
-            };
+            var page = SitePages.RenderPublicPage(site, path);
             var html = Html(page);
             var title = System.Text.RegularExpressions.Regex.Match(html, "<title>(.*?)</title>").Groups[1].Value;
             var description = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"description\" content=\"([^\"]+)\">").Groups[1].Value;

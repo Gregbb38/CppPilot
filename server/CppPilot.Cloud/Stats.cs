@@ -68,6 +68,7 @@ public static class Stats
     // The counted name of a path: each error guide, how-to guide, or feature page is counted with the others of its kind.
     public static string? PageName(string path)
     {
+        path = SitePages.EnglishPath(path);
         var page = path.Length > 1 ? path.TrimEnd('/') : path;
         if (CountedPages.Contains(page))
         {

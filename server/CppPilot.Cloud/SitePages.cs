@@ -8,6 +8,15 @@ namespace CppPilot.Cloud;
 
 public sealed class SiteOptions
 {
+    public string Language { get; private set; } = "en";
+    public string RequestQuery { get; private set; } = string.Empty;
+    public SiteOptions ForLanguage(string language, string query = "")
+    {
+        var copy = (SiteOptions)MemberwiseClone();
+        copy.Language = language == "fr" ? "fr" : "en";
+        copy.RequestQuery = query;
+        return copy;
+    }
     // The legal seller shown in the terms and the privacy policy. Empty values are shown as
     // "to be completed" so that a missing one cannot go unnoticed.
     public string SellerName { get; set; } = string.Empty;
@@ -335,9 +344,9 @@ public static partial class SitePages
     public static IResult Sitemap(SiteOptions site)
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        foreach (var path in PublicPaths)
+        foreach (var path in PublicPaths.SelectMany(path => new[] { path, FrenchPath(path) }))
         {
-            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(path)).Append("</lastmod></url>\n");
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(EnglishPath(path))).Append("</lastmod></url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
@@ -347,7 +356,7 @@ public static partial class SitePages
         Paths.Concat(Guides.Select(guide => guide.Path)).Concat(HowTos.Select(topic => topic.Path)).Concat(Features.Select(topic => topic.Path));
 
     // Whether the path is a page of the public website, as /install names the page a click came from.
-    public static bool IsPublicPage(string? path) => path != null && PublicPaths.Contains(path, StringComparer.Ordinal);
+    public static bool IsPublicPage(string? path) => path != null && PublicPaths.Contains(EnglishPath(path), StringComparer.Ordinal);
 
     public static IResult Favicon() =>
         Results.Stream(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png")!, "image/png");
@@ -411,6 +420,7 @@ public static partial class SitePages
     private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "", bool indexable = true)
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
+        var localPath = site.Language == "fr" ? FrenchPath(path) : path;
         var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
         var isReferencePage = path is "/docs" or "/search" or "/errors" or "/guides" or "/features" or "/get-started"
             || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
@@ -420,15 +430,19 @@ public static partial class SitePages
         string Meta(string property, string content) =>
             "<meta property=\"" + property + "\" content=\"" + Encode(content) + "\">";
 
-        return Results.Content(
+        var html =
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             + "<title>" + Encode(searchTitle) + "</title>"
             + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
             + (indexable ? string.Empty : "<meta name=\"robots\" content=\"noindex,follow\">")
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
+            + (indexable ? "<link rel=\"alternate\" hreflang=\"en\" href=\"" + Encode(site.Url + path) + "\">"
+                + "<link rel=\"alternate\" hreflang=\"fr\" href=\"" + Encode(site.Url + FrenchPath(path)) + "\">"
+                + "<link rel=\"alternate\" hreflang=\"x-default\" href=\"" + Encode(site.Url + path) + "\">" : string.Empty)
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
             + Meta("og:type", isArticle ? "article" : "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", searchTitle)
+            + Meta("og:locale", "en_US")
             + Meta("og:description", description) + Meta("og:url", site.Url + path) + Meta("og:image", site.Url + PreviewImage)
             + Meta("og:image:width", "1590") + Meta("og:image:height", "895")
             + Meta("og:image:alt", "CppPilot build diagnostics in Visual Studio")
@@ -445,6 +459,7 @@ public static partial class SitePages
             + "header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:18px;padding-bottom:18px}"
             + "header .brand{font-weight:700;font-size:19px;color:var(--text);text-decoration:none;margin-right:auto}"
             + "header nav{display:flex;flex-wrap:wrap;gap:6px 16px}nav a{color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--text);font-weight:600}"
+            + "header .language-switch{gap:10px;border-left:1px solid var(--line);padding-left:16px;font-size:12px}.language-switch a[aria-current]{text-decoration:underline;text-underline-offset:4px}"
             + "main{padding-bottom:40px}h1{font-size:32px;line-height:1.2;margin:28px 0 12px}h2{font-size:22px;margin:36px 0 12px}h3{font-size:17px;margin:18px 0 6px}"
             + ".lead{font-size:19px;color:var(--muted)}.muted{color:var(--muted);font-size:14px}a{color:var(--accent)}"
             + ".article-byline{font-size:12px;color:var(--muted);margin:16px 0 0}.article-byline>span{padding:0 6px}"
@@ -478,15 +493,16 @@ public static partial class SitePages
             + "><header><a class=\"brand\" href=\"/\">CppPilot</a><nav>"
             + Link("/docs", "Documentation") + Link("/errors", "Error guides") + Link("/guides", "How-to guides") + Link("/search", "Search")
             + Link("/features", "CppPilot") + Link("/get-started", "Get started")
-            + "</nav></header><main>" + InstallLinks(body, path, site) + "</main><footer>"
+            + "</nav>" + LanguageLinks(site, path) + "</header><main>" + InstallLinks(body, localPath, site) + "</main><footer>"
             + Link("/terms", "Terms of sale") + Link("/refunds", "Refunds") + Link("/privacy", "Privacy")
             + Link("/pricing", "Cloud plans") + Link("/account", "Account")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
             + "<p>The extension is free with your own Codex or Claude account. <a href=\"/pricing\">CppPilot Cloud</a> is optional.</p>"
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. CppPilot Cloud payments are processed by Paddle.</p>"
-            + "</footer>" + WebAnalytics(site) + "</body></html>",
-            "text/html; charset=utf-8");
+            + "</footer>" + WebAnalytics(site)
+            + "<script>document.querySelectorAll('[data-language-link]').forEach(function(a){a.addEventListener('click',function(){a.hash=location.hash;});});</script></body></html>";
+        return Results.Content(site.Language == "fr" ? WebsiteTranslations.Page(html, site, path) : html, "text/html; charset=utf-8");
     }
 
     // The links to the Marketplace go through /install, which counts the click with the page it came from

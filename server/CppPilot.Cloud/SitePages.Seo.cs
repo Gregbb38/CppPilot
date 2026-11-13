@@ -13,7 +13,9 @@ public static partial class SitePages
         {
             normalized = "/";
         }
-        return IsPublicPage(normalized) || normalized == "/search" ? normalized : null;
+        if (normalized == "/fr") return "/fr/";
+        var source = EnglishPath(normalized);
+        return IsPublicPage(source) || source == "/search" ? normalized : null;
     }
 
     private static string JsonLd(object value) =>
