@@ -1,0 +1,64 @@
+{
+  "Scoped enumerations do not convert implicitly: use {0}.": {
+    "fr": "Les scoped enums (enum class ou enum struct) ne se convertissent pas implicitement en entier : utilisez {0}.",
+    "de": "Scoped Enums (enum class oder enum struct) werden nicht implizit in Ganzzahlen konvertiert: Verwenden Sie {0}.",
+    "it": "Le enumerazioni scoped (enum class o enum struct) non si convertono implicitamente in interi: usa {0}.",
+    "es": "Las enumeraciones scoped (enum class o enum struct) no se convierten implícitamente en enteros: use {0}."
+  },
+  "{0}Note {1}{2}{3}A scoped enumeration requires an explicit conversion to its numeric value.{4}": {
+    "fr": "{0}Remarque {1}{2}{3}Obtenir la valeur numérique d’une scoped enum exige une conversion explicite.{4}",
+    "de": "{0}Hinweis {1}{2}{3}Für den numerischen Wert eines Scoped Enum ist eine explizite Konvertierung erforderlich.{4}",
+    "it": "{0}Nota {1}{2}{3}Per ottenere il valore numerico di un’enumerazione scoped serve una conversione esplicita.{4}",
+    "es": "{0}Nota {1}{2}{3}Obtener el valor numérico de una enumeración scoped requiere una conversión explícita.{4}"
+  },
+  "A missing {0}, another parameter type, or another calling convention declares a new function instead of overriding. Write {1} on each override: the compiler then reports the mismatch directly ({2}).": {
+    "es": "Un {0} ausente, un tipo de parámetro diferente u otra convención de llamada declaran una función nueva en lugar de sobrescribir la función virtual de la clase base (override). Añada {1} a cada función que deba sobrescribir una función virtual de la clase base: el compilador señalará directamente la discrepancia ({2})."
+  },
+  "A single file overrides the project.": {
+    "fr": "Un fichier utilise un réglage propre qui prend le pas sur celui du projet.",
+    "de": "Eine Datei verwendet eine eigene Einstellung statt der Projekteinstellung.",
+    "it": "Un file usa un’impostazione specifica al posto di quella del progetto.",
+    "es": "Un archivo usa una configuración propia que prevalece sobre la del proyecto."
+  },
+  "{0}: A single file overrides the project.": {
+    "fr": "{0} : un fichier utilise un réglage propre qui prend le pas sur celui du projet.",
+    "de": "{0}: Eine Datei verwendet eine eigene Einstellung statt der Projekteinstellung.",
+    "it": "{0}: Un file usa un’impostazione specifica al posto di quella del progetto.",
+    "es": "{0}: Un archivo usa una configuración propia que prevalece sobre la del proyecto."
+  },
+  "A {0} file can have its own Runtime Library setting. Remove the override in its properties so it inherits the project's.": {
+    "fr": "Un fichier {0} peut avoir son propre réglage Runtime Library. Supprimez ce réglage spécifique (override) dans ses propriétés pour qu’il hérite de celui du projet.",
+    "es": "Un archivo {0} puede tener una configuración propia de Runtime Library. Quite ese ajuste específico (override) en sus propiedades para que herede la configuración del proyecto."
+  },
+  "{0}Note {1}{2}{3}Let the selected platform determine the machine type unless an override is required.{4}": {
+    "fr": "{0}Remarque {1}{2}{3}Laissez la plateforme sélectionnée déterminer l’architecture cible, sauf si vous devez imposer une autre valeur (override).{4}",
+    "es": "{0}Nota {1}{2}{3}Deje que la plataforma seleccionada determine la arquitectura de destino, salvo que deba imponer otro valor mediante un override.{4}"
+  },
+  "{0}Note {1}{2}{3}Override only when v143 is installed and compatible with the project and its dependencies.{4}": {
+    "es": "{0}Nota {1}{2}{3}Fuerce el valor mediante un override solo si v143 está instalado y es compatible con el proyecto y sus dependencias.{4}"
+  },
+  "{0}Note {1}{2}{3}With functional, memory, and utility included, C++{4} move_only_function accepts this move-only callable.{5}": {
+    "fr": "{0}Remarque {1}{2}{3}Avec functional, memory et utility inclus, move_only_function de C++{4} accepte ce callable move-only : il peut être déplacé, mais pas copié.{5}",
+    "de": "{0}Hinweis {1}{2}{3}Mit eingebundenem functional, memory und utility akzeptiert move_only_function aus C++{4} dieses move-only Callable: Es lässt sich verschieben, aber nicht kopieren.{5}",
+    "it": "{0}Nota {1}{2}{3}Con functional, memory e utility inclusi, move_only_function di C++{4} accetta questo callable move-only: può essere spostato, ma non copiato.{5}",
+    "es": "{0}Nota {1}{2}{3}Con functional, memory y utility incluidos, move_only_function de C++{4} acepta este callable move-only: se puede mover, pero no copiar.{5}"
+  },
+  "{0}Check Last Build Warnings{1} shows one card per warning, with {2}Fix{3} and {4}Fix all warnings{5}. The AI is instructed to correct the underlying issue, such as a narrowing conversion or an unsafe call, without disabling the warning, and each fix is verified by rebuilding.": {
+    "fr": "{0}Vérifier les avertissements du dernier build{1} affiche une carte par avertissement, avec {2}Corriger{3} et {4}Corriger tous les avertissements{5}. L’IA reçoit l’instruction de corriger la cause, par exemple une conversion susceptible de perdre de l’information (narrowing conversion) ou un appel dangereux, sans désactiver l’avertissement. Chaque correction est vérifiée par recompilation.",
+    "de": "{0}Warnungen des letzten Builds prüfen{1} zeigt eine Karte pro Warnung mit {2}Beheben{3} und {4}Alle Warnungen beheben{5}. Die KI soll die Ursache beheben, etwa eine Konvertierung mit möglichem Informationsverlust (narrowing conversion) oder einen unsicheren Aufruf, ohne die Warnung zu deaktivieren. Jede Korrektur wird durch einen neuen Build geprüft.",
+    "it": "{0}Controlla avvisi dell’ultima build{1} mostra una scheda per ogni avviso, con {2}Correggi{3} e {4}Correggi tutti gli avvisi{5}. All’IA viene chiesto di correggere la causa, per esempio una conversione con possibile perdita di informazioni (narrowing conversion) o una chiamata non sicura, senza disattivare l’avviso. Ogni correzione viene verificata ricompilando.",
+    "es": "{0}Comprobar advertencias de la última compilación{1} muestra una tarjeta por advertencia, con {2}Corregir{3} y {4}Corregir todas las advertencias{5}. Se pide a la IA que corrija la causa, por ejemplo una conversión con posible pérdida de información (narrowing conversion) o una llamada no segura, sin desactivar la advertencia. Cada corrección se verifica recompilando."
+  },
+  "{0}Note {1}{2}{3}Keeping the promoted result avoids narrowing; cast back only after checking the range.{4}": {
+    "fr": "{0}Remarque {1}{2}{3}Conserver le résultat dans son type promu évite une narrowing conversion, susceptible de perdre de l’information. Ne le reconvertissez vers le type plus petit qu’après avoir vérifié la plage des valeurs.{4}",
+    "de": "{0}Hinweis {1}{2}{3}Wenn Sie den heraufgestuften Typ des Ergebnisses beibehalten, vermeiden Sie eine narrowing conversion mit möglichem Informationsverlust. Konvertieren Sie erst nach Prüfung des Wertebereichs in den kleineren Typ zurück.{4}",
+    "it": "{0}Nota {1}{2}{3}Mantenere il risultato nel tipo promosso evita una narrowing conversion, con possibile perdita di informazioni. Riconverti al tipo più piccolo solo dopo aver controllato l’intervallo dei valori.{4}",
+    "es": "{0}Nota {1}{2}{3}Conservar el resultado en su tipo promovido evita una narrowing conversion con posible pérdida de información. Conviértalo al tipo más pequeño solo después de comprobar el rango de valores.{4}"
+  },
+  "{0}, access violation: a null, dangling, or out-of-range pointer. The address read or written is in the message; near {1}, it is a null pointer.": {
+    "fr": "{0}, violation d’accès : pointeur nul, pointeur vers un objet dont la durée de vie est terminée (dangling pointer), ou pointeur hors limites. Le message indique l’adresse lue ou écrite ; près de {1}, il s’agit d’un pointeur nul.",
+    "de": "{0}, Zugriffsverletzung: ein Nullzeiger, ein Zeiger auf ein Objekt nach dem Ende seiner Lebensdauer (dangling pointer) oder ein Zeiger außerhalb des gültigen Bereichs. Die gelesene oder geschriebene Adresse steht in der Meldung; nahe {1} handelt es sich um einen Nullzeiger.",
+    "it": "{0}, violazione di accesso: un puntatore null, un puntatore a un oggetto la cui durata di vita è terminata (dangling pointer) oppure un puntatore fuori intervallo. Il messaggio indica l’indirizzo letto o scritto; se è vicino a {1}, si tratta di un puntatore null.",
+    "es": "{0}, infracción de acceso: un puntero nulo, un puntero a un objeto cuya vida útil ha terminado (dangling pointer) o un puntero fuera de rango. El mensaje indica la dirección leída o escrita; si está cerca de {1}, se trata de un puntero nulo."
+  }
+}

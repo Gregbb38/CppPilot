@@ -27,7 +27,10 @@ public static partial class SitePages
         });
     }
 
-    private static ReferenceLink[] ReferenceSources(string path) => path.StartsWith("/errors/", StringComparison.Ordinal)
+    private static ReferenceLink[] ReferenceSources(string path) => path == "/errors/lnk2001"
+        ? [new("Microsoft: LNK2001 diagnostic reference", DiagnosticReference("LNK2001")),
+           new("Microsoft: pure virtual destructors", "https://learn.microsoft.com/en-us/cpp/cpp/abstract-classes-cpp")]
+        : path.StartsWith("/errors/", StringComparison.Ordinal)
         ? [new("Microsoft: " + path["/errors/".Length..].ToUpperInvariant() + " diagnostic reference", DiagnosticReference(path["/errors/".Length..].ToUpperInvariant()))]
         : path switch
         {

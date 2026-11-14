@@ -113,11 +113,11 @@ app.UseRouting();
 IResult PublicPage(HttpContext context)
 {
     var path = context.Request.Path.Value ?? "/";
-    context.Response.Headers.ContentLanguage = path.StartsWith("/fr/", StringComparison.Ordinal) ? "fr" : "en";
+    context.Response.Headers.ContentLanguage = SitePages.PathLanguage(path);
     return SitePages.RenderPublicPage(options.Site, path, context.Request.QueryString.Value ?? string.Empty);
 }
 foreach (var route in new[] { "/", "/docs", "/search", "/get-started", "/errors", "/errors/{code}",
-    "/guides", "/guides/{slug}", "/features", "/features/{slug}", "/pricing", "/terms", "/refunds", "/privacy", "/fr/{**page}" })
+    "/guides", "/guides/{slug}", "/features", "/features/{slug}", "/pricing", "/terms", "/refunds", "/privacy", "/fr/{**page}", "/de/{**page}", "/it/{**page}", "/es/{**page}" })
     app.MapGet(route, PublicPage);
 // The website's links to the Marketplace: count the click with its page, then go to the Marketplace.
 app.MapGet("/install", (HttpContext context, string? page) =>

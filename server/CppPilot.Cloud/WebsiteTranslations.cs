@@ -8,13 +8,13 @@ using System.Xml.Linq;
 
 namespace CppPilot.Cloud;
 
-// French text lives in a checked-in catalog; page structure and executable examples stay shared.
+// Translated text lives in checked-in catalogs; structure and executable examples stay shared.
 // Translation units retain numbered placeholders for inline markup, identifiers, and site values.
 public static class WebsiteTranslations
 {
     public static string Page(string html, SiteOptions site, string path)
     {
-        html = html.Replace("<html lang=\"en\">", "<html lang=\"fr\">", StringComparison.Ordinal);
+        html = html.Replace("<html lang=\"en\">", "<html lang=\"" + site.Language + "\">", StringComparison.Ordinal);
         html = Regex.Replace(html, "<title>(.*?)</title>", match => "<title>" + WebUtility.HtmlEncode(Text(WebUtility.HtmlDecode(match.Groups[1].Value), site)) + "</title>", RegexOptions.Singleline);
         html = Regex.Replace(html, "<meta\\b[^>]*>", match =>
         {
@@ -23,11 +23,11 @@ public static class WebsiteTranslations
             if (!content.Success) return match.Value;
             var value = WebUtility.HtmlDecode(content.Groups[1].Value);
             if (name is "description" or "og:title" or "og:description" or "og:image:alt" or "twitter:title" or "twitter:description" or "twitter:image:alt") value = Text(value, site);
-            else if (name == "og:url") value = site.Url + SitePages.FrenchPath(path);
-            else if (name == "og:locale") value = "fr_FR";
+            else if (name == "og:url") value = site.Url + SitePages.LanguagePath(path, site.Language);
+            else if (name == "og:locale") value = SitePages.Languages.Single(language => language.Code == site.Language).OpenGraphLocale;
             return match.Value[..content.Groups[1].Index] + WebUtility.HtmlEncode(value) + match.Value[(content.Groups[1].Index + content.Groups[1].Length)..];
         }, RegexOptions.CultureInvariant);
-        html = Regex.Replace(html, "<link rel=\"canonical\" href=\"[^\"]+\">", "<link rel=\"canonical\" href=\"" + WebUtility.HtmlEncode(site.Url + SitePages.FrenchPath(path)) + "\">");
+        html = Regex.Replace(html, "<link rel=\"canonical\" href=\"[^\"]+\">", "<link rel=\"canonical\" href=\"" + WebUtility.HtmlEncode(site.Url + SitePages.LanguagePath(path, site.Language)) + "\">");
         html = Regex.Replace(html, "<script type=\"application/ld\\+json\">(.*?)</script>", match =>
         {
             var node = JsonNode.Parse(match.Groups[1].Value)!;
@@ -40,10 +40,10 @@ public static class WebsiteTranslations
                     {
                         if (property.Value is JsonValue text && text.TryGetValue<string>(out var value))
                         {
-                            if (property.Key == "inLanguage") obj[property.Key] = "fr";
+                            if (property.Key == "inLanguage") obj[property.Key] = site.Language;
                             else if (property.Key is "headline" or "description" or "name" or "text" or "featureList" or "about") obj[property.Key] = Text(value, site);
                             else if (value.StartsWith(site.Url + "/", StringComparison.Ordinal) && !value.EndsWith("#organization", StringComparison.Ordinal) && !value.EndsWith("#website", StringComparison.Ordinal))
-                                obj[property.Key] = site.Url + SitePages.FrenchLink(value[site.Url.Length..]);
+                                obj[property.Key] = site.Url + SitePages.LanguageLink(value[site.Url.Length..], site.Language);
                         }
                         else if (property.Value != null) Translate(property.Value);
                     }
@@ -54,11 +54,13 @@ public static class WebsiteTranslations
         }, RegexOptions.Singleline | RegexOptions.CultureInvariant);
         return Regex.Replace(html, "(<body[^>]*>)(.*)(</body>)", match => match.Groups[1].Value + Html(match.Groups[2].Value, site) + match.Groups[3].Value, RegexOptions.Singleline);
     }
-    private static readonly Lazy<Dictionary<string, string>> French = new(() =>
-    {
-        using var stream = typeof(WebsiteTranslations).Assembly.GetManifestResourceStream("Site.fr.json")!;
-        return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
-    });
+    private static readonly IReadOnlyDictionary<string, Lazy<Dictionary<string, string>>> Catalogs = SitePages.Languages
+        .Where(language => language.Code != "en").ToDictionary(language => language.Code, language => new Lazy<Dictionary<string, string>>(() =>
+        {
+            using var stream = typeof(WebsiteTranslations).Assembly.GetManifestResourceStream("Site." + language.Code + ".json")!;
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
+        }));
+    public static IReadOnlyDictionary<string, string> CatalogFor(string language) => Catalogs[language].Value;
     private static readonly HashSet<string> Inline = new(StringComparer.OrdinalIgnoreCase)
         { "a", "span", "strong", "em", "code", "br", "time", "b", "i", "small", "mark", "samp", "kbd" };
     private static readonly HashSet<string> Protected = new(StringComparer.OrdinalIgnoreCase) { "pre", "code", "svg", "script", "style", "i18n-protected" };
@@ -69,9 +71,10 @@ public static class WebsiteTranslations
 
     public static string Text(string value, SiteOptions site)
     {
+        if (site.Language == "en") return value;
         var parts = new List<string>();
         var key = Skeleton([new XText(value)], parts, site);
-        return French.Value.TryGetValue(key, out var translated)
+        return CatalogFor(site.Language).TryGetValue(key, out var translated)
             ? Slots.Replace(translated, match => WebUtility.HtmlDecode(parts[int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)]))
             : value;
     }
@@ -86,22 +89,23 @@ public static class WebsiteTranslations
         return units;
     }
 
-    public static bool HasTranslation(string unit) => French.Value.ContainsKey(unit);
-    public static IReadOnlyDictionary<string, string> Catalog => French.Value;
+    public static bool HasTranslation(string unit, string language = "fr") => CatalogFor(language).ContainsKey(unit);
+    public static IReadOnlyDictionary<string, string> Catalog => CatalogFor("fr");
 
     public static string Html(string html, SiteOptions site)
     {
+        if (site.Language == "en") return html;
         var root = Parse(html, out var scripts);
         foreach (var element in root.Descendants())
         {
             if (element.AncestorsAndSelf().Any(IsProtected)) continue;
             foreach (var attribute in element.Attributes().ToArray())
             {
-                if (attribute.Name.LocalName is "href" or "action") attribute.Value = SitePages.FrenchLink(attribute.Value);
+                if (attribute.Name.LocalName is "href" or "action") attribute.Value = SitePages.LanguageLink(attribute.Value, site.Language);
                 else if (attribute.Name.LocalName is "alt" or "title" or "placeholder" or "aria-label") attribute.Value = Text(attribute.Value, site);
             }
             if (element.Name.LocalName == "time" && DateOnly.TryParseExact((string?)element.Attribute("datetime"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                element.Value = date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
+                element.Value = date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo(SitePages.Languages.Single(language => language.Code == site.Language).Culture));
         }
         Walk(root, site, null, translate: true);
         var output = string.Concat(root.Nodes().Select(node => node.ToString(SaveOptions.DisableFormatting)));
@@ -126,7 +130,7 @@ public static class WebsiteTranslations
             var parts = new List<string>();
             var key = Skeleton(element.Nodes(), parts, site);
             AddUnit(key, units);
-            if (translate && French.Value.TryGetValue(key, out var translated))
+            if (translate && CatalogFor(site.Language).TryGetValue(key, out var translated))
             {
                 var encoded = WebUtility.HtmlEncode(translated);
                 var inner = Slots.Replace(encoded, match => parts[int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)]);
@@ -143,7 +147,7 @@ public static class WebsiteTranslations
                 var parts = new List<string>();
                 var key = Skeleton([text], parts, site);
                 AddUnit(key, units);
-                if (translate && French.Value.TryGetValue(key, out var translated))
+                if (translate && CatalogFor(site.Language).TryGetValue(key, out var translated))
                 {
                     var leading = char.IsWhiteSpace(text.Value[0]) ? " " : string.Empty;
                     var trailing = char.IsWhiteSpace(text.Value[^1]) ? " " : string.Empty;

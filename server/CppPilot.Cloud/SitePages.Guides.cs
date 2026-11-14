@@ -56,8 +56,8 @@ public static partial class SitePages
             [
                 ("A static data member is declared but not defined.", "Define it once in a <code>.cpp</code> file "
                     + "(<code>int Counter::count = 0;</code>), or declare it <code>inline static</code> in C++17."),
-                ("A virtual function has no definition.", "Define every virtual function that is not pure, including the destructor. A class whose "
-                    + "first virtual function is never defined has no virtual table."),
+                ("A virtual function has no definition.", "Provide definitions for the declared non-pure virtual functions, including a declared virtual destructor. "
+                    + "A pure virtual destructor also needs a definition when derived objects are destroyed."),
                 ("A global variable is only declared <code>extern</code>.", "Define it, without <code>extern</code>, in exactly one "
                     + "<code>.cpp</code> file."),
                 ("A library or a source file is missing.", "The causes of <a href=\"/errors/lnk2019\">LNK2019</a> apply too: check that the "

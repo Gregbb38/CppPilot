@@ -36,7 +36,7 @@ XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
 foreach (var url in sitemap.Descendants(ns + "loc"))
 {
     var path = new Uri(url.Value).AbsolutePath;
-    if (!path.StartsWith("/fr", StringComparison.Ordinal)) AddPage(path, SitePages.RenderPublicPage(site, path));
+    if (SitePages.PathLanguage(path) == "en") AddPage(path, SitePages.RenderPublicPage(site, path));
 }
 for (var page = 1; page <= 12; page++) AddPage("/search", SitePages.Search(site, page: page));
 AddPage("/search-empty", SitePages.Search(site, "not-found-query"));

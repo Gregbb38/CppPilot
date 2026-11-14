@@ -6,7 +6,7 @@
     <RootNamespace>CppPilot.Cloud</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Site.fr.json" LogicalName="Site.fr.json" WithCulture="false" />
+    <EmbeddedResource Include="Site.*.json" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Site\favicon.png" LogicalName="favicon.png" />
     <EmbeddedResource Include="Site\images\*.png" LogicalName="images/%(Filename)%(Extension)" />
   </ItemGroup>

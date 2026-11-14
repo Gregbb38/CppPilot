@@ -13,7 +13,7 @@ public static partial class SitePages
         {
             normalized = "/";
         }
-        if (normalized == "/fr") return "/fr/";
+        if (Languages.Any(language => language.Code != "en" && normalized == "/" + language.Code)) return normalized + "/";
         var source = EnglishPath(normalized);
         return IsPublicPage(source) || source == "/search" ? normalized : null;
     }

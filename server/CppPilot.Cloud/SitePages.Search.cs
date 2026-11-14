@@ -19,19 +19,27 @@ public static partial class SitePages
          ("cmake", "CMake and presets"), ("debugging", "Debugging and dumps"), ("performance", "Build performance")];
 
     private static readonly Lazy<DocumentationEntry[]> DocumentationCatalog = new(BuildDocumentationCatalog);
-    private static readonly Lazy<Dictionary<string, (string Title, string Text)>> FrenchSearchFields = new(() => DocumentationCatalog.Value.ToDictionary(
-        entry => entry.Path, entry => (NormalizeSearch(WebsiteTranslations.Text(entry.Title, new SiteOptions())),
-            NormalizeSearch(FrenchDescription(entry, new SiteOptions()))), StringComparer.Ordinal));
+    private static readonly IReadOnlyDictionary<string, Lazy<Dictionary<string, (string Title, string Text)>>> LocalizedSearchFields = Languages
+        .Where(language => language.Code != "en").ToDictionary(language => language.Code, language => new Lazy<Dictionary<string, (string Title, string Text)>>(() =>
+        {
+            var site = new SiteOptions().ForLanguage(language.Code);
+            return DocumentationCatalog.Value.ToDictionary(entry => entry.Path,
+                entry => (NormalizeSearch(WebsiteTranslations.Text(entry.Title, site)), NormalizeSearch(LocalizedDescription(entry, site))), StringComparer.Ordinal);
+        }));
     private static readonly Regex PlainTags = new("<[^>]+>", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex SearchWords = new(@"[\p{L}\p{N}_+]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex DiagnosticCodes = new(@"\b(?:LNK|MSB|C)\d{4}\b", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
     private static readonly HashSet<string> SearchStopWords = new(StringComparer.Ordinal)
-        { "the", "a", "an", "is", "in", "of", "for", "to", "with", "how", "my", "i", "and", "not", "does", "why", "on", "it", "this", "de", "le", "la", "les", "un", "une", "des", "du", "est", "pas", "mon", "ma" };
+        { "the", "a", "an", "is", "in", "of", "for", "to", "with", "how", "my", "i", "and", "not", "does", "why", "on", "it", "this",
+          "de", "le", "la", "les", "un", "une", "des", "du", "est", "pas", "mon", "ma",
+          "der", "die", "das", "ein", "eine", "einen", "und", "mit", "wie", "nicht", "mein", "meine", "im", "auf", "zu", "fur", "von", "ist",
+          "come", "per", "con", "il", "lo", "gli", "uno", "non", "nel", "nella",
+          "como", "por", "para", "mi", "mis", "el", "al", "los", "las", "que", "una", "del" };
 
     public static IEnumerable<string> TranslationTextSources() => DocumentationCatalog.Value.SelectMany(entry => entry.Kind == "example" ? new[] { entry.Title } : new[] { entry.Title, entry.Description })
         .Concat(SearchKinds.Select(kind => kind.Label)).Concat(["MSBuild", "MSBuild + CMake", "CMake", "External"]).Distinct(StringComparer.Ordinal);
 
-    private static string FrenchDescription(DocumentationEntry entry, SiteOptions site) => entry.Kind == "example"
+    private static string LocalizedDescription(DocumentationEntry entry, SiteOptions site) => entry.Kind == "example"
         ? PlainText(WebsiteTranslations.Html("<div>" + entry.Description + "</div>", site)) : WebsiteTranslations.Text(entry.Description, site);
 
     private static string PlainText(string html) => WebUtility.HtmlDecode(PlainTags.Replace(html, " "));
@@ -120,7 +128,7 @@ public static partial class SitePages
         return entries.ToArray();
     }
 
-    private static SearchHit[] FindDocumentation(string query, string kind, string project, string area, bool french = false)
+    private static SearchHit[] FindDocumentation(string query, string kind, string project, string area, string language = "en")
     {
         var normalized = NormalizeSearch(query);
         var words = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(word => word.Length >= 2 && !SearchStopWords.Contains(word))
@@ -133,8 +141,8 @@ public static partial class SitePages
                 && (area.Length == 0 || entry.Areas.Contains(area, StringComparer.Ordinal)))
             .Select(entry =>
             {
-                var title = NormalizeSearch(entry.Title) + (french ? " " + FrenchSearchFields.Value[entry.Path].Title : string.Empty);
-                var searchable = title + " " + entry.Text + " " + entry.Aliases + (french ? " " + FrenchSearchFields.Value[entry.Path].Text : string.Empty);
+                var title = NormalizeSearch(entry.Title) + (language != "en" ? " " + LocalizedSearchFields[language].Value[entry.Path].Title : string.Empty);
+                var searchable = title + " " + entry.Text + " " + entry.Aliases + (language != "en" ? " " + LocalizedSearchFields[language].Value[entry.Path].Text : string.Empty);
                 var score = 0;
                 if (normalized.Length > 0)
                 {
@@ -192,7 +200,7 @@ public static partial class SitePages
         kind = SearchKinds.Any(option => option.Value == kind) ? kind! : string.Empty;
         project = SearchProjects.Any(option => option.Value == project) ? project! : string.Empty;
         area = SearchAreas.Any(option => option.Value == area) ? area! : string.Empty;
-        var hits = FindDocumentation(query, kind, project, area, site.Language == "fr");
+        var hits = FindDocumentation(query, kind, project, area, site.Language);
         const int pageSize = 20;
         var pages = Math.Max(1, (hits.Length + pageSize - 1) / pageSize);
         page = Math.Clamp(page, 1, pages);
@@ -202,8 +210,8 @@ public static partial class SitePages
             "<li class=\"search-result\"><div class=\"result-meta\"><span>" + Encode(SearchKinds.Single(item => item.Value == hit.Entry.Kind).Label)
             + "</span><span>" + (hit.Entry.Project == "msbuild" ? "MSBuild" : hit.Entry.Project == "cmake" ? "CMake" : "MSBuild + CMake")
             + "</span>" + (hit.Entry.Kind == "reference" ? "<span>External</span>" : string.Empty) + "</div><h2><a href=\"" + Encode(hit.Entry.Path) + "\">"
-            + Encode(site.Language == "fr" ? WebsiteTranslations.Text(hit.Entry.Title, site) : hit.Entry.Title) + "</a></h2><p>"
-            + Encode(ShortDescription(site.Language == "fr" ? FrenchDescription(hit.Entry, site) : hit.Entry.Description)) + "</p></li>"));
+            + Encode(site.Language != "en" ? WebsiteTranslations.Text(hit.Entry.Title, site) : hit.Entry.Title) + "</a></h2><p>"
+            + Encode(ShortDescription(site.Language != "en" ? LocalizedDescription(hit.Entry, site) : hit.Entry.Description)) + "</p></li>"));
         return Page("Search C++ and Visual Studio documentation", "Search error guides, worked examples, practical guides, and official references for C++ in Visual Studio.",
             "/search", site, $$"""
             <div class="documentation-page search-page"><section class="error-hero"><p class="error-eyebrow">C++ / Documentation search</p>

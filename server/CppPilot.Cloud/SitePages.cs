@@ -13,7 +13,7 @@ public sealed class SiteOptions
     public SiteOptions ForLanguage(string language, string query = "")
     {
         var copy = (SiteOptions)MemberwiseClone();
-        copy.Language = language == "fr" ? "fr" : "en";
+        copy.Language = SitePages.Languages.Any(item => item.Code == language) ? language : "en";
         copy.RequestQuery = query;
         return copy;
     }
@@ -46,7 +46,8 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string TopicsUpdated = "2026-11-13";
 
-    private static string ContentDate(string path) => path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+    private static string ContentDate(string path) => path == "/errors/lnk2001" ? "2026-11-14"
+        : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
         || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
             ? TopicsUpdated : ContentUpdated;
 
@@ -243,7 +244,7 @@ public static partial class SitePages
         a CppPilot Cloud subscription.</p>
         <h2>2. Reseller</h2>
         <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle
-        provides all customer service inquiries and handles returns.</p>
+        handles customer service inquiries and returns.</p>
         <h2>3. Account</h2>
         <p>You sign in with an email address you control. You are responsible for the Visual Studio installations you sign in, and can revoke
         any of them from your account. One account is for one person.</p>
@@ -344,7 +345,7 @@ public static partial class SitePages
     public static IResult Sitemap(SiteOptions site)
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        foreach (var path in PublicPaths.SelectMany(path => new[] { path, FrenchPath(path) }))
+        foreach (var path in PublicPaths.SelectMany(path => Languages.Select(language => LanguagePath(path, language.Code))))
         {
             xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(EnglishPath(path))).Append("</lastmod></url>\n");
         }
@@ -421,7 +422,7 @@ public static partial class SitePages
     private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "", bool indexable = true)
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
-        var localPath = site.Language == "fr" ? FrenchPath(path) : path;
+        var localPath = LanguagePath(path, site.Language);
         var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
         var isReferencePage = path is "/docs" or "/search" or "/errors" or "/guides" or "/features" or "/get-started"
             || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
@@ -438,8 +439,8 @@ public static partial class SitePages
             + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
             + (indexable ? string.Empty : "<meta name=\"robots\" content=\"noindex,follow\">")
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
-            + (indexable ? "<link rel=\"alternate\" hreflang=\"en\" href=\"" + Encode(site.Url + path) + "\">"
-                + "<link rel=\"alternate\" hreflang=\"fr\" href=\"" + Encode(site.Url + FrenchPath(path)) + "\">"
+            + (indexable ? string.Concat(Languages.Select(language => "<link rel=\"alternate\" hreflang=\"" + language.Code
+                + "\" href=\"" + Encode(site.Url + LanguagePath(path, language.Code)) + "\">"))
                 + "<link rel=\"alternate\" hreflang=\"x-default\" href=\"" + Encode(site.Url + path) + "\">" : string.Empty)
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
             + Meta("og:type", isArticle ? "article" : "website") + Meta("og:site_name", "CppPilot") + Meta("og:title", searchTitle)
@@ -503,7 +504,7 @@ public static partial class SitePages
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. CppPilot Cloud payments are processed by Paddle.</p>"
             + "</footer>" + WebAnalytics(site)
             + "<script>document.querySelectorAll('[data-language-link]').forEach(function(a){a.addEventListener('click',function(){a.hash=location.hash;});});</script></body></html>";
-        return Results.Content(site.Language == "fr" ? WebsiteTranslations.Page(html, site, path) : html, "text/html; charset=utf-8");
+        return Results.Content(site.Language != "en" ? WebsiteTranslations.Page(html, site, path) : html, "text/html; charset=utf-8");
     }
 
     // The links to the Marketplace go through /install, which counts the click with the page it came from

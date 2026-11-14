@@ -1,10 +1,12 @@
 # Website SEO
 
-Reviewed on 13 November 2026. Website source: `server/CppPilot.Cloud`.
+Reviewed on 14 November 2026. Website source: `server/CppPilot.Cloud`.
+This revision adds the multilingual version and the editorial corrections described below.
 
 ## Implemented
 
-- Each of the 56 sitemap pages has its own title and description, one H1, and a canonical URL without attribution parameters. The documentation portal is included; search-result pages use noindex and are excluded.
+- Each of the 56 public pages has five language variants (280 sitemap URLs), with its own title and description, one H1, and a canonical URL without attribution parameters. The documentation portal is included; search-result pages use noindex and are excluded.
+- English URLs are unchanged. French, German, Italian, and Spanish use `/fr/`, `/de/`, `/it/`, and `/es/`. Each indexed page declares all five reciprocal hreflang alternates and the English x-default; its canonical points to its own language. No browser-language redirect is forced.
 - Titles retain the diagnostic or task being explained and identify CppPilot. Long diagnostic names have concise search titles; the full message remains visible.
 - The errors index explicitly names MSVC build errors in its H1.
 - Known website paths redirect permanently to lowercase URLs without a trailing slash. GET and HEAD preserve query parameters such as `from=marketplace` or search filters. Unknown pages remain 404; API and sign-in paths are not normalized.
@@ -14,7 +16,7 @@ Reviewed on 13 November 2026. Website source: `server/CppPilot.Cloud`.
 - The sitemap contains the public pages only. Account, sign-in, and checkout pages retain noindex metadata. The robots file limits crawling on alternate hosts and excludes service endpoints.
 - The reference-page layout styles are scoped to errors, features, how-to guides, getting started, documentation, and search. Shared documentation/search styles also support the home page and source panels.
 
-Dates are explicit editorial values, not generated from the request time. ContentDate selects the applicable date for each page family. The documentation portal, home page, and technical guides were updated or reviewed on 13 November 2026. Legal pages retain their previous sitemap date. Update the relevant date when content changes, not just to suggest freshness.
+Dates are explicit editorial values, not generated from the request time. ContentDate selects the applicable date for each page family. The documentation portal, home page, and technical guides were updated or reviewed on 13 November 2026; the LNK2001 explanation was corrected on 14 November. Legal pages retain their previous sitemap date. Update the relevant date when content changes, not just to suggest freshness.
 
 ## Verification
 
@@ -25,6 +27,11 @@ dotnet test server/CppPilot.Cloud.Tests/CppPilot.Cloud.Tests.csproj --no-restore
 ```
 
 Local HTTP checks verify the sitemap pages, GET/HEAD redirects with attribution parameters, unknown-guide 404s, and account-page noindex. Search regression tests are in DocumentationSearchTests. These checks validate the implementation, not Google's indexing state.
+
+WebsiteTranslationTests cover all language variants, code preservation, catalog completeness,
+product names, and selected semantic regressions. See [the editorial audit](CONTENT_AUDIT.md)
+for the defects corrected and the limits of the linguistic review; structural SEO tests
+do not establish translation quality.
 
 ## After deployment
 
