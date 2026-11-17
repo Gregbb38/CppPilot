@@ -1,0 +1,75 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.227
+C2084, la funzione ha già un corpo:
+
+2
+00:00:04.227 --> 00:00:07.993
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.443 --> 00:00:14.113
+Counter::Next è definito nella
+classe e di nuovo più sotto.
+
+4
+00:00:14.113 --> 00:00:16.645
+La stessa funzione ha due corpi:
+
+5
+00:00:16.645 --> 00:00:18.861
+la build fallisce con C2084.
+
+6
+00:00:22.030 --> 00:00:23.867
+Tenete una sola definizione:
+
+7
+00:00:23.867 --> 00:00:27.474
+nella classe sostituite il
+corpo con una dichiarazione.
+
+8
+00:00:28.524 --> 00:00:29.622
+Ricompilate:
+
+9
+00:00:29.622 --> 00:00:33.647
+ora Next ha un solo corpo e la build riesce.
+
+10
+00:00:38.567 --> 00:00:42.526
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:43.976 --> 00:00:47.941
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:47.941 --> 00:00:50.824
+errori e fate clic su Fix with CppPilot.
+
+13
+00:00:59.176 --> 00:01:02.330
+Fate clic su Fix nella scheda C2084.
+
+14
+00:01:05.111 --> 00:01:11.244
+L'IA trova i due corpi di Counter::Next e
+lascia nella classe solo la dichiarazione.
+
+15
+00:01:12.294 --> 00:01:16.683
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+16
+00:01:16.683 --> 00:01:18.073
+l'errore è risolto.
+
+17
+00:01:19.615 --> 00:01:25.543
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

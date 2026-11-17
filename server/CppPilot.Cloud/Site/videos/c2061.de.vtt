@@ -1,0 +1,82 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.016
+C2061, Syntaxfehler, Bezeichner:
+
+2
+00:00:04.016 --> 00:00:08.713
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:10.163 --> 00:00:13.655
+Logger::Write erwartet einen Parameter string.
+
+4
+00:00:13.655 --> 00:00:18.285
+<string> ist eingebunden, aber
+string liegt im Namespace std:
+
+5
+00:00:18.285 --> 00:00:24.130
+In der Parameterliste kennt der Compiler
+diesen Namen nicht und meldet C2061.
+
+6
+00:00:25.180 --> 00:00:28.636
+Qualifizieren Sie den
+Typ mit seinem Namespace:
+
+7
+00:00:28.636 --> 00:00:29.519
+std::string.
+
+8
+00:00:30.569 --> 00:00:31.848
+Bauen Sie erneut:
+
+9
+00:00:31.848 --> 00:00:35.987
+Der Compiler findet std::string,
+und der Build gelingt.
+
+10
+00:00:41.297 --> 00:00:45.256
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:46.706 --> 00:00:50.248
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:50.248 --> 00:00:53.554
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:02.435 --> 00:01:05.809
+Klicken Sie auf der Karte C2061 auf „Fix“.
+
+14
+00:01:08.388 --> 00:01:11.430
+Die KI erkennt, dass string
+ohne seinen Namespace
+
+15
+00:01:11.430 --> 00:01:13.976
+verwendet wird, und schreibt std::string.
+
+16
+00:01:15.026 --> 00:01:19.164
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:19.164 --> 00:01:20.805
+Der Fehler ist behoben.
+
+18
+00:01:22.268 --> 00:01:28.196
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

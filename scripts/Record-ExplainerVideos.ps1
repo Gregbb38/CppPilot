@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1256,6 +1256,102 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C2027'
         Save-Changes $vs
     }
+    'c2061-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Logger built although string has no std:: prefix.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2061') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 7 16 'std::'
+        $text = Get-DocumentText $vs
+        Assert ($text -match 'void Write\(std::string message\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Logger still fails after qualifying std::string.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2061-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Logger built although string has no std:: prefix.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2061'
+        Save-Changes $vs
+    }
+    'c2084-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Tally built although Counter::Next has two bodies.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2084') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 6 15 ';' -Replace 21
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    int Next\(\);\r?\n') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Tally still fails after keeping one body.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2084-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Tally built although Counter::Next has two bodies.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2084'
+        Save-Changes $vs
+    }
+    'c4996-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Copier built although strcpy is used with SDL checks.'
+        Move-PointerTo (Find-ErrorRow $vs 'C4996') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 7 5 'strcpy_s' -Replace 11
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    strcpy_s\(name, "CppPilot"\);') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Copier still fails after switching to strcpy_s.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c4996-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Copier built although strcpy is used with SDL checks.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C4996'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1276,6 +1372,9 @@ $demos = @{
     c2143 = @{ Folder = 'C2143'; Solution = 'Layout.sln'; Projects = 1; Open = @('Layout\main.cpp') }
     c2011 = @{ Folder = 'C2011'; Solution = 'Palette.sln'; Projects = 1; Open = @('Palette\main.cpp') }
     c2027 = @{ Folder = 'C2027'; Solution = 'Jobs.sln'; Projects = 1; Open = @('Jobs\main.cpp') }
+    c2061 = @{ Folder = 'C2061'; Solution = 'Logger.sln'; Projects = 1; Open = @('Logger\main.cpp') }
+    c2084 = @{ Folder = 'C2084'; Solution = 'Tally.sln'; Projects = 1; Open = @('Tally\main.cpp') }
+    c4996 = @{ Folder = 'C4996'; Solution = 'Copier.sln'; Projects = 1; Open = @('Copier\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

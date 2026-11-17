@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.650
+C4996, cette fonction peut être dangereuse :
+
+2
+00:00:04.650 --> 00:00:08.363
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.813 --> 00:00:15.924
+Copier copie un nom avec strcpy, qui
+ne vérifie pas la taille du tampon.
+
+4
+00:00:15.924 --> 00:00:22.375
+C4996 est un avertissement, mais avec
+les contrôles SDL, il arrête le build.
+
+5
+00:00:23.425 --> 00:00:25.160
+Utilisez strcpy_s :
+
+6
+00:00:25.160 --> 00:00:29.544
+avec un tableau, il connaît
+la taille du tampon.
+
+7
+00:00:30.594 --> 00:00:32.064
+Relancez le build :
+
+8
+00:00:32.064 --> 00:00:35.238
+la copie est bornée, et le build réussit.
+
+9
+00:00:40.676 --> 00:00:44.635
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+10
+00:00:46.085 --> 00:00:50.046
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+11
+00:00:50.046 --> 00:00:52.933
+d'erreurs et cliquez sur Fix with CppPilot.
+
+12
+00:01:01.286 --> 00:01:04.920
+Cliquez sur Fix sur la carte C4996.
+
+13
+00:01:07.220 --> 00:01:15.238
+L'IA remplace strcpy par strcpy_s et
+passe explicitement la taille du tampon.
+
+14
+00:01:16.288 --> 00:01:20.530
+CppPilot recompile le projet
+pour vérifier la correction :
+
+15
+00:01:20.530 --> 00:01:22.066
+l'erreur est résolue.
+
+16
+00:01:23.628 --> 00:01:29.556
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

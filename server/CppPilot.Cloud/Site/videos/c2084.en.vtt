@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.227
+C2084, function already has a body:
+
+2
+00:00:04.227 --> 00:00:07.993
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.443 --> 00:00:14.072
+Counter::Next is defined in
+the class, and again below it.
+
+4
+00:00:14.072 --> 00:00:16.706
+The same function has two bodies:
+
+5
+00:00:16.706 --> 00:00:18.861
+the build fails with C2084.
+
+6
+00:00:22.030 --> 00:00:23.586
+Keep one definition:
+
+7
+00:00:23.586 --> 00:00:27.474
+in the class, replace the
+body with a declaration.
+
+8
+00:00:28.524 --> 00:00:29.500
+Build again:
+
+9
+00:00:29.500 --> 00:00:33.647
+Next now has a single body,
+and the build succeeds.
+
+10
+00:00:38.567 --> 00:00:42.526
+Now the same error, fixed by CppPilot.
+
+11
+00:00:43.976 --> 00:00:47.675
+After the failed build,
+select the error in the
+
+12
+00:00:47.675 --> 00:00:50.824
+Error List, and click Fix with CppPilot.
+
+13
+00:00:59.176 --> 00:01:02.330
+Click Fix on the C2084 card.
+
+14
+00:01:05.111 --> 00:01:08.072
+The AI finds both bodies of Counter::Next,
+
+15
+00:01:08.072 --> 00:01:11.244
+and leaves only the declaration in the class.
+
+16
+00:01:12.294 --> 00:01:16.230
+CppPilot rebuilds the
+project to check the fix:
+
+17
+00:01:16.230 --> 00:01:18.073
+the error is resolved.
+
+18
+00:01:19.615 --> 00:01:25.543
+CppPilot explains and fixes C++
+build errors in Visual Studio.

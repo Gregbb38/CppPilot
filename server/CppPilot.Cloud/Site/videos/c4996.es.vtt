@@ -1,0 +1,72 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.357
+C4996, esta función puede no ser segura:
+
+2
+00:00:04.357 --> 00:00:08.363
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.813 --> 00:00:15.725
+Copier copia un nombre con strcpy,
+que no comprueba el tamaño del búfer.
+
+4
+00:00:15.725 --> 00:00:22.375
+C4996 es una advertencia, pero con las
+comprobaciones SDL detiene la compilación.
+
+5
+00:00:23.425 --> 00:00:24.898
+Use strcpy_s:
+
+6
+00:00:24.898 --> 00:00:29.544
+con un array, conoce el tamaño del búfer.
+
+7
+00:00:30.594 --> 00:00:31.805
+Vuelva a compilar:
+
+8
+00:00:31.805 --> 00:00:35.238
+la copia está acotada y la
+compilación se completa.
+
+9
+00:00:40.676 --> 00:00:44.635
+Ahora, el mismo error, corregido por CppPilot.
+
+10
+00:00:46.085 --> 00:00:50.036
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+11
+00:00:50.036 --> 00:00:52.933
+de errores y haga clic en Fix with CppPilot.
+
+12
+00:01:01.286 --> 00:01:04.920
+Haga clic en Fix en la tarjeta C4996.
+
+13
+00:01:07.220 --> 00:01:15.238
+La IA sustituye strcpy por strcpy_s y
+pasa explícitamente el tamaño del búfer.
+
+14
+00:01:16.288 --> 00:01:20.465
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+15
+00:01:20.465 --> 00:01:22.066
+el error está resuelto.
+
+16
+00:01:23.628 --> 00:01:29.556
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

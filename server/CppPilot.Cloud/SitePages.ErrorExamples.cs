@@ -297,6 +297,12 @@ public static partial class SitePages
             + "The video adds #pragma once by hand, then lets CppPilot fix the same error."),
         ["C2027"] = new(0, "c2027", "PT1M40S", "A source file calls a member of a class it only knows by a forward declaration, so the compiler reports C2027. "
             + "The video includes the header of the class by hand, then lets CppPilot fix the same error."),
+        ["C2061"] = new(0, "c2061", "PT1M29S", "A parameter uses string without its std namespace, so the compiler reports C2061. "
+            + "The video qualifies the type as std::string by hand, then lets CppPilot fix the same error."),
+        ["C2084"] = new(1, "c2084", "PT1M27S", "A member function is defined in its class and again outside it, so the compiler reports C2084. "
+            + "The video keeps one definition by hand, then lets CppPilot fix the same error."),
+        ["C4996"] = new(0, "c4996", "PT1M31S", "strcpy is called in a project with SDL checks on, so the compiler reports C4996 as an error. "
+            + "The video switches to strcpy_s by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.405
+C2061, syntax error, identifier:
+
+2
+00:00:04.405 --> 00:00:08.713
+fixed by hand, then with CppPilot.
+
+3
+00:00:10.163 --> 00:00:13.223
+Logger::Write takes a string parameter.
+
+4
+00:00:13.223 --> 00:00:17.931
+<string> is included, but string
+lives in the std namespace:
+
+5
+00:00:17.931 --> 00:00:24.130
+in the parameter list, the compiler does
+not know this name, and reports C2061.
+
+6
+00:00:25.180 --> 00:00:28.434
+Qualify the type with its namespace:
+
+7
+00:00:28.434 --> 00:00:29.519
+std::string.
+
+8
+00:00:30.569 --> 00:00:31.539
+Build again:
+
+9
+00:00:31.539 --> 00:00:35.987
+the compiler finds std::string,
+and the build succeeds.
+
+10
+00:00:41.297 --> 00:00:45.256
+Now the same error, fixed by CppPilot.
+
+11
+00:00:46.706 --> 00:00:50.405
+After the failed build,
+select the error in the
+
+12
+00:00:50.405 --> 00:00:53.554
+Error List, and click Fix with CppPilot.
+
+13
+00:01:02.435 --> 00:01:05.809
+Click Fix on the C2061 card.
+
+14
+00:01:08.388 --> 00:01:13.976
+The AI sees that string is used without
+its namespace, and writes std::string.
+
+15
+00:01:15.026 --> 00:01:18.962
+CppPilot rebuilds the
+project to check the fix:
+
+16
+00:01:18.962 --> 00:01:20.805
+the error is resolved.
+
+17
+00:01:22.268 --> 00:01:28.196
+CppPilot explains and fixes C++
+build errors in Visual Studio.

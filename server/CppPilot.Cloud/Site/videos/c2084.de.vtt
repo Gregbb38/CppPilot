@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.172
+C2084, Funktion hat bereits einen Körper:
+
+2
+00:00:04.172 --> 00:00:07.993
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.443 --> 00:00:14.295
+Counter::Next wird in der Klasse
+definiert und darunter noch einmal.
+
+4
+00:00:14.295 --> 00:00:16.721
+Dieselbe Funktion hat zwei Körper:
+
+5
+00:00:16.721 --> 00:00:18.861
+Der Build scheitert mit C2084.
+
+6
+00:00:22.030 --> 00:00:23.784
+Behalten Sie eine Definition:
+
+7
+00:00:23.784 --> 00:00:27.474
+Ersetzen Sie in der Klasse den
+Körper durch eine Deklaration.
+
+8
+00:00:28.524 --> 00:00:29.655
+Bauen Sie erneut:
+
+9
+00:00:29.655 --> 00:00:33.647
+Next hat jetzt nur noch einen
+Körper, und der Build gelingt.
+
+10
+00:00:38.567 --> 00:00:42.526
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:43.976 --> 00:00:47.518
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:47.518 --> 00:00:50.824
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:00:59.176 --> 00:01:02.330
+Klicken Sie auf der Karte C2084 auf „Fix“.
+
+14
+00:01:05.111 --> 00:01:08.597
+Die KI findet beide Körper
+von Counter::Next und lässt
+
+15
+00:01:08.597 --> 00:01:11.244
+in der Klasse nur die Deklaration stehen.
+
+16
+00:01:12.294 --> 00:01:16.432
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:16.432 --> 00:01:18.073
+Der Fehler ist behoben.
+
+18
+00:01:19.615 --> 00:01:25.543
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

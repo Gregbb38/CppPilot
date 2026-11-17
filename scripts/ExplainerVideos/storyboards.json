@@ -2022,6 +2022,333 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2061",
+      "code": "C2061",
+      "title": {
+        "en": "A type name without its namespace",
+        "fr": "Un nom de type sans son espace de noms",
+        "de": "Ein Typname ohne seinen Namespace",
+        "it": "Un nome di tipo senza il suo namespace",
+        "es": "Un nombre de tipo sin su espacio de nombres"
+      },
+      "intro": {
+        "en": "C2061, syntax error, identifier: fixed by hand, then with CppPilot.",
+        "fr": "C2061, erreur de syntaxe, identificateur : corrigé à la main, puis avec CppPilot.",
+        "de": "C2061, Syntaxfehler, Bezeichner: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2061, errore di sintassi, identificatore: corretto a mano, poi con CppPilot.",
+        "es": "C2061, error de sintaxis, identificador: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty sixty-one, syntax error, identifier: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2061-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2061-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Logger::Write takes a string parameter. <string> is included, but string lives in the std namespace: in the parameter list, the compiler does not know this name, and reports C2061.",
+          "spoken": "Logger Write takes a string parameter. The string header is included, but string lives in the standard namespace: in the parameter list, the compiler does not know this name, and reports C twenty sixty-one.",
+          "fr": "Logger::Write prend un paramètre string. <string> est inclus, mais string est dans l'espace de noms std : dans la liste des paramètres, le compilateur ne connaît pas ce nom et signale C2061.",
+          "de": "Logger::Write erwartet einen Parameter string. <string> ist eingebunden, aber string liegt im Namespace std: In der Parameterliste kennt der Compiler diesen Namen nicht und meldet C2061.",
+          "it": "Logger::Write riceve un parametro string. <string> è incluso, ma string si trova nel namespace std: nella lista dei parametri il compilatore non conosce questo nome e segnala C2061.",
+          "es": "Logger::Write recibe un parámetro string. <string> está incluido, pero string está en el espacio de nombres std: en la lista de parámetros, el compilador no conoce este nombre e indica C2061."
+        },
+        {
+          "take": "c2061-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Qualify the type with its namespace: std::string.",
+          "spoken": "Qualify the type with its namespace: standard string.",
+          "fr": "Qualifiez le type avec son espace de noms : std::string.",
+          "de": "Qualifizieren Sie den Typ mit seinem Namespace: std::string.",
+          "it": "Qualificate il tipo con il suo namespace: std::string.",
+          "es": "Califique el tipo con su espacio de nombres: std::string."
+        },
+        {
+          "take": "c2061-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the compiler finds std::string, and the build succeeds.",
+          "spoken": "Build again: the compiler finds standard string, and the build succeeds.",
+          "fr": "Relancez le build : le compilateur trouve std::string, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Compiler findet std::string, und der Build gelingt.",
+          "it": "Ricompilate: il compilatore trova std::string e la build riesce.",
+          "es": "Vuelva a compilar: el compilador encuentra std::string y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2061-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2061-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2061 card.",
+          "spoken": "Click Fix on the C twenty sixty-one card.",
+          "fr": "Cliquez sur Fix sur la carte C2061.",
+          "de": "Klicken Sie auf der Karte C2061 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2061.",
+          "es": "Haga clic en Fix en la tarjeta C2061."
+        },
+        {
+          "take": "c2061-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that string is used without its namespace, and writes std::string.",
+          "spoken": "The A I sees that string is used without its namespace, and writes standard string.",
+          "fr": "L'IA voit que string est utilisé sans son espace de noms et écrit std::string.",
+          "de": "Die KI erkennt, dass string ohne seinen Namespace verwendet wird, und schreibt std::string.",
+          "it": "L'IA vede che string è usato senza il suo namespace e scrive std::string.",
+          "es": "La IA ve que string se usa sin su espacio de nombres y escribe std::string."
+        },
+        {
+          "take": "c2061-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2084",
+      "code": "C2084",
+      "title": {
+        "en": "A member function defined twice",
+        "fr": "Une fonction membre définie deux fois",
+        "de": "Eine zweimal definierte Memberfunktion",
+        "it": "Una funzione membro definita due volte",
+        "es": "Una función miembro definida dos veces"
+      },
+      "intro": {
+        "en": "C2084, function already has a body: fixed by hand, then with CppPilot.",
+        "fr": "C2084, la fonction a déjà un corps : corrigé à la main, puis avec CppPilot.",
+        "de": "C2084, Funktion hat bereits einen Körper: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2084, la funzione ha già un corpo: corretto a mano, poi con CppPilot.",
+        "es": "C2084, la función ya tiene un cuerpo: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty eighty-four, function already has a body: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2084-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2084-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Counter::Next is defined in the class, and again below it. The same function has two bodies: the build fails with C2084.",
+          "spoken": "Counter Next is defined in the class, and again below it. The same function has two bodies: the build fails with C twenty eighty-four.",
+          "fr": "Counter::Next est défini dans la classe, puis de nouveau en dessous. La même fonction a deux corps : le build échoue avec C2084.",
+          "de": "Counter::Next wird in der Klasse definiert und darunter noch einmal. Dieselbe Funktion hat zwei Körper: Der Build scheitert mit C2084.",
+          "it": "Counter::Next è definito nella classe e di nuovo più sotto. La stessa funzione ha due corpi: la build fallisce con C2084.",
+          "es": "Counter::Next se define en la clase y otra vez debajo. La misma función tiene dos cuerpos: la compilación falla con C2084."
+        },
+        {
+          "take": "c2084-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Keep one definition: in the class, replace the body with a declaration.",
+          "spoken": "Keep one definition: in the class, replace the body with a declaration.",
+          "fr": "Gardez une seule définition : dans la classe, remplacez le corps par une déclaration.",
+          "de": "Behalten Sie eine Definition: Ersetzen Sie in der Klasse den Körper durch eine Deklaration.",
+          "it": "Tenete una sola definizione: nella classe sostituite il corpo con una dichiarazione.",
+          "es": "Conserve una sola definición: en la clase, sustituya el cuerpo por una declaración."
+        },
+        {
+          "take": "c2084-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: Next now has a single body, and the build succeeds.",
+          "spoken": "Build again: Next now has a single body, and the build succeeds.",
+          "fr": "Relancez le build : Next n'a plus qu'un corps, et le build réussit.",
+          "de": "Bauen Sie erneut: Next hat jetzt nur noch einen Körper, und der Build gelingt.",
+          "it": "Ricompilate: ora Next ha un solo corpo e la build riesce.",
+          "es": "Vuelva a compilar: Next tiene ahora un solo cuerpo y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2084-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2084-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2084 card.",
+          "spoken": "Click Fix on the C twenty eighty-four card.",
+          "fr": "Cliquez sur Fix sur la carte C2084.",
+          "de": "Klicken Sie auf der Karte C2084 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2084.",
+          "es": "Haga clic en Fix en la tarjeta C2084."
+        },
+        {
+          "take": "c2084-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI finds both bodies of Counter::Next, and leaves only the declaration in the class.",
+          "spoken": "The A I finds both bodies of Counter Next, and leaves only the declaration in the class.",
+          "fr": "L'IA trouve les deux corps de Counter::Next et ne laisse que la déclaration dans la classe.",
+          "de": "Die KI findet beide Körper von Counter::Next und lässt in der Klasse nur die Deklaration stehen.",
+          "it": "L'IA trova i due corpi di Counter::Next e lascia nella classe solo la dichiarazione.",
+          "es": "La IA encuentra los dos cuerpos de Counter::Next y deja solo la declaración en la clase."
+        },
+        {
+          "take": "c2084-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c4996",
+      "code": "C4996",
+      "title": {
+        "en": "strcpy with SDL checks",
+        "fr": "strcpy avec les contrôles SDL",
+        "de": "strcpy mit SDL-Prüfungen",
+        "it": "strcpy con i controlli SDL",
+        "es": "strcpy con las comprobaciones SDL"
+      },
+      "intro": {
+        "en": "C4996, this function may be unsafe: fixed by hand, then with CppPilot.",
+        "fr": "C4996, cette fonction peut être dangereuse : corrigé à la main, puis avec CppPilot.",
+        "de": "C4996, diese Funktion ist möglicherweise unsicher: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C4996, questa funzione potrebbe non essere sicura: corretto a mano, poi con CppPilot.",
+        "es": "C4996, esta función puede no ser segura: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C forty-nine ninety-six, this function may be unsafe: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c4996-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c4996-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Copier copies a name with strcpy, which does not check the size of the buffer. C4996 is a warning, but with SDL checks on, it stops the build.",
+          "spoken": "Copier copies a name with s t r copy, which does not check the size of the buffer. C forty-nine ninety-six is a warning, but with S D L checks on, it stops the build.",
+          "fr": "Copier copie un nom avec strcpy, qui ne vérifie pas la taille du tampon. C4996 est un avertissement, mais avec les contrôles SDL, il arrête le build.",
+          "de": "Copier kopiert einen Namen mit strcpy, das die Größe des Puffers nicht prüft. C4996 ist eine Warnung, aber mit SDL-Prüfungen stoppt sie den Build.",
+          "it": "Copier copia un nome con strcpy, che non controlla la dimensione del buffer. C4996 è un avviso, ma con i controlli SDL ferma la build.",
+          "es": "Copier copia un nombre con strcpy, que no comprueba el tamaño del búfer. C4996 es una advertencia, pero con las comprobaciones SDL detiene la compilación."
+        },
+        {
+          "take": "c4996-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Use strcpy_s: with an array, it knows the size of the buffer.",
+          "spoken": "Use s t r copy underscore s: with an array, it knows the size of the buffer.",
+          "fr": "Utilisez strcpy_s : avec un tableau, il connaît la taille du tampon.",
+          "de": "Verwenden Sie strcpy_s: Bei einem Array kennt es die Größe des Puffers.",
+          "it": "Usate strcpy_s: con un array conosce la dimensione del buffer.",
+          "es": "Use strcpy_s: con un array, conoce el tamaño del búfer."
+        },
+        {
+          "take": "c4996-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the copy is bounded, and the build succeeds.",
+          "spoken": "Build again: the copy is bounded, and the build succeeds.",
+          "fr": "Relancez le build : la copie est bornée, et le build réussit.",
+          "de": "Bauen Sie erneut: Die Kopie ist begrenzt, und der Build gelingt.",
+          "it": "Ricompilate: la copia è limitata e la build riesce.",
+          "es": "Vuelva a compilar: la copia está acotada y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c4996-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c4996-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C4996 card.",
+          "spoken": "Click Fix on the C forty-nine ninety-six card.",
+          "fr": "Cliquez sur Fix sur la carte C4996.",
+          "de": "Klicken Sie auf der Karte C4996 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C4996.",
+          "es": "Haga clic en Fix en la tarjeta C4996."
+        },
+        {
+          "take": "c4996-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI replaces strcpy with strcpy_s, and passes the size of the buffer explicitly.",
+          "spoken": "The A I replaces s t r copy with s t r copy underscore s, and passes the size of the buffer explicitly.",
+          "fr": "L'IA remplace strcpy par strcpy_s et passe explicitement la taille du tampon.",
+          "de": "Die KI ersetzt strcpy durch strcpy_s und übergibt die Größe des Puffers ausdrücklich.",
+          "it": "L'IA sostituisce strcpy con strcpy_s e passa esplicitamente la dimensione del buffer.",
+          "es": "La IA sustituye strcpy por strcpy_s y pasa explícitamente el tamaño del búfer."
+        },
+        {
+          "take": "c4996-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

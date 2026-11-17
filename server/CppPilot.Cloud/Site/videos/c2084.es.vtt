@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.023
+C2084, la función ya tiene un cuerpo:
+
+2
+00:00:04.023 --> 00:00:07.993
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.443 --> 00:00:13.681
+Counter::Next se define en
+la clase y otra vez debajo.
+
+4
+00:00:13.681 --> 00:00:16.428
+La misma función tiene dos cuerpos:
+
+5
+00:00:16.428 --> 00:00:18.861
+la compilación falla con C2084.
+
+6
+00:00:22.030 --> 00:00:23.955
+Conserve una sola definición:
+
+7
+00:00:23.955 --> 00:00:27.474
+en la clase, sustituya el
+cuerpo por una declaración.
+
+8
+00:00:28.524 --> 00:00:29.691
+Vuelva a compilar:
+
+9
+00:00:29.691 --> 00:00:33.647
+Next tiene ahora un solo cuerpo
+y la compilación se completa.
+
+10
+00:00:38.567 --> 00:00:42.526
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:43.976 --> 00:00:47.927
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:47.927 --> 00:00:50.824
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:00:59.176 --> 00:01:02.330
+Haga clic en Fix en la tarjeta C2084.
+
+14
+00:01:05.111 --> 00:01:08.636
+La IA encuentra los dos
+cuerpos de Counter::Next y
+
+15
+00:01:08.636 --> 00:01:11.244
+deja solo la declaración en la clase.
+
+16
+00:01:12.294 --> 00:01:16.471
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+17
+00:01:16.471 --> 00:01:18.073
+el error está resuelto.
+
+18
+00:01:19.615 --> 00:01:25.543
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

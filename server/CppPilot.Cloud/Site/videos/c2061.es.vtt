@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.532
+C2061, error de sintaxis, identificador:
+
+2
+00:00:04.532 --> 00:00:08.713
+corregido a mano y después con CppPilot.
+
+3
+00:00:10.163 --> 00:00:13.193
+Logger::Write recibe un parámetro string.
+
+4
+00:00:13.193 --> 00:00:18.366
+<string> está incluido, pero string
+está en el espacio de nombres std:
+
+5
+00:00:18.366 --> 00:00:24.130
+en la lista de parámetros, el compilador
+no conoce este nombre e indica C2061.
+
+6
+00:00:25.180 --> 00:00:28.589
+Califique el tipo con su espacio de nombres:
+
+7
+00:00:28.589 --> 00:00:29.519
+std::string.
+
+8
+00:00:30.569 --> 00:00:31.744
+Vuelva a compilar:
+
+9
+00:00:31.744 --> 00:00:35.987
+el compilador encuentra std::string
+y la compilación se completa.
+
+10
+00:00:41.297 --> 00:00:45.256
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:46.706 --> 00:00:50.657
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:50.657 --> 00:00:53.554
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:02.435 --> 00:01:05.809
+Haga clic en Fix en la tarjeta C2061.
+
+14
+00:01:08.388 --> 00:01:13.976
+La IA ve que string se usa sin su
+espacio de nombres y escribe std::string.
+
+15
+00:01:15.026 --> 00:01:19.203
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+16
+00:01:19.203 --> 00:01:20.805
+el error está resuelto.
+
+17
+00:01:22.268 --> 00:01:28.196
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

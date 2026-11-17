@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.972
+C2061, errore di sintassi, identificatore:
+
+2
+00:00:04.972 --> 00:00:08.713
+corretto a mano, poi con CppPilot.
+
+3
+00:00:10.163 --> 00:00:13.362
+Logger::Write riceve un parametro string.
+
+4
+00:00:13.362 --> 00:00:17.810
+<string> è incluso, ma string
+si trova nel namespace std:
+
+5
+00:00:17.810 --> 00:00:24.130
+nella lista dei parametri il compilatore
+non conosce questo nome e segnala C2061.
+
+6
+00:00:25.180 --> 00:00:28.536
+Qualificate il tipo con il suo namespace:
+
+7
+00:00:28.536 --> 00:00:29.519
+std::string.
+
+8
+00:00:30.569 --> 00:00:31.601
+Ricompilate:
+
+9
+00:00:31.601 --> 00:00:35.987
+il compilatore trova
+std::string e la build riesce.
+
+10
+00:00:41.297 --> 00:00:45.256
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:46.706 --> 00:00:50.671
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:50.671 --> 00:00:53.554
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:02.435 --> 00:01:05.809
+Fate clic su Fix nella scheda C2061.
+
+14
+00:01:08.388 --> 00:01:13.976
+L'IA vede che string è usato senza il
+suo namespace e scrive std::string.
+
+15
+00:01:15.026 --> 00:01:19.415
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+16
+00:01:19.415 --> 00:01:20.805
+l'errore è risolto.
+
+17
+00:01:22.268 --> 00:01:28.196
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

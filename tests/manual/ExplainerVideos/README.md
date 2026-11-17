@@ -24,3 +24,6 @@ copy: never fix the errors here.
 | `C2143` | `Layout.sln` | C2143 | `Window` has a `Widget*` member while `Widget` is defined only below it |
 | `C2011` | `Palette.sln` | C2011 | `color.h` has no include guard and is included by `main.cpp` and `palette.h` |
 | `C2027` | `Jobs.sln` | C2027 | `job.cpp` calls `Printer::Print` but only `job.h` forward-declares `Printer` |
+| `C2061` | `Logger.sln` | C2061 | `Logger::Write(string message)` without the `std::` prefix |
+| `C2084` | `Tally.sln` | C2084 | `Counter::Next` has a body in the class and another one below it |
+| `C4996` | `Copier.sln` | C4996 | `std::strcpy` in a project with SDL checks (`/sdl`), which makes C4996 an error |
