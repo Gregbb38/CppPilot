@@ -126,7 +126,13 @@ d'accès, Analyze crash dans la notification, Fix crash, puis nouvelle
 exécution sans arrêt (vidéo `crash`, 75 s). Le passage du débogage peut
 rouvrir une fenêtre CppPilot flottante : la prise la ferme, et le montage
 saute ces secondes. `/features/debugging` n'a pas de vidéo : il passe par
-le chat IA avec un compte Codex ou Claude. Ces vidéos sont
+le chat IA avec un compte Codex ou Claude.
+
+Guides : format mixte, CppPilot seul quand il a une commande dédiée.
+`/guides/analyze-crash-dump` montre la démo `DumpAnalysis` (Orders) : la
+prise compile le programme et le lance caché ; son gestionnaire de crash
+écrit `orders.dmp`, ouvert par Analyze Crash Dump avec le dossier des
+`.pdb` (vidéo `dump`, 61 s). Ces vidéos sont
 déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
 en tête de la colonne principale de la page.
 

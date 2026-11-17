@@ -1,0 +1,62 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.643
+A crash dump from a user, opened and
+explained by CppPilot in Visual Studio.
+
+2
+00:00:08.093 --> 00:00:14.305
+Orders crashed on a user's machine,
+and its crash handler wrote orders.dmp.
+
+3
+00:00:14.305 --> 00:00:18.446
+Choose Extensions > CppPilot
+> Analyze Crash Dump.
+
+4
+00:00:19.496 --> 00:00:24.951
+Give the dump file, and the folder with
+the .pdb files of this exact build:
+
+5
+00:00:24.951 --> 00:00:25.824
+the symbols.
+
+6
+00:00:26.874 --> 00:00:27.888
+Click Analyze.
+
+7
+00:00:27.888 --> 00:00:32.669
+CppPilot opens the dump in the
+native debugger with these symbols:
+
+8
+00:00:32.669 --> 00:00:36.436
+Visual Studio shows the
+crash line, and the AI reads
+
+9
+00:00:36.436 --> 00:00:39.261
+the call stack and the local variables.
+
+10
+00:00:40.311 --> 00:00:41.051
+The cause:
+
+11
+00:00:41.051 --> 00:00:47.046
+ItemsToShip read lastOrder, which is null
+for Grace, a customer without an order.
+
+12
+00:00:47.046 --> 00:00:52.744
+The analysis proposes a check, and
+changes nothing until you ask for the fix.
+
+13
+00:00:53.794 --> 00:00:59.722
+CppPilot explains and fixes C++
+build errors in Visual Studio.

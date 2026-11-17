@@ -1,0 +1,74 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.643
+Ein Absturzdump eines Benutzers, von CppPilot
+in Visual Studio geöffnet und erklärt.
+
+2
+00:00:08.093 --> 00:00:10.942
+Orders ist bei einem Benutzer abgestürzt,
+
+3
+00:00:10.942 --> 00:00:14.485
+und sein Absturzhandler
+hat orders.dmp geschrieben.
+
+4
+00:00:14.485 --> 00:00:18.446
+Wählen Sie Erweiterungen >
+CppPilot > Analyze Crash Dump.
+
+5
+00:00:19.496 --> 00:00:25.025
+Geben Sie die Dumpdatei an und den Ordner
+mit den .pdb-Dateien genau dieses Builds:
+
+6
+00:00:25.025 --> 00:00:25.824
+die Symbole.
+
+7
+00:00:26.874 --> 00:00:28.596
+Klicken Sie auf „Analyze“.
+
+8
+00:00:28.596 --> 00:00:32.902
+CppPilot öffnet den Dump im nativen
+Debugger mit diesen Symbolen:
+
+9
+00:00:32.902 --> 00:00:36.479
+Visual Studio zeigt die
+Absturzzeile, und die KI liest
+
+10
+00:00:36.479 --> 00:00:39.261
+die Aufrufliste und die lokalen Variablen.
+
+11
+00:00:40.311 --> 00:00:41.150
+Die Ursache:
+
+12
+00:00:41.150 --> 00:00:46.039
+ItemsToShip las lastOrder, das für
+Grace, eine Kundin ohne Bestellung,
+
+13
+00:00:46.039 --> 00:00:46.667
+null ist.
+
+14
+00:00:46.667 --> 00:00:49.950
+Die Analyse schlägt eine
+Prüfung vor und ändert
+
+15
+00:00:49.950 --> 00:00:52.744
+nichts, bis Sie die Korrektur anfordern.
+
+16
+00:00:53.794 --> 00:00:59.722
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

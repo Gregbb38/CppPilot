@@ -1,0 +1,74 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.331
+Un volcado de bloqueo enviado por un usuario,
+
+2
+00:00:03.331 --> 00:00:06.643
+abierto y explicado por
+CppPilot en Visual Studio.
+
+3
+00:00:08.093 --> 00:00:11.641
+Orders se bloqueó en el
+equipo de un usuario y su
+
+4
+00:00:11.641 --> 00:00:14.826
+controlador de bloqueos escribió orders.dmp.
+
+5
+00:00:14.826 --> 00:00:18.446
+Elija Extensiones > CppPilot
+> Analyze Crash Dump.
+
+6
+00:00:19.496 --> 00:00:22.538
+Indique el archivo de
+volcado y la carpeta con los
+
+7
+00:00:22.538 --> 00:00:25.033
+archivos .pdb de esta compilación exacta:
+
+8
+00:00:25.033 --> 00:00:25.824
+los símbolos.
+
+9
+00:00:26.874 --> 00:00:28.273
+Haga clic en Analyze.
+
+10
+00:00:28.273 --> 00:00:32.735
+CppPilot abre el volcado en el
+depurador nativo con estos símbolos:
+
+11
+00:00:32.735 --> 00:00:36.331
+Visual Studio muestra la
+línea del bloqueo y la IA lee
+
+12
+00:00:36.331 --> 00:00:39.261
+la pila de llamadas y las variables locales.
+
+13
+00:00:40.311 --> 00:00:40.977
+La causa:
+
+14
+00:00:40.977 --> 00:00:46.602
+ItemsToShip leyó lastOrder, que es nulo
+para Grace, una clienta sin pedidos.
+
+15
+00:00:46.602 --> 00:00:52.744
+El análisis propone una comprobación y no
+cambia nada hasta que pida la corrección.
+
+16
+00:00:53.794 --> 00:00:59.722
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

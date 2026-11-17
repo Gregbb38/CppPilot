@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.163
+Un dump di crash inviato da un utente,
+
+2
+00:00:03.163 --> 00:00:06.643
+aperto e spiegato da
+CppPilot in Visual Studio.
+
+3
+00:00:08.093 --> 00:00:11.940
+Orders si è bloccato sul
+computer di un utente e il suo
+
+4
+00:00:11.940 --> 00:00:14.738
+gestore dei crash ha scritto orders.dmp.
+
+5
+00:00:14.738 --> 00:00:18.446
+Scegliete Estensioni >
+CppPilot > Analyze Crash Dump.
+
+6
+00:00:19.496 --> 00:00:25.097
+Indicate il file di dump e la cartella
+dei file .pdb di questa build precisa:
+
+7
+00:00:25.097 --> 00:00:25.824
+i simboli.
+
+8
+00:00:26.874 --> 00:00:28.352
+Fate clic su Analyze.
+
+9
+00:00:28.352 --> 00:00:32.645
+CppPilot apre il dump nel debugger
+nativo con questi simboli:
+
+10
+00:00:32.645 --> 00:00:36.446
+Visual Studio mostra la riga
+del crash e l'IA legge lo
+
+11
+00:00:36.446 --> 00:00:39.261
+stack di chiamate e le variabili locali.
+
+12
+00:00:40.311 --> 00:00:40.977
+La causa:
+
+13
+00:00:40.977 --> 00:00:46.454
+ItemsToShip ha letto lastOrder, nullo
+per Grace, una cliente senza ordini.
+
+14
+00:00:46.454 --> 00:00:49.784
+L'analisi propone un controllo e non modifica
+
+15
+00:00:49.784 --> 00:00:52.744
+nulla finché non chiedete la correzione.
+
+16
+00:00:53.794 --> 00:00:59.722
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

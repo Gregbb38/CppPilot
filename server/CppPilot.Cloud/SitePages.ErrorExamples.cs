@@ -338,6 +338,9 @@ public static partial class SitePages
         ["/features/crash-analysis"] = new("crash", "PT1M15S", "Explain and fix a C++ crash with AI in the Visual Studio debugger",
             "A C++ program breaks on an access violation under the Visual Studio debugger. CppPilot explains the null pointer from the call "
             + "stack and local variables, then fixes it on request."),
+        ["/guides/analyze-crash-dump"] = new("dump", "PT1M1S", "Analyze a C++ crash dump in Visual Studio with CppPilot",
+            "A program wrote a crash dump on a user's machine. CppPilot opens it in the Visual Studio debugger with the program's symbols, "
+            + "and explains the null pointer from the call stack and the local variables."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

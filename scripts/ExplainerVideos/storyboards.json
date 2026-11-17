@@ -3658,6 +3658,81 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Analyze crash with CppPilot"
+    },
+    {
+      "id": "dump",
+      "code": "CppPilot",
+      "title": {
+        "en": "Analyze a crash dump",
+        "fr": "Analyser un dump de crash",
+        "de": "Einen Absturzdump analysieren",
+        "it": "Analizzare un dump di crash",
+        "es": "Analizar un volcado de bloqueo"
+      },
+      "intro": {
+        "en": "A crash dump from a user, opened and explained by CppPilot in Visual Studio.",
+        "fr": "Un dump de crash envoyé par un utilisateur, ouvert et expliqué par CppPilot dans Visual Studio.",
+        "de": "Ein Absturzdump eines Benutzers, von CppPilot in Visual Studio geöffnet und erklärt.",
+        "it": "Un dump di crash inviato da un utente, aperto e spiegato da CppPilot in Visual Studio.",
+        "es": "Un volcado de bloqueo enviado por un usuario, abierto y explicado por CppPilot en Visual Studio."
+      },
+      "introSpoken": "A crash dump from a user, opened and explained by C plus plus Pilot in Visual Studio.",
+      "poster": {
+        "take": "dump-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "dump-cpppilot",
+          "from": "intro",
+          "to": "dialog-0.5",
+          "en": "Orders crashed on a user's machine, and its crash handler wrote orders.dmp. Choose Extensions > CppPilot > Analyze Crash Dump.",
+          "spoken": "Orders crashed on a user's machine, and its crash handler wrote orders dot d m p. Choose Extensions, C plus plus Pilot, Analyze Crash Dump.",
+          "fr": "Orders a planté chez un utilisateur, et son gestionnaire de crash a écrit orders.dmp. Choisissez Extensions > CppPilot > Analyze Crash Dump.",
+          "de": "Orders ist bei einem Benutzer abgestürzt, und sein Absturzhandler hat orders.dmp geschrieben. Wählen Sie Erweiterungen > CppPilot > Analyze Crash Dump.",
+          "it": "Orders si è bloccato sul computer di un utente e il suo gestore dei crash ha scritto orders.dmp. Scegliete Estensioni > CppPilot > Analyze Crash Dump.",
+          "es": "Orders se bloqueó en el equipo de un usuario y su controlador de bloqueos escribió orders.dmp. Elija Extensiones > CppPilot > Analyze Crash Dump."
+        },
+        {
+          "take": "dump-cpppilot",
+          "from": "dialog-0.5",
+          "to": "paths-typed+1.5",
+          "fit": true,
+          "en": "Give the dump file, and the folder with the .pdb files of this exact build: the symbols.",
+          "spoken": "Give the dump file, and the folder with the P D B files of this exact build: the symbols.",
+          "fr": "Indiquez le fichier dump, et le dossier des fichiers .pdb de ce build précis : les symboles.",
+          "de": "Geben Sie die Dumpdatei an und den Ordner mit den .pdb-Dateien genau dieses Builds: die Symbole.",
+          "it": "Indicate il file di dump e la cartella dei file .pdb di questa build precisa: i simboli.",
+          "es": "Indique el archivo de volcado y la carpeta con los archivos .pdb de esta compilación exacta: los símbolos."
+        },
+        {
+          "take": "dump-cpppilot",
+          "from": "paths-typed+1.5",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "Click Analyze. CppPilot opens the dump in the native debugger with these symbols: Visual Studio shows the crash line, and the AI reads the call stack and the local variables.",
+          "spoken": "Click Analyze. C plus plus Pilot opens the dump in the native debugger with these symbols: Visual Studio shows the crash line, and the A I reads the call stack and the local variables.",
+          "fr": "Cliquez sur Analyze. CppPilot ouvre le dump dans le débogueur natif avec ces symboles : Visual Studio montre la ligne du crash, et l'IA lit la pile des appels et les variables locales.",
+          "de": "Klicken Sie auf „Analyze“. CppPilot öffnet den Dump im nativen Debugger mit diesen Symbolen: Visual Studio zeigt die Absturzzeile, und die KI liest die Aufrufliste und die lokalen Variablen.",
+          "it": "Fate clic su Analyze. CppPilot apre il dump nel debugger nativo con questi simboli: Visual Studio mostra la riga del crash e l'IA legge lo stack di chiamate e le variabili locali.",
+          "es": "Haga clic en Analyze. CppPilot abre el volcado en el depurador nativo con estos símbolos: Visual Studio muestra la línea del bloqueo y la IA lee la pila de llamadas y las variables locales."
+        },
+        {
+          "take": "dump-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "result+3",
+          "en": "The cause: ItemsToShip read lastOrder, which is null for Grace, a customer without an order. The analysis proposes a check, and changes nothing until you ask for the fix.",
+          "spoken": "The cause: Items To Ship read last order, which is null for Grace, a customer without an order. The analysis proposes a check, and changes nothing until you ask for the fix.",
+          "fr": "La cause : ItemsToShip a lu lastOrder, nul pour Grace, une cliente sans commande. L'analyse propose une vérification et ne modifie rien tant que vous ne demandez pas la correction.",
+          "de": "Die Ursache: ItemsToShip las lastOrder, das für Grace, eine Kundin ohne Bestellung, null ist. Die Analyse schlägt eine Prüfung vor und ändert nichts, bis Sie die Korrektur anfordern.",
+          "it": "La causa: ItemsToShip ha letto lastOrder, nullo per Grace, una cliente senza ordini. L'analisi propone un controllo e non modifica nulla finché non chiedete la correzione.",
+          "es": "La causa: ItemsToShip leyó lastOrder, que es nulo para Grace, una clienta sin pedidos. El análisis propone una comprobación y no cambia nada hasta que pida la corrección."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Analyze Crash Dump with CppPilot"
     }
   ]
 }

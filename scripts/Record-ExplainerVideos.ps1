@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1965,6 +1965,69 @@ $takes = @{
         Mark 'run-ok'
         Start-Sleep -Seconds 4
     }
+    'dump-cpppilot' = {
+        param($vs)
+        # The program crashes on a user's machine and writes orders.dmp: build it, then run it hidden.
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -eq 0) 'Orders did not build.'
+        $dump = Join-Path $vs.Folder 'orders.dmp'
+        $symbols = Join-Path $vs.Folder 'build\x64\Debug'
+        $run = Start-Process (Join-Path $symbols 'Orders.exe') -ArgumentList "`"$dump`"" -Wait -PassThru -WindowStyle Hidden
+        Assert ((Test-Path $dump) -and $run.ExitCode -ne 0) 'Orders did not write its dump.'
+        $vs.Dte.ExecuteCommand('View.SolutionExplorer')
+        Start-Sleep -Seconds 2
+        Mark 'intro'
+        Start-Sleep -Seconds 3
+        # Extensions > CppPilot > Analyze Crash Dump..., the sixth item of the CppPilot submenu.
+        $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
+        Invoke-Click (Find-Element $vs 'Extensions' $CT::MenuItem -root $menuBar) -after 800
+        foreach ($key in 'End', 'Right', 'Down', 'Down', 'Down', 'Down', 'Down') { Press $key; Start-Sleep -Milliseconds 500 }
+        Start-Sleep -Milliseconds 600
+        Press Enter
+        $dumpBox = Find-Element $vs '' $null 'DumpPathTextBox' 30
+        Mark 'dialog'
+        Start-Sleep -Seconds 2
+        Invoke-Click $dumpBox -after 300
+        Press A @('Ctrl')
+        $Pointer::Type($dump, 18)
+        Start-Sleep -Milliseconds 600
+        Invoke-Click (Find-Element $vs '' $null 'SymbolFoldersTextBox' 10) -after 300
+        Press A @('Ctrl')
+        $Pointer::Type($symbols, 18)
+        Mark 'paths-typed'
+        Start-Sleep -Seconds 2
+        $mark = Get-LogMark
+        Invoke-Click (Find-Element $vs '' $null 'AnalyzeDumpButton' 10) -after 300
+        Mark 'analysis-started'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $placed = $false
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): AnalyzeCrashDumpAsync') { break }
+            if (-not $placed -and $vs.Dte.Debugger.CurrentMode -eq 2) {
+                # The debugging layout may reopen CppPilot Home: close it, and float the analysis window.
+                for ($i = $vs.Dte.Windows.Count; $i -ge 1; $i--) {
+                    try { $window = $vs.Dte.Windows.Item($i); if ($window.Caption -eq 'CppPilot Home') { $window.Close() } } catch { }
+                }
+                Start-Sleep -Seconds 1
+                Set-CppPilotWindowPlacement $vs
+                Mark 'dump-open'
+                $placed = $true
+            }
+            if (Approve-Prompts $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $script:take.Facts['analysisOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCrashDumpAsync') { 'completed' } else { 'failed' }
+        if (-not $placed) { Set-CppPilotWindowPlacement $vs }
+        Mark 'analysis-finished'
+        Start-Sleep -Seconds 2
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        Mark 'findings'
+        for ($i = 0; $i -lt 4; $i++) { $Pointer::Scroll(-2); Start-Sleep -Milliseconds 1600 }
+        Mark 'result'
+        Start-Sleep -Seconds 3
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -2000,6 +2063,7 @@ $demos = @{
     analysis = @{ Folder = 'ProjectAnalysis'; Solution = 'Storefront.sln'; Projects = 2; Open = @('Storefront\main.cpp') }
     review = @{ Folder = 'CodeReview'; Solution = 'Ledger.sln'; Projects = 1; Open = @('Ledger\main.cpp') }
     crash = @{ Folder = 'CrashAnalysis'; Solution = 'Loyalty.sln'; Projects = 1; Open = @('Loyalty\main.cpp') }
+    dump = @{ Folder = 'DumpAnalysis'; Solution = 'Orders.sln'; Projects = 1; Open = @('Orders\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
