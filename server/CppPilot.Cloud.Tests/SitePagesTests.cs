@@ -179,7 +179,7 @@ public class SitePagesTests
         Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
-        Assert.Equal(180, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        Assert.Equal(185, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
         Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk1168")));
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
@@ -190,7 +190,7 @@ public class SitePagesTests
     public void FilmedFeaturePagesShowTheirVideoInThePageLanguage()
     {
         var site = new SiteOptions();
-        foreach (var (path, name) in new[] { ("/features/fix-build-errors", "fixall"), ("/features/project-analysis", "analysis"), ("/features/code-review", "review"), ("/features/crash-analysis", "crash"), ("/guides/analyze-crash-dump", "dump"), ("/guides/speed-up-cpp-builds", "speedup"), ("/guides/upgrade-cpp-project", "upgrade") })
+        foreach (var (path, name) in new[] { ("/features/fix-build-errors", "fixall"), ("/features/project-analysis", "analysis"), ("/features/code-review", "review"), ("/features/crash-analysis", "crash"), ("/guides/analyze-crash-dump", "dump"), ("/guides/speed-up-cpp-builds", "speedup"), ("/guides/upgrade-cpp-project", "upgrade"), ("/guides/precompiled-headers", "pch") })
         {
             var english = Html(SitePages.RenderPublicPage(site, path));
             Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);

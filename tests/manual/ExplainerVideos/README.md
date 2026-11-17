@@ -42,3 +42,4 @@ copy: never fix the errors here.
 | `DumpAnalysis` | `Orders.sln` | (none: dump) | guide video: the take builds Orders and runs it hidden; its crash handler writes `orders.dmp` (null `lastOrder` for a customer without an order) |
 | `SpeedUpBuilds` | `Renderer.sln` | (none: settings) | guide video: five source files without `/MP`, whole program optimization and no incremental linking in Debug |
 | `UpgradeProject` | `Archive.sln` | (none: settings) | guide video: C++14, conformance mode off, Minimal Rebuild (`/Gm`) in Debug |
+| `PrecompiledHeaders` | `Catalog.sln` | (none: settings) | guide video: eleven source files that include the same standard headers, without a precompiled header |

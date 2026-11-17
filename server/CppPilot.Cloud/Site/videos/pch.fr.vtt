@@ -1,0 +1,83 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.102
+Des en-têtes précompilés
+mis en place par CppPilot
+
+2
+00:00:04.102 --> 00:00:06.953
+dans un projet C++ sous Visual Studio.
+
+3
+00:00:08.403 --> 00:00:12.137
+Catalog a onze fichiers
+sources, et chacun analyse
+
+4
+00:00:12.137 --> 00:00:15.049
+de nouveau les mêmes en-têtes standard.
+
+5
+00:00:15.049 --> 00:00:18.335
+Choisissez Extensions > CppPilot > Project &
+
+6
+00:00:18.335 --> 00:00:21.845
+Solution > Build Performance
+and Modernization.
+
+7
+00:00:22.895 --> 00:00:26.876
+CppPilot lit les réglages du
+projet pour chaque configuration,
+
+8
+00:00:26.876 --> 00:00:30.408
+et l'IA cherche ce qui ferait
+gagner du temps de build.
+
+9
+00:00:31.458 --> 00:00:32.297
+Un constat :
+
+10
+00:00:32.297 --> 00:00:34.046
+aucun en-tête précompilé.
+
+11
+00:00:34.046 --> 00:00:38.033
+Réglez En-tête précompilé sur
+Utiliser, nommez un en-tête
+
+12
+00:00:38.033 --> 00:00:41.251
+commun, et laissez un fichier source le créer.
+
+13
+00:00:45.977 --> 00:00:48.476
+Cliquez sur Fix review findings.
+
+14
+00:00:49.732 --> 00:00:54.859
+L'IA crée pch.h avec les en-têtes
+standard partagés et pch.cpp,
+
+15
+00:00:54.859 --> 00:01:00.720
+qui le génère, puis règle le projet
+pour l'utiliser dans chaque fichier.
+
+16
+00:01:01.770 --> 00:01:02.926
+Relancez le build :
+
+17
+00:01:02.926 --> 00:01:07.493
+les en-têtes sont compilés une fois,
+puis réutilisés par les onze fichiers.
+
+18
+00:01:08.543 --> 00:01:14.471
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

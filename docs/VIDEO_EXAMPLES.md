@@ -137,7 +137,12 @@ vidéo `speedup`, 80 s) et `/guides/upgrade-cpp-project` (démo
 `UpgradeProject`, vidéo `upgrade`, 78 s) passent par Build Performance and
 Modernization puis Fix review findings : `/MP` et édition de liens
 incrémentielle d'un côté, C++17, mode de conformité et fin de `/Gm` de
-l'autre. Ces vidéos sont
+l'autre. `/guides/precompiled-headers` suit le même chemin
+(démo `PrecompiledHeaders`, onze fichiers, vidéo `pch`, 76 s) : CppPilot
+crée `pch.h` et `pch.cpp`, règle `/Yu`, `/Yc` et l'inclusion forcée.
+`/guides/vcpkg-visual-studio` n'a pas de vidéo : CppPilot n'a pas de
+commande vcpkg, et le tournage dépendrait du réseau et d'une installation
+de vcpkg. Ces vidéos sont
 déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
 en tête de la colonne principale de la page.
 

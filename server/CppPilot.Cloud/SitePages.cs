@@ -58,7 +58,8 @@ public static partial class SitePages
         or "/errors/msb3073" or "/errors/msb8020"
         or "/features/fix-build-errors" or "/features/project-analysis"
         or "/features/code-review" or "/features/crash-analysis"
-        or "/guides/analyze-crash-dump" or "/guides/speed-up-cpp-builds" or "/guides/upgrade-cpp-project" ? "2026-11-17"
+        or "/guides/analyze-crash-dump" or "/guides/speed-up-cpp-builds" or "/guides/upgrade-cpp-project"
+        or "/guides/precompiled-headers" ? "2026-11-17"
         : path == "/errors/lnk2001" ? "2026-11-14"
         : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
         || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)

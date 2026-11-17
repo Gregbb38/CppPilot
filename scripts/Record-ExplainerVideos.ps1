@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade', 'pch')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade', 'pch'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -2091,6 +2091,14 @@ $takes = @{
         Mark 'build-ok'
         Start-Sleep -Seconds 4
     }
+    'pch-cpppilot' = {
+        param($vs)
+        Invoke-ProjectSolutionAnalysis $vs 3 'AnalyzeBuildPerformanceAsync'
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
     'upgrade-cpppilot' = {
         param($vs)
         Invoke-ProjectSolutionAnalysis $vs 3 'AnalyzeBuildPerformanceAsync'
@@ -2137,6 +2145,7 @@ $demos = @{
     dump = @{ Folder = 'DumpAnalysis'; Solution = 'Orders.sln'; Projects = 1; Open = @('Orders\main.cpp') }
     speedup = @{ Folder = 'SpeedUpBuilds'; Solution = 'Renderer.sln'; Projects = 1; Open = @('Renderer\main.cpp') }
     upgrade = @{ Folder = 'UpgradeProject'; Solution = 'Archive.sln'; Projects = 1; Open = @('Archive\main.cpp') }
+    pch = @{ Folder = 'PrecompiledHeaders'; Solution = 'Catalog.sln'; Projects = 1; Open = @('Catalog\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

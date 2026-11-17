@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.156
+Intestazioni precompilate
+configurate da CppPilot
+
+2
+00:00:04.156 --> 00:00:06.953
+in un progetto C++ in Visual Studio.
+
+3
+00:00:08.403 --> 00:00:12.286
+Catalog ha undici file
+sorgente e ognuno analizza di
+
+4
+00:00:12.286 --> 00:00:15.124
+nuovo le stesse intestazioni standard.
+
+5
+00:00:15.124 --> 00:00:19.007
+Scegliete Estensioni >
+CppPilot > Project & Solution
+
+6
+00:00:19.007 --> 00:00:21.845
+> Build Performance and Modernization.
+
+7
+00:00:22.895 --> 00:00:27.109
+CppPilot legge le impostazioni del
+progetto per ogni configurazione e
+
+8
+00:00:27.109 --> 00:00:30.408
+l'IA verifica cosa farebbe
+risparmiare tempo di build.
+
+9
+00:00:31.458 --> 00:00:32.131
+Un rilievo:
+
+10
+00:00:32.131 --> 00:00:34.212
+nessuna intestazione precompilata.
+
+11
+00:00:34.212 --> 00:00:37.395
+Impostate Intestazione
+precompilata su Usa, indicate
+
+12
+00:00:37.395 --> 00:00:41.251
+un'intestazione comune e lasciate
+che un file sorgente la crei.
+
+13
+00:00:45.977 --> 00:00:48.476
+Fate clic su Fix review findings.
+
+14
+00:00:49.732 --> 00:00:55.312
+L'IA crea pch.h con le intestazioni
+standard condivise e pch.cpp,
+
+15
+00:00:55.312 --> 00:01:00.720
+che la genera, poi imposta il
+progetto per usarla in ogni file.
+
+16
+00:01:01.770 --> 00:01:02.516
+Ricompilate:
+
+17
+00:01:02.516 --> 00:01:07.493
+le intestazioni vengono compilate una
+volta, poi riutilizzate dagli undici file.
+
+18
+00:01:08.543 --> 00:01:14.471
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

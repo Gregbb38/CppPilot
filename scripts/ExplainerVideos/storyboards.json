@@ -3927,6 +3927,103 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Build Performance and Modernization"
+    },
+    {
+      "id": "pch",
+      "code": "CppPilot",
+      "title": {
+        "en": "Set up precompiled headers",
+        "fr": "Mettre en place les en-têtes précompilés",
+        "de": "Vorkompilierte Header einrichten",
+        "it": "Configurare le intestazioni precompilate",
+        "es": "Configurar encabezados precompilados"
+      },
+      "intro": {
+        "en": "Precompiled headers set up by CppPilot in a C++ project in Visual Studio.",
+        "fr": "Des en-têtes précompilés mis en place par CppPilot dans un projet C++ sous Visual Studio.",
+        "de": "Vorkompilierte Header, von CppPilot in einem C++-Projekt in Visual Studio eingerichtet.",
+        "it": "Intestazioni precompilate configurate da CppPilot in un progetto C++ in Visual Studio.",
+        "es": "Encabezados precompilados configurados por CppPilot en un proyecto de C++ en Visual Studio."
+      },
+      "introSpoken": "Precompiled headers set up by C plus plus Pilot in a C plus plus project in Visual Studio.",
+      "poster": {
+        "take": "pch-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "pch-cpppilot",
+          "from": "intro",
+          "to": "analysis-started+1",
+          "en": "Catalog has eleven source files, and each one parses the same standard headers again. Choose Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "spoken": "Catalog has eleven source files, and each one parses the same standard headers again. Choose Extensions, C plus plus Pilot, Project and Solution, Build Performance and Modernization.",
+          "fr": "Catalog a onze fichiers sources, et chacun analyse de nouveau les mêmes en-têtes standard. Choisissez Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "de": "Catalog hat elf Quelldateien, und jede analysiert dieselben Standardheader erneut. Wählen Sie Erweiterungen > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "it": "Catalog ha undici file sorgente e ognuno analizza di nuovo le stesse intestazioni standard. Scegliete Estensioni > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "es": "Catalog tiene once archivos de código y cada uno vuelve a analizar los mismos encabezados estándar. Elija Extensiones > CppPilot > Project & Solution > Build Performance and Modernization."
+        },
+        {
+          "take": "pch-cpppilot",
+          "from": "analysis-started+1",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "CppPilot reads the project settings for every configuration, and the AI checks what would save build time.",
+          "spoken": "C plus plus Pilot reads the project settings for every configuration, and the A I checks what would save build time.",
+          "fr": "CppPilot lit les réglages du projet pour chaque configuration, et l'IA cherche ce qui ferait gagner du temps de build.",
+          "de": "CppPilot liest die Projekteinstellungen für jede Konfiguration, und die KI prüft, was Buildzeit sparen würde.",
+          "it": "CppPilot legge le impostazioni del progetto per ogni configurazione e l'IA verifica cosa farebbe risparmiare tempo di build.",
+          "es": "CppPilot lee la configuración del proyecto para cada configuración y la IA comprueba qué ahorraría tiempo de compilación."
+        },
+        {
+          "take": "pch-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "fix-button",
+          "en": "One finding: no precompiled header. Set Precompiled Header to Use, name a common header, and let one source file create it.",
+          "spoken": "One finding: no precompiled header. Set Precompiled Header to Use, name a common header, and let one source file create it.",
+          "fr": "Un constat : aucun en-tête précompilé. Réglez En-tête précompilé sur Utiliser, nommez un en-tête commun, et laissez un fichier source le créer.",
+          "de": "Ein Befund: kein vorkompilierter Header. Stellen Sie „Vorkompilierter Header“ auf „Verwenden“, nennen Sie einen gemeinsamen Header, und lassen Sie eine Quelldatei ihn erstellen.",
+          "it": "Un rilievo: nessuna intestazione precompilata. Impostate Intestazione precompilata su Usa, indicate un'intestazione comune e lasciate che un file sorgente la crei.",
+          "es": "Un hallazgo: no hay encabezado precompilado. Establezca Encabezado precompilado en Usar, indique un encabezado común y deje que un archivo de código lo cree."
+        },
+        {
+          "take": "pch-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "Click Fix review findings.",
+          "fr": "Cliquez sur Fix review findings.",
+          "de": "Klicken Sie auf „Fix review findings“.",
+          "it": "Fate clic su Fix review findings.",
+          "es": "Haga clic en Fix review findings."
+        },
+        {
+          "take": "pch-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished",
+          "fit": true,
+          "en": "The AI creates pch.h with the shared standard headers and pch.cpp, which builds it, then sets the project to use it in every file.",
+          "spoken": "The A I creates p c h dot h with the shared standard headers, and p c h dot c p p, which builds it, then sets the project to use it in every file.",
+          "fr": "L'IA crée pch.h avec les en-têtes standard partagés et pch.cpp, qui le génère, puis règle le projet pour l'utiliser dans chaque fichier.",
+          "de": "Die KI erstellt pch.h mit den gemeinsamen Standardheadern und pch.cpp, das ihn erzeugt, und stellt das Projekt so ein, dass jede Datei ihn verwendet.",
+          "it": "L'IA crea pch.h con le intestazioni standard condivise e pch.cpp, che la genera, poi imposta il progetto per usarla in ogni file.",
+          "es": "La IA crea pch.h con los encabezados estándar compartidos y pch.cpp, que lo genera, y después configura el proyecto para usarlo en cada archivo."
+        },
+        {
+          "take": "pch-cpppilot",
+          "from": "fix-finished",
+          "to": "build-ok+3",
+          "fit": true,
+          "en": "Build again: the headers are compiled once, then reused by the eleven files.",
+          "spoken": "Build again: the headers are compiled once, then reused by the eleven files.",
+          "fr": "Relancez le build : les en-têtes sont compilés une fois, puis réutilisés par les onze fichiers.",
+          "de": "Bauen Sie erneut: Die Header werden einmal kompiliert und dann von den elf Dateien wiederverwendet.",
+          "it": "Ricompilate: le intestazioni vengono compilate una volta, poi riutilizzate dagli undici file.",
+          "es": "Vuelva a compilar: los encabezados se compilan una vez y después los reutilizan los once archivos."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Build Performance and Modernization"
     }
   ]
 }

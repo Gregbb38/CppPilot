@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.092
+Encabezados precompilados
+configurados por CppPilot
+
+2
+00:00:04.092 --> 00:00:06.953
+en un proyecto de C++ en Visual Studio.
+
+3
+00:00:08.403 --> 00:00:12.399
+Catalog tiene once archivos
+de código y cada uno vuelve
+
+4
+00:00:12.399 --> 00:00:15.524
+a analizar los mismos encabezados estándar.
+
+5
+00:00:15.524 --> 00:00:19.084
+Elija Extensiones > CppPilot
+> Project & Solution
+
+6
+00:00:19.084 --> 00:00:21.845
+> Build Performance and Modernization.
+
+7
+00:00:22.895 --> 00:00:27.152
+CppPilot lee la configuración del
+proyecto para cada configuración y
+
+8
+00:00:27.152 --> 00:00:30.408
+la IA comprueba qué ahorraría
+tiempo de compilación.
+
+9
+00:00:31.458 --> 00:00:32.221
+Un hallazgo:
+
+10
+00:00:32.221 --> 00:00:34.192
+no hay encabezado precompilado.
+
+11
+00:00:34.192 --> 00:00:37.626
+Establezca Encabezado
+precompilado en Usar, indique un
+
+12
+00:00:37.626 --> 00:00:41.251
+encabezado común y deje que
+un archivo de código lo cree.
+
+13
+00:00:45.977 --> 00:00:48.476
+Haga clic en Fix review findings.
+
+14
+00:00:49.732 --> 00:00:54.957
+La IA crea pch.h con los encabezados
+estándar compartidos y pch.cpp,
+
+15
+00:00:54.957 --> 00:01:00.720
+que lo genera, y después configura el
+proyecto para usarlo en cada archivo.
+
+16
+00:01:01.770 --> 00:01:02.832
+Vuelva a compilar:
+
+17
+00:01:02.832 --> 00:01:07.493
+los encabezados se compilan una vez y
+después los reutilizan los once archivos.
+
+18
+00:01:08.543 --> 00:01:14.471
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

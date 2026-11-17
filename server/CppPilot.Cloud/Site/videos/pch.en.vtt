@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.953
+Precompiled headers set up by CppPilot
+in a C++ project in Visual Studio.
+
+2
+00:00:08.403 --> 00:00:11.940
+Catalog has eleven source files, and each one
+
+3
+00:00:11.940 --> 00:00:15.006
+parses the same standard headers again.
+
+4
+00:00:15.006 --> 00:00:18.858
+Choose Extensions > CppPilot
+> Project & Solution
+
+5
+00:00:18.858 --> 00:00:21.845
+> Build Performance and Modernization.
+
+6
+00:00:22.895 --> 00:00:27.188
+CppPilot reads the project
+settings for every configuration,
+
+7
+00:00:27.188 --> 00:00:30.408
+and the AI checks what would save build time.
+
+8
+00:00:31.458 --> 00:00:32.437
+One finding:
+
+9
+00:00:32.437 --> 00:00:34.232
+no precompiled header.
+
+10
+00:00:34.232 --> 00:00:37.823
+Set Precompiled Header to Use, name a common
+
+11
+00:00:37.823 --> 00:00:41.251
+header, and let one source file create it.
+
+12
+00:00:45.977 --> 00:00:48.476
+Click Fix review findings.
+
+13
+00:00:49.732 --> 00:00:55.353
+The AI creates pch.h with the shared
+standard headers and pch.cpp,
+
+14
+00:00:55.353 --> 00:01:00.720
+which builds it, then sets the
+project to use it in every file.
+
+15
+00:01:01.770 --> 00:01:02.685
+Build again:
+
+16
+00:01:02.685 --> 00:01:07.493
+the headers are compiled once,
+then reused by the eleven files.
+
+17
+00:01:08.543 --> 00:01:14.471
+CppPilot explains and fixes C++
+build errors in Visual Studio.

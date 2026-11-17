@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.728
+Vorkompilierte Header, von CppPilot in einem
+
+2
+00:00:03.728 --> 00:00:06.953
+C++-Projekt in Visual Studio eingerichtet.
+
+3
+00:00:08.403 --> 00:00:14.666
+Catalog hat elf Quelldateien, und jede
+analysiert dieselben Standardheader erneut.
+
+4
+00:00:14.666 --> 00:00:18.255
+Wählen Sie Erweiterungen
+> CppPilot > Project &
+
+5
+00:00:18.255 --> 00:00:21.845
+Solution > Build Performance
+and Modernization.
+
+6
+00:00:22.895 --> 00:00:26.234
+CppPilot liest die
+Projekteinstellungen für jede
+
+7
+00:00:26.234 --> 00:00:30.408
+Konfiguration, und die KI prüft,
+was Buildzeit sparen würde.
+
+8
+00:00:31.458 --> 00:00:32.077
+Ein Befund:
+
+9
+00:00:32.077 --> 00:00:33.653
+kein vorkompilierter Header.
+
+10
+00:00:33.653 --> 00:00:37.592
+Stellen Sie „Vorkompilierter Header“
+auf „Verwenden“, nennen Sie einen
+
+11
+00:00:37.592 --> 00:00:41.251
+gemeinsamen Header, und lassen
+Sie eine Quelldatei ihn erstellen.
+
+12
+00:00:45.977 --> 00:00:48.476
+Klicken Sie auf „Fix review findings“.
+
+13
+00:00:49.732 --> 00:00:54.929
+Die KI erstellt pch.h mit den
+gemeinsamen Standardheadern und pch.cpp,
+
+14
+00:00:54.929 --> 00:01:00.720
+das ihn erzeugt, und stellt das Projekt
+so ein, dass jede Datei ihn verwendet.
+
+15
+00:01:01.770 --> 00:01:02.762
+Bauen Sie erneut:
+
+16
+00:01:02.762 --> 00:01:07.493
+Die Header werden einmal kompiliert und
+dann von den elf Dateien wiederverwendet.
+
+17
+00:01:08.543 --> 00:01:14.471
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

@@ -347,6 +347,9 @@ public static partial class SitePages
         ["/guides/upgrade-cpp-project"] = new("upgrade", "PT1M18S", "Modernize the settings of an old C++ project with CppPilot in Visual Studio",
             "CppPilot finds the outdated settings of an old C++ project, C++14, conformance mode off, and Minimal Rebuild, then moves it to "
             + "C++17 with conformance mode on."),
+        ["/guides/precompiled-headers"] = new("pch", "PT1M16S", "Set up precompiled headers in a C++ project with CppPilot",
+            "CppPilot finds a C++ project of eleven files without a precompiled header, then creates pch.h and pch.cpp and sets the project "
+            + "to use them, and the project builds again."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =
