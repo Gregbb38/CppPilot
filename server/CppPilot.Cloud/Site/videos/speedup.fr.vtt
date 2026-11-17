@@ -1,0 +1,100 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.250
+Les réglages qui ralentissent
+le build d'un projet C++,
+
+2
+00:00:04.250 --> 00:00:07.938
+trouvés et corrigés par
+CppPilot dans Visual Studio.
+
+3
+00:00:09.388 --> 00:00:11.699
+Renderer se génère lentement.
+
+4
+00:00:11.699 --> 00:00:15.205
+Choisissez Extensions > CppPilot > Project &
+
+5
+00:00:15.205 --> 00:00:18.951
+Solution > Build Performance
+and Modernization.
+
+6
+00:00:23.866 --> 00:00:28.055
+CppPilot vérifie les réglages
+qui coûtent du temps de build,
+
+7
+00:00:28.055 --> 00:00:33.640
+tels que Visual Studio les évalue, et l'IA
+confirme chaque point dans le fichier
+
+8
+00:00:33.640 --> 00:00:34.129
+projet.
+
+9
+00:00:35.179 --> 00:00:36.211
+Deux constats.
+
+10
+00:00:36.211 --> 00:00:40.638
+Les cinq fichiers sources sont
+compilés l'un après l'autre :
+
+11
+00:00:40.638 --> 00:00:43.073
+activez la compilation parallèle,
+
+12
+00:00:43.073 --> 00:00:43.368
+/MP.
+
+13
+00:00:43.368 --> 00:00:47.057
+Et Debug lie sans édition
+de liens incrémentielle.
+
+14
+00:00:47.057 --> 00:00:50.451
+Un troisième point est écarté, avec la raison.
+
+15
+00:00:51.501 --> 00:00:54.000
+Cliquez sur Fix review findings.
+
+16
+00:00:55.270 --> 00:00:57.645
+L'IA modifie le fichier projet :
+
+17
+00:00:57.645 --> 00:01:02.618
+/MP activé, et l'édition de liens
+incrémentielle rétablie en Debug.
+
+18
+00:01:02.618 --> 00:01:05.068
+Visual Studio recharge le projet.
+
+19
+00:01:06.118 --> 00:01:06.979
+Relancez le build :
+
+20
+00:01:06.979 --> 00:01:09.290
+les fichiers sont maintenant
+compilés en parallèle,
+
+21
+00:01:09.290 --> 00:01:12.281
+et les modifications suivantes sont
+liées de façon incrémentielle.
+
+22
+00:01:13.331 --> 00:01:19.259
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

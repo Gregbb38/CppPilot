@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash', 'dump', 'speedup', 'upgrade'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -594,6 +594,61 @@ function Set-CppPilotWindowPlacement($vs) {
     Start-Sleep -Milliseconds 600
 }
 # Right-click on the error in the Error List, Fix with CppPilot, then Fix on its card.
+# Runs the item-th command of Extensions > CppPilot > Project & Solution with the keyboard (the
+# submenus leave the automation tree when the pointer moves), shows its findings, then fixes them.
+function Invoke-ProjectSolutionAnalysis($vs, [int]$item, [string]$operation) {
+    Mark 'intro'
+    Start-Sleep -Seconds 3
+    $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
+    Invoke-Click (Find-Element $vs 'Extensions' $CT::MenuItem -root $menuBar) -after 800
+    $keys = @('End', 'Right', 'Down', 'Down', 'Down', 'Right') + @(1..($item - 1) | Where-Object { $_ -gt 0 } | ForEach-Object { 'Down' })
+    foreach ($key in $keys) { Press $key; Start-Sleep -Milliseconds 550 }
+    Start-Sleep -Milliseconds 600
+    $mark = Get-LogMark
+    Press Enter
+    Mark 'analysis-started'
+    Start-Sleep -Seconds 3
+    Set-CppPilotWindowPlacement $vs
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 900) {
+        if ((Read-LogFrom $mark) -match "Operation (completed|failed|cancelled): $operation") { break }
+        if (Approve-Prompts $vs) { continue }
+        Start-Sleep -Milliseconds 400
+    }
+    $script:take.Facts['analysisOutcome'] = if ((Read-LogFrom $mark) -match "Operation completed: $operation") { 'completed' } else { 'failed' }
+    Mark 'analysis-finished'
+    Start-Sleep -Seconds 2
+    $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+    Move-PointerTo $page 0.5 600
+    Mark 'findings'
+    for ($i = 0; $i -lt 6; $i++) { $Pointer::Scroll(-2); Start-Sleep -Milliseconds 1400 }
+    Start-Sleep -Seconds 1
+    $fix = Find-Element $vs '' $null 'FixReviewFindingsButton' 10
+    Move-PointerTo $fix 0.5 800
+    Mark 'fix-button'
+    Start-Sleep -Seconds 2
+    $mark = Get-LogMark
+    Invoke-Click $fix -after 300
+    Mark 'fix-started'
+    $reloaded = $false
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 900) {
+        if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): FixReviewFindingsAsync') { break }
+        if (Approve-Prompts $vs) { continue }
+        if (Approve-Reload $vs) { $reloaded = $true; continue }
+        Start-Sleep -Milliseconds 400
+    }
+    $script:take.Facts['fixOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: FixReviewFindingsAsync') { 'completed' } else { 'failed' }
+    Start-Sleep -Seconds 2
+    if (Approve-Reload $vs) { $reloaded = $true }
+    $script:take.Facts['projectReloaded'] = $reloaded
+    Mark 'fix-finished'
+    Save-Changes $vs
+    $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+    Move-PointerTo $page 0.5 600
+    Mark 'result'
+    Start-Sleep -Seconds 5
+}
 # Clicks an item of an open menu. Visual Studio rebuilds submenus as they open, so an item found a
 # moment before may have no position any more: look again until the click lands.
 function Invoke-OpenMenuItem($vs, [string]$pattern, [int]$after = 600, [string]$expect = '') {
@@ -2028,6 +2083,22 @@ $takes = @{
         Start-Sleep -Seconds 3
         if ($vs.Dte.Debugger.CurrentMode -ne 1) { $vs.Dte.Debugger.Stop($true) }
     }
+    'speedup-cpppilot' = {
+        param($vs)
+        Invoke-ProjectSolutionAnalysis $vs 3 'AnalyzeBuildPerformanceAsync'
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'upgrade-cpppilot' = {
+        param($vs)
+        Invoke-ProjectSolutionAnalysis $vs 3 'AnalyzeBuildPerformanceAsync'
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -2064,6 +2135,8 @@ $demos = @{
     review = @{ Folder = 'CodeReview'; Solution = 'Ledger.sln'; Projects = 1; Open = @('Ledger\main.cpp') }
     crash = @{ Folder = 'CrashAnalysis'; Solution = 'Loyalty.sln'; Projects = 1; Open = @('Loyalty\main.cpp') }
     dump = @{ Folder = 'DumpAnalysis'; Solution = 'Orders.sln'; Projects = 1; Open = @('Orders\main.cpp') }
+    speedup = @{ Folder = 'SpeedUpBuilds'; Solution = 'Renderer.sln'; Projects = 1; Open = @('Renderer\main.cpp') }
+    upgrade = @{ Folder = 'UpgradeProject'; Solution = 'Archive.sln'; Projects = 1; Open = @('Archive\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

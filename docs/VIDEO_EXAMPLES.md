@@ -132,7 +132,12 @@ Guides : format mixte, CppPilot seul quand il a une commande dédiée.
 `/guides/analyze-crash-dump` montre la démo `DumpAnalysis` (Orders) : la
 prise compile le programme et le lance caché ; son gestionnaire de crash
 écrit `orders.dmp`, ouvert par Analyze Crash Dump avec le dossier des
-`.pdb` (vidéo `dump`, 61 s). Ces vidéos sont
+`.pdb` (vidéo `dump`, 61 s). `/guides/speed-up-cpp-builds` (démo `SpeedUpBuilds`,
+vidéo `speedup`, 80 s) et `/guides/upgrade-cpp-project` (démo
+`UpgradeProject`, vidéo `upgrade`, 78 s) passent par Build Performance and
+Modernization puis Fix review findings : `/MP` et édition de liens
+incrémentielle d'un côté, C++17, mode de conformité et fin de `/Gm` de
+l'autre. Ces vidéos sont
 déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
 en tête de la colonne principale de la page.
 

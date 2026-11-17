@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.344
+Die Einstellungen, die den Build
+eines C++-Projekts bremsen,
+
+2
+00:00:04.344 --> 00:00:07.938
+von CppPilot in Visual Studio
+gefunden und korrigiert.
+
+3
+00:00:09.388 --> 00:00:11.759
+Renderer wird langsam erstellt.
+
+4
+00:00:11.759 --> 00:00:15.355
+Wählen Sie Erweiterungen
+> CppPilot > Project &
+
+5
+00:00:15.355 --> 00:00:18.951
+Solution > Build Performance
+and Modernization.
+
+6
+00:00:23.866 --> 00:00:29.376
+CppPilot prüft die Einstellungen, die
+Buildzeit kosten, so wie Visual Studio sie
+
+7
+00:00:29.376 --> 00:00:34.129
+auswertet, und die KI bestätigt
+jeden Kandidaten in der Projektdatei.
+
+8
+00:00:35.179 --> 00:00:36.142
+Zwei Befunde.
+
+9
+00:00:36.142 --> 00:00:40.072
+Die fünf Quelldateien werden
+nacheinander kompiliert:
+
+10
+00:00:40.072 --> 00:00:43.185
+Aktivieren Sie die parallele Kompilierung,
+
+11
+00:00:43.185 --> 00:00:43.482
+/MP.
+
+12
+00:00:43.482 --> 00:00:46.670
+Und Debug linkt ohne inkrementelles Linken.
+
+13
+00:00:46.670 --> 00:00:50.451
+Ein dritter Kandidat wird
+mit Begründung verworfen.
+
+14
+00:00:51.501 --> 00:00:54.000
+Klicken Sie auf „Fix review findings“.
+
+15
+00:00:55.270 --> 00:00:57.553
+Die KI ändert die Projektdatei:
+
+16
+00:00:57.553 --> 00:01:02.489
+/MP aktiviert und inkrementelles
+Linken in Debug wiederhergestellt.
+
+17
+00:01:02.489 --> 00:01:05.068
+Visual Studio lädt das Projekt neu.
+
+18
+00:01:06.118 --> 00:01:07.045
+Bauen Sie erneut:
+
+19
+00:01:07.045 --> 00:01:09.499
+Die Dateien werden jetzt parallel kompiliert,
+
+20
+00:01:09.499 --> 00:01:12.281
+und spätere Änderungen
+werden inkrementell gelinkt.
+
+21
+00:01:13.331 --> 00:01:19.259
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

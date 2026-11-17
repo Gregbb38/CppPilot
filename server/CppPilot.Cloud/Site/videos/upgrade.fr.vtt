@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.610
+Les réglages dépassés d'un projet C++,
+
+2
+00:00:03.610 --> 00:00:07.557
+trouvés et modernisés par CppPilot dans Visual
+
+3
+00:00:07.557 --> 00:00:08.158
+Studio.
+
+4
+00:00:09.608 --> 00:00:12.016
+Archive est un ancien projet :
+
+5
+00:00:12.016 --> 00:00:18.676
+C++14, mode de conformité désactivé, et
+l'option obsolète Minimal Rebuild en Debug.
+
+6
+00:00:18.676 --> 00:00:22.208
+Choisissez Extensions > CppPilot > Project &
+
+7
+00:00:22.208 --> 00:00:25.979
+Solution > Build Performance
+and Modernization.
+
+8
+00:00:27.029 --> 00:00:30.833
+CppPilot lit les réglages
+de chaque configuration,
+
+9
+00:00:30.833 --> 00:00:34.332
+et l'IA examine chaque point de modernisation.
+
+10
+00:00:35.382 --> 00:00:36.698
+Trois constats :
+
+11
+00:00:36.698 --> 00:00:42.618
+retirer Minimal Rebuild, /Gm, qui ne
+produit que l'avertissement D9035 ;
+
+12
+00:00:42.618 --> 00:00:45.331
+passer à une norme C++ actuelle ;
+
+13
+00:00:45.331 --> 00:00:48.045
+et activer le mode de conformité.
+
+14
+00:00:49.904 --> 00:00:52.404
+Cliquez sur Fix review findings.
+
+15
+00:00:53.577 --> 00:00:57.693
+L'IA règle C++17 et le mode
+de conformité pour les deux
+
+16
+00:00:57.693 --> 00:01:01.060
+configurations, et désactive Minimal Rebuild.
+
+17
+00:01:02.110 --> 00:01:03.262
+Relancez le build :
+
+18
+00:01:03.262 --> 00:01:06.777
+le code se génère toujours avec
+des réglages plus stricts.
+
+19
+00:01:06.777 --> 00:01:09.928
+Testez le programme avant
+de monter encore la norme.
+
+20
+00:01:10.978 --> 00:01:16.907
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

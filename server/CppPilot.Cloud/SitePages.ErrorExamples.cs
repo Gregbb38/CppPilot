@@ -341,6 +341,12 @@ public static partial class SitePages
         ["/guides/analyze-crash-dump"] = new("dump", "PT1M1S", "Analyze a C++ crash dump in Visual Studio with CppPilot",
             "A program wrote a crash dump on a user's machine. CppPilot opens it in the Visual Studio debugger with the program's symbols, "
             + "and explains the null pointer from the call stack and the local variables."),
+        ["/guides/speed-up-cpp-builds"] = new("speedup", "PT1M20S", "Find and fix slow C++ build settings with CppPilot in Visual Studio",
+            "CppPilot checks the build settings of a C++ project, turns on parallel compilation, and restores incremental linking in Debug, "
+            + "then the project is built again."),
+        ["/guides/upgrade-cpp-project"] = new("upgrade", "PT1M18S", "Modernize the settings of an old C++ project with CppPilot in Visual Studio",
+            "CppPilot finds the outdated settings of an old C++ project, C++14, conformance mode off, and Minimal Rebuild, then moves it to "
+            + "C++17 with conformance mode on."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

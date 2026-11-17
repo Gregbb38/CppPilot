@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.005
+Le impostazioni superate di un progetto C++,
+
+2
+00:00:04.005 --> 00:00:08.158
+trovate e aggiornate da
+CppPilot in Visual Studio.
+
+3
+00:00:09.608 --> 00:00:11.981
+Archive è un vecchio progetto:
+
+4
+00:00:11.981 --> 00:00:15.381
+C++14, modalità di conformità disattivata e
+
+5
+00:00:15.381 --> 00:00:18.861
+l'opzione obsoleta Minimal Rebuild in Debug.
+
+6
+00:00:18.861 --> 00:00:22.974
+Scegliete Estensioni >
+CppPilot > Project & Solution
+
+7
+00:00:22.974 --> 00:00:25.979
+> Build Performance and Modernization.
+
+8
+00:00:27.029 --> 00:00:31.046
+CppPilot legge le impostazioni
+di ogni configurazione e
+
+9
+00:00:31.046 --> 00:00:34.332
+l'IA esamina ogni candidato di aggiornamento.
+
+10
+00:00:35.382 --> 00:00:36.409
+Tre rilievi:
+
+11
+00:00:36.409 --> 00:00:41.885
+rimuovere Minimal Rebuild, /Gm,
+che produce solo l'avviso D9035;
+
+12
+00:00:41.885 --> 00:00:44.879
+passare a uno standard C++ attuale;
+
+13
+00:00:44.879 --> 00:00:48.045
+e attivare la modalità di conformità.
+
+14
+00:00:49.904 --> 00:00:52.404
+Fate clic su Fix review findings.
+
+15
+00:00:53.577 --> 00:00:57.782
+L'IA imposta C++17 e la modalità
+di conformità per entrambe
+
+16
+00:00:57.782 --> 00:01:01.060
+le configurazioni e disattiva Minimal Rebuild.
+
+17
+00:01:02.110 --> 00:01:02.838
+Ricompilate:
+
+18
+00:01:02.838 --> 00:01:06.535
+il codice si compila ancora con
+le impostazioni più rigorose.
+
+19
+00:01:06.535 --> 00:01:09.928
+Testate il programma prima di
+alzare ancora lo standard.
+
+20
+00:01:10.978 --> 00:01:16.907
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

@@ -40,3 +40,5 @@ copy: never fix the errors here.
 | `CodeReview` | `Ledger.sln` | (none: review) | feature video: the take writes `CodeReviewChange/main.cpp` over the committed file (loop with `<=` and no empty-vector guard) |
 | `CrashAnalysis` | `Loyalty.sln` | (none: crash) | feature video: `AddPoints` dereferences the `nullptr` that `FindCustomer` returns for an unknown name; Windows subsystem, so no console window |
 | `DumpAnalysis` | `Orders.sln` | (none: dump) | guide video: the take builds Orders and runs it hidden; its crash handler writes `orders.dmp` (null `lastOrder` for a customer without an order) |
+| `SpeedUpBuilds` | `Renderer.sln` | (none: settings) | guide video: five source files without `/MP`, whole program optimization and no incremental linking in Debug |
+| `UpgradeProject` | `Archive.sln` | (none: settings) | guide video: C++14, conformance mode off, Minimal Rebuild (`/Gm`) in Debug |

@@ -3733,6 +3733,200 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Analyze Crash Dump with CppPilot"
+    },
+    {
+      "id": "speedup",
+      "code": "CppPilot",
+      "title": {
+        "en": "Speed up C++ builds",
+        "fr": "Accélérer les builds C++",
+        "de": "C++-Builds beschleunigen",
+        "it": "Velocizzare le build C++",
+        "es": "Acelerar las compilaciones de C++"
+      },
+      "intro": {
+        "en": "The build settings that slow a C++ project, found and fixed by CppPilot in Visual Studio.",
+        "fr": "Les réglages qui ralentissent le build d'un projet C++, trouvés et corrigés par CppPilot dans Visual Studio.",
+        "de": "Die Einstellungen, die den Build eines C++-Projekts bremsen, von CppPilot in Visual Studio gefunden und korrigiert.",
+        "it": "Le impostazioni che rallentano la build di un progetto C++, trovate e corrette da CppPilot in Visual Studio.",
+        "es": "La configuración que ralentiza la compilación de un proyecto de C++, encontrada y corregida por CppPilot en Visual Studio."
+      },
+      "introSpoken": "The build settings that slow a C plus plus project, found and fixed by C plus plus Pilot in Visual Studio.",
+      "poster": {
+        "take": "speedup-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "speedup-cpppilot",
+          "from": "intro",
+          "to": "analysis-started+1",
+          "en": "Renderer builds slowly. Choose Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "spoken": "Renderer builds slowly. Choose Extensions, C plus plus Pilot, Project and Solution, Build Performance and Modernization.",
+          "fr": "Renderer se génère lentement. Choisissez Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "de": "Renderer wird langsam erstellt. Wählen Sie Erweiterungen > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "it": "Renderer viene compilato lentamente. Scegliete Estensioni > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "es": "Renderer se compila despacio. Elija Extensiones > CppPilot > Project & Solution > Build Performance and Modernization."
+        },
+        {
+          "take": "speedup-cpppilot",
+          "from": "analysis-started+1",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "CppPilot checks the settings that cost build time, as Visual Studio evaluates them, and the AI confirms each candidate in the project file.",
+          "spoken": "C plus plus Pilot checks the settings that cost build time, as Visual Studio evaluates them, and the A I confirms each candidate in the project file.",
+          "fr": "CppPilot vérifie les réglages qui coûtent du temps de build, tels que Visual Studio les évalue, et l'IA confirme chaque point dans le fichier projet.",
+          "de": "CppPilot prüft die Einstellungen, die Buildzeit kosten, so wie Visual Studio sie auswertet, und die KI bestätigt jeden Kandidaten in der Projektdatei.",
+          "it": "CppPilot controlla le impostazioni che costano tempo di build, come le valuta Visual Studio, e l'IA conferma ogni candidato nel file di progetto.",
+          "es": "CppPilot comprueba la configuración que cuesta tiempo de compilación, tal como la evalúa Visual Studio, y la IA confirma cada candidato en el archivo de proyecto."
+        },
+        {
+          "take": "speedup-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "fix-button",
+          "en": "Two findings. The five source files compile one after another: turn on parallel compilation, /MP. And Debug links without incremental linking. A third candidate is dropped, with the reason.",
+          "spoken": "Two findings. The five source files compile one after another: turn on parallel compilation, slash M P. And Debug links without incremental linking. A third candidate is dropped, with the reason.",
+          "fr": "Deux constats. Les cinq fichiers sources sont compilés l'un après l'autre : activez la compilation parallèle, /MP. Et Debug lie sans édition de liens incrémentielle. Un troisième point est écarté, avec la raison.",
+          "de": "Zwei Befunde. Die fünf Quelldateien werden nacheinander kompiliert: Aktivieren Sie die parallele Kompilierung, /MP. Und Debug linkt ohne inkrementelles Linken. Ein dritter Kandidat wird mit Begründung verworfen.",
+          "it": "Due rilievi. I cinque file sorgente vengono compilati uno dopo l'altro: attivate la compilazione parallela, /MP. E Debug collega senza collegamento incrementale. Un terzo candidato viene scartato, con il motivo.",
+          "es": "Dos hallazgos. Los cinco archivos de código se compilan uno tras otro: active la compilación en paralelo, /MP. Y Debug enlaza sin vinculación incremental. Un tercer candidato se descarta, con el motivo."
+        },
+        {
+          "take": "speedup-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "Click Fix review findings.",
+          "fr": "Cliquez sur Fix review findings.",
+          "de": "Klicken Sie auf „Fix review findings“.",
+          "it": "Fate clic su Fix review findings.",
+          "es": "Haga clic en Fix review findings."
+        },
+        {
+          "take": "speedup-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished",
+          "fit": true,
+          "en": "The AI changes the project file: /MP on, and incremental linking back in Debug. Visual Studio reloads the project.",
+          "spoken": "The A I changes the project file: slash M P on, and incremental linking back in Debug. Visual Studio reloads the project.",
+          "fr": "L'IA modifie le fichier projet : /MP activé, et l'édition de liens incrémentielle rétablie en Debug. Visual Studio recharge le projet.",
+          "de": "Die KI ändert die Projektdatei: /MP aktiviert und inkrementelles Linken in Debug wiederhergestellt. Visual Studio lädt das Projekt neu.",
+          "it": "L'IA modifica il file di progetto: /MP attivato e collegamento incrementale ripristinato in Debug. Visual Studio ricarica il progetto.",
+          "es": "La IA modifica el archivo de proyecto: /MP activado y la vinculación incremental restablecida en Debug. Visual Studio recarga el proyecto."
+        },
+        {
+          "take": "speedup-cpppilot",
+          "from": "fix-finished",
+          "to": "build-ok+3",
+          "fit": true,
+          "en": "Build again: the files now compile in parallel, and later edits link incrementally.",
+          "spoken": "Build again: the files now compile in parallel, and later edits link incrementally.",
+          "fr": "Relancez le build : les fichiers sont maintenant compilés en parallèle, et les modifications suivantes sont liées de façon incrémentielle.",
+          "de": "Bauen Sie erneut: Die Dateien werden jetzt parallel kompiliert, und spätere Änderungen werden inkrementell gelinkt.",
+          "it": "Ricompilate: ora i file vengono compilati in parallelo e le modifiche successive vengono collegate in modo incrementale.",
+          "es": "Vuelva a compilar: ahora los archivos se compilan en paralelo y los cambios posteriores se enlazan de forma incremental."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Build Performance and Modernization"
+    },
+    {
+      "id": "upgrade",
+      "code": "CppPilot",
+      "title": {
+        "en": "Upgrade an old C++ project",
+        "fr": "Moderniser un ancien projet C++",
+        "de": "Ein altes C++-Projekt modernisieren",
+        "it": "Aggiornare un vecchio progetto C++",
+        "es": "Modernizar un proyecto de C++ antiguo"
+      },
+      "intro": {
+        "en": "The outdated settings of a C++ project, found and modernized by CppPilot in Visual Studio.",
+        "fr": "Les réglages dépassés d'un projet C++, trouvés et modernisés par CppPilot dans Visual Studio.",
+        "de": "Die veralteten Einstellungen eines C++-Projekts, von CppPilot in Visual Studio gefunden und modernisiert.",
+        "it": "Le impostazioni superate di un progetto C++, trovate e aggiornate da CppPilot in Visual Studio.",
+        "es": "La configuración obsoleta de un proyecto de C++, encontrada y modernizada por CppPilot en Visual Studio."
+      },
+      "introSpoken": "The outdated settings of a C plus plus project, found and modernized by C plus plus Pilot in Visual Studio.",
+      "poster": {
+        "take": "upgrade-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "upgrade-cpppilot",
+          "from": "intro",
+          "to": "analysis-started+1",
+          "en": "Archive is an old project: C++14, conformance mode off, and the deprecated Minimal Rebuild option in Debug. Choose Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "spoken": "Archive is an old project: C plus plus fourteen, conformance mode off, and the deprecated Minimal Rebuild option in Debug. Choose Extensions, C plus plus Pilot, Project and Solution, Build Performance and Modernization.",
+          "fr": "Archive est un ancien projet : C++14, mode de conformité désactivé, et l'option obsolète Minimal Rebuild en Debug. Choisissez Extensions > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "de": "Archive ist ein altes Projekt: C++14, Konformitätsmodus aus und die veraltete Option „Minimal Rebuild“ in Debug. Wählen Sie Erweiterungen > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "it": "Archive è un vecchio progetto: C++14, modalità di conformità disattivata e l'opzione obsoleta Minimal Rebuild in Debug. Scegliete Estensioni > CppPilot > Project & Solution > Build Performance and Modernization.",
+          "es": "Archive es un proyecto antiguo: C++14, modo de conformidad desactivado y la opción obsoleta Minimal Rebuild en Debug. Elija Extensiones > CppPilot > Project & Solution > Build Performance and Modernization."
+        },
+        {
+          "take": "upgrade-cpppilot",
+          "from": "analysis-started+1",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "CppPilot reads the settings of every configuration, and the AI checks each modernization candidate.",
+          "spoken": "C plus plus Pilot reads the settings of every configuration, and the A I checks each modernization candidate.",
+          "fr": "CppPilot lit les réglages de chaque configuration, et l'IA examine chaque point de modernisation.",
+          "de": "CppPilot liest die Einstellungen jeder Konfiguration, und die KI prüft jeden Modernisierungskandidaten.",
+          "it": "CppPilot legge le impostazioni di ogni configurazione e l'IA esamina ogni candidato di aggiornamento.",
+          "es": "CppPilot lee la configuración de cada configuración de compilación y la IA revisa cada candidato de modernización."
+        },
+        {
+          "take": "upgrade-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "fix-button",
+          "en": "Three findings: remove Minimal Rebuild, /Gm, which only produces warning D9035; move to a current C++ standard; and turn conformance mode on.",
+          "spoken": "Three findings: remove Minimal Rebuild, slash G M, which only produces warning D ninety thirty-five; move to a current C plus plus standard; and turn conformance mode on.",
+          "fr": "Trois constats : retirer Minimal Rebuild, /Gm, qui ne produit que l'avertissement D9035 ; passer à une norme C++ actuelle ; et activer le mode de conformité.",
+          "de": "Drei Befunde: „Minimal Rebuild“, /Gm, entfernen, das nur die Warnung D9035 erzeugt; auf einen aktuellen C++-Standard wechseln; und den Konformitätsmodus aktivieren.",
+          "it": "Tre rilievi: rimuovere Minimal Rebuild, /Gm, che produce solo l'avviso D9035; passare a uno standard C++ attuale; e attivare la modalità di conformità.",
+          "es": "Tres hallazgos: quitar Minimal Rebuild, /Gm, que solo produce la advertencia D9035; pasar a un estándar de C++ actual; y activar el modo de conformidad."
+        },
+        {
+          "take": "upgrade-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "Click Fix review findings.",
+          "fr": "Cliquez sur Fix review findings.",
+          "de": "Klicken Sie auf „Fix review findings“.",
+          "it": "Fate clic su Fix review findings.",
+          "es": "Haga clic en Fix review findings."
+        },
+        {
+          "take": "upgrade-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished",
+          "fit": true,
+          "en": "The AI sets C++17 and conformance mode for both configurations, and turns Minimal Rebuild off.",
+          "spoken": "The A I sets C plus plus seventeen and conformance mode for both configurations, and turns Minimal Rebuild off.",
+          "fr": "L'IA règle C++17 et le mode de conformité pour les deux configurations, et désactive Minimal Rebuild.",
+          "de": "Die KI stellt C++17 und den Konformitätsmodus für beide Konfigurationen ein und deaktiviert „Minimal Rebuild“.",
+          "it": "L'IA imposta C++17 e la modalità di conformità per entrambe le configurazioni e disattiva Minimal Rebuild.",
+          "es": "La IA establece C++17 y el modo de conformidad para ambas configuraciones y desactiva Minimal Rebuild."
+        },
+        {
+          "take": "upgrade-cpppilot",
+          "from": "fix-finished",
+          "to": "build-ok+3",
+          "fit": true,
+          "en": "Build again: the code still builds with the stricter settings. Test the program before you raise the standard further.",
+          "spoken": "Build again: the code still builds with the stricter settings. Test the program before you raise the standard further.",
+          "fr": "Relancez le build : le code se génère toujours avec des réglages plus stricts. Testez le programme avant de monter encore la norme.",
+          "de": "Bauen Sie erneut: Der Code wird mit den strengeren Einstellungen weiterhin erstellt. Testen Sie das Programm, bevor Sie den Standard weiter anheben.",
+          "it": "Ricompilate: il codice si compila ancora con le impostazioni più rigorose. Testate il programma prima di alzare ancora lo standard.",
+          "es": "Vuelva a compilar: el código sigue compilando con la configuración más estricta. Pruebe el programa antes de subir más el estándar."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Build Performance and Modernization"
     }
   ]
 }

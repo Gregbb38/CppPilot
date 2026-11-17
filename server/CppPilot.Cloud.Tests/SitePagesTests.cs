@@ -138,7 +138,7 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            var date = page is "/errors/lnk2019" or "/errors/c1083" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+            var date = page is "/errors/lnk2019" or "/errors/c1083" or "/guides/speed-up-cpp-builds" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
                 || page.StartsWith("/errors/", StringComparison.Ordinal) || page.StartsWith("/features/", StringComparison.Ordinal)
                 || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
@@ -179,7 +179,7 @@ public class SitePagesTests
         Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
-        Assert.Equal(170, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        Assert.Equal(180, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
         Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk1168")));
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
@@ -190,7 +190,7 @@ public class SitePagesTests
     public void FilmedFeaturePagesShowTheirVideoInThePageLanguage()
     {
         var site = new SiteOptions();
-        foreach (var (path, name) in new[] { ("/features/fix-build-errors", "fixall"), ("/features/project-analysis", "analysis"), ("/features/code-review", "review"), ("/features/crash-analysis", "crash"), ("/guides/analyze-crash-dump", "dump") })
+        foreach (var (path, name) in new[] { ("/features/fix-build-errors", "fixall"), ("/features/project-analysis", "analysis"), ("/features/code-review", "review"), ("/features/crash-analysis", "crash"), ("/guides/analyze-crash-dump", "dump"), ("/guides/speed-up-cpp-builds", "speedup"), ("/guides/upgrade-cpp-project", "upgrade") })
         {
             var english = Html(SitePages.RenderPublicPage(site, path));
             Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);

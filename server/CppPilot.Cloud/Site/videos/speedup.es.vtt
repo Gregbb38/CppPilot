@@ -1,0 +1,99 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.614
+La configuración que ralentiza la
+compilación de un proyecto de C++,
+
+2
+00:00:04.614 --> 00:00:07.938
+encontrada y corregida por
+CppPilot en Visual Studio.
+
+3
+00:00:09.388 --> 00:00:11.779
+Renderer se compila despacio.
+
+4
+00:00:11.779 --> 00:00:15.818
+Elija Extensiones > CppPilot
+> Project & Solution
+
+5
+00:00:15.818 --> 00:00:18.951
+> Build Performance and Modernization.
+
+6
+00:00:23.866 --> 00:00:28.292
+CppPilot comprueba la configuración
+que cuesta tiempo de compilación,
+
+7
+00:00:28.292 --> 00:00:33.551
+tal como la evalúa Visual Studio, y la IA
+confirma cada candidato en el archivo de
+
+8
+00:00:33.551 --> 00:00:34.129
+proyecto.
+
+9
+00:00:35.179 --> 00:00:36.264
+Dos hallazgos.
+
+10
+00:00:36.264 --> 00:00:40.528
+Los cinco archivos de código
+se compilan uno tras otro:
+
+11
+00:00:40.528 --> 00:00:43.164
+active la compilación en paralelo,
+
+12
+00:00:43.164 --> 00:00:43.474
+/MP.
+
+13
+00:00:43.474 --> 00:00:46.807
+Y Debug enlaza sin vinculación incremental.
+
+14
+00:00:46.807 --> 00:00:50.451
+Un tercer candidato se
+descarta, con el motivo.
+
+15
+00:00:51.501 --> 00:00:54.000
+Haga clic en Fix review findings.
+
+16
+00:00:55.270 --> 00:00:58.007
+La IA modifica el archivo de proyecto:
+
+17
+00:00:58.007 --> 00:01:02.618
+/MP activado y la vinculación
+incremental restablecida en Debug.
+
+18
+00:01:02.618 --> 00:01:05.068
+Visual Studio recarga el proyecto.
+
+19
+00:01:06.118 --> 00:01:07.058
+Vuelva a compilar:
+
+20
+00:01:07.058 --> 00:01:09.983
+ahora los archivos se compilan
+en paralelo y los cambios
+
+21
+00:01:09.983 --> 00:01:12.281
+posteriores se enlazan de forma incremental.
+
+22
+00:01:13.331 --> 00:01:19.259
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

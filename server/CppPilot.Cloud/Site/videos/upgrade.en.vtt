@@ -1,0 +1,87 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.771
+The outdated settings of a C++ project,
+
+2
+00:00:03.771 --> 00:00:08.158
+found and modernized by
+CppPilot in Visual Studio.
+
+3
+00:00:09.608 --> 00:00:11.813
+Archive is an old project:
+
+4
+00:00:11.813 --> 00:00:18.600
+C++14, conformance mode off, and the
+deprecated Minimal Rebuild option in Debug.
+
+5
+00:00:18.600 --> 00:00:22.756
+Choose Extensions > CppPilot
+> Project & Solution
+
+6
+00:00:22.756 --> 00:00:25.979
+> Build Performance and Modernization.
+
+7
+00:00:27.029 --> 00:00:30.830
+CppPilot reads the settings
+of every configuration,
+
+8
+00:00:30.830 --> 00:00:34.332
+and the AI checks each
+modernization candidate.
+
+9
+00:00:35.382 --> 00:00:36.759
+Three findings:
+
+10
+00:00:36.759 --> 00:00:42.539
+remove Minimal Rebuild, /Gm,
+which only produces warning D9035;
+
+11
+00:00:42.539 --> 00:00:45.384
+move to a current C++ standard;
+
+12
+00:00:45.384 --> 00:00:48.045
+and turn conformance mode on.
+
+13
+00:00:49.904 --> 00:00:52.404
+Click Fix review findings.
+
+14
+00:00:53.577 --> 00:00:57.359
+The AI sets C++17 and
+conformance mode for both
+
+15
+00:00:57.359 --> 00:01:01.060
+configurations, and turns Minimal Rebuild off.
+
+16
+00:01:02.110 --> 00:01:02.919
+Build again:
+
+17
+00:01:02.919 --> 00:01:06.222
+the code still builds with
+the stricter settings.
+
+18
+00:01:06.222 --> 00:01:09.928
+Test the program before you
+raise the standard further.
+
+19
+00:01:10.978 --> 00:01:16.907
+CppPilot explains and fixes C++
+build errors in Visual Studio.

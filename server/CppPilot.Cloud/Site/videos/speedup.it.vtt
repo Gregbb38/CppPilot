@@ -1,0 +1,97 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.534
+Le impostazioni che rallentano
+la build di un progetto C++,
+
+2
+00:00:04.534 --> 00:00:07.938
+trovate e corrette da
+CppPilot in Visual Studio.
+
+3
+00:00:09.388 --> 00:00:12.120
+Renderer viene compilato lentamente.
+
+4
+00:00:12.120 --> 00:00:16.067
+Scegliete Estensioni >
+CppPilot > Project & Solution
+
+5
+00:00:16.067 --> 00:00:18.951
+> Build Performance and Modernization.
+
+6
+00:00:23.866 --> 00:00:28.285
+CppPilot controlla le impostazioni
+che costano tempo di build,
+
+7
+00:00:28.285 --> 00:00:34.129
+come le valuta Visual Studio, e l'IA conferma
+ogni candidato nel file di progetto.
+
+8
+00:00:35.179 --> 00:00:36.068
+Due rilievi.
+
+9
+00:00:36.068 --> 00:00:40.368
+I cinque file sorgente vengono
+compilati uno dopo l'altro:
+
+10
+00:00:40.368 --> 00:00:42.963
+attivate la compilazione parallela,
+
+11
+00:00:42.963 --> 00:00:43.259
+/MP.
+
+12
+00:00:43.259 --> 00:00:46.818
+E Debug collega senza
+collegamento incrementale.
+
+13
+00:00:46.818 --> 00:00:50.451
+Un terzo candidato viene
+scartato, con il motivo.
+
+14
+00:00:51.501 --> 00:00:54.000
+Fate clic su Fix review findings.
+
+15
+00:00:55.270 --> 00:00:57.793
+L'IA modifica il file di progetto:
+
+16
+00:00:57.793 --> 00:01:02.470
+/MP attivato e collegamento
+incrementale ripristinato in Debug.
+
+17
+00:01:02.470 --> 00:01:05.068
+Visual Studio ricarica il progetto.
+
+18
+00:01:06.118 --> 00:01:06.744
+Ricompilate:
+
+19
+00:01:06.744 --> 00:01:09.669
+ora i file vengono compilati
+in parallelo e le modifiche
+
+20
+00:01:09.669 --> 00:01:12.281
+successive vengono collegate
+in modo incrementale.
+
+21
+00:01:13.331 --> 00:01:19.259
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

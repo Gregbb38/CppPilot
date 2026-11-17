@@ -1,0 +1,87 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.058
+The build settings that slow a C++ project,
+
+2
+00:00:04.058 --> 00:00:07.938
+found and fixed by CppPilot in Visual Studio.
+
+3
+00:00:09.388 --> 00:00:11.387
+Renderer builds slowly.
+
+4
+00:00:11.387 --> 00:00:15.647
+Choose Extensions > CppPilot
+> Project & Solution
+
+5
+00:00:15.647 --> 00:00:18.951
+> Build Performance and Modernization.
+
+6
+00:00:23.866 --> 00:00:29.592
+CppPilot checks the settings that cost
+build time, as Visual Studio evaluates
+
+7
+00:00:29.592 --> 00:00:34.129
+them, and the AI confirms each
+candidate in the project file.
+
+8
+00:00:35.179 --> 00:00:36.258
+Two findings.
+
+9
+00:00:36.258 --> 00:00:40.242
+The five source files
+compile one after another:
+
+10
+00:00:40.242 --> 00:00:42.649
+turn on parallel compilation,
+
+11
+00:00:42.649 --> 00:00:42.981
+/MP.
+
+12
+00:00:42.981 --> 00:00:46.633
+And Debug links without incremental linking.
+
+13
+00:00:46.633 --> 00:00:50.451
+A third candidate is dropped, with the reason.
+
+14
+00:00:51.501 --> 00:00:54.000
+Click Fix review findings.
+
+15
+00:00:55.270 --> 00:00:58.069
+The AI changes the project file:
+
+16
+00:00:58.069 --> 00:01:02.093
+/MP on, and incremental linking back in Debug.
+
+17
+00:01:02.093 --> 00:01:05.068
+Visual Studio reloads the project.
+
+18
+00:01:06.118 --> 00:01:07.020
+Build again:
+
+19
+00:01:07.020 --> 00:01:12.281
+the files now compile in parallel,
+and later edits link incrementally.
+
+20
+00:01:13.331 --> 00:01:19.259
+CppPilot explains and fixes C++
+build errors in Visual Studio.
