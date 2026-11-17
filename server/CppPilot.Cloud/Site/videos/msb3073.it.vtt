@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.202
+MSB3073, il comando è
+terminato con il codice 1:
+
+2
+00:00:05.202 --> 00:00:08.638
+corretto a mano, poi con CppPilot.
+
+3
+00:00:10.088 --> 00:00:14.539
+Launcher viene compilato e
+collegato, poi il suo evento
+
+4
+00:00:14.539 --> 00:00:19.637
+post-compilazione copia app
+settings.json accanto al programma.
+
+5
+00:00:19.637 --> 00:00:21.094
+La copia fallisce:
+
+6
+00:00:21.094 --> 00:00:22.550
+MSB3073, codice 1.
+
+7
+00:00:23.651 --> 00:00:28.664
+Aprite Progetto > Proprietà, Eventi di
+compilazione > Evento post-compilazione.
+
+8
+00:00:28.664 --> 00:00:32.090
+Il nome del file contiene
+uno spazio senza virgolette:
+
+9
+00:00:32.090 --> 00:00:34.184
+copy lo legge come due argomenti.
+
+10
+00:00:38.933 --> 00:00:41.417
+Mettete tra virgolette
+ogni percorso del comando.
+
+11
+00:00:46.016 --> 00:00:47.070
+Ricompilate:
+
+12
+00:00:47.070 --> 00:00:50.585
+il file viene copiato e la build riesce.
+
+13
+00:01:02.936 --> 00:01:06.895
+Ora lo stesso errore, corretto da CppPilot.
+
+14
+00:01:08.345 --> 00:01:12.310
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+15
+00:01:12.310 --> 00:01:15.193
+errori e fate clic su Fix with CppPilot.
+
+16
+00:01:24.524 --> 00:01:28.303
+Fate clic su Fix nella scheda MSB3073.
+
+17
+00:01:30.477 --> 00:01:33.882
+L'IA legge il comando non riuscito
+e mette tra virgolette i due
+
+18
+00:01:33.882 --> 00:01:37.125
+percorsi della copia post-compilazione
+nel file di progetto.
+
+19
+00:01:38.175 --> 00:01:42.564
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+20
+00:01:42.564 --> 00:01:43.954
+l'errore è risolto.
+
+21
+00:01:45.332 --> 00:01:51.260
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

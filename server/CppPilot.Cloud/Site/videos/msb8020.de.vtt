@@ -1,0 +1,91 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.471
+MSB8020, die Buildtools wurden nicht gefunden:
+
+2
+00:00:04.471 --> 00:00:08.143
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.593 --> 00:00:13.666
+Legacy verlangt noch das
+Toolset von Visual Studio
+
+4
+00:00:13.666 --> 00:00:16.761
+2013, v120, das nicht installiert ist:
+
+5
+00:00:16.761 --> 00:00:21.486
+Der Build stoppt mit MSB8020,
+bevor etwas kompiliert wird.
+
+6
+00:00:22.536 --> 00:00:25.780
+Öffnen Sie Projekt > Eigenschaften, Allgemein:
+
+7
+00:00:25.780 --> 00:00:30.364
+Das Plattformtoolset ist v120 und
+als nicht installiert markiert.
+
+8
+00:00:35.285 --> 00:00:38.791
+Wählen Sie das installierte Toolset,
+
+9
+00:00:38.791 --> 00:00:39.279
+v145.
+
+10
+00:00:40.837 --> 00:00:41.966
+Bauen Sie erneut:
+
+11
+00:00:41.966 --> 00:00:46.350
+Der aktuelle Compiler erstellt das
+Projekt, und der Build gelingt.
+
+12
+00:00:52.879 --> 00:00:56.838
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+13
+00:00:58.288 --> 00:01:01.830
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+14
+00:01:01.830 --> 00:01:05.136
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+15
+00:01:13.504 --> 00:01:16.863
+Klicken Sie auf der Karte MSB8020 auf „Fix“.
+
+16
+00:01:19.436 --> 00:01:23.156
+Die KI erkennt, dass v120
+nicht installiert ist,
+
+17
+00:01:23.156 --> 00:01:28.193
+und stellt die Projektdatei auf
+das installierte Toolset v145 um.
+
+18
+00:01:29.243 --> 00:01:33.381
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+19
+00:01:33.381 --> 00:01:35.022
+Der Fehler ist behoben.
+
+20
+00:01:36.560 --> 00:01:42.489
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

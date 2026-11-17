@@ -33,3 +33,5 @@ copy: never fix the errors here.
 | `Lnk1120` | `Totals.sln` | LNK2019, then LNK1120 | `calc.cpp` defines `Substract` instead of `Subtract` |
 | `Lnk1112` | `Sensors.sln` | LNK1112 | **Linker > Advanced > Target Machine** is `MachineX86` in an x64 project |
 | `C4267` | `Roster.sln` | C4267 (with C2220) | `int count = scores.size();` in a project that treats warnings as errors |
+| `Msb3073` | `Launcher.sln` | MSB3073 | the post-build event copies `app settings.json` without quotes around the paths |
+| `Msb8020` | `Legacy.sln` | MSB8020 | **General > Platform Toolset** is `v120` (Visual Studio 2013), which is not installed |

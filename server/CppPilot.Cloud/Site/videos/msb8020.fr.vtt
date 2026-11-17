@@ -1,0 +1,91 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.889
+MSB8020, les outils de
+génération sont introuvables :
+
+2
+00:00:04.889 --> 00:00:08.143
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.593 --> 00:00:13.384
+Legacy demande encore
+l'ensemble d'outils de Visual
+
+4
+00:00:13.384 --> 00:00:16.580
+Studio 2013, v120, qui n'est pas installé :
+
+5
+00:00:16.580 --> 00:00:21.486
+le build s'arrête avec MSB8020
+avant de compiler quoi que ce soit.
+
+6
+00:00:22.536 --> 00:00:25.432
+Ouvrez Projet > Propriétés, Général :
+
+7
+00:00:25.432 --> 00:00:30.364
+Ensemble d'outils de plateforme
+vaut v120, marqué non installé.
+
+8
+00:00:35.285 --> 00:00:38.835
+Choisissez l'ensemble d'outils installé,
+
+9
+00:00:38.835 --> 00:00:39.279
+v145.
+
+10
+00:00:40.837 --> 00:00:42.163
+Relancez le build :
+
+11
+00:00:42.163 --> 00:00:46.350
+le compilateur actuel génère le
+projet, et le build réussit.
+
+12
+00:00:52.879 --> 00:00:56.838
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+13
+00:00:58.288 --> 00:01:02.249
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+14
+00:01:02.249 --> 00:01:05.136
+d'erreurs et cliquez sur Fix with CppPilot.
+
+15
+00:01:13.504 --> 00:01:16.863
+Cliquez sur Fix sur la carte MSB8020.
+
+16
+00:01:19.436 --> 00:01:24.357
+L'IA voit que v120 n'est pas
+installé et recible le fichier
+
+17
+00:01:24.357 --> 00:01:28.193
+projet sur l'ensemble d'outils installé, v145.
+
+18
+00:01:29.243 --> 00:01:33.486
+CppPilot recompile le projet
+pour vérifier la correction :
+
+19
+00:01:33.486 --> 00:01:35.022
+l'erreur est résolue.
+
+20
+00:01:36.560 --> 00:01:42.489
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

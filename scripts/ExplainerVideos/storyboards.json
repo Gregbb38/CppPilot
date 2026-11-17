@@ -3020,6 +3020,244 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "msb3073",
+      "code": "MSB3073",
+      "title": {
+        "en": "A post-build path with a space",
+        "fr": "Un chemin post-build avec une espace",
+        "de": "Ein Postbuild-Pfad mit Leerzeichen",
+        "it": "Un percorso post-compilazione con uno spazio",
+        "es": "Una ruta posterior a la compilación con un espacio"
+      },
+      "intro": {
+        "en": "MSB3073, the command exited with code 1: fixed by hand, then with CppPilot.",
+        "fr": "MSB3073, la commande s'est arrêtée avec le code 1 : corrigé à la main, puis avec CppPilot.",
+        "de": "MSB3073, der Befehl wurde mit Code 1 beendet: erst von Hand behoben, dann mit CppPilot.",
+        "it": "MSB3073, il comando è terminato con il codice 1: corretto a mano, poi con CppPilot.",
+        "es": "MSB3073, el comando terminó con el código 1: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "M S B thirty seventy-three, the command exited with code 1: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "msb3073-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "msb3073-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Launcher compiles and links, then its post-build event copies app settings.json next to the program. The copy fails: MSB3073, code 1.",
+          "spoken": "Launcher compiles and links, then its post-build event copies app settings dot json next to the program. The copy fails: M S B thirty seventy-three, code 1.",
+          "fr": "Launcher se compile et se lie, puis son événement post-build copie app settings.json à côté du programme. La copie échoue : MSB3073, code 1.",
+          "de": "Launcher wird kompiliert und gelinkt, dann kopiert sein Postbuildereignis app settings.json neben das Programm. Die Kopie scheitert: MSB3073, Code 1.",
+          "it": "Launcher viene compilato e collegato, poi il suo evento post-compilazione copia app settings.json accanto al programma. La copia fallisce: MSB3073, codice 1.",
+          "es": "Launcher se compila y se enlaza, y después su evento posterior a la compilación copia app settings.json junto al programa. La copia falla: MSB3073, código 1."
+        },
+        {
+          "take": "msb3073-manual",
+          "from": "error-shown+3.5",
+          "to": "command-row+2.5",
+          "en": "Open Project > Properties, Build Events > Post-Build Event. The file name has a space and no quotes: copy reads it as two arguments.",
+          "spoken": "Open Project, Properties, Build Events, Post-Build Event. The file name has a space and no quotes: copy reads it as two arguments.",
+          "fr": "Ouvrez Projet > Propriétés, Événements de build > Événement post-build. Le nom du fichier contient une espace, sans guillemets : copy y voit deux arguments.",
+          "de": "Öffnen Sie Projekt > Eigenschaften, Buildereignisse > Postbuildereignis. Der Dateiname enthält ein Leerzeichen ohne Anführungszeichen: copy liest zwei Argumente.",
+          "it": "Aprite Progetto > Proprietà, Eventi di compilazione > Evento post-compilazione. Il nome del file contiene uno spazio senza virgolette: copy lo legge come due argomenti.",
+          "es": "Abra Proyecto > Propiedades, Eventos de compilación > Evento posterior a la compilación. El nombre del archivo tiene un espacio sin comillas: copy lo lee como dos argumentos."
+        },
+        {
+          "take": "msb3073-manual",
+          "from": "command-row+2.5",
+          "to": "command-typed+1.5",
+          "en": "Quote each path in the command.",
+          "spoken": "Quote each path in the command.",
+          "fr": "Mettez chaque chemin de la commande entre guillemets.",
+          "de": "Setzen Sie jeden Pfad des Befehls in Anführungszeichen.",
+          "it": "Mettete tra virgolette ogni percorso del comando.",
+          "es": "Ponga entre comillas cada ruta del comando."
+        },
+        {
+          "take": "msb3073-manual",
+          "from": "command-typed+1.5",
+          "to": "end",
+          "en": "Build again: the file is copied, and the build succeeds.",
+          "fr": "Relancez le build : le fichier est copié, et le build réussit.",
+          "de": "Bauen Sie erneut: Die Datei wird kopiert, und der Build gelingt.",
+          "it": "Ricompilate: il file viene copiato e la build riesce.",
+          "es": "Vuelva a compilar: el archivo se copia y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "msb3073-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "msb3073-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the MSB3073 card.",
+          "spoken": "Click Fix on the M S B thirty seventy-three card.",
+          "fr": "Cliquez sur Fix sur la carte MSB3073.",
+          "de": "Klicken Sie auf der Karte MSB3073 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda MSB3073.",
+          "es": "Haga clic en Fix en la tarjeta MSB3073."
+        },
+        {
+          "take": "msb3073-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI reads the failing command, and quotes both paths of the post-build copy in the project file.",
+          "spoken": "The A I reads the failing command, and quotes both paths of the post-build copy in the project file.",
+          "fr": "L'IA lit la commande en échec et met entre guillemets les deux chemins de la copie post-build dans le fichier projet.",
+          "de": "Die KI liest den fehlgeschlagenen Befehl und setzt beide Pfade der Postbuildkopie in der Projektdatei in Anführungszeichen.",
+          "it": "L'IA legge il comando non riuscito e mette tra virgolette i due percorsi della copia post-compilazione nel file di progetto.",
+          "es": "La IA lee el comando que falla y pone entre comillas las dos rutas de la copia posterior a la compilación en el archivo de proyecto."
+        },
+        {
+          "take": "msb3073-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "msb8020",
+      "code": "MSB8020",
+      "title": {
+        "en": "A project from an older Visual Studio",
+        "fr": "Un projet d'un ancien Visual Studio",
+        "de": "Ein Projekt aus einem älteren Visual Studio",
+        "it": "Un progetto di un Visual Studio precedente",
+        "es": "Un proyecto de un Visual Studio anterior"
+      },
+      "intro": {
+        "en": "MSB8020, the build tools cannot be found: fixed by hand, then with CppPilot.",
+        "fr": "MSB8020, les outils de génération sont introuvables : corrigé à la main, puis avec CppPilot.",
+        "de": "MSB8020, die Buildtools wurden nicht gefunden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "MSB8020, gli strumenti di compilazione non sono stati trovati: corretto a mano, poi con CppPilot.",
+        "es": "MSB8020, no se encuentran las herramientas de compilación: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "M S B eighty twenty, the build tools cannot be found: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "msb8020-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "msb8020-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Legacy still asks for the Visual Studio 2013 toolset, v120, which is not installed: the build stops with MSB8020 before compiling anything.",
+          "spoken": "Legacy still asks for the Visual Studio 2013 toolset, v 1 20, which is not installed: the build stops with M S B eighty twenty before compiling anything.",
+          "fr": "Legacy demande encore l'ensemble d'outils de Visual Studio 2013, v120, qui n'est pas installé : le build s'arrête avec MSB8020 avant de compiler quoi que ce soit.",
+          "de": "Legacy verlangt noch das Toolset von Visual Studio 2013, v120, das nicht installiert ist: Der Build stoppt mit MSB8020, bevor etwas kompiliert wird.",
+          "it": "Legacy richiede ancora il set di strumenti di Visual Studio 2013, v120, che non è installato: la build si ferma con MSB8020 prima di compilare qualsiasi cosa.",
+          "es": "Legacy sigue pidiendo el conjunto de herramientas de Visual Studio 2013, v120, que no está instalado: la compilación se detiene con MSB8020 antes de compilar nada."
+        },
+        {
+          "take": "msb8020-manual",
+          "from": "error-shown+3.5",
+          "to": "toolset-row+2.5",
+          "en": "Open Project > Properties, General: Platform Toolset is v120, marked not installed.",
+          "spoken": "Open Project, Properties, General: Platform Toolset is v 1 20, marked not installed.",
+          "fr": "Ouvrez Projet > Propriétés, Général : Ensemble d'outils de plateforme vaut v120, marqué non installé.",
+          "de": "Öffnen Sie Projekt > Eigenschaften, Allgemein: Das Plattformtoolset ist v120 und als nicht installiert markiert.",
+          "it": "Aprite Progetto > Proprietà, Generale: il set di strumenti della piattaforma è v120, segnato come non installato.",
+          "es": "Abra Proyecto > Propiedades, General: el conjunto de herramientas de la plataforma es v120, marcado como no instalado."
+        },
+        {
+          "take": "msb8020-manual",
+          "from": "toolset-row+2.5",
+          "to": "toolset-changed+1.5",
+          "en": "Choose the installed toolset, v145.",
+          "spoken": "Choose the installed toolset, v 1 45.",
+          "fr": "Choisissez l'ensemble d'outils installé, v145.",
+          "de": "Wählen Sie das installierte Toolset, v145.",
+          "it": "Scegliete il set di strumenti installato, v145.",
+          "es": "Elija el conjunto de herramientas instalado, v145."
+        },
+        {
+          "take": "msb8020-manual",
+          "from": "toolset-changed+1.5",
+          "to": "end",
+          "en": "Build again: the current compiler builds the project, and the build succeeds.",
+          "fr": "Relancez le build : le compilateur actuel génère le projet, et le build réussit.",
+          "de": "Bauen Sie erneut: Der aktuelle Compiler erstellt das Projekt, und der Build gelingt.",
+          "it": "Ricompilate: il compilatore attuale compila il progetto e la build riesce.",
+          "es": "Vuelva a compilar: el compilador actual genera el proyecto y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "msb8020-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "msb8020-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the MSB8020 card.",
+          "spoken": "Click Fix on the M S B eighty twenty card.",
+          "fr": "Cliquez sur Fix sur la carte MSB8020.",
+          "de": "Klicken Sie auf der Karte MSB8020 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda MSB8020.",
+          "es": "Haga clic en Fix en la tarjeta MSB8020."
+        },
+        {
+          "take": "msb8020-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that v120 is not installed, and retargets the project file to the installed toolset, v145.",
+          "spoken": "The A I sees that v 1 20 is not installed, and retargets the project file to the installed toolset, v 1 45.",
+          "fr": "L'IA voit que v120 n'est pas installé et recible le fichier projet sur l'ensemble d'outils installé, v145.",
+          "de": "Die KI erkennt, dass v120 nicht installiert ist, und stellt die Projektdatei auf das installierte Toolset v145 um.",
+          "it": "L'IA vede che v120 non è installato e ridestina il file di progetto al set di strumenti installato, v145.",
+          "es": "La IA ve que v120 no está instalado y redirige el archivo de proyecto al conjunto de herramientas instalado, v145."
+        },
+        {
+          "take": "msb8020-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

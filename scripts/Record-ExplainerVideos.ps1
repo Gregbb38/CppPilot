@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -477,9 +477,10 @@ function Expand-Node($node) {
 
 # ---------------------------------------------------------------- property pages
 # Selects the project, then Project > Properties: the project's context menu is taller than the
-# window and its Properties item would be out of the video.
-function Open-ProjectProperties($vs, [string]$project) {
-    $node = Find-TreeNode $vs $project
+# window and its Properties item would be out of the video. Solution Explorer may show the project
+# under a longer name, such as "Legacy (Visual Studio 2013)" when its toolset is missing.
+function Open-ProjectProperties($vs, [string]$project, [string]$label = $project) {
+    $node = Find-TreeNode $vs $label
     Invoke-Click $node -x 0.3 -after 600
     $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
     Invoke-Click (Find-Element $vs 'Project' $CT::MenuItem -root $menuBar) -after 600
@@ -1561,6 +1562,90 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C4267'
         Save-Changes $vs
     }
+    'msb3073-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Launcher built although its post-build path is not quoted.'
+        Move-PointerTo (Find-ErrorRow $vs 'MSB3073') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $dialog = Open-ProjectProperties $vs 'Launcher'
+        Mark 'properties'
+        Select-PropertyPage $vs $dialog 'Build Events', 'Post-Build Event'
+        $row = Find-Element $vs 'Command Line' $null '' 10 $dialog
+        Move-PointerTo $row 0.75 400
+        Mark 'command-row'
+        Start-Sleep -Seconds 3
+        Invoke-Click $row -x 0.75 -after 600
+        Press A @('Ctrl')
+        Start-Sleep -Milliseconds 400
+        $Pointer::Type('copy "$(ProjectDir)app settings.json" "$(OutDir)"', 45)
+        Start-Sleep -Milliseconds 600
+        Press Enter
+        Mark 'command-typed'
+        Start-Sleep -Seconds 2
+        Close-PropertyPages $vs $dialog
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Launcher still fails after quoting the paths.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'msb3073-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Launcher built although its post-build path is not quoted.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'MSB3073'
+        Save-Changes $vs
+    }
+    'msb8020-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Legacy built although its toolset is v120.'
+        Move-PointerTo (Find-ErrorRow $vs 'MSB8020') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $dialog = Open-ProjectProperties $vs 'Legacy' 'Legacy (Visual Studio 2013)'
+        Mark 'properties'
+        Select-PropertyPage $vs $dialog 'General'
+        $row = Find-Element $vs 'Platform Toolset' $null '' 10 $dialog
+        Move-PointerTo $row 0.75 400
+        Mark 'toolset-row'
+        Start-Sleep -Seconds 3
+        Invoke-Click $row -x 0.75 -after 600
+        # The value becomes a drop-down list: open it and pick the installed toolset.
+        Press Down @('Alt')
+        Start-Sleep -Milliseconds 700
+        $choice = Find-Matching $vs '^v145\b' $CT::ListItem 10
+        Invoke-Click $choice -after 700
+        Mark 'toolset-changed'
+        Start-Sleep -Seconds 2
+        Close-PropertyPages $vs $dialog
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Legacy still fails after retargeting to v145.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'msb8020-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Legacy built although its toolset is v120.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'MSB8020'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1590,6 +1675,8 @@ $demos = @{
     lnk1120 = @{ Folder = 'Lnk1120'; Solution = 'Totals.sln'; Projects = 1; Open = @('Totals\main.cpp') }
     lnk1112 = @{ Folder = 'Lnk1112'; Solution = 'Sensors.sln'; Projects = 1; Open = @('Sensors\main.cpp') }
     c4267 = @{ Folder = 'C4267'; Solution = 'Roster.sln'; Projects = 1; Open = @('Roster\main.cpp') }
+    msb3073 = @{ Folder = 'Msb3073'; Solution = 'Launcher.sln'; Projects = 1; Open = @('Launcher\main.cpp') }
+    msb8020 = @{ Folder = 'Msb8020'; Solution = 'Legacy.sln'; Projects = 1; Open = @('Legacy\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

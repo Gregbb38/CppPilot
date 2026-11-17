@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.610
+MSB8020, the build tools cannot be found:
+
+2
+00:00:04.610 --> 00:00:08.143
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.593 --> 00:00:16.746
+Legacy still asks for the Visual Studio
+2013 toolset, v120, which is not installed:
+
+4
+00:00:16.746 --> 00:00:21.486
+the build stops with MSB8020
+before compiling anything.
+
+5
+00:00:22.536 --> 00:00:25.877
+Open Project > Properties, General:
+
+6
+00:00:25.877 --> 00:00:30.364
+Platform Toolset is v120,
+marked not installed.
+
+7
+00:00:35.285 --> 00:00:38.691
+Choose the installed toolset,
+
+8
+00:00:38.691 --> 00:00:39.279
+v145.
+
+9
+00:00:40.837 --> 00:00:41.707
+Build again:
+
+10
+00:00:41.707 --> 00:00:46.350
+the current compiler builds the
+project, and the build succeeds.
+
+11
+00:00:52.879 --> 00:00:56.838
+Now the same error, fixed by CppPilot.
+
+12
+00:00:58.288 --> 00:01:01.987
+After the failed build,
+select the error in the
+
+13
+00:01:01.987 --> 00:01:05.136
+Error List, and click Fix with CppPilot.
+
+14
+00:01:13.504 --> 00:01:16.863
+Click Fix on the MSB8020 card.
+
+15
+00:01:19.436 --> 00:01:24.378
+The AI sees that v120 is not
+installed, and retargets the
+
+16
+00:01:24.378 --> 00:01:28.193
+project file to the installed toolset, v145.
+
+17
+00:01:29.243 --> 00:01:33.180
+CppPilot rebuilds the
+project to check the fix:
+
+18
+00:01:33.180 --> 00:01:35.022
+the error is resolved.
+
+19
+00:01:36.560 --> 00:01:42.489
+CppPilot explains and fixes C++
+build errors in Visual Studio.

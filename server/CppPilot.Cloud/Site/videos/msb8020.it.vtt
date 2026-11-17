@@ -1,0 +1,90 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.383
+MSB8020, gli strumenti di
+compilazione non sono stati trovati:
+
+2
+00:00:05.383 --> 00:00:08.143
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.593 --> 00:00:13.557
+Legacy richiede ancora il
+set di strumenti di Visual
+
+4
+00:00:13.557 --> 00:00:16.607
+Studio 2013, v120, che non è installato:
+
+5
+00:00:16.607 --> 00:00:21.486
+la build si ferma con MSB8020
+prima di compilare qualsiasi cosa.
+
+6
+00:00:22.536 --> 00:00:25.192
+Aprite Progetto > Proprietà, Generale:
+
+7
+00:00:25.192 --> 00:00:30.364
+il set di strumenti della piattaforma
+è v120, segnato come non installato.
+
+8
+00:00:35.285 --> 00:00:38.844
+Scegliete il set di strumenti installato,
+
+9
+00:00:38.844 --> 00:00:39.279
+v145.
+
+10
+00:00:40.837 --> 00:00:41.743
+Ricompilate:
+
+11
+00:00:41.743 --> 00:00:46.350
+il compilatore attuale compila
+il progetto e la build riesce.
+
+12
+00:00:52.879 --> 00:00:56.838
+Ora lo stesso errore, corretto da CppPilot.
+
+13
+00:00:58.288 --> 00:01:02.252
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+14
+00:01:02.252 --> 00:01:05.136
+errori e fate clic su Fix with CppPilot.
+
+15
+00:01:13.504 --> 00:01:16.863
+Fate clic su Fix nella scheda MSB8020.
+
+16
+00:01:19.436 --> 00:01:24.320
+L'IA vede che v120 non è
+installato e ridestina il file di
+
+17
+00:01:24.320 --> 00:01:28.193
+progetto al set di strumenti installato, v145.
+
+18
+00:01:29.243 --> 00:01:33.632
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+19
+00:01:33.632 --> 00:01:35.022
+l'errore è risolto.
+
+20
+00:01:36.560 --> 00:01:42.489
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

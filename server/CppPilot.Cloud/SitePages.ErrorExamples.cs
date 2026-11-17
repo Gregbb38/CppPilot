@@ -315,6 +315,10 @@ public static partial class SitePages
             + "The video sets it back to Not Set by hand, then lets CppPilot fix the same error."),
         ["C4267"] = new(0, "c4267", "PT1M36S", "A container size is stored in an int in a project that treats warnings as errors, so C4267 stops the build. "
             + "The video declares the variable as size_t by hand, then lets CppPilot fix the same warning."),
+        ["MSB3073"] = new(0, "msb3073", "PT1M52S", "A post-build copy names a file whose path contains a space, without quotes, so the build ends with MSB3073. "
+            + "The video quotes the paths by hand, then lets CppPilot fix the same error."),
+        ["MSB8020"] = new(0, "msb8020", "PT1M44S", "The project asks for the Visual Studio 2013 toolset, which is not installed, so the build stops with MSB8020. "
+            + "The video selects the installed toolset by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

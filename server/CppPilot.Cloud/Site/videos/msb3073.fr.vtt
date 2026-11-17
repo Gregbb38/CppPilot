@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.099
+MSB3073, la commande s'est
+arrêtée avec le code 1 :
+
+2
+00:00:05.099 --> 00:00:08.638
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:10.088 --> 00:00:15.546
+Launcher se compile et se lie,
+puis son événement post-build
+
+4
+00:00:15.546 --> 00:00:19.549
+copie app settings.json à côté du programme.
+
+5
+00:00:19.549 --> 00:00:21.095
+La copie échoue :
+
+6
+00:00:21.095 --> 00:00:22.550
+MSB3073, code 1.
+
+7
+00:00:23.651 --> 00:00:28.507
+Ouvrez Projet > Propriétés, Événements
+de build > Événement post-build.
+
+8
+00:00:28.507 --> 00:00:32.337
+Le nom du fichier contient
+une espace, sans guillemets :
+
+9
+00:00:32.337 --> 00:00:34.184
+copy y voit deux arguments.
+
+10
+00:00:38.933 --> 00:00:41.417
+Mettez chaque chemin de la
+commande entre guillemets.
+
+11
+00:00:46.016 --> 00:00:47.439
+Relancez le build :
+
+12
+00:00:47.439 --> 00:00:50.585
+le fichier est copié, et le build réussit.
+
+13
+00:01:02.936 --> 00:01:06.895
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+14
+00:01:08.345 --> 00:01:12.306
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+15
+00:01:12.306 --> 00:01:15.193
+d'erreurs et cliquez sur Fix with CppPilot.
+
+16
+00:01:24.524 --> 00:01:28.303
+Cliquez sur Fix sur la carte MSB3073.
+
+17
+00:01:30.477 --> 00:01:34.030
+L'IA lit la commande en échec et
+met entre guillemets les deux
+
+18
+00:01:34.030 --> 00:01:37.125
+chemins de la copie post-build
+dans le fichier projet.
+
+19
+00:01:38.175 --> 00:01:42.418
+CppPilot recompile le projet
+pour vérifier la correction :
+
+20
+00:01:42.418 --> 00:01:43.954
+l'erreur est résolue.
+
+21
+00:01:45.332 --> 00:01:51.260
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.
