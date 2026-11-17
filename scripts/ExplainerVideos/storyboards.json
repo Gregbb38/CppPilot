@@ -3258,6 +3258,101 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "fixall",
+      "code": "CppPilot",
+      "title": {
+        "en": "Fix build errors with AI",
+        "fr": "Corriger les erreurs de build avec l'IA",
+        "de": "Buildfehler mit KI beheben",
+        "it": "Correggere gli errori di build con l'IA",
+        "es": "Corregir errores de compilación con IA"
+      },
+      "intro": {
+        "en": "Five build errors, fixed in one pass by CppPilot in Visual Studio.",
+        "fr": "Cinq erreurs de build, corrigées en une passe par CppPilot dans Visual Studio.",
+        "de": "Fünf Buildfehler, in einem Durchgang von CppPilot in Visual Studio behoben.",
+        "it": "Cinque errori di build, corretti in un solo passaggio da CppPilot in Visual Studio.",
+        "es": "Cinco errores de compilación, corregidos en una pasada por CppPilot en Visual Studio."
+      },
+      "introSpoken": "Five build errors, fixed in one pass by C plus plus Pilot in Visual Studio.",
+      "poster": {
+        "take": "fixall-cpppilot",
+        "at": "cards+1"
+      },
+      "scenes": [
+        {
+          "take": "fixall-cpppilot",
+          "from": "intro",
+          "to": "error-shown+3",
+          "en": "Library fails to build with five errors of three kinds: C2039, C2065, and C3861.",
+          "spoken": "Library fails to build with five errors of three kinds: C twenty thirty-nine, C twenty sixty-five, and C thirty-eight sixty-one.",
+          "fr": "Library échoue avec cinq erreurs de trois types : C2039, C2065 et C3861.",
+          "de": "Library scheitert mit fünf Fehlern dreier Arten: C2039, C2065 und C3861.",
+          "it": "Library fallisce con cinque errori di tre tipi: C2039, C2065 e C3861.",
+          "es": "Library falla con cinco errores de tres tipos: C2039, C2065 y C3861."
+        },
+        {
+          "take": "fixall-cpppilot",
+          "from": "error-shown+3",
+          "to": "cards+2.5",
+          "en": "Select an error in the Error List, and click Fix with CppPilot. Each error becomes a card, with Open location and Fix.",
+          "spoken": "Select an error in the Error List, and click Fix with C plus plus Pilot. Each error becomes a card, with Open location and Fix.",
+          "fr": "Sélectionnez une erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot. Chaque erreur devient une carte, avec Open location et Fix.",
+          "de": "Wählen Sie einen Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“. Jeder Fehler wird zu einer Karte mit „Open location“ und „Fix“.",
+          "it": "Selezionate un errore nell'Elenco errori e fate clic su Fix with CppPilot. Ogni errore diventa una scheda, con Open location e Fix.",
+          "es": "Seleccione un error en la Lista de errores y haga clic en Fix with CppPilot. Cada error se convierte en una tarjeta, con Open location y Fix."
+        },
+        {
+          "take": "fixall-cpppilot",
+          "from": "cards+2.5",
+          "to": "fix-started+1.5",
+          "en": "Click Fix all errors.",
+          "fr": "Cliquez sur Fix all errors.",
+          "de": "Klicken Sie auf „Fix all errors“.",
+          "it": "Fate clic su Fix all errors.",
+          "es": "Haga clic en Fix all errors."
+        },
+        {
+          "take": "fixall-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI reads the code with the project settings, and corrects the causes: push_back, the <iostream> include, and a declaration of Count before main.",
+          "spoken": "The A I reads the code with the project settings, and corrects the causes: push back, the I O stream include, and a declaration of Count before main.",
+          "fr": "L'IA lit le code avec les réglages du projet et corrige les causes : push_back, l'include <iostream> et une déclaration de Count avant main.",
+          "de": "Die KI liest den Code mit den Projekteinstellungen und behebt die Ursachen: push_back, das Include <iostream> und eine Deklaration von Count vor main.",
+          "it": "L'IA legge il codice con le impostazioni del progetto e corregge le cause: push_back, l'include <iostream> e una dichiarazione di Count prima di main.",
+          "es": "La IA lee el código con la configuración del proyecto y corrige las causas: push_back, el include <iostream> y una declaración de Count antes de main."
+        },
+        {
+          "take": "fixall-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "resolved+3",
+          "en": "CppPilot rebuilds the project to check the fixes: every card is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fixes: every card is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier les corrections : chaque carte est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrekturen zu prüfen: Jede Karte ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare le correzioni: ogni scheda è risolta.",
+          "es": "CppPilot recompila el proyecto para comprobar las correcciones: cada tarjeta está resuelta."
+        },
+        {
+          "take": "fixall-cpppilot",
+          "from": "resolved+3",
+          "to": "build-ok+2.5",
+          "fit": true,
+          "en": "Build the solution: no error is left.",
+          "fr": "Générez la solution : il ne reste aucune erreur.",
+          "de": "Erstellen Sie die Projektmappe: Es bleibt kein Fehler.",
+          "it": "Compilate la soluzione: non resta alcun errore.",
+          "es": "Compile la solución: no queda ningún error."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Fix all errors with CppPilot"
     }
   ]
 }

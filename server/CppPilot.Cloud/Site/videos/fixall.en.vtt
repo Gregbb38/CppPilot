@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.344
+Five build errors, fixed in one
+pass by CppPilot in Visual Studio.
+
+2
+00:00:07.794 --> 00:00:14.504
+Library fails to build with
+five errors of three kinds:
+
+3
+00:00:14.504 --> 00:00:17.432
+C2039, C2065, and C3861.
+
+4
+00:00:20.168 --> 00:00:25.317
+Select an error in the Error
+List, and click Fix with CppPilot.
+
+5
+00:00:25.317 --> 00:00:29.730
+Each error becomes a card,
+with Open location and Fix.
+
+6
+00:00:30.780 --> 00:00:32.939
+Click Fix all errors.
+
+7
+00:00:36.063 --> 00:00:41.140
+The AI reads the code with the project
+settings, and corrects the causes:
+
+8
+00:00:41.140 --> 00:00:46.286
+push_back, the <iostream> include, and
+a declaration of Count before main.
+
+9
+00:00:47.336 --> 00:00:51.445
+CppPilot rebuilds the
+project to check the fixes:
+
+10
+00:00:51.445 --> 00:00:53.374
+every card is resolved.
+
+11
+00:00:54.424 --> 00:00:56.147
+Build the solution:
+
+12
+00:00:56.147 --> 00:00:57.688
+no error is left.
+
+13
+00:00:58.738 --> 00:01:04.667
+CppPilot explains and fixes C++
+build errors in Visual Studio.

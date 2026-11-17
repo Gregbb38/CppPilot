@@ -475,6 +475,7 @@ public static partial class SitePages
                   {{string.Concat(topic.Sections.Select((section, index) => "<li><a href=\"#section-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"><span class=\"toc-number\" aria-hidden=\"true\">" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(2, '0') + "</span><span>" + Encode(section.Heading) + "</span></a></li>"))}}
                 </ol><a class="error-back" href="{{(topic.IsGuide ? "/guides" : "/features")}}">{{(topic.IsGuide ? "All how-to guides" : "All features")}} <span aria-hidden="true">&rarr;</span></a></nav></aside>
                 <div class="error-main">
+                  {{FilmFeature(topic.Path, site.Language)}}
                   {{IllustrateWorkflow(TopicWorkflows[topic.Path])}}
                   {{sections}}
                   {{SourceNotes(topic.Path)}}
@@ -483,7 +484,7 @@ public static partial class SitePages
                 </div>
               </div>
             </article>
-            """, topic.IsGuide ? ArticleData(site, topic.Path, topic.Title, topic.Description) : string.Empty);
+            """, (topic.IsGuide ? ArticleData(site, topic.Path, topic.Title, topic.Description) : string.Empty) + VideoData(site, topic.Path));
     }
 
     private static string TitleOf(string path) =>

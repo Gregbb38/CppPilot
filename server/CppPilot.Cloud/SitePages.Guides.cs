@@ -648,7 +648,7 @@ public static partial class SitePages
                 </div>
               </div>
             </article>
-            """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description) + VideoData(site, guide.Code));
+            """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description) + VideoData(site, guide.Path));
     }
 
     private static string GuideGroup(string title, string prefix) =>

@@ -103,7 +103,7 @@ def card_lines(kind, video, cards):
     if kind == 'intro':
         return [(video['code'], font('segoeuib.ttf', 96), ACCENT, 0),
                 (video['title']['en'], font('segoeuib.ttf', 52), INK, 18),
-                ('Visual Studio 2026  ·  fixed by hand, then with CppPilot', font('segoeui.ttf', 30), MUTED, 34)]
+                (video.get('tagline', 'Visual Studio 2026  ·  fixed by hand, then with CppPilot'), font('segoeui.ttf', 30), MUTED, 34)]
     card = cards[kind]
     lines = [(card['title']['en'], font('segoeuib.ttf', 72), INK if kind == 'end' else ACCENT, 0)]
     if card.get('subtitle'):

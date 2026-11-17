@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -562,6 +562,48 @@ function Set-CppPilotWindowPlacement($vs) {
     Start-Sleep -Milliseconds 600
 }
 # Right-click on the error in the Error List, Fix with CppPilot, then Fix on its card.
+# Opens the CppPilot error page from the Error List and lets the AI fix every error with Fix all errors.
+function Invoke-CppPilotFixAll($vs, [string]$code) {
+    $row = Find-ErrorRow $vs $code
+    Invoke-Click $row -x 0.35 -after 500
+    $mark = Get-LogMark
+    $errorList = Find-Element $vs 'Error List' $CT::Pane -seconds 10
+    Invoke-Click (Find-Element $vs 'Fix with CppPilot' $null '' 10 $errorList) -after 500
+    Mark 'fix-picker'
+    Wait-Until { (Read-LogFrom $mark) -match 'Operation (completed|failed): OpenErrorFixPickerAsync' } 60 'The CppPilot error page did not open.' | Out-Null
+    Set-CppPilotWindowPlacement $vs
+    Start-Sleep -Milliseconds 800
+    $headings = Wait-Until { $all = @((Get-Main $vs).FindAll('Descendants', (New-Condition '' $null 'DiagnosticHeading'))) + @(Get-Windows $vs | ForEach-Object { $_.FindAll('Descendants', (New-Condition '' $null 'DiagnosticHeading')) }); if ($all.Count) { $all } } 20 'No error card.'
+    $script:take.Facts['cards'] = @($headings | ForEach-Object { $_.Current.Name })
+    Move-PointerTo $headings[0] 0.3 1200
+    Mark 'cards'
+    Start-Sleep -Seconds 3
+    $fixAll = Find-Element $vs '' $null 'FixAllErrorsButton' 10
+    Move-PointerTo $fixAll 0.5 800
+    Start-Sleep -Seconds 1
+    $mark = Get-LogMark
+    Invoke-Click $fixAll -after 300
+    Mark 'fix-started'
+    $reloaded = $false
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 1200) {
+        $log = Read-LogFrom $mark
+        if ($log -match 'Operation (completed|failed|cancelled): FixBuildAsync') { break }
+        if ($log -match 'Build started' -and -not ($script:take.Markers | Where-Object name -eq 'verify-build')) { Mark 'verify-build' }
+        if (Approve-Prompts $vs) { continue }
+        if (Approve-Reload $vs) { $reloaded = $true; continue }
+        Start-Sleep -Milliseconds 400
+    }
+    $log = Read-LogFrom $mark
+    Mark 'fix-finished'
+    $script:take.Facts['fixOutcome'] = if ($log -match 'Operation completed: FixBuildAsync') { 'completed' } else { 'failed' }
+    $script:take.Facts['projectReloaded'] = $reloaded
+    $statuses = @((Get-Main $vs).FindAll('Descendants', (New-Condition '' $null 'DiagnosticStatus'))) + @(Get-Windows $vs | ForEach-Object { $_.FindAll('Descendants', (New-Condition '' $null 'DiagnosticStatus')) })
+    $script:take.Facts['cardStatuses'] = @($statuses | ForEach-Object { $_.Current.Name })
+    if ($statuses.Count) { Move-PointerTo $statuses[0] 0.3 600 }
+    Mark 'resolved'
+    Start-Sleep -Seconds 5
+}
 function Invoke-CppPilotFix($vs, [string]$code) {
     $row = Find-ErrorRow $vs $code
     Invoke-Click $row -x 0.35 -after 500
@@ -1646,6 +1688,22 @@ $takes = @{
         Invoke-CppPilotFix $vs 'MSB8020'
         Save-Changes $vs
     }
+    'fixall-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Library built although it has errors.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2039') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Invoke-CppPilotFixAll $vs 'C2039'
+        Save-Changes $vs
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1677,6 +1735,7 @@ $demos = @{
     c4267 = @{ Folder = 'C4267'; Solution = 'Roster.sln'; Projects = 1; Open = @('Roster\main.cpp') }
     msb3073 = @{ Folder = 'Msb3073'; Solution = 'Launcher.sln'; Projects = 1; Open = @('Launcher\main.cpp') }
     msb8020 = @{ Folder = 'Msb8020'; Solution = 'Legacy.sln'; Projects = 1; Open = @('Legacy\main.cpp') }
+    fixall = @{ Folder = 'FixBuildErrors'; Solution = 'Library.sln'; Projects = 1; Open = @('Library\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
@@ -1689,6 +1748,8 @@ try {
     foreach ($name in $Video) {
         foreach ($kind in $Part) {
             $takeName = "$name-$kind"
+            # Feature videos have no manual part.
+            if (-not $takes.ContainsKey($takeName)) { continue }
             Write-Step "Take $takeName"
             $demo = $demos[$name]
             $folder = New-DemoCopy $demo.Folder ([IO.Path]::GetFileNameWithoutExtension($demo.Solution))

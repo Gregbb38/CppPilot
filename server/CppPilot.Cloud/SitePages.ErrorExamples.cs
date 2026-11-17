@@ -321,6 +321,16 @@ public static partial class SitePages
             + "The video selects the installed toolset by hand, then lets CppPilot fix the same error."),
     };
 
+    // Videos of feature pages, by English path: CppPilot alone, on a demo project.
+    private sealed record PageVideo(string Name, string Duration, string Title, string Description);
+
+    private static readonly Dictionary<string, PageVideo> PageVideos = new(StringComparer.Ordinal)
+    {
+        ["/features/fix-build-errors"] = new("fixall", "PT1M6S", "Fix five C++ build errors at once with CppPilot in Visual Studio",
+            "Library fails to build with five errors of three kinds. CppPilot shows each one as a card, and Fix all errors corrects them in one "
+            + "pass, then rebuilds the project to check every fix."),
+    };
+
     private static readonly (string Code, string Label)[] SubtitleLanguages =
         [("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español")];
 
@@ -338,10 +348,22 @@ public static partial class SitePages
         return sentences.Chunk(2).Select(pair => string.Join(' ', pair)).ToArray();
     }
 
-    // Lets search engines index the video of a guide, in the page language.
-    private static string VideoData(SiteOptions site, string code)
+    // The video of a page, by English path: an error guide's or a feature page's.
+    private static (string Name, string Duration, string Title, string Description)? PageVideoOf(string path)
     {
-        if (!ErrorVideos.TryGetValue(code, out var video))
+        path = EnglishPath(path);
+        if (PageVideos.TryGetValue(path, out var page))
+        {
+            return (page.Name, page.Duration, page.Title, page.Description);
+        }
+        var code = Guides.FirstOrDefault(guide => guide.Path == path)?.Code;
+        return code != null && ErrorVideos.TryGetValue(code, out var video) ? (video.Name, video.Duration, VideoName(code), video.Description) : null;
+    }
+
+    // Lets search engines index the video of a page, in the page language.
+    private static string VideoData(SiteOptions site, string path)
+    {
+        if (PageVideoOf(path) is not { } video)
         {
             return string.Empty;
         }
@@ -349,7 +371,7 @@ public static partial class SitePages
         {
             ["@context"] = "https://schema.org",
             ["@type"] = "VideoObject",
-            ["name"] = VideoName(code),
+            ["name"] = video.Title,
             ["description"] = video.Description,
             ["thumbnailUrl"] = site.Url + "/videos/" + video.Name + ".poster.jpg",
             ["contentUrl"] = site.Url + "/videos/" + video.Name + ".mp4",
@@ -363,8 +385,7 @@ public static partial class SitePages
     // Video entries of the sitemap, for a page in one language.
     private static string VideoSitemap(SiteOptions site, string path, string language)
     {
-        var code = Guides.FirstOrDefault(guide => guide.Path == EnglishPath(path))?.Code;
-        if (code == null || !ErrorVideos.TryGetValue(code, out var video))
+        if (PageVideoOf(path) is not { } video)
         {
             return string.Empty;
         }
@@ -373,7 +394,7 @@ public static partial class SitePages
         static string Xml(string value) => System.Security.SecurityElement.Escape(value);
         var seconds = (int)System.Xml.XmlConvert.ToTimeSpan(video.Duration).TotalSeconds;
         return "<video:video><video:thumbnail_loc>" + Xml(site.Url + "/videos/" + video.Name + ".poster.jpg") + "</video:thumbnail_loc>"
-            + "<video:title>" + Xml(WebsiteTranslations.Text(VideoName(code), local)) + "</video:title>"
+            + "<video:title>" + Xml(WebsiteTranslations.Text(video.Title, local)) + "</video:title>"
             + "<video:description>" + Xml(WebsiteTranslations.Text(video.Description, local)) + "</video:description>"
             + "<video:content_loc>" + Xml(site.Url + "/videos/" + video.Name + ".mp4") + "</video:content_loc>"
             + "<video:duration>" + seconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</video:duration>"
@@ -387,15 +408,33 @@ public static partial class SitePages
         {
             return string.Empty;
         }
+        return Film(video.Name, language, "error-example error-video",
+            "<span class=\"example-note\">Video</span><span>Filmed in Visual Studio: this case fixed by hand, then with CppPilot. "
+            + "English narration, with subtitles in English, French, German, Italian and Spanish.</span>");
+    }
+
+    // The video of a feature page, under its introduction.
+    private static string FilmFeature(string path, string language)
+    {
+        if (!PageVideos.TryGetValue(EnglishPath(path), out var video))
+        {
+            return string.Empty;
+        }
+        return Film(video.Name, language, "error-example error-video feature-video",
+            "<span class=\"example-note\">Video</span><span>Filmed in Visual Studio with a demo project. English narration, with subtitles in "
+            + "English, French, German, Italian and Spanish.</span>");
+    }
+
+    private static string Film(string name, string language, string classes, string caption)
+    {
         var transcript = "<details class=\"video-transcript\"><summary>Transcript</summary><div data-site-value=\"true\">"
-            + string.Concat(VideoTranscript(video.Name, language).Select(paragraph => "<p>" + Encode(paragraph) + "</p>")) + "</div></details>";
+            + string.Concat(VideoTranscript(name, language).Select(paragraph => "<p>" + Encode(paragraph) + "</p>")) + "</div></details>";
         var tracks = string.Concat(SubtitleLanguages.Select(track =>
-            "<track kind=\"subtitles\" srclang=\"" + track.Code + "\" label=\"" + track.Label + "\" src=\"/videos/" + video.Name + "." + track.Code + ".vtt\""
+            "<track kind=\"subtitles\" srclang=\"" + track.Code + "\" label=\"" + track.Label + "\" src=\"/videos/" + name + "." + track.Code + ".vtt\""
             + (track.Code == language ? " default=\"default\"" : string.Empty) + " />"));
-        return "<figure class=\"error-example error-video\"><video controls=\"controls\" preload=\"none\" playsinline=\"playsinline\" width=\"1600\" height=\"900\" poster=\"/videos/"
-            + video.Name + ".poster.jpg\"><source src=\"/videos/" + video.Name + ".mp4\" type=\"video/mp4\" />" + tracks + "</video>"
-            + "<figcaption><span class=\"example-note\">Video</span><span>Filmed in Visual Studio: this case fixed by hand, then with CppPilot. "
-            + "English narration, with subtitles in English, French, German, Italian and Spanish.</span></figcaption></figure>" + transcript;
+        return "<figure class=\"" + classes + "\"><video controls=\"controls\" preload=\"none\" playsinline=\"playsinline\" width=\"1600\" height=\"900\" poster=\"/videos/"
+            + name + ".poster.jpg\"><source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\" />" + tracks + "</video>"
+            + "<figcaption>" + caption + "</figcaption></figure>" + transcript;
     }
 
     private static string IllustrateError(string code, int index)

@@ -179,11 +179,32 @@ public class SitePagesTests
         Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
-        Assert.Equal(145, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        Assert.Equal(150, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
         Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk1168")));
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
         Assert.IsNotType<NotFound>(SitePages.Video("lnk2019.mp4"));
+    }
+
+    [Fact]
+    public void FilmedFeaturePagesShowTheirVideoInThePageLanguage()
+    {
+        var site = new SiteOptions();
+        foreach (var (path, name) in new[] { ("/features/fix-build-errors", "fixall") })
+        {
+            var english = Html(SitePages.RenderPublicPage(site, path));
+            Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);
+            Assert.Contains("Filmed in Visual Studio with a demo project.", english);
+            Assert.Contains("\"@type\":\"VideoObject\"", english);
+            Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("videos/" + name + ".de.vtt"));
+            var german = Html(SitePages.RenderPublicPage(site, "/de" + path));
+            Assert.Contains("srclang=\"de\" label=\"Deutsch\" src=\"/videos/" + name + ".de.vtt\" default=\"default\"", german);
+            Assert.Contains("In Visual Studio mit einem Demoprojekt gefilmt.", german);
+            Assert.Contains("<summary>Transkript</summary>", german);
+        }
+        var sitemap = Html(SitePages.Sitemap(site));
+        Assert.Contains("<video:content_loc>https://cpppilot.com/videos/fixall.mp4</video:content_loc>", sitemap);
+        Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/features/debugging")));
     }
 
     [Fact]

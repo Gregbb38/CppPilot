@@ -107,6 +107,14 @@ dans la langue de la page) et affiche une transcription repliable lue
 depuis les WebVTT ; le sitemap ajoute une entrée `video:video` à chaque
 version linguistique des trois pages.
 
+Pages fonctionnalités : leurs vidéos montrent CppPilot seul, sans partie
+à la main (prise `<vidéo>-cpppilot` uniquement, champ `tagline` du
+storyboard pour l'écran d'ouverture). `/features/fix-build-errors` montre
+la démo `FixBuildErrors` (cinq erreurs C2039, C2065 et C3861) corrigée par
+Fix all errors en une passe (vidéo `fixall`, 66 s). Ces vidéos sont
+déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
+en tête de la colonne principale de la page.
+
 Limites connues : les boutons « Annuler » et « Appliquer » des pages de
 propriétés suivent la langue de Windows et restent en français à l'image ;
 les sous-titres traduits n'ont pas été relus par des locuteurs natifs.
