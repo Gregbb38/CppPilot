@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.130
+C4430, spécificateur de type manquant :
+
+2
+00:00:04.130 --> 00:00:07.813
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.263 --> 00:00:12.288
+Square est défini sans type de retour.
+
+4
+00:00:12.288 --> 00:00:17.302
+Le C ancien supposait int, mais
+C++ n'a pas de int par défaut :
+
+5
+00:00:17.302 --> 00:00:19.451
+le build échoue avec C4430.
+
+6
+00:00:21.857 --> 00:00:24.631
+Square renvoie value fois value :
+
+7
+00:00:24.631 --> 00:00:26.900
+écrivez son type de retour,
+
+8
+00:00:26.900 --> 00:00:27.236
+int.
+
+9
+00:00:28.286 --> 00:00:29.624
+Relancez le build :
+
+10
+00:00:29.624 --> 00:00:33.075
+Square a maintenant un
+type, et le build réussit.
+
+11
+00:00:38.277 --> 00:00:42.236
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+12
+00:00:43.686 --> 00:00:47.647
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+13
+00:00:47.647 --> 00:00:50.534
+d'erreurs et cliquez sur Fix with CppPilot.
+
+14
+00:00:58.803 --> 00:01:02.002
+Cliquez sur Fix sur la carte C4430.
+
+15
+00:01:04.734 --> 00:01:10.293
+L'IA voit que Square renvoie une valeur
+int et écrit int comme type de retour.
+
+16
+00:01:11.343 --> 00:01:15.585
+CppPilot recompile le projet
+pour vérifier la correction :
+
+17
+00:01:15.585 --> 00:01:17.121
+l'erreur est résolue.
+
+18
+00:01:18.667 --> 00:01:24.595
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

@@ -303,6 +303,12 @@ public static partial class SitePages
             + "The video keeps one definition by hand, then lets CppPilot fix the same error."),
         ["C4996"] = new(0, "c4996", "PT1M31S", "strcpy is called in a project with SDL checks on, so the compiler reports C4996 as an error. "
             + "The video switches to strcpy_s by hand, then lets CppPilot fix the same error."),
+        ["C2001"] = new(1, "c2001", "PT1M29S", "A Windows path ends with a backslash that escapes the closing quote, so the compiler reports C2001. "
+            + "The video doubles the backslashes by hand, then lets CppPilot fix the same error."),
+        ["C4430"] = new(2, "c4430", "PT1M26S", "A function is defined without a return type, so the compiler reports C4430. "
+            + "The video writes the return type by hand, then lets CppPilot fix the same error."),
+        ["C4244"] = new(0, "c4244", "PT1M34S", "A double result is stored in an int in a project that treats warnings as errors, so C4244 stops the build. "
+            + "The video declares the variable as a double by hand, then lets CppPilot fix the same warning."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

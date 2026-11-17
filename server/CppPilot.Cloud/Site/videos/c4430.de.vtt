@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.733
+C4430, fehlender Typspezifizierer:
+
+2
+00:00:03.733 --> 00:00:07.813
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.263 --> 00:00:12.547
+Square wird ohne Rückgabetyp definiert.
+
+4
+00:00:12.547 --> 00:00:16.925
+Altes C nahm int an, aber
+C++ hat kein Standard-int:
+
+5
+00:00:16.925 --> 00:00:19.451
+Der Build scheitert mit C4430.
+
+6
+00:00:21.857 --> 00:00:24.586
+Square gibt value mal value zurück:
+
+7
+00:00:24.586 --> 00:00:27.236
+Schreiben Sie den Rückgabetyp int.
+
+8
+00:00:28.286 --> 00:00:29.501
+Bauen Sie erneut:
+
+9
+00:00:29.501 --> 00:00:33.075
+Square hat jetzt einen Typ,
+und der Build gelingt.
+
+10
+00:00:38.277 --> 00:00:42.236
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:43.686 --> 00:00:47.228
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:47.228 --> 00:00:50.534
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:00:58.803 --> 00:01:02.002
+Klicken Sie auf der Karte C4430 auf „Fix“.
+
+14
+00:01:04.734 --> 00:01:07.417
+Die KI erkennt, dass Square einen int-Wert
+
+15
+00:01:07.417 --> 00:01:10.293
+zurückgibt, und schreibt int als Rückgabetyp.
+
+16
+00:01:11.343 --> 00:01:15.480
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:15.480 --> 00:01:17.121
+Der Fehler ist behoben.
+
+18
+00:01:18.667 --> 00:01:24.595
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

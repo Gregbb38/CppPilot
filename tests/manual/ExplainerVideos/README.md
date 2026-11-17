@@ -27,3 +27,6 @@ copy: never fix the errors here.
 | `C2061` | `Logger.sln` | C2061 | `Logger::Write(string message)` without the `std::` prefix |
 | `C2084` | `Tally.sln` | C2084 | `Counter::Next` has a body in the class and another one below it |
 | `C4996` | `Copier.sln` | C4996 | `std::strcpy` in a project with SDL checks (`/sdl`), which makes C4996 an error |
+| `C2001` | `Paths.sln` | C2001 | `"C:\Data\"`: the last backslash escapes the closing quote |
+| `C4430` | `Maths.sln` | C4430 | `Square(int value)` has no return type |
+| `C4244` | `Grades.sln` | C4244 (with C2220) | `int average = total / 2.0;` in a project that treats warnings as errors |

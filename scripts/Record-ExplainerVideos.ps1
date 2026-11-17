@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1352,6 +1352,102 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C4996'
         Save-Changes $vs
     }
+    'c2001-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Paths built although the path ends with a backslash.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2001') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 5 27 'C:\\Data\\' -Replace 8
+        $text = Get-DocumentText $vs
+        Assert ($text -match '"C:\\\\Data\\\\";') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Paths still fails after doubling the backslashes.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2001-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Paths built although the path ends with a backslash.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2001'
+        Save-Changes $vs
+    }
+    'c4430-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Maths built although Square has no return type.'
+        Move-PointerTo (Find-ErrorRow $vs 'C4430') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 3 1 'int '
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\nint Square\(int value\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Maths still fails after adding the return type.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c4430-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Maths built although Square has no return type.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C4430'
+        Save-Changes $vs
+    }
+    'c4244-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Grades built although warnings are errors and a double is stored in an int.'
+        Move-PointerTo (Find-ErrorRow $vs 'C4244') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 6 5 'double' -Replace 3
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    double average = total / 2\.0;') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Grades still fails after declaring average as double.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c4244-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Grades built although warnings are errors and a double is stored in an int.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C4244'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1375,6 +1471,9 @@ $demos = @{
     c2061 = @{ Folder = 'C2061'; Solution = 'Logger.sln'; Projects = 1; Open = @('Logger\main.cpp') }
     c2084 = @{ Folder = 'C2084'; Solution = 'Tally.sln'; Projects = 1; Open = @('Tally\main.cpp') }
     c4996 = @{ Folder = 'C4996'; Solution = 'Copier.sln'; Projects = 1; Open = @('Copier\main.cpp') }
+    c2001 = @{ Folder = 'C2001'; Solution = 'Paths.sln'; Projects = 1; Open = @('Paths\main.cpp') }
+    c4430 = @{ Folder = 'C4430'; Solution = 'Maths.sln'; Projects = 1; Open = @('Maths\main.cpp') }
+    c4244 = @{ Folder = 'C4244'; Solution = 'Grades.sln'; Projects = 1; Open = @('Grades\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

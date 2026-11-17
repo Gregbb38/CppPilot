@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.500
+C2001, nueva línea en constante:
+
+2
+00:00:03.500 --> 00:00:07.438
+corregido a mano y después con CppPilot.
+
+3
+00:00:08.888 --> 00:00:12.228
+Paths guarda la carpeta
+C:\Data\ en una cadena.
+
+4
+00:00:12.228 --> 00:00:15.496
+La última barra invertida escapa la comilla de
+
+5
+00:00:15.496 --> 00:00:18.339
+cierre, así que la cadena nunca termina:
+
+6
+00:00:18.339 --> 00:00:20.541
+la compilación falla con C2001.
+
+7
+00:00:22.216 --> 00:00:27.517
+En una cadena de C++, una barra
+invertida inicia una secuencia de escape:
+
+8
+00:00:27.517 --> 00:00:28.970
+duplique cada barra.
+
+9
+00:00:30.020 --> 00:00:31.200
+Vuelva a compilar:
+
+10
+00:00:31.200 --> 00:00:34.608
+la cadena está cerrada y la
+compilación se completa.
+
+11
+00:00:40.469 --> 00:00:44.428
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:45.878 --> 00:00:49.829
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:00:49.829 --> 00:00:52.726
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:01.011 --> 00:01:04.095
+Haga clic en Fix en la tarjeta C2001.
+
+15
+00:01:06.944 --> 00:01:10.783
+La IA ve que la última barra
+invertida escapa la comilla
+
+16
+00:01:10.783 --> 00:01:13.662
+de cierre y duplica las barras de la ruta.
+
+17
+00:01:14.712 --> 00:01:18.889
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+18
+00:01:18.889 --> 00:01:20.490
+el error está resuelto.
+
+19
+00:01:21.906 --> 00:01:27.834
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

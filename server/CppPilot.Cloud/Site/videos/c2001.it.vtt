@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.841
+C2001, nuova riga nella costante:
+
+2
+00:00:03.841 --> 00:00:07.438
+corretto a mano, poi con CppPilot.
+
+3
+00:00:08.888 --> 00:00:12.236
+Paths memorizza la cartella
+C:\Data\ in una stringa.
+
+4
+00:00:12.236 --> 00:00:15.906
+L'ultima barra rovesciata fa
+l'escape delle virgolette di
+
+5
+00:00:15.906 --> 00:00:18.739
+chiusura, quindi la stringa non finisce mai:
+
+6
+00:00:18.739 --> 00:00:20.541
+la build fallisce con C2001.
+
+7
+00:00:22.216 --> 00:00:27.299
+In una stringa C++ una barra rovesciata
+inizia una sequenza di escape:
+
+8
+00:00:27.299 --> 00:00:28.970
+raddoppiate ogni barra.
+
+9
+00:00:30.020 --> 00:00:31.121
+Ricompilate:
+
+10
+00:00:31.121 --> 00:00:34.608
+la stringa è chiusa e la build riesce.
+
+11
+00:00:40.469 --> 00:00:44.428
+Ora lo stesso errore, corretto da CppPilot.
+
+12
+00:00:45.878 --> 00:00:49.842
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+13
+00:00:49.842 --> 00:00:52.726
+errori e fate clic su Fix with CppPilot.
+
+14
+00:01:01.011 --> 00:01:04.095
+Fate clic su Fix nella scheda C2001.
+
+15
+00:01:06.944 --> 00:01:10.303
+L'IA vede che l'ultima barra
+rovesciata fa l'escape delle
+
+16
+00:01:10.303 --> 00:01:13.662
+virgolette di chiusura e
+raddoppia le barre del percorso.
+
+17
+00:01:14.712 --> 00:01:19.101
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+18
+00:01:19.101 --> 00:01:20.490
+l'errore è risolto.
+
+19
+00:01:21.906 --> 00:01:27.834
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

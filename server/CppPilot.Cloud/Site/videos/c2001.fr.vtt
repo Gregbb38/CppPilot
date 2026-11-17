@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.029
+C2001, saut de ligne dans une constante :
+
+2
+00:00:04.029 --> 00:00:07.438
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:08.888 --> 00:00:12.085
+Paths range le dossier
+C:\Data\ dans une chaîne.
+
+4
+00:00:12.085 --> 00:00:15.680
+La dernière barre oblique
+inverse échappe le guillemet
+
+5
+00:00:15.680 --> 00:00:18.743
+fermant, la chaîne ne se termine donc jamais :
+
+6
+00:00:18.743 --> 00:00:20.541
+le build échoue avec C2001.
+
+7
+00:00:22.216 --> 00:00:27.619
+Dans une chaîne C++, une barre oblique
+inverse commence une séquence d'échappement :
+
+8
+00:00:27.619 --> 00:00:28.970
+doublez chaque barre.
+
+9
+00:00:30.020 --> 00:00:31.449
+Relancez le build :
+
+10
+00:00:31.449 --> 00:00:34.608
+la chaîne est fermée, et le build réussit.
+
+11
+00:00:40.469 --> 00:00:44.428
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+12
+00:00:45.878 --> 00:00:49.839
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+13
+00:00:49.839 --> 00:00:52.726
+d'erreurs et cliquez sur Fix with CppPilot.
+
+14
+00:01:01.011 --> 00:01:04.095
+Cliquez sur Fix sur la carte C2001.
+
+15
+00:01:06.944 --> 00:01:10.585
+L'IA voit que la dernière barre
+oblique inverse échappe le
+
+16
+00:01:10.585 --> 00:01:13.662
+guillemet fermant et double
+les barres du chemin.
+
+17
+00:01:14.712 --> 00:01:18.954
+CppPilot recompile le projet
+pour vérifier la correction :
+
+18
+00:01:18.954 --> 00:01:20.490
+l'erreur est résolue.
+
+19
+00:01:21.906 --> 00:01:27.834
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

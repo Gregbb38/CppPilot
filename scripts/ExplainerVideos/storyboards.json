@@ -2349,6 +2349,331 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2001",
+      "code": "C2001",
+      "title": {
+        "en": "A path that ends with a backslash",
+        "fr": "Un chemin qui finit par une barre oblique inverse",
+        "de": "Ein Pfad, der mit einem Backslash endet",
+        "it": "Un percorso che termina con una barra rovesciata",
+        "es": "Una ruta que termina con una barra invertida"
+      },
+      "intro": {
+        "en": "C2001, newline in constant: fixed by hand, then with CppPilot.",
+        "fr": "C2001, saut de ligne dans une constante : corrigé à la main, puis avec CppPilot.",
+        "de": "C2001, Zeilenumbruch in Konstante: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2001, nuova riga nella costante: corretto a mano, poi con CppPilot.",
+        "es": "C2001, nueva línea en constante: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty oh one, newline in constant: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2001-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2001-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Paths stores the folder C:\\Data\\ in a string. The last backslash escapes the closing quote, so the string never ends: the build fails with C2001.",
+          "spoken": "Paths stores the folder C, Data, in a string. The last backslash escapes the closing quote, so the string never ends: the build fails with C twenty oh one.",
+          "fr": "Paths range le dossier C:\\Data\\ dans une chaîne. La dernière barre oblique inverse échappe le guillemet fermant, la chaîne ne se termine donc jamais : le build échoue avec C2001.",
+          "de": "Paths speichert den Ordner C:\\Data\\ in einer Zeichenfolge. Der letzte Backslash maskiert das schließende Anführungszeichen, die Zeichenfolge endet also nie: Der Build scheitert mit C2001.",
+          "it": "Paths memorizza la cartella C:\\Data\\ in una stringa. L'ultima barra rovesciata fa l'escape delle virgolette di chiusura, quindi la stringa non finisce mai: la build fallisce con C2001.",
+          "es": "Paths guarda la carpeta C:\\Data\\ en una cadena. La última barra invertida escapa la comilla de cierre, así que la cadena nunca termina: la compilación falla con C2001."
+        },
+        {
+          "take": "c2001-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "In a C++ string, a backslash starts an escape sequence: double each backslash.",
+          "spoken": "In a C plus plus string, a backslash starts an escape sequence: double each backslash.",
+          "fr": "Dans une chaîne C++, une barre oblique inverse commence une séquence d'échappement : doublez chaque barre.",
+          "de": "In einer C++-Zeichenfolge beginnt ein Backslash eine Escapesequenz: Verdoppeln Sie jeden Backslash.",
+          "it": "In una stringa C++ una barra rovesciata inizia una sequenza di escape: raddoppiate ogni barra.",
+          "es": "En una cadena de C++, una barra invertida inicia una secuencia de escape: duplique cada barra."
+        },
+        {
+          "take": "c2001-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the string is closed, and the build succeeds.",
+          "fr": "Relancez le build : la chaîne est fermée, et le build réussit.",
+          "de": "Bauen Sie erneut: Die Zeichenfolge ist geschlossen, und der Build gelingt.",
+          "it": "Ricompilate: la stringa è chiusa e la build riesce.",
+          "es": "Vuelva a compilar: la cadena está cerrada y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2001-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2001-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2001 card.",
+          "spoken": "Click Fix on the C twenty oh one card.",
+          "fr": "Cliquez sur Fix sur la carte C2001.",
+          "de": "Klicken Sie auf der Karte C2001 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2001.",
+          "es": "Haga clic en Fix en la tarjeta C2001."
+        },
+        {
+          "take": "c2001-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI sees that the last backslash escapes the closing quote, and doubles the backslashes of the path.",
+          "spoken": "The A I sees that the last backslash escapes the closing quote, and doubles the backslashes of the path.",
+          "fr": "L'IA voit que la dernière barre oblique inverse échappe le guillemet fermant et double les barres du chemin.",
+          "de": "Die KI erkennt, dass der letzte Backslash das schließende Anführungszeichen maskiert, und verdoppelt die Backslashes des Pfads.",
+          "it": "L'IA vede che l'ultima barra rovesciata fa l'escape delle virgolette di chiusura e raddoppia le barre del percorso.",
+          "es": "La IA ve que la última barra invertida escapa la comilla de cierre y duplica las barras de la ruta."
+        },
+        {
+          "take": "c2001-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c4430",
+      "code": "C4430",
+      "title": {
+        "en": "A function without a return type",
+        "fr": "Une fonction sans type de retour",
+        "de": "Eine Funktion ohne Rückgabetyp",
+        "it": "Una funzione senza tipo restituito",
+        "es": "Una función sin tipo de valor devuelto"
+      },
+      "intro": {
+        "en": "C4430, missing type specifier: fixed by hand, then with CppPilot.",
+        "fr": "C4430, spécificateur de type manquant : corrigé à la main, puis avec CppPilot.",
+        "de": "C4430, fehlender Typspezifizierer: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C4430, identificatore di tipo mancante: corretto a mano, poi con CppPilot.",
+        "es": "C4430, falta el especificador de tipo: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C forty-four thirty, missing type specifier: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c4430-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c4430-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Square is defined without a return type. Old C assumed int, but C++ has no default int: the build fails with C4430.",
+          "spoken": "Square is defined without a return type. Old C assumed int, but C plus plus has no default int: the build fails with C forty-four thirty.",
+          "fr": "Square est défini sans type de retour. Le C ancien supposait int, mais C++ n'a pas de int par défaut : le build échoue avec C4430.",
+          "de": "Square wird ohne Rückgabetyp definiert. Altes C nahm int an, aber C++ hat kein Standard-int: Der Build scheitert mit C4430.",
+          "it": "Square è definita senza tipo restituito. Il vecchio C presupponeva int, ma C++ non ha un int predefinito: la build fallisce con C4430.",
+          "es": "Square se define sin tipo de valor devuelto. El C antiguo suponía int, pero C++ no tiene int predeterminado: la compilación falla con C4430."
+        },
+        {
+          "take": "c4430-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Square returns value times value: write its return type, int.",
+          "spoken": "Square returns value times value: write its return type, int.",
+          "fr": "Square renvoie value fois value : écrivez son type de retour, int.",
+          "de": "Square gibt value mal value zurück: Schreiben Sie den Rückgabetyp int.",
+          "it": "Square restituisce value per value: scrivete il tipo restituito, int.",
+          "es": "Square devuelve value por value: escriba su tipo de valor devuelto, int."
+        },
+        {
+          "take": "c4430-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: Square now has a type, and the build succeeds.",
+          "fr": "Relancez le build : Square a maintenant un type, et le build réussit.",
+          "de": "Bauen Sie erneut: Square hat jetzt einen Typ, und der Build gelingt.",
+          "it": "Ricompilate: ora Square ha un tipo e la build riesce.",
+          "es": "Vuelva a compilar: Square tiene ahora un tipo y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c4430-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c4430-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C4430 card.",
+          "spoken": "Click Fix on the C forty-four thirty card.",
+          "fr": "Cliquez sur Fix sur la carte C4430.",
+          "de": "Klicken Sie auf der Karte C4430 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C4430.",
+          "es": "Haga clic en Fix en la tarjeta C4430."
+        },
+        {
+          "take": "c4430-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that Square returns an int value, and writes int as its return type.",
+          "spoken": "The A I sees that Square returns an int value, and writes int as its return type.",
+          "fr": "L'IA voit que Square renvoie une valeur int et écrit int comme type de retour.",
+          "de": "Die KI erkennt, dass Square einen int-Wert zurückgibt, und schreibt int als Rückgabetyp.",
+          "it": "L'IA vede che Square restituisce un valore int e scrive int come tipo restituito.",
+          "es": "La IA ve que Square devuelve un valor int y escribe int como tipo de valor devuelto."
+        },
+        {
+          "take": "c4430-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c4244",
+      "code": "C4244",
+      "title": {
+        "en": "A double stored in an int",
+        "fr": "Un double rangé dans un int",
+        "de": "Ein double in einem int",
+        "it": "Un double memorizzato in un int",
+        "es": "Un double guardado en un int"
+      },
+      "intro": {
+        "en": "C4244, possible loss of data: fixed by hand, then with CppPilot.",
+        "fr": "C4244, perte possible de données : corrigé à la main, puis avec CppPilot.",
+        "de": "C4244, möglicher Datenverlust: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C4244, possibile perdita di dati: corretto a mano, poi con CppPilot.",
+        "es": "C4244, posible pérdida de datos: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C forty-two forty-four, possible loss of data: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c4244-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c4244-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "total / 2.0 is a double, 8.5, but average is an int: the fraction would be lost. The project treats warnings as errors, so C4244 stops the build.",
+          "spoken": "total divided by two point oh is a double, eight point five, but average is an int: the fraction would be lost. The project treats warnings as errors, so C forty-two forty-four stops the build.",
+          "fr": "total / 2.0 est un double, 8,5, mais average est un int : la partie décimale serait perdue. Le projet traite les avertissements comme des erreurs, C4244 arrête donc le build.",
+          "de": "total / 2.0 ist ein double, 8,5, aber average ist ein int: Die Nachkommastellen gingen verloren. Das Projekt behandelt Warnungen als Fehler, daher stoppt C4244 den Build.",
+          "it": "total / 2.0 è un double, 8,5, ma average è un int: la parte decimale andrebbe persa. Il progetto tratta gli avvisi come errori, quindi C4244 ferma la build.",
+          "es": "total / 2.0 es un double, 8,5, pero average es un int: se perdería la parte decimal. El proyecto trata las advertencias como errores, así que C4244 detiene la compilación."
+        },
+        {
+          "take": "c4244-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "An average has a fractional part: declare average as a double.",
+          "spoken": "An average has a fractional part: declare average as a double.",
+          "fr": "Une moyenne a une partie décimale : déclarez average en double.",
+          "de": "Ein Durchschnitt hat Nachkommastellen: Deklarieren Sie average als double.",
+          "it": "Una media ha una parte decimale: dichiarate average come double.",
+          "es": "Un promedio tiene parte decimal: declare average como double."
+        },
+        {
+          "take": "c4244-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: average keeps 8.5, and the build succeeds.",
+          "spoken": "Build again: average keeps eight point five, and the build succeeds.",
+          "fr": "Relancez le build : average garde 8,5, et le build réussit.",
+          "de": "Bauen Sie erneut: average behält 8,5, und der Build gelingt.",
+          "it": "Ricompilate: average conserva 8,5 e la build riesce.",
+          "es": "Vuelva a compilar: average conserva 8,5 y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c4244-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c4244-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "The card is the build error C2220, which turns the C4244 warning into an error. Click Fix on it.",
+          "spoken": "The card is the build error C twenty-two twenty, which turns the C forty-two forty-four warning into an error. Click Fix on it.",
+          "fr": "La carte est l'erreur de build C2220, qui transforme l'avertissement C4244 en erreur. Cliquez sur Fix.",
+          "de": "Die Karte ist der Buildfehler C2220, der die Warnung C4244 zum Fehler macht. Klicken Sie auf „Fix“.",
+          "it": "La scheda è l'errore di build C2220, che trasforma l'avviso C4244 in errore. Fate clic su Fix.",
+          "es": "La tarjeta es el error de compilación C2220, que convierte la advertencia C4244 en error. Haga clic en Fix."
+        },
+        {
+          "take": "c4244-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that the average has a fractional part, and declares average as a double instead of hiding the warning.",
+          "spoken": "The A I sees that the average has a fractional part, and declares average as a double instead of hiding the warning.",
+          "fr": "L'IA voit que la moyenne a une partie décimale et déclare average en double au lieu de masquer l'avertissement.",
+          "de": "Die KI erkennt, dass der Durchschnitt Nachkommastellen hat, und deklariert average als double, statt die Warnung zu unterdrücken.",
+          "it": "L'IA vede che la media ha una parte decimale e dichiara average come double invece di nascondere l'avviso.",
+          "es": "La IA ve que el promedio tiene parte decimal y declara average como double en lugar de ocultar la advertencia."
+        },
+        {
+          "take": "c4244-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

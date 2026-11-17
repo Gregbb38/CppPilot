@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.127
+C4244, possibile perdita di dati:
+
+2
+00:00:04.127 --> 00:00:08.018
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.468 --> 00:00:13.862
+total / 2.0 è un double,
+8,5, ma average è un int:
+
+4
+00:00:13.862 --> 00:00:16.762
+la parte decimale andrebbe persa.
+
+5
+00:00:16.762 --> 00:00:23.001
+Il progetto tratta gli avvisi come
+errori, quindi C4244 ferma la build.
+
+6
+00:00:24.051 --> 00:00:26.305
+Una media ha una parte decimale:
+
+7
+00:00:26.305 --> 00:00:28.489
+dichiarate average come double.
+
+8
+00:00:30.175 --> 00:00:31.377
+Ricompilate:
+
+9
+00:00:31.377 --> 00:00:35.283
+average conserva 8,5 e la build riesce.
+
+10
+00:00:40.818 --> 00:00:44.777
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:46.227 --> 00:00:50.191
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:50.191 --> 00:00:53.075
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:02.044 --> 00:01:09.282
+La scheda è l'errore di build C2220,
+che trasforma l'avviso C4244 in errore.
+
+14
+00:01:09.282 --> 00:01:10.902
+Fate clic su Fix.
+
+15
+00:01:11.952 --> 00:01:15.541
+L'IA vede che la media ha
+una parte decimale e dichiara
+
+16
+00:01:15.541 --> 00:01:18.805
+average come double invece
+di nascondere l'avviso.
+
+17
+00:01:19.855 --> 00:01:24.243
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+18
+00:01:24.243 --> 00:01:25.633
+l'errore è risolto.
+
+19
+00:01:27.211 --> 00:01:33.139
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

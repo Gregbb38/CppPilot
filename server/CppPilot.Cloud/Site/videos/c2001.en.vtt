@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.487
+C2001, newline in constant:
+
+2
+00:00:03.487 --> 00:00:07.438
+fixed by hand, then with CppPilot.
+
+3
+00:00:08.888 --> 00:00:12.555
+Paths stores the folder C:\Data\ in a string.
+
+4
+00:00:12.555 --> 00:00:18.341
+The last backslash escapes the closing
+quote, so the string never ends:
+
+5
+00:00:18.341 --> 00:00:20.541
+the build fails with C2001.
+
+6
+00:00:22.216 --> 00:00:27.040
+In a C++ string, a backslash
+starts an escape sequence:
+
+7
+00:00:27.040 --> 00:00:28.970
+double each backslash.
+
+8
+00:00:30.020 --> 00:00:30.986
+Build again:
+
+9
+00:00:30.986 --> 00:00:34.608
+the string is closed, and the build succeeds.
+
+10
+00:00:40.469 --> 00:00:44.428
+Now the same error, fixed by CppPilot.
+
+11
+00:00:45.878 --> 00:00:49.577
+After the failed build,
+select the error in the
+
+12
+00:00:49.577 --> 00:00:52.726
+Error List, and click Fix with CppPilot.
+
+13
+00:01:01.011 --> 00:01:04.095
+Click Fix on the C2001 card.
+
+14
+00:01:06.944 --> 00:01:10.566
+The AI sees that the last
+backslash escapes the closing
+
+15
+00:01:10.566 --> 00:01:13.662
+quote, and doubles the
+backslashes of the path.
+
+16
+00:01:14.712 --> 00:01:18.648
+CppPilot rebuilds the
+project to check the fix:
+
+17
+00:01:18.648 --> 00:01:20.490
+the error is resolved.
+
+18
+00:01:21.906 --> 00:01:27.834
+CppPilot explains and fixes C++
+build errors in Visual Studio.

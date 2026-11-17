@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.880
+C4244, possible loss of data:
+
+2
+00:00:03.880 --> 00:00:08.018
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.468 --> 00:00:14.389
+total / 2.0 is a double,
+8.5, but average is an int:
+
+4
+00:00:14.389 --> 00:00:16.944
+the fraction would be lost.
+
+5
+00:00:16.944 --> 00:00:23.001
+The project treats warnings as
+errors, so C4244 stops the build.
+
+6
+00:00:24.051 --> 00:00:26.452
+An average has a fractional part:
+
+7
+00:00:26.452 --> 00:00:28.489
+declare average as a double.
+
+8
+00:00:30.175 --> 00:00:31.310
+Build again:
+
+9
+00:00:31.310 --> 00:00:35.283
+average keeps 8.5, and the build succeeds.
+
+10
+00:00:40.818 --> 00:00:44.777
+Now the same error, fixed by CppPilot.
+
+11
+00:00:46.227 --> 00:00:49.926
+After the failed build,
+select the error in the
+
+12
+00:00:49.926 --> 00:00:53.075
+Error List, and click Fix with CppPilot.
+
+13
+00:01:02.044 --> 00:01:09.410
+The card is the build error C2220, which
+turns the C4244 warning into an error.
+
+14
+00:01:09.410 --> 00:01:10.902
+Click Fix on it.
+
+15
+00:01:11.952 --> 00:01:15.017
+The AI sees that the average
+has a fractional part,
+
+16
+00:01:15.017 --> 00:01:18.805
+and declares average as a double
+instead of hiding the warning.
+
+17
+00:01:19.855 --> 00:01:23.791
+CppPilot rebuilds the
+project to check the fix:
+
+18
+00:01:23.791 --> 00:01:25.633
+the error is resolved.
+
+19
+00:01:27.211 --> 00:01:33.139
+CppPilot explains and fixes C++
+build errors in Visual Studio.

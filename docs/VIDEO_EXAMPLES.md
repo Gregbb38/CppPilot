@@ -21,8 +21,8 @@ se trouvent dans `artifacts/explainer-videos/source/storyboards.en.json`.
 
 ## Version filmée dans Visual Studio
 
-Vingt et une erreurs ont été filmées dans Visual Studio 2026, en anglais, avec
-le vrai pointeur : LNK2019, C1083, LNK2038, C2065 (include manquant),
+Vingt-quatre erreurs ont été filmées dans Visual Studio 2026, en anglais,
+avec le vrai pointeur : LNK2019, C1083, LNK2038, C2065 (include manquant),
 LNK1104 (dossier de bibliothèques non configuré), LNK2005 (fonction
 définie dans un en-tête), LNK2001 (membre static non défini), C1010
 (include de `pch.h` manquant), C3861 (fonction appelée avant sa
@@ -32,22 +32,24 @@ copié), C2512 (pas de constructeur par défaut), C2440 (littéral affecté à
 (redéfinition sans `const`), C2143 (type utilisé avant sa déclaration),
 C2011 (en-tête sans `#pragma once` inclus deux fois), C2027 (classe
 seulement déclarée à l'avance), C2061 (`string` sans `std::`), C2084
-(fonction membre définie deux fois) et C4996 (`strcpy` avec `/sdl`).
-Chaque vidéo montre d'abord la correction
-à la main, puis la même erreur corrigée par CppPilot (Fix with CppPilot
-dans la Liste d'erreurs, puis Fix sur la carte). Durées : LNK2019, 114 s ;
+(fonction membre définie deux fois), C4996 (`strcpy` avec `/sdl`), C2001
+(chemin terminé par `\`), C4430 (fonction sans type de retour) et C4244
+(`double` rangé dans un `int`, avertissements traités comme des erreurs :
+la carte CppPilot est alors C2220). Chaque vidéo montre d'abord la
+correction à la main, puis la même erreur corrigée par CppPilot (Fix with
+CppPilot dans la Liste d'erreurs, puis Fix sur la carte). Durées : LNK2019, 114 s ;
 C1083, 129 s ; LNK2038, 126 s ; C2065, 91 s ; LNK1104, 129 s ; LNK2005,
 99 s ; LNK2001, 105 s ; C1010, 104 s ; C3861, 90 s ; C2039, 88 s ; C2280,
 93 s ; C2512, 95 s ; C2440, 87 s ; C2664, 87 s ; C2259, 93 s ; C2143,
 94 s ; C2011, 97 s ; C2027, 100 s ; C2061, 89 s ; C2084, 87 s ; C4996,
-91 s. Mêmes livrables que les schémas
+91 s ; C2001, 89 s ; C4430, 86 s ; C4244, 94 s. Mêmes livrables que les schémas
 animés : MP4 avec cinq pistes de sous-titres, WebVTT, transcriptions et
 posters dans `artifacts/explainer-videos/vs/media`, aperçu dans
 `artifacts/explainer-videos/vs/index.html` (à ouvrir par un serveur
 HTTP).
 
 Lors des tournages du 17 novembre 2026 (Codex), CppPilot a fait la même
-correction qu'à la main dans les vingt et un cas : ajout de `compute.cpp` au
+correction qu'à la main dans les vingt-quatre cas : ajout de `compute.cpp` au
 projet, ajout de `$(ProjectDir)thirdparty\include` aux répertoires
 d'inclusion, passage de MathLib en `/MD`, ajout de `#include <iostream>`,
 ajout de `$(ProjectDir)thirdparty\lib` aux répertoires de bibliothèques et
@@ -58,7 +60,9 @@ avant `main`, `push_back`, `std::move(widget)` (avec `#include <utility>`),
 `double Area() const` (CppPilot y ajoute `override`), `class Widget;`
 avant `Window`, `#pragma once` dans `color.h`, `#include "printer.h"`
 dans `job.cpp`, `std::string`, la déclaration seule de `Next` dans la
-classe et `strcpy_s` (CppPilot passe aussi `sizeof(name)`). Ces corrections varient d'un tournage à l'autre :
+classe, `strcpy_s` (CppPilot passe aussi `sizeof(name)`),
+`"C:\\Data\\"`, `int Square(int value)` et `double average`. Ces
+corrections varient d'un tournage à l'autre :
 `<take>.json` conserve le diff réel, à comparer aux narrations avant
 publication.
 

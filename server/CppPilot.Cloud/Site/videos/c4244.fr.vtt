@@ -1,0 +1,90 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.971
+C4244, perte possible de données :
+
+2
+00:00:03.971 --> 00:00:08.018
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.468 --> 00:00:13.953
+total / 2.0 est un double,
+8,5, mais average est un int :
+
+4
+00:00:13.953 --> 00:00:16.549
+la partie décimale serait perdue.
+
+5
+00:00:16.549 --> 00:00:23.001
+Le projet traite les avertissements comme
+des erreurs, C4244 arrête donc le build.
+
+6
+00:00:24.051 --> 00:00:26.556
+Une moyenne a une partie décimale :
+
+7
+00:00:26.556 --> 00:00:28.489
+déclarez average en double.
+
+8
+00:00:30.175 --> 00:00:31.848
+Relancez le build :
+
+9
+00:00:31.848 --> 00:00:35.283
+average garde 8,5, et le build réussit.
+
+10
+00:00:40.818 --> 00:00:44.777
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+11
+00:00:46.227 --> 00:00:50.188
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+12
+00:00:50.188 --> 00:00:53.075
+d'erreurs et cliquez sur Fix with CppPilot.
+
+13
+00:01:02.044 --> 00:01:05.321
+La carte est l'erreur de build C2220,
+
+14
+00:01:05.321 --> 00:01:09.484
+qui transforme l'avertissement
+C4244 en erreur.
+
+15
+00:01:09.484 --> 00:01:10.902
+Cliquez sur Fix.
+
+16
+00:01:11.952 --> 00:01:15.503
+L'IA voit que la moyenne a
+une partie décimale et déclare
+
+17
+00:01:15.503 --> 00:01:18.805
+average en double au lieu
+de masquer l'avertissement.
+
+18
+00:01:19.855 --> 00:01:24.097
+CppPilot recompile le projet
+pour vérifier la correction :
+
+19
+00:01:24.097 --> 00:01:25.633
+l'erreur est résolue.
+
+20
+00:01:27.211 --> 00:01:33.139
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

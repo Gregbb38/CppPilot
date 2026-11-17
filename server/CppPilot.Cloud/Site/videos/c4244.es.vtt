@@ -1,0 +1,93 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.758
+C4244, posible pérdida de datos:
+
+2
+00:00:03.758 --> 00:00:08.018
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.468 --> 00:00:13.818
+total / 2.0 es un double,
+8,5, pero average es un int:
+
+4
+00:00:13.818 --> 00:00:16.154
+se perdería la parte decimal.
+
+5
+00:00:16.154 --> 00:00:20.020
+El proyecto trata las
+advertencias como errores,
+
+6
+00:00:20.020 --> 00:00:23.001
+así que C4244 detiene la compilación.
+
+7
+00:00:24.051 --> 00:00:26.418
+Un promedio tiene parte decimal:
+
+8
+00:00:26.418 --> 00:00:28.489
+declare average como double.
+
+9
+00:00:30.175 --> 00:00:31.527
+Vuelva a compilar:
+
+10
+00:00:31.527 --> 00:00:35.283
+average conserva 8,5 y la
+compilación se completa.
+
+11
+00:00:40.818 --> 00:00:44.777
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:46.227 --> 00:00:50.178
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:00:50.178 --> 00:00:53.075
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:02.044 --> 00:01:05.756
+La tarjeta es el error de compilación C2220,
+
+15
+00:01:05.756 --> 00:01:09.467
+que convierte la advertencia C4244 en error.
+
+16
+00:01:09.467 --> 00:01:10.902
+Haga clic en Fix.
+
+17
+00:01:11.952 --> 00:01:15.850
+La IA ve que el promedio tiene
+parte decimal y declara average
+
+18
+00:01:15.850 --> 00:01:18.805
+como double en lugar de
+ocultar la advertencia.
+
+19
+00:01:19.855 --> 00:01:24.032
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+20
+00:01:24.032 --> 00:01:25.633
+el error está resuelto.
+
+21
+00:01:27.211 --> 00:01:33.139
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

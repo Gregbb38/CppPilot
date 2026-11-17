@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.590
+C4244, möglicher Datenverlust:
+
+2
+00:00:03.590 --> 00:00:08.018
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.468 --> 00:00:14.140
+total / 2.0 ist ein double,
+8,5, aber average ist ein int:
+
+4
+00:00:14.140 --> 00:00:17.121
+Die Nachkommastellen gingen verloren.
+
+5
+00:00:17.121 --> 00:00:23.001
+Das Projekt behandelt Warnungen als
+Fehler, daher stoppt C4244 den Build.
+
+6
+00:00:24.051 --> 00:00:26.361
+Ein Durchschnitt hat Nachkommastellen:
+
+7
+00:00:26.361 --> 00:00:28.489
+Deklarieren Sie average als double.
+
+8
+00:00:30.175 --> 00:00:31.647
+Bauen Sie erneut:
+
+9
+00:00:31.647 --> 00:00:35.283
+average behält 8,5, und der Build gelingt.
+
+10
+00:00:40.818 --> 00:00:44.777
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:46.227 --> 00:00:49.769
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:49.769 --> 00:00:53.075
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:02.044 --> 00:01:08.913
+Die Karte ist der Buildfehler C2220,
+der die Warnung C4244 zum Fehler macht.
+
+14
+00:01:08.913 --> 00:01:10.902
+Klicken Sie auf „Fix“.
+
+15
+00:01:11.952 --> 00:01:15.110
+Die KI erkennt, dass der
+Durchschnitt Nachkommastellen hat,
+
+16
+00:01:15.110 --> 00:01:18.805
+und deklariert average als double,
+statt die Warnung zu unterdrücken.
+
+17
+00:01:19.855 --> 00:01:23.992
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+18
+00:01:23.992 --> 00:01:25.633
+Der Fehler ist behoben.
+
+19
+00:01:27.211 --> 00:01:33.139
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.
