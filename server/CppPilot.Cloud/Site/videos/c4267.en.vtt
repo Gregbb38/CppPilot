@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.264
+C4267, conversion from
+size_t, possible loss of data:
+
+2
+00:00:06.264 --> 00:00:10.058
+fixed by hand, then with CppPilot.
+
+3
+00:00:11.508 --> 00:00:18.114
+In x64, size() returns a 64-bit
+size_t, and count is a 32-bit int.
+
+4
+00:00:18.114 --> 00:00:24.520
+The project treats warnings as
+errors, so C4267 stops the build.
+
+5
+00:00:25.570 --> 00:00:28.620
+Store the size in the type that holds it:
+
+6
+00:00:28.620 --> 00:00:30.404
+declare count as size_t.
+
+7
+00:00:31.635 --> 00:00:32.609
+Build again:
+
+8
+00:00:32.609 --> 00:00:36.259
+nothing is truncated, and the build succeeds.
+
+9
+00:00:42.262 --> 00:00:46.222
+Now the same error, fixed by CppPilot.
+
+10
+00:00:47.672 --> 00:00:51.371
+After the failed build,
+select the error in the
+
+11
+00:00:51.371 --> 00:00:54.520
+Error List, and click Fix with CppPilot.
+
+12
+00:01:03.549 --> 00:01:11.081
+The card is the build error C2220, which
+turns the C4267 warning into an error.
+
+13
+00:01:11.081 --> 00:01:12.606
+Click Fix on it.
+
+14
+00:01:13.656 --> 00:01:16.751
+The AI keeps the type returned by size():
+
+15
+00:01:16.751 --> 00:01:20.525
+count becomes const auto,
+so nothing is truncated.
+
+16
+00:01:21.575 --> 00:01:25.511
+CppPilot rebuilds the
+project to check the fix:
+
+17
+00:01:25.511 --> 00:01:27.353
+the error is resolved.
+
+18
+00:01:28.876 --> 00:01:34.804
+CppPilot explains and fixes C++
+build errors in Visual Studio.

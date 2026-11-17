@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.834
+LNK1120, unresolved externals:
+
+2
+00:00:03.834 --> 00:00:07.783
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.233 --> 00:00:12.467
+Totals builds, but the link fails.
+
+4
+00:00:12.467 --> 00:00:17.985
+LNK1120 only counts the symbols
+the linker could not find:
+
+5
+00:00:17.985 --> 00:00:18.936
+here, one.
+
+6
+00:00:21.888 --> 00:00:26.339
+The error to fix is the
+LNK2019 listed with it:
+
+7
+00:00:26.339 --> 00:00:28.801
+Subtract is never defined.
+
+8
+00:00:28.801 --> 00:00:32.021
+Open calc.cpp, where it should be.
+
+9
+00:00:33.320 --> 00:00:36.149
+The definition is spelled Substract:
+
+10
+00:00:36.149 --> 00:00:38.349
+it defines another function.
+
+11
+00:00:38.349 --> 00:00:40.628
+Correct the name to Subtract.
+
+12
+00:00:41.779 --> 00:00:42.759
+Build again:
+
+13
+00:00:42.759 --> 00:00:48.638
+Subtract is found, no external stays
+unresolved, and the build succeeds.
+
+14
+00:00:52.138 --> 00:00:56.097
+Now the same error, fixed by CppPilot.
+
+15
+00:00:57.547 --> 00:01:01.247
+After the failed build,
+select the error in the
+
+16
+00:01:01.247 --> 00:01:04.395
+Error List, and click Fix with CppPilot.
+
+17
+00:01:12.775 --> 00:01:16.249
+Click Fix on the LNK1120 card.
+
+18
+00:01:18.745 --> 00:01:24.101
+The AI follows the LNK2019
+behind LNK1120 to calc.cpp,
+
+19
+00:01:24.101 --> 00:01:28.068
+and corrects the definition to Subtract.
+
+20
+00:01:29.118 --> 00:01:33.054
+CppPilot rebuilds the
+project to check the fix:
+
+21
+00:01:33.054 --> 00:01:34.897
+the error is resolved.
+
+22
+00:01:36.310 --> 00:01:42.238
+CppPilot explains and fixes C++
+build errors in Visual Studio.

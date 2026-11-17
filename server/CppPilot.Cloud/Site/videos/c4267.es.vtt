@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.055
+C4267, conversión desde size_t,
+posible pérdida de datos:
+
+2
+00:00:06.055 --> 00:00:10.058
+corregido a mano y después con CppPilot.
+
+3
+00:00:11.508 --> 00:00:17.564
+En x64, size() devuelve un size_t de
+64 bits y count es un int de 32 bits.
+
+4
+00:00:17.564 --> 00:00:21.492
+El proyecto trata las
+advertencias como errores,
+
+5
+00:00:21.492 --> 00:00:24.520
+así que C4267 detiene la compilación.
+
+6
+00:00:25.570 --> 00:00:28.609
+Guarde el tamaño en el tipo que lo contiene:
+
+7
+00:00:28.609 --> 00:00:30.404
+declare count como size_t.
+
+8
+00:00:31.635 --> 00:00:32.978
+Vuelva a compilar:
+
+9
+00:00:32.978 --> 00:00:36.259
+nada se trunca y la compilación se completa.
+
+10
+00:00:42.262 --> 00:00:46.222
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:47.672 --> 00:00:51.622
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:51.622 --> 00:00:54.520
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:03.549 --> 00:01:07.344
+La tarjeta es el error de compilación C2220,
+
+14
+00:01:07.344 --> 00:01:11.140
+que convierte la advertencia C4267 en error.
+
+15
+00:01:11.140 --> 00:01:12.606
+Haga clic en Fix.
+
+16
+00:01:13.656 --> 00:01:16.765
+La IA conserva el tipo que devuelve size():
+
+17
+00:01:16.765 --> 00:01:20.525
+count pasa a ser const auto,
+así que nada se trunca.
+
+18
+00:01:21.575 --> 00:01:25.752
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+19
+00:01:25.752 --> 00:01:27.353
+el error está resuelto.
+
+20
+00:01:28.876 --> 00:01:34.804
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

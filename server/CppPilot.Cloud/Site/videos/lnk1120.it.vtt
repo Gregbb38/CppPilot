@@ -1,0 +1,99 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.772
+LNK1120, esterni non risolti:
+
+2
+00:00:03.772 --> 00:00:07.783
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.233 --> 00:00:13.261
+Totals compila, ma il collegamento fallisce.
+
+4
+00:00:13.261 --> 00:00:18.112
+LNK1120 conta solo i simboli
+che il linker non trova:
+
+5
+00:00:18.112 --> 00:00:18.936
+qui, uno.
+
+6
+00:00:21.888 --> 00:00:26.633
+L'errore da correggere è il
+LNK2019 elencato insieme a lui:
+
+7
+00:00:26.633 --> 00:00:28.885
+Subtract non è mai definita.
+
+8
+00:00:28.885 --> 00:00:32.021
+Aprite calc.cpp, dove dovrebbe esserlo.
+
+9
+00:00:33.320 --> 00:00:36.041
+La definizione è scritta Substract:
+
+10
+00:00:36.041 --> 00:00:38.218
+definisce un'altra funzione.
+
+11
+00:00:38.218 --> 00:00:40.628
+Correggete il nome in Subtract.
+
+12
+00:00:41.779 --> 00:00:42.747
+Ricompilate:
+
+13
+00:00:42.747 --> 00:00:48.638
+Subtract viene trovata, nessun esterno
+resta irrisolto e la build riesce.
+
+14
+00:00:52.138 --> 00:00:56.097
+Ora lo stesso errore, corretto da CppPilot.
+
+15
+00:00:57.547 --> 00:01:01.512
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+16
+00:01:01.512 --> 00:01:04.395
+errori e fate clic su Fix with CppPilot.
+
+17
+00:01:12.775 --> 00:01:16.249
+Fate clic su Fix nella scheda LNK1120.
+
+18
+00:01:18.745 --> 00:01:22.596
+L'IA risale al LNK2019 dietro LNK1120,
+
+19
+00:01:22.596 --> 00:01:27.156
+fino a calc.cpp, e corregge la definizione in
+
+20
+00:01:27.156 --> 00:01:28.068
+Subtract.
+
+21
+00:01:29.118 --> 00:01:33.507
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+22
+00:01:33.507 --> 00:01:34.897
+l'errore è risolto.
+
+23
+00:01:36.310 --> 00:01:42.238
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

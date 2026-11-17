@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.437
+LNK1112, el tipo de equipo del módulo
+entra en conflicto con el de destino:
+
+2
+00:00:06.437 --> 00:00:09.683
+corregido a mano y después con CppPilot.
+
+3
+00:00:11.133 --> 00:00:15.942
+Sensors es un proyecto x64, pero
+el enlazado falla con LNK1112:
+
+4
+00:00:15.942 --> 00:00:21.515
+sus archivos objeto x64 entran en
+conflicto con un equipo de destino x86.
+
+5
+00:00:23.680 --> 00:00:27.526
+Abra Proyecto > Propiedades,
+Enlazador > Avanzado:
+
+6
+00:00:27.526 --> 00:00:31.833
+el equipo de destino se
+estableció a mano en MachineX86.
+
+7
+00:00:38.980 --> 00:00:40.766
+Vuelva a ponerlo en Not Set:
+
+8
+00:00:40.766 --> 00:00:44.273
+el enlazador sigue entonces
+la plataforma del proyecto.
+
+9
+00:00:45.323 --> 00:00:46.613
+Vuelva a compilar:
+
+10
+00:00:46.613 --> 00:00:50.912
+el programa se enlaza para x64
+y la compilación se completa.
+
+11
+00:01:02.477 --> 00:01:06.436
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:01:07.886 --> 00:01:11.837
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:01:11.837 --> 00:01:14.735
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:23.167 --> 00:01:26.626
+Haga clic en Fix en la tarjeta LNK1112.
+
+15
+00:01:29.125 --> 00:01:33.955
+La IA encuentra el equipo de destino
+forzado a x86 en el archivo de
+
+16
+00:01:33.955 --> 00:01:38.208
+proyecto y lo establece en x64,
+la plataforma del proyecto.
+
+17
+00:01:39.258 --> 00:01:43.435
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+18
+00:01:43.435 --> 00:01:45.037
+el error está resuelto.
+
+19
+00:01:46.381 --> 00:01:52.309
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

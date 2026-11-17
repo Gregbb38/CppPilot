@@ -30,3 +30,6 @@ copy: never fix the errors here.
 | `C2001` | `Paths.sln` | C2001 | `"C:\Data\"`: the last backslash escapes the closing quote |
 | `C4430` | `Maths.sln` | C4430 | `Square(int value)` has no return type |
 | `C4244` | `Grades.sln` | C4244 (with C2220) | `int average = total / 2.0;` in a project that treats warnings as errors |
+| `Lnk1120` | `Totals.sln` | LNK2019, then LNK1120 | `calc.cpp` defines `Substract` instead of `Subtract` |
+| `Lnk1112` | `Sensors.sln` | LNK1112 | **Linker > Advanced > Target Machine** is `MachineX86` in an x64 project |
+| `C4267` | `Roster.sln` | C4267 (with C2220) | `int count = scores.size();` in a project that treats warnings as errors |

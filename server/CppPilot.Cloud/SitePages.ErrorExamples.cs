@@ -309,6 +309,12 @@ public static partial class SitePages
             + "The video writes the return type by hand, then lets CppPilot fix the same error."),
         ["C4244"] = new(0, "c4244", "PT1M34S", "A double result is stored in an int in a project that treats warnings as errors, so C4244 stops the build. "
             + "The video declares the variable as a double by hand, then lets CppPilot fix the same warning."),
+        ["LNK1120"] = new(0, "lnk1120", "PT1M43S", "A function is defined under a misspelled name, so the link fails with LNK2019, then LNK1120. "
+            + "The video corrects the name of the definition by hand, then lets CppPilot fix the same error."),
+        ["LNK1112"] = new(1, "lnk1112", "PT1M53S", "Target Machine is set to x86 by hand in an x64 project, so the linker reports LNK1112. "
+            + "The video sets it back to Not Set by hand, then lets CppPilot fix the same error."),
+        ["C4267"] = new(0, "c4267", "PT1M36S", "A container size is stored in an int in a project that treats warnings as errors, so C4267 stops the build. "
+            + "The video declares the variable as size_t by hand, then lets CppPilot fix the same warning."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

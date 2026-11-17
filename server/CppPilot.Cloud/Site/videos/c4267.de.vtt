@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.955
+C4267, Konvertierung von
+size_t, möglicher Datenverlust:
+
+2
+00:00:05.955 --> 00:00:10.058
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:11.508 --> 00:00:18.145
+In x64 gibt size() einen 64-Bit-size_t
+zurück, und count ist ein 32-Bit-int.
+
+4
+00:00:18.145 --> 00:00:24.520
+Das Projekt behandelt Warnungen als
+Fehler, daher stoppt C4267 den Build.
+
+5
+00:00:25.570 --> 00:00:28.549
+Speichern Sie die Größe in
+dem Typ, der sie aufnimmt:
+
+6
+00:00:28.549 --> 00:00:30.404
+Deklarieren Sie count als size_t.
+
+7
+00:00:31.635 --> 00:00:32.826
+Bauen Sie erneut:
+
+8
+00:00:32.826 --> 00:00:36.259
+Nichts wird abgeschnitten,
+und der Build gelingt.
+
+9
+00:00:42.262 --> 00:00:46.222
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+10
+00:00:47.672 --> 00:00:51.214
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+11
+00:00:51.214 --> 00:00:54.520
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+12
+00:01:03.549 --> 00:01:10.573
+Die Karte ist der Buildfehler C2220,
+der die Warnung C4267 zum Fehler macht.
+
+13
+00:01:10.573 --> 00:01:12.606
+Klicken Sie auf „Fix“.
+
+14
+00:01:13.656 --> 00:01:16.687
+Die KI behält den von size() gelieferten Typ:
+
+15
+00:01:16.687 --> 00:01:20.525
+count wird zu const auto, also
+wird nichts abgeschnitten.
+
+16
+00:01:21.575 --> 00:01:25.712
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:25.712 --> 00:01:27.353
+Der Fehler ist behoben.
+
+18
+00:01:28.876 --> 00:01:34.804
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

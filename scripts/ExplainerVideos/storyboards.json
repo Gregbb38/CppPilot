@@ -2674,6 +2674,352 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "lnk1120",
+      "code": "LNK1120",
+      "title": {
+        "en": "A misspelled definition",
+        "fr": "Une définition mal orthographiée",
+        "de": "Eine falsch geschriebene Definition",
+        "it": "Una definizione scritta male",
+        "es": "Una definición mal escrita"
+      },
+      "intro": {
+        "en": "LNK1120, unresolved externals: fixed by hand, then with CppPilot.",
+        "fr": "LNK1120, externes non résolus : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK1120, nicht aufgelöste externe Verweise: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK1120, esterni non risolti: corretto a mano, poi con CppPilot.",
+        "es": "LNK1120, externos sin resolver: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K eleven twenty, unresolved externals: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk1120-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk1120-manual",
+          "from": "intro",
+          "to": "error-shown+2.5",
+          "en": "Totals builds, but the link fails. LNK1120 only counts the symbols the linker could not find: here, one.",
+          "spoken": "Totals compiles, but the link fails. L N K eleven twenty only counts the symbols the linker could not find: here, one.",
+          "fr": "Totals compile, mais l'édition de liens échoue. LNK1120 ne fait que compter les symboles introuvables : ici, un seul.",
+          "de": "Totals wird kompiliert, aber das Linken scheitert. LNK1120 zählt nur die Symbole, die der Linker nicht findet: hier eines.",
+          "it": "Totals compila, ma il collegamento fallisce. LNK1120 conta solo i simboli che il linker non trova: qui, uno.",
+          "es": "Totals compila, pero el enlazado falla. LNK1120 solo cuenta los símbolos que el enlazador no encuentra: aquí, uno."
+        },
+        {
+          "take": "lnk1120-manual",
+          "from": "error-shown+2.5",
+          "to": "file-shown+1",
+          "en": "The error to fix is the LNK2019 listed with it: Subtract is never defined. Open calc.cpp, where it should be.",
+          "spoken": "The error to fix is the L N K twenty nineteen listed with it: Subtract is never defined. Open calc dot c p p, where it should be.",
+          "fr": "L'erreur à corriger est le LNK2019 listé avec lui : Subtract n'est jamais défini. Ouvrez calc.cpp, où il devrait l'être.",
+          "de": "Zu beheben ist der LNK2019, der mit ihm aufgeführt wird: Subtract wird nie definiert. Öffnen Sie calc.cpp, wo die Definition stehen sollte.",
+          "it": "L'errore da correggere è il LNK2019 elencato insieme a lui: Subtract non è mai definita. Aprite calc.cpp, dove dovrebbe esserlo.",
+          "es": "El error que hay que corregir es el LNK2019 que aparece con él: Subtract nunca se define. Abra calc.cpp, donde debería estar."
+        },
+        {
+          "take": "lnk1120-manual",
+          "from": "file-shown+1",
+          "to": "typed+1",
+          "en": "The definition is spelled Substract: it defines another function. Correct the name to Subtract.",
+          "spoken": "The definition is spelled with an extra s: it defines another function. Correct the name to Subtract.",
+          "fr": "La définition est écrite Substract : elle définit une autre fonction. Corrigez le nom en Subtract.",
+          "de": "Die Definition heißt Substract: Sie definiert eine andere Funktion. Korrigieren Sie den Namen zu Subtract.",
+          "it": "La definizione è scritta Substract: definisce un'altra funzione. Correggete il nome in Subtract.",
+          "es": "La definición está escrita Substract: define otra función. Corrija el nombre a Subtract."
+        },
+        {
+          "take": "lnk1120-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: Subtract is found, no external stays unresolved, and the build succeeds.",
+          "fr": "Relancez le build : Subtract est trouvé, plus aucun externe n'est non résolu, et le build réussit.",
+          "de": "Bauen Sie erneut: Subtract wird gefunden, kein externer Verweis bleibt offen, und der Build gelingt.",
+          "it": "Ricompilate: Subtract viene trovata, nessun esterno resta irrisolto e la build riesce.",
+          "es": "Vuelva a compilar: Subtract se encuentra, no queda ningún externo sin resolver y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk1120-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk1120-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK1120 card.",
+          "spoken": "Click Fix on the L N K eleven twenty card.",
+          "fr": "Cliquez sur Fix sur la carte LNK1120.",
+          "de": "Klicken Sie auf der Karte LNK1120 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK1120.",
+          "es": "Haga clic en Fix en la tarjeta LNK1120."
+        },
+        {
+          "take": "lnk1120-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI follows the LNK2019 behind LNK1120 to calc.cpp, and corrects the definition to Subtract.",
+          "spoken": "The A I follows the L N K twenty nineteen behind L N K eleven twenty to calc dot c p p, and corrects the definition to Subtract.",
+          "fr": "L'IA remonte au LNK2019 derrière LNK1120, jusqu'à calc.cpp, et corrige la définition en Subtract.",
+          "de": "Die KI verfolgt den LNK2019 hinter LNK1120 bis calc.cpp und korrigiert die Definition zu Subtract.",
+          "it": "L'IA risale al LNK2019 dietro LNK1120, fino a calc.cpp, e corregge la definizione in Subtract.",
+          "es": "La IA sigue el LNK2019 que hay detrás de LNK1120 hasta calc.cpp y corrige la definición a Subtract."
+        },
+        {
+          "take": "lnk1120-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "lnk1112",
+      "code": "LNK1112",
+      "title": {
+        "en": "A target machine set by hand",
+        "fr": "Un ordinateur cible forcé à la main",
+        "de": "Ein von Hand gesetzter Zielcomputer",
+        "it": "Un computer di destinazione impostato a mano",
+        "es": "Un equipo de destino establecido a mano"
+      },
+      "intro": {
+        "en": "LNK1112, module machine type conflicts with target machine type: fixed by hand, then with CppPilot.",
+        "fr": "LNK1112, type d'ordinateur module en conflit avec le type cible : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK1112, Modulcomputertyp steht in Konflikt mit dem Zielcomputertyp: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK1112, il tipo di computer del modulo è in conflitto con quello di destinazione: corretto a mano, poi con CppPilot.",
+        "es": "LNK1112, el tipo de equipo del módulo entra en conflicto con el de destino: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K eleven twelve, module machine type conflicts with target machine type: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk1112-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk1112-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Sensors is an x64 project, but the link fails with LNK1112: its x64 object files conflict with an x86 target machine.",
+          "spoken": "Sensors is an x64 project, but the link fails with L N K eleven twelve: its x64 object files conflict with an x86 target machine.",
+          "fr": "Sensors est un projet x64, mais l'édition de liens échoue avec LNK1112 : ses fichiers objets x64 sont en conflit avec un ordinateur cible x86.",
+          "de": "Sensors ist ein x64-Projekt, aber das Linken scheitert mit LNK1112: Seine x64-Objektdateien stehen in Konflikt mit einem x86-Zielcomputer.",
+          "it": "Sensors è un progetto x64, ma il collegamento fallisce con LNK1112: i suoi file oggetto x64 sono in conflitto con un computer di destinazione x86.",
+          "es": "Sensors es un proyecto x64, pero el enlazado falla con LNK1112: sus archivos objeto x64 entran en conflicto con un equipo de destino x86."
+        },
+        {
+          "take": "lnk1112-manual",
+          "from": "error-shown+3.5",
+          "to": "machine-row+2.5",
+          "en": "Open Project > Properties, Linker > Advanced: Target Machine was set to MachineX86 by hand.",
+          "spoken": "Open Project, Properties, Linker, Advanced: Target Machine was set to Machine x86 by hand.",
+          "fr": "Ouvrez Projet > Propriétés, Éditeur de liens > Avancé : Ordinateur cible a été forcé à MachineX86.",
+          "de": "Öffnen Sie Projekt > Eigenschaften, Linker > Erweitert: Der Zielcomputer wurde von Hand auf MachineX86 gesetzt.",
+          "it": "Aprite Progetto > Proprietà, Linker > Avanzate: il computer di destinazione è stato impostato a mano su MachineX86.",
+          "es": "Abra Proyecto > Propiedades, Enlazador > Avanzado: el equipo de destino se estableció a mano en MachineX86."
+        },
+        {
+          "take": "lnk1112-manual",
+          "from": "machine-row+2.5",
+          "to": "machine-changed+1.5",
+          "en": "Set it back to Not Set: the linker then follows the platform of the project.",
+          "spoken": "Set it back to Not Set: the linker then follows the platform of the project.",
+          "fr": "Remettez-le à Not Set : l'éditeur de liens suit alors la plateforme du projet.",
+          "de": "Setzen Sie ihn auf „Not Set“ zurück: Der Linker folgt dann der Plattform des Projekts.",
+          "it": "Riportatelo a Not Set: il linker segue allora la piattaforma del progetto.",
+          "es": "Vuelva a ponerlo en Not Set: el enlazador sigue entonces la plataforma del proyecto."
+        },
+        {
+          "take": "lnk1112-manual",
+          "from": "machine-changed+1.5",
+          "to": "end",
+          "en": "Build again: the program is linked for x64, and the build succeeds.",
+          "fr": "Relancez le build : le programme est lié pour x64, et le build réussit.",
+          "de": "Bauen Sie erneut: Das Programm wird für x64 gelinkt, und der Build gelingt.",
+          "it": "Ricompilate: il programma viene collegato per x64 e la build riesce.",
+          "es": "Vuelva a compilar: el programa se enlaza para x64 y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk1112-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk1112-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK1112 card.",
+          "spoken": "Click Fix on the L N K eleven twelve card.",
+          "fr": "Cliquez sur Fix sur la carte LNK1112.",
+          "de": "Klicken Sie auf der Karte LNK1112 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK1112.",
+          "es": "Haga clic en Fix en la tarjeta LNK1112."
+        },
+        {
+          "take": "lnk1112-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI finds the target machine forced to x86 in the project file, and sets it to x64, the platform of the project.",
+          "spoken": "The A I finds the target machine forced to x86 in the project file, and sets it to x64, the platform of the project.",
+          "fr": "L'IA trouve l'ordinateur cible forcé à x86 dans le fichier projet et le met à x64, la plateforme du projet.",
+          "de": "Die KI findet den auf x86 erzwungenen Zielcomputer in der Projektdatei und setzt ihn auf x64, die Plattform des Projekts.",
+          "it": "L'IA trova il computer di destinazione forzato su x86 nel file di progetto e lo imposta su x64, la piattaforma del progetto.",
+          "es": "La IA encuentra el equipo de destino forzado a x86 en el archivo de proyecto y lo establece en x64, la plataforma del proyecto."
+        },
+        {
+          "take": "lnk1112-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c4267",
+      "code": "C4267",
+      "title": {
+        "en": "A container size stored in an int",
+        "fr": "La taille d'un conteneur rangée dans un int",
+        "de": "Eine Containergröße in einem int",
+        "it": "La dimensione di un contenitore memorizzata in un int",
+        "es": "El tamaño de un contenedor guardado en un int"
+      },
+      "intro": {
+        "en": "C4267, conversion from size_t, possible loss of data: fixed by hand, then with CppPilot.",
+        "fr": "C4267, conversion de size_t, perte possible de données : corrigé à la main, puis avec CppPilot.",
+        "de": "C4267, Konvertierung von size_t, möglicher Datenverlust: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C4267, conversione da size_t, possibile perdita di dati: corretto a mano, poi con CppPilot.",
+        "es": "C4267, conversión desde size_t, posible pérdida de datos: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C forty-two sixty-seven, conversion from size t, possible loss of data: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c4267-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c4267-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "In x64, size() returns a 64-bit size_t, and count is a 32-bit int. The project treats warnings as errors, so C4267 stops the build.",
+          "spoken": "In x64, size returns a 64-bit size t, and count is a 32-bit int. The project treats warnings as errors, so C forty-two sixty-seven stops the build.",
+          "fr": "En x64, size() renvoie un size_t de 64 bits, et count est un int de 32 bits. Le projet traite les avertissements comme des erreurs, C4267 arrête donc le build.",
+          "de": "In x64 gibt size() einen 64-Bit-size_t zurück, und count ist ein 32-Bit-int. Das Projekt behandelt Warnungen als Fehler, daher stoppt C4267 den Build.",
+          "it": "In x64 size() restituisce un size_t a 64 bit e count è un int a 32 bit. Il progetto tratta gli avvisi come errori, quindi C4267 ferma la build.",
+          "es": "En x64, size() devuelve un size_t de 64 bits y count es un int de 32 bits. El proyecto trata las advertencias como errores, así que C4267 detiene la compilación."
+        },
+        {
+          "take": "c4267-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Store the size in the type that holds it: declare count as size_t.",
+          "spoken": "Store the size in the type that holds it: declare count as size t.",
+          "fr": "Rangez la taille dans le type qui la contient : déclarez count en size_t.",
+          "de": "Speichern Sie die Größe in dem Typ, der sie aufnimmt: Deklarieren Sie count als size_t.",
+          "it": "Memorizzate la dimensione nel tipo che la contiene: dichiarate count come size_t.",
+          "es": "Guarde el tamaño en el tipo que lo contiene: declare count como size_t."
+        },
+        {
+          "take": "c4267-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: nothing is truncated, and the build succeeds.",
+          "fr": "Relancez le build : rien n'est tronqué, et le build réussit.",
+          "de": "Bauen Sie erneut: Nichts wird abgeschnitten, und der Build gelingt.",
+          "it": "Ricompilate: nulla viene troncato e la build riesce.",
+          "es": "Vuelva a compilar: nada se trunca y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c4267-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c4267-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "The card is the build error C2220, which turns the C4267 warning into an error. Click Fix on it.",
+          "spoken": "The card is the build error C twenty-two twenty, which turns the C forty-two sixty-seven warning into an error. Click Fix on it.",
+          "fr": "La carte est l'erreur de build C2220, qui transforme l'avertissement C4267 en erreur. Cliquez sur Fix.",
+          "de": "Die Karte ist der Buildfehler C2220, der die Warnung C4267 zum Fehler macht. Klicken Sie auf „Fix“.",
+          "it": "La scheda è l'errore di build C2220, che trasforma l'avviso C4267 in errore. Fate clic su Fix.",
+          "es": "La tarjeta es el error de compilación C2220, que convierte la advertencia C4267 en error. Haga clic en Fix."
+        },
+        {
+          "take": "c4267-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI keeps the type returned by size(): count becomes const auto, so nothing is truncated.",
+          "spoken": "The A I keeps the type returned by size: count becomes const auto, so nothing is truncated.",
+          "fr": "L'IA garde le type renvoyé par size() : count devient const auto, rien n'est donc tronqué.",
+          "de": "Die KI behält den von size() gelieferten Typ: count wird zu const auto, also wird nichts abgeschnitten.",
+          "it": "L'IA mantiene il tipo restituito da size(): count diventa const auto, quindi nulla viene troncato.",
+          "es": "La IA conserva el tipo que devuelve size(): count pasa a ser const auto, así que nada se trunca."
+        },
+        {
+          "take": "c4267-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

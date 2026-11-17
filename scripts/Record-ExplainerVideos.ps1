@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1448,6 +1448,119 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C4244'
         Save-Changes $vs
     }
+    'lnk1120-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Totals built although Subtract is misspelled in calc.cpp.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK1120') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 3
+        Move-PointerTo (Find-ErrorRow $vs 'LNK2019') 0.45 400
+        Mark 'lnk2019-shown'
+        Start-Sleep -Seconds 3
+        $null = Open-TreeNode $vs 'Totals'
+        Invoke-Click (Find-TreeNode $vs 'calc.cpp') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 3
+        Mark 'editing'
+        Edit-Code $vs 'calc.cpp' 8 5 'Subtract' -Replace 9
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\nint Subtract\(int a, int b\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Totals still fails after renaming Substract.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk1120-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Totals built although Subtract is misspelled in calc.cpp.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK1120'
+        Save-Changes $vs
+    }
+    'lnk1112-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Sensors built although its target machine is x86.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK1112') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $dialog = Open-ProjectProperties $vs 'Sensors'
+        Mark 'properties'
+        Select-PropertyPage $vs $dialog 'Linker', 'Advanced'
+        $row = Find-Element $vs 'Target Machine' $null '' 10 $dialog
+        Move-PointerTo $row 0.75 400
+        Mark 'machine-row'
+        Start-Sleep -Seconds 3
+        Invoke-Click $row -x 0.75 -after 600
+        # The value becomes a drop-down list: open it and pick Not Set.
+        Press Down @('Alt')
+        Start-Sleep -Milliseconds 700
+        $choice = Find-Matching $vs '^Not Set$' $CT::ListItem 10
+        Invoke-Click $choice -after 700
+        Mark 'machine-changed'
+        Start-Sleep -Seconds 2
+        Close-PropertyPages $vs $dialog
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Sensors still fails after resetting the target machine.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk1112-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Sensors built although its target machine is x86.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK1112'
+        Save-Changes $vs
+    }
+    'c4267-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Roster built although warnings are errors and a size is stored in an int.'
+        Move-PointerTo (Find-ErrorRow $vs 'C4267') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 7 5 'size_t' -Replace 3
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    size_t count = scores\.size\(\);') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Roster still fails after declaring count as size_t.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c4267-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Roster built although warnings are errors and a size is stored in an int.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C4267'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1474,6 +1587,9 @@ $demos = @{
     c2001 = @{ Folder = 'C2001'; Solution = 'Paths.sln'; Projects = 1; Open = @('Paths\main.cpp') }
     c4430 = @{ Folder = 'C4430'; Solution = 'Maths.sln'; Projects = 1; Open = @('Maths\main.cpp') }
     c4244 = @{ Folder = 'C4244'; Solution = 'Grades.sln'; Projects = 1; Open = @('Grades\main.cpp') }
+    lnk1120 = @{ Folder = 'Lnk1120'; Solution = 'Totals.sln'; Projects = 1; Open = @('Totals\main.cpp') }
+    lnk1112 = @{ Folder = 'Lnk1112'; Solution = 'Sensors.sln'; Projects = 1; Open = @('Sensors\main.cpp') }
+    c4267 = @{ Folder = 'C4267'; Solution = 'Roster.sln'; Projects = 1; Open = @('Roster\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
