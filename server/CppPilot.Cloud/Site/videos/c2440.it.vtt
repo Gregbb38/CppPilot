@@ -1,0 +1,75 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.600
+C2440, impossibile convertire:
+
+2
+00:00:03.600 --> 00:00:07.283
+corretto a mano, poi con CppPilot.
+
+3
+00:00:08.733 --> 00:00:12.827
+Labels memorizza il letterale
+"Report" in un char*.
+
+4
+00:00:12.827 --> 00:00:17.483
+Con la modalità di conformità
+la build fallisce con C2440:
+
+5
+00:00:17.483 --> 00:00:21.176
+un letterale è const char e non diventa char*.
+
+6
+00:00:22.226 --> 00:00:24.658
+I letterali stringa sono costanti:
+
+7
+00:00:24.658 --> 00:00:27.234
+dichiarate il puntatore const char*.
+
+8
+00:00:28.284 --> 00:00:29.563
+Ricompilate:
+
+9
+00:00:29.563 --> 00:00:31.268
+la build riesce.
+
+10
+00:00:38.716 --> 00:00:42.675
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:44.125 --> 00:00:48.090
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:48.090 --> 00:00:50.973
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:00.049 --> 00:01:03.313
+Fate clic su Fix nella scheda C2440.
+
+14
+00:01:06.016 --> 00:01:12.150
+L'IA vede che title punta a un letterale
+stringa e lo dichiara const char*.
+
+15
+00:01:13.200 --> 00:01:17.588
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+16
+00:01:17.588 --> 00:01:18.978
+l'errore è risolto.
+
+17
+00:01:20.401 --> 00:01:26.329
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

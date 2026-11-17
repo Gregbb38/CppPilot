@@ -18,3 +18,6 @@ copy: never fix the errors here.
 | `C2039` | `Scores.sln` | C2039 | `push_back` is misspelled `pushback` |
 | `C2280` | `Widgets.sln` | C2280 | a `std::unique_ptr` is copied instead of moved |
 | `C2512` | `Shapes.sln` | C2512 | `Point origin;` while `Point` only has a constructor with parameters |
+| `C2440` | `Labels.sln` | C2440 | the string literal `"Report"` is assigned to a `char*` (conformance mode on) |
+| `C2664` | `Mailer.sln` | C2664 | `Greet("World")` while `Greet` takes a `std::string&` (conformance mode on) |
+| `C2259` | `Squares.sln` | C2259 | `Square::Area()` misses the `const` of the pure virtual `Shape::Area() const` |

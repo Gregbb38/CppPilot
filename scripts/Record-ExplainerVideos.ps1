@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1051,6 +1051,102 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C2512'
         Save-Changes $vs
     }
+    'c2440-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Labels built although a literal is assigned to char*.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2440') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 5 5 'const ' -Replace 0
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    const char\* title = "Report";') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Labels still fails after adding const.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2440-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Labels built although a literal is assigned to char*.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2440'
+        Save-Changes $vs
+    }
+    'c2664-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Mailer built although a literal is passed to std::string&.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2664') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 4 12 'const ' -Replace 0
+        $text = Get-DocumentText $vs
+        Assert ($text -match 'void Greet\(const std::string& name\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Mailer still fails after adding const.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2664-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Mailer built although a literal is passed to std::string&.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2664'
+        Save-Changes $vs
+    }
+    'c2259-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Squares built although Square is abstract.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2259') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 14 18 ' const' -Replace 0
+        $text = Get-DocumentText $vs
+        Assert ($text -match 'double Area\(\) const \{') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Squares still fails after adding const.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2259-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Squares built although Square is abstract.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2259'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1065,6 +1161,9 @@ $demos = @{
     c2039 = @{ Folder = 'C2039'; Solution = 'Scores.sln'; Projects = 1; Open = @('Scores\main.cpp') }
     c2280 = @{ Folder = 'C2280'; Solution = 'Widgets.sln'; Projects = 1; Open = @('Widgets\main.cpp') }
     c2512 = @{ Folder = 'C2512'; Solution = 'Shapes.sln'; Projects = 1; Open = @('Shapes\main.cpp') }
+    c2440 = @{ Folder = 'C2440'; Solution = 'Labels.sln'; Projects = 1; Open = @('Labels\main.cpp') }
+    c2664 = @{ Folder = 'C2664'; Solution = 'Mailer.sln'; Projects = 1; Open = @('Mailer\main.cpp') }
+    c2259 = @{ Folder = 'C2259'; Solution = 'Squares.sln'; Projects = 1; Open = @('Squares\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

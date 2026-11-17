@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.543
+C2440, Konvertierung nicht möglich:
+
+2
+00:00:03.543 --> 00:00:07.283
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:08.733 --> 00:00:12.988
+Labels speichert das Literal
+"Report" in einem char*.
+
+4
+00:00:12.988 --> 00:00:17.082
+Im Konformitätsmodus
+scheitert der Build mit C2440:
+
+5
+00:00:17.082 --> 00:00:21.176
+Ein Literal ist const char
+und wird nicht zu char*.
+
+6
+00:00:22.226 --> 00:00:24.508
+Zeichenfolgenliterale sind konstant:
+
+7
+00:00:24.508 --> 00:00:27.234
+Deklarieren Sie den Zeiger als const char*.
+
+8
+00:00:28.284 --> 00:00:29.734
+Bauen Sie erneut:
+
+9
+00:00:29.734 --> 00:00:31.268
+Der Build gelingt.
+
+10
+00:00:38.716 --> 00:00:42.675
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:44.125 --> 00:00:47.667
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:47.667 --> 00:00:50.973
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:00.049 --> 00:01:03.313
+Klicken Sie auf der Karte C2440 auf „Fix“.
+
+14
+00:01:06.016 --> 00:01:09.494
+Die KI erkennt, dass title
+auf ein Zeichenfolgenliteral
+
+15
+00:01:09.494 --> 00:01:12.150
+zeigt, und deklariert ihn als const char*.
+
+16
+00:01:13.200 --> 00:01:17.337
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:17.337 --> 00:01:18.978
+Der Fehler ist behoben.
+
+18
+00:01:20.401 --> 00:01:26.329
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.074
+C2440, cannot convert:
+
+2
+00:00:03.074 --> 00:00:07.283
+fixed by hand, then with CppPilot.
+
+3
+00:00:08.733 --> 00:00:13.015
+Labels stores the string
+literal "Report" in a char*.
+
+4
+00:00:13.015 --> 00:00:17.297
+With conformance mode on,
+the build fails with C2440:
+
+5
+00:00:17.297 --> 00:00:21.176
+a literal is const char
+and cannot become char*.
+
+6
+00:00:22.226 --> 00:00:24.607
+String literals are constant:
+
+7
+00:00:24.607 --> 00:00:27.234
+declare the pointer const char*.
+
+8
+00:00:28.284 --> 00:00:29.439
+Build again:
+
+9
+00:00:29.439 --> 00:00:31.268
+the build succeeds.
+
+10
+00:00:38.716 --> 00:00:42.675
+Now the same error, fixed by CppPilot.
+
+11
+00:00:44.125 --> 00:00:47.825
+After the failed build,
+select the error in the
+
+12
+00:00:47.825 --> 00:00:50.973
+Error List, and click Fix with CppPilot.
+
+13
+00:01:00.049 --> 00:01:03.313
+Click Fix on the C2440 card.
+
+14
+00:01:06.016 --> 00:01:12.150
+The AI sees that title points to a string
+literal, and declares it const char*.
+
+15
+00:01:13.200 --> 00:01:17.136
+CppPilot rebuilds the
+project to check the fix:
+
+16
+00:01:17.136 --> 00:01:18.978
+the error is resolved.
+
+17
+00:01:20.401 --> 00:01:26.329
+CppPilot explains and fixes C++
+build errors in Visual Studio.

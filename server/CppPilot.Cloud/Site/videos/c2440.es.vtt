@@ -1,0 +1,75 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.264
+C2440, no se puede convertir:
+
+2
+00:00:03.264 --> 00:00:07.283
+corregido a mano y después con CppPilot.
+
+3
+00:00:08.733 --> 00:00:12.379
+Labels guarda el literal "Report" en un char*.
+
+4
+00:00:12.379 --> 00:00:17.055
+Con el modo de conformidad, la
+compilación falla con C2440:
+
+5
+00:00:17.055 --> 00:00:21.176
+un literal es const char y
+no se convierte en char*.
+
+6
+00:00:22.226 --> 00:00:24.830
+Los literales de cadena son constantes:
+
+7
+00:00:24.830 --> 00:00:27.234
+declare el puntero como const char*.
+
+8
+00:00:28.284 --> 00:00:29.478
+Vuelva a compilar:
+
+9
+00:00:29.478 --> 00:00:31.268
+la compilación se completa.
+
+10
+00:00:38.716 --> 00:00:42.675
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:44.125 --> 00:00:48.076
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:48.076 --> 00:00:50.973
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:00.049 --> 00:01:03.313
+Haga clic en Fix en la tarjeta C2440.
+
+14
+00:01:06.016 --> 00:01:12.150
+La IA ve que title apunta a un literal
+de cadena y lo declara const char*.
+
+15
+00:01:13.200 --> 00:01:17.377
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+16
+00:01:17.377 --> 00:01:18.978
+el error está resuelto.
+
+17
+00:01:20.401 --> 00:01:26.329
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

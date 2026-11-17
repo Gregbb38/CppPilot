@@ -285,6 +285,12 @@ public static partial class SitePages
             + "The video moves it with std::move by hand, then lets CppPilot fix the same error."),
         ["C2512"] = new(0, "c2512", "PT1M35S", "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports C2512. "
             + "The video passes the arguments by hand, then lets CppPilot fix the same error."),
+        ["C2440"] = new(0, "c2440", "PT1M27S", "A string literal is assigned to a char pointer, so the compiler reports C2440. "
+            + "The video declares the pointer const char* by hand, then lets CppPilot fix the same error."),
+        ["C2664"] = new(1, "c2664", "PT1M27S", "A string literal is passed to a non-const std::string reference, so the compiler reports C2664. "
+            + "The video makes the parameter a const reference by hand, then lets CppPilot fix the same error."),
+        ["C2259"] = new(1, "c2259", "PT1M33S", "An override misses the const of the pure virtual function it should replace, so the compiler reports C2259. "
+            + "The video adds const by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

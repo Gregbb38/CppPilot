@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.293
+C2259, abstrakte Klasse kann
+nicht instanziiert werden:
+
+2
+00:00:05.293 --> 00:00:08.978
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:10.428 --> 00:00:13.910
+Shape deklariert Area()
+const als rein virtuell.
+
+4
+00:00:13.910 --> 00:00:16.377
+Square schreibt Area() ohne const:
+
+5
+00:00:16.377 --> 00:00:19.859
+Das ist eine andere
+Funktion, Square bleibt also
+
+6
+00:00:19.859 --> 00:00:23.051
+abstrakt, und der Build scheitert mit C2259.
+
+7
+00:00:24.101 --> 00:00:27.748
+Geben Sie der Überschreibung dieselbe
+Signatur wie in der Basisklasse:
+
+8
+00:00:27.748 --> 00:00:28.894
+Fügen Sie const hinzu.
+
+9
+00:00:29.944 --> 00:00:31.153
+Bauen Sie erneut:
+
+10
+00:00:31.153 --> 00:00:34.993
+Square überschreibt jetzt
+Area, und der Build gelingt.
+
+11
+00:00:40.090 --> 00:00:44.049
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+12
+00:00:45.499 --> 00:00:49.042
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+13
+00:00:49.042 --> 00:00:52.348
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+14
+00:01:00.832 --> 00:01:04.406
+Klicken Sie auf der Karte C2259 auf „Fix“.
+
+15
+00:01:06.786 --> 00:01:12.693
+Die KI vergleicht Square::Area mit
+der rein virtuellen Funktion von
+
+16
+00:01:12.693 --> 00:01:17.189
+Shape und ergänzt das
+fehlende const, mit override.
+
+17
+00:01:18.239 --> 00:01:22.377
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+18
+00:01:22.377 --> 00:01:24.017
+Der Fehler ist behoben.
+
+19
+00:01:25.493 --> 00:01:31.421
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

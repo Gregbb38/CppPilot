@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.362
+C2664, no se puede convertir el argumento:
+
+2
+00:00:04.362 --> 00:00:08.183
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.633 --> 00:00:14.763
+Mailer llama a Greet con "World",
+pero Greet recibe un std::string&.
+
+4
+00:00:14.763 --> 00:00:19.592
+La cadena temporal no puede
+enlazarse a una referencia no const:
+
+5
+00:00:19.592 --> 00:00:21.930
+la compilación falla con C2664.
+
+6
+00:00:22.980 --> 00:00:25.034
+Greet no modifica el nombre:
+
+7
+00:00:25.034 --> 00:00:27.454
+recíbalo como const std::string&.
+
+8
+00:00:28.504 --> 00:00:29.596
+Vuelva a compilar:
+
+9
+00:00:29.596 --> 00:00:34.328
+el literal se enlaza ahora a la referencia
+const y la compilación se completa.
+
+10
+00:00:39.290 --> 00:00:43.249
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:44.699 --> 00:00:48.650
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:48.650 --> 00:00:51.547
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:00.235 --> 00:01:03.839
+Haga clic en Fix en la tarjeta C2664.
+
+14
+00:01:06.289 --> 00:01:08.979
+La IA ve que Greet solo lee el nombre y
+
+15
+00:01:08.979 --> 00:01:12.083
+convierte su parámetro en const std::string&.
+
+16
+00:01:13.133 --> 00:01:17.310
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+17
+00:01:17.310 --> 00:01:18.911
+el error está resuelto.
+
+18
+00:01:20.432 --> 00:01:26.360
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

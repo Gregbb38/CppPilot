@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.375
+C2259, impossible d'instancier
+une classe abstraite :
+
+2
+00:00:05.375 --> 00:00:08.978
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:10.428 --> 00:00:13.784
+Shape déclare Area() const virtuelle pure.
+
+4
+00:00:13.784 --> 00:00:16.340
+Square écrit Area() sans const :
+
+5
+00:00:16.340 --> 00:00:19.775
+c'est une autre fonction, Square reste donc
+
+6
+00:00:19.775 --> 00:00:23.051
+abstraite, et le build échoue avec C2259.
+
+7
+00:00:24.101 --> 00:00:28.105
+Donnez à la redéfinition la même
+signature que dans la classe de base :
+
+8
+00:00:28.105 --> 00:00:28.894
+ajoutez const.
+
+9
+00:00:29.944 --> 00:00:31.258
+Relancez le build :
+
+10
+00:00:31.258 --> 00:00:34.993
+Square redéfinit maintenant
+Area, et le build réussit.
+
+11
+00:00:40.090 --> 00:00:44.049
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+12
+00:00:45.499 --> 00:00:49.461
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+13
+00:00:49.461 --> 00:00:52.348
+d'erreurs et cliquez sur Fix with CppPilot.
+
+14
+00:01:00.832 --> 00:01:04.406
+Cliquez sur Fix sur la carte C2259.
+
+15
+00:01:06.786 --> 00:01:12.380
+L'IA compare Square::Area à
+la fonction virtuelle pure de
+
+16
+00:01:12.380 --> 00:01:17.189
+Shape et ajoute le const
+manquant, avec override.
+
+17
+00:01:18.239 --> 00:01:22.481
+CppPilot recompile le projet
+pour vérifier la correction :
+
+18
+00:01:22.481 --> 00:01:24.017
+l'erreur est résolue.
+
+19
+00:01:25.493 --> 00:01:31.421
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

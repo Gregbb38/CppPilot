@@ -21,31 +21,35 @@ se trouvent dans `artifacts/explainer-videos/source/storyboards.en.json`.
 
 ## Version filmée dans Visual Studio
 
-Douze erreurs ont été filmées dans Visual Studio 2026, en anglais, avec le
+Quinze erreurs ont été filmées dans Visual Studio 2026, en anglais, avec le
 vrai pointeur : LNK2019, C1083, LNK2038, C2065 (include manquant), LNK1104
 (dossier de bibliothèques non configuré), LNK2005 (fonction définie dans
 un en-tête), LNK2001 (membre static non défini), C1010 (include de
 `pch.h` manquant), C3861 (fonction appelée avant sa déclaration), C2039
-(membre mal orthographié), C2280 (`unique_ptr` copié) et C2512 (pas de
-constructeur par défaut). Chaque vidéo montre d'abord la correction à la main, puis la
+(membre mal orthographié), C2280 (`unique_ptr` copié), C2512 (pas de
+constructeur par défaut), C2440 (littéral affecté à `char*`), C2664
+(temporaire passé à une référence non const) et C2259 (redéfinition sans
+`const`). Chaque vidéo montre d'abord la correction à la main, puis la
 même erreur corrigée par CppPilot (Fix with CppPilot dans la Liste
 d'erreurs, puis Fix sur la carte). Durées : LNK2019, 114 s ; C1083, 129 s ;
 LNK2038, 126 s ; C2065, 91 s ; LNK1104, 129 s ; LNK2005, 99 s ; LNK2001,
-105 s ; C1010, 104 s ; C3861, 90 s ; C2039, 88 s ; C2280, 93 s ; C2512, 95 s. Mêmes
-livrables que les schémas animés : MP4 avec cinq pistes de sous-titres,
+105 s ; C1010, 104 s ; C3861, 90 s ; C2039, 88 s ; C2280, 93 s ; C2512,
+95 s ; C2440, 87 s ; C2664, 87 s ; C2259, 93 s. Mêmes livrables que les schémas animés : MP4 avec cinq pistes de sous-titres,
 WebVTT, transcriptions et posters dans `artifacts/explainer-videos/vs/media`,
 aperçu dans `artifacts/explainer-videos/vs/index.html` (à ouvrir par un
 serveur HTTP).
 
 Lors des tournages du 17 novembre 2026 (Codex), CppPilot a fait la même
-correction qu'à la main dans les douze cas : ajout de `compute.cpp` au
+correction qu'à la main dans les quinze cas : ajout de `compute.cpp` au
 projet, ajout de `$(ProjectDir)thirdparty\include` aux répertoires
 d'inclusion, passage de MathLib en `/MD`, ajout de `#include <iostream>`,
 ajout de `$(ProjectDir)thirdparty\lib` aux répertoires de bibliothèques et
 `inline` devant `Twice`, définition de `Counter::count` dans `counter.cpp`,
 `#include "pch.h"` en tête de `report.cpp` et déclaration de `Average`
-avant `main`, `push_back`, `std::move(widget)` (avec `#include <utility>`)
-et `Point origin(0, 0)`. Ces corrections varient d'un tournage à l'autre :
+avant `main`, `push_back`, `std::move(widget)` (avec `#include <utility>`),
+`Point origin(0, 0)`, `const char* title`, `const std::string& name` et
+`double Area() const` (CppPilot y ajoute `override`). Ces corrections
+varient d'un tournage à l'autre :
 `<take>.json` conserve le diff réel, à comparer aux narrations avant
 publication.
 

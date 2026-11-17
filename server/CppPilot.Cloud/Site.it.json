@@ -1691,5 +1691,8 @@
   "Precompiled headers in Visual Studio | CppPilot": "Intestazioni precompilate in Visual Studio | CppPilot",
   "Use vcpkg libraries in Visual Studio | CppPilot": "Usare le librerie vcpkg in Visual Studio | CppPilot",
   "Upgrade an old C++ project to a newer Visual Studio | CppPilot": "Aggiornare un vecchio progetto C++ a un Visual Studio più recente | CppPilot",
-  "Analyze a crash dump in Visual Studio | CppPilot": "Analizzare un dump di arresto anomalo in Visual Studio | CppPilot"
+  "Analyze a crash dump in Visual Studio | CppPilot": "Analizzare un dump di arresto anomalo in Visual Studio | CppPilot",
+  "A string literal is assigned to a char pointer, so the compiler reports {0}. The video declares the pointer const char* by hand, then lets CppPilot fix the same error.": "Un letterale stringa viene assegnato a un puntatore char, quindi il compilatore segnala {0}. Il video dichiara il puntatore const char* a mano, poi lascia che CppPilot corregga lo stesso errore.",
+  "A string literal is passed to a non-const std::string reference, so the compiler reports {0}. The video makes the parameter a const reference by hand, then lets CppPilot fix the same error.": "Un letterale stringa viene passato a un riferimento std::string non const, quindi il compilatore segnala {0}. Il video rende il parametro un riferimento const a mano, poi lascia che CppPilot corregga lo stesso errore.",
+  "An override misses the const of the pure virtual function it should replace, so the compiler reports {0}. The video adds const by hand, then lets CppPilot fix the same error.": "Un override non ha il const della funzione virtuale pura che dovrebbe sostituire, quindi il compilatore segnala {0}. Il video aggiunge const a mano, poi lascia che CppPilot corregga lo stesso errore."
 }

@@ -1,0 +1,83 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.857
+C2259, impossibile creare
+un'istanza di una classe astratta:
+
+2
+00:00:05.857 --> 00:00:08.978
+corretto a mano, poi con CppPilot.
+
+3
+00:00:10.428 --> 00:00:14.136
+Shape dichiara Area()
+const come virtuale pura.
+
+4
+00:00:14.136 --> 00:00:16.739
+Square scrive Area() senza const:
+
+5
+00:00:16.739 --> 00:00:23.051
+è un'altra funzione, quindi Square resta
+astratta e la build fallisce con C2259.
+
+6
+00:00:24.101 --> 00:00:27.713
+Date all'override la stessa
+firma della classe base:
+
+7
+00:00:27.713 --> 00:00:28.894
+aggiungete const.
+
+8
+00:00:29.944 --> 00:00:30.906
+Ricompilate:
+
+9
+00:00:30.906 --> 00:00:34.993
+ora Square fa l'override
+di Area e la build riesce.
+
+10
+00:00:40.090 --> 00:00:44.049
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:45.499 --> 00:00:49.464
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:49.464 --> 00:00:52.348
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:00.832 --> 00:01:04.406
+Fate clic su Fix nella scheda C2259.
+
+14
+00:01:06.786 --> 00:01:12.513
+L'IA confronta Square::Area con
+la funzione virtuale pura di
+
+15
+00:01:12.513 --> 00:01:17.189
+Shape e aggiunge il const
+mancante, con override.
+
+16
+00:01:18.239 --> 00:01:22.628
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+17
+00:01:22.628 --> 00:01:24.017
+l'errore è risolto.
+
+18
+00:01:25.493 --> 00:01:31.421
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

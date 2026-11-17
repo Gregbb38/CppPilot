@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.595
+C2259, no se puede crear una
+instancia de una clase abstracta:
+
+2
+00:00:05.595 --> 00:00:08.978
+corregido a mano y después con CppPilot.
+
+3
+00:00:10.428 --> 00:00:13.892
+Shape declara Area() const como virtual pura.
+
+4
+00:00:13.892 --> 00:00:16.355
+Square escribe Area() sin const:
+
+5
+00:00:16.355 --> 00:00:19.741
+es otra función, así que Square sigue siendo
+
+6
+00:00:19.741 --> 00:00:23.051
+abstracta y la compilación falla con C2259.
+
+7
+00:00:24.101 --> 00:00:28.073
+Dé a la sobrescritura la misma
+firma que en la clase base:
+
+8
+00:00:28.073 --> 00:00:28.894
+añada const.
+
+9
+00:00:29.944 --> 00:00:31.125
+Vuelva a compilar:
+
+10
+00:00:31.125 --> 00:00:34.993
+Square sobrescribe ahora Area
+y la compilación se completa.
+
+11
+00:00:40.090 --> 00:00:44.049
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:45.499 --> 00:00:49.450
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:00:49.450 --> 00:00:52.348
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:00.832 --> 00:01:04.406
+Haga clic en Fix en la tarjeta C2259.
+
+15
+00:01:06.786 --> 00:01:12.488
+La IA compara Square::Area
+con la función virtual pura de
+
+16
+00:01:12.488 --> 00:01:17.189
+Shape y añade el const
+que falta, con override.
+
+17
+00:01:18.239 --> 00:01:22.416
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+18
+00:01:22.416 --> 00:01:24.017
+el error está resuelto.
+
+19
+00:01:25.493 --> 00:01:31.421
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

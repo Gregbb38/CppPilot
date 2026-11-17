@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.520
+C2440, impossible de convertir :
+
+2
+00:00:03.520 --> 00:00:07.283
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:08.733 --> 00:00:12.513
+Labels range le littéral
+"Report" dans un char*.
+
+4
+00:00:12.513 --> 00:00:16.923
+Avec le mode de conformité,
+le build échoue avec C2440 :
+
+5
+00:00:16.923 --> 00:00:21.176
+un littéral est un const char
+et ne devient pas char*.
+
+6
+00:00:22.226 --> 00:00:24.970
+Les littéraux de chaîne sont constants :
+
+7
+00:00:24.970 --> 00:00:27.234
+déclarez le pointeur const char*.
+
+8
+00:00:28.284 --> 00:00:29.859
+Relancez le build :
+
+9
+00:00:29.859 --> 00:00:31.268
+le build réussit.
+
+10
+00:00:38.716 --> 00:00:42.675
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+11
+00:00:44.125 --> 00:00:48.086
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+12
+00:00:48.086 --> 00:00:50.973
+d'erreurs et cliquez sur Fix with CppPilot.
+
+13
+00:01:00.049 --> 00:01:03.313
+Cliquez sur Fix sur la carte C2440.
+
+14
+00:01:06.016 --> 00:01:12.150
+L'IA voit que title pointe sur un littéral
+de chaîne et le déclare const char*.
+
+15
+00:01:13.200 --> 00:01:17.442
+CppPilot recompile le projet
+pour vérifier la correction :
+
+16
+00:01:17.442 --> 00:01:18.978
+l'erreur est résolue.
+
+17
+00:01:20.401 --> 00:01:26.329
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

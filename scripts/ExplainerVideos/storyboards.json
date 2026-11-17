@@ -1371,6 +1371,331 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2440",
+      "code": "C2440",
+      "title": {
+        "en": "A string literal assigned to char*",
+        "fr": "Un littéral de chaîne affecté à char*",
+        "de": "Ein Zeichenfolgenliteral, einem char* zugewiesen",
+        "it": "Un letterale stringa assegnato a char*",
+        "es": "Un literal de cadena asignado a char*"
+      },
+      "intro": {
+        "en": "C2440, cannot convert: fixed by hand, then with CppPilot.",
+        "fr": "C2440, impossible de convertir : corrigé à la main, puis avec CppPilot.",
+        "de": "C2440, Konvertierung nicht möglich: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2440, impossibile convertire: corretto a mano, poi con CppPilot.",
+        "es": "C2440, no se puede convertir: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-four forty, cannot convert: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2440-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2440-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Labels stores the string literal \"Report\" in a char*. With conformance mode on, the build fails with C2440: a literal is const char and cannot become char*.",
+          "spoken": "Labels stores the string literal Report in a char pointer. With conformance mode on, the build fails with C twenty-four forty: a literal is constant, and cannot become a char pointer.",
+          "fr": "Labels range le littéral \"Report\" dans un char*. Avec le mode de conformité, le build échoue avec C2440 : un littéral est un const char et ne devient pas char*.",
+          "de": "Labels speichert das Literal \"Report\" in einem char*. Im Konformitätsmodus scheitert der Build mit C2440: Ein Literal ist const char und wird nicht zu char*.",
+          "it": "Labels memorizza il letterale \"Report\" in un char*. Con la modalità di conformità la build fallisce con C2440: un letterale è const char e non diventa char*.",
+          "es": "Labels guarda el literal \"Report\" en un char*. Con el modo de conformidad, la compilación falla con C2440: un literal es const char y no se convierte en char*."
+        },
+        {
+          "take": "c2440-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "String literals are constant: declare the pointer const char*.",
+          "spoken": "String literals are constant: declare the pointer const char pointer.",
+          "fr": "Les littéraux de chaîne sont constants : déclarez le pointeur const char*.",
+          "de": "Zeichenfolgenliterale sind konstant: Deklarieren Sie den Zeiger als const char*.",
+          "it": "I letterali stringa sono costanti: dichiarate il puntatore const char*.",
+          "es": "Los literales de cadena son constantes: declare el puntero como const char*."
+        },
+        {
+          "take": "c2440-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the build succeeds.",
+          "fr": "Relancez le build : le build réussit.",
+          "de": "Bauen Sie erneut: Der Build gelingt.",
+          "it": "Ricompilate: la build riesce.",
+          "es": "Vuelva a compilar: la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2440-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2440-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2440 card.",
+          "spoken": "Click Fix on the C twenty-four forty card.",
+          "fr": "Cliquez sur Fix sur la carte C2440.",
+          "de": "Klicken Sie auf der Karte C2440 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2440.",
+          "es": "Haga clic en Fix en la tarjeta C2440."
+        },
+        {
+          "take": "c2440-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI sees that title points to a string literal, and declares it const char*.",
+          "spoken": "The A I sees that title points to a string literal, and declares it as a const char pointer.",
+          "fr": "L'IA voit que title pointe sur un littéral de chaîne et le déclare const char*.",
+          "de": "Die KI erkennt, dass title auf ein Zeichenfolgenliteral zeigt, und deklariert ihn als const char*.",
+          "it": "L'IA vede che title punta a un letterale stringa e lo dichiara const char*.",
+          "es": "La IA ve que title apunta a un literal de cadena y lo declara const char*."
+        },
+        {
+          "take": "c2440-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2664",
+      "code": "C2664",
+      "title": {
+        "en": "A temporary passed to a non-const reference",
+        "fr": "Un temporaire passé à une référence non const",
+        "de": "Ein temporäres Objekt an einer nicht konstanten Referenz",
+        "it": "Un temporaneo passato a un riferimento non const",
+        "es": "Un temporal pasado a una referencia no const"
+      },
+      "intro": {
+        "en": "C2664, cannot convert argument: fixed by hand, then with CppPilot.",
+        "fr": "C2664, impossible de convertir l'argument : corrigé à la main, puis avec CppPilot.",
+        "de": "C2664, Argument kann nicht konvertiert werden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2664, impossibile convertire l'argomento: corretto a mano, poi con CppPilot.",
+        "es": "C2664, no se puede convertir el argumento: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-six sixty-four, cannot convert argument: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2664-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2664-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Mailer calls Greet with \"World\", but Greet takes a std::string&. The temporary string cannot bind to a non-const reference: the build fails with C2664.",
+          "spoken": "Mailer calls Greet with World, but Greet takes a reference to a standard string. The temporary string cannot bind to a non-const reference: the build fails with C twenty-six sixty-four.",
+          "fr": "Mailer appelle Greet avec \"World\", mais Greet prend un std::string&. La chaîne temporaire ne peut pas se lier à une référence non const : le build échoue avec C2664.",
+          "de": "Mailer ruft Greet mit \"World\" auf, aber Greet erwartet einen std::string&. Die temporäre Zeichenfolge kann nicht an eine nicht konstante Referenz gebunden werden: Der Build scheitert mit C2664.",
+          "it": "Mailer chiama Greet con \"World\", ma Greet riceve un std::string&. La stringa temporanea non può legarsi a un riferimento non const: la build fallisce con C2664.",
+          "es": "Mailer llama a Greet con \"World\", pero Greet recibe un std::string&. La cadena temporal no puede enlazarse a una referencia no const: la compilación falla con C2664."
+        },
+        {
+          "take": "c2664-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Greet does not change the name: take it as const std::string&.",
+          "spoken": "Greet does not change the name: take it as a const reference.",
+          "fr": "Greet ne modifie pas le nom : prenez-le en const std::string&.",
+          "de": "Greet ändert den Namen nicht: Nehmen Sie ihn als const std::string& entgegen.",
+          "it": "Greet non modifica il nome: ricevetelo come const std::string&.",
+          "es": "Greet no modifica el nombre: recíbalo como const std::string&."
+        },
+        {
+          "take": "c2664-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the literal now binds to the const reference, and the build succeeds.",
+          "spoken": "Build again: the literal now binds to the const reference, and the build succeeds.",
+          "fr": "Relancez le build : le littéral se lie maintenant à la référence const, et le build réussit.",
+          "de": "Bauen Sie erneut: Das Literal wird jetzt an die konstante Referenz gebunden, und der Build gelingt.",
+          "it": "Ricompilate: ora il letterale si lega al riferimento const e la build riesce.",
+          "es": "Vuelva a compilar: el literal se enlaza ahora a la referencia const y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2664-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2664-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2664 card.",
+          "spoken": "Click Fix on the C twenty-six sixty-four card.",
+          "fr": "Cliquez sur Fix sur la carte C2664.",
+          "de": "Klicken Sie auf der Karte C2664 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2664.",
+          "es": "Haga clic en Fix en la tarjeta C2664."
+        },
+        {
+          "take": "c2664-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that Greet only reads the name, and makes its parameter const std::string&.",
+          "spoken": "The A I sees that Greet only reads the name, and makes its parameter a const reference.",
+          "fr": "L'IA voit que Greet ne fait que lire le nom et rend son paramètre const std::string&.",
+          "de": "Die KI erkennt, dass Greet den Namen nur liest, und macht seinen Parameter zu const std::string&.",
+          "it": "L'IA vede che Greet legge soltanto il nome e rende il suo parametro const std::string&.",
+          "es": "La IA ve que Greet solo lee el nombre y convierte su parámetro en const std::string&."
+        },
+        {
+          "take": "c2664-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2259",
+      "code": "C2259",
+      "title": {
+        "en": "An override that misses const",
+        "fr": "Une redéfinition sans const",
+        "de": "Eine Überschreibung ohne const",
+        "it": "Un override senza const",
+        "es": "Una sobrescritura sin const"
+      },
+      "intro": {
+        "en": "C2259, cannot instantiate abstract class: fixed by hand, then with CppPilot.",
+        "fr": "C2259, impossible d'instancier une classe abstraite : corrigé à la main, puis avec CppPilot.",
+        "de": "C2259, abstrakte Klasse kann nicht instanziiert werden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2259, impossibile creare un'istanza di una classe astratta: corretto a mano, poi con CppPilot.",
+        "es": "C2259, no se puede crear una instancia de una clase abstracta: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-two fifty-nine, cannot instantiate abstract class: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2259-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2259-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Shape declares Area() const as pure virtual. Square writes Area() without const: that is another function, so Square stays abstract, and the build fails with C2259.",
+          "spoken": "Shape declares Area const as pure virtual. Square writes Area without const: that is another function, so Square stays abstract, and the build fails with C twenty-two fifty-nine.",
+          "fr": "Shape déclare Area() const virtuelle pure. Square écrit Area() sans const : c'est une autre fonction, Square reste donc abstraite, et le build échoue avec C2259.",
+          "de": "Shape deklariert Area() const als rein virtuell. Square schreibt Area() ohne const: Das ist eine andere Funktion, Square bleibt also abstrakt, und der Build scheitert mit C2259.",
+          "it": "Shape dichiara Area() const come virtuale pura. Square scrive Area() senza const: è un'altra funzione, quindi Square resta astratta e la build fallisce con C2259.",
+          "es": "Shape declara Area() const como virtual pura. Square escribe Area() sin const: es otra función, así que Square sigue siendo abstracta y la compilación falla con C2259."
+        },
+        {
+          "take": "c2259-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Give the override the same signature as the base class: add const.",
+          "spoken": "Give the override the same signature as the base class: add const.",
+          "fr": "Donnez à la redéfinition la même signature que dans la classe de base : ajoutez const.",
+          "de": "Geben Sie der Überschreibung dieselbe Signatur wie in der Basisklasse: Fügen Sie const hinzu.",
+          "it": "Date all'override la stessa firma della classe base: aggiungete const.",
+          "es": "Dé a la sobrescritura la misma firma que en la clase base: añada const."
+        },
+        {
+          "take": "c2259-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: Square now overrides Area, and the build succeeds.",
+          "fr": "Relancez le build : Square redéfinit maintenant Area, et le build réussit.",
+          "de": "Bauen Sie erneut: Square überschreibt jetzt Area, und der Build gelingt.",
+          "it": "Ricompilate: ora Square fa l'override di Area e la build riesce.",
+          "es": "Vuelva a compilar: Square sobrescribe ahora Area y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2259-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2259-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2259 card.",
+          "spoken": "Click Fix on the C twenty-two fifty-nine card.",
+          "fr": "Cliquez sur Fix sur la carte C2259.",
+          "de": "Klicken Sie auf der Karte C2259 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2259.",
+          "es": "Haga clic en Fix en la tarjeta C2259."
+        },
+        {
+          "take": "c2259-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI compares Square::Area with the pure virtual function of Shape, and adds the missing const, with override.",
+          "spoken": "The A I compares the Area function of Square with the pure virtual function of Shape, and adds the missing const, with override, so the compiler checks the override.",
+          "fr": "L'IA compare Square::Area à la fonction virtuelle pure de Shape et ajoute le const manquant, avec override.",
+          "de": "Die KI vergleicht Square::Area mit der rein virtuellen Funktion von Shape und ergänzt das fehlende const, mit override.",
+          "it": "L'IA confronta Square::Area con la funzione virtuale pura di Shape e aggiunge il const mancante, con override.",
+          "es": "La IA compara Square::Area con la función virtual pura de Shape y añade el const que falta, con override."
+        },
+        {
+          "take": "c2259-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

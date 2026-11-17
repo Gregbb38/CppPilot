@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.679
+C2664, impossibile convertire l'argomento:
+
+2
+00:00:04.679 --> 00:00:08.183
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.633 --> 00:00:14.692
+Mailer chiama Greet con "World",
+ma Greet riceve un std::string&.
+
+4
+00:00:14.692 --> 00:00:19.751
+La stringa temporanea non può
+legarsi a un riferimento non const:
+
+5
+00:00:19.751 --> 00:00:21.930
+la build fallisce con C2664.
+
+6
+00:00:22.980 --> 00:00:24.929
+Greet non modifica il nome:
+
+7
+00:00:24.929 --> 00:00:27.454
+ricevetelo come const std::string&.
+
+8
+00:00:28.504 --> 00:00:29.424
+Ricompilate:
+
+9
+00:00:29.424 --> 00:00:34.328
+ora il letterale si lega al
+riferimento const e la build riesce.
+
+10
+00:00:39.290 --> 00:00:43.249
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:44.699 --> 00:00:48.664
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:48.664 --> 00:00:51.547
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:00.235 --> 00:01:03.839
+Fate clic su Fix nella scheda C2664.
+
+14
+00:01:06.289 --> 00:01:09.658
+L'IA vede che Greet legge
+soltanto il nome e rende
+
+15
+00:01:09.658 --> 00:01:12.083
+il suo parametro const std::string&.
+
+16
+00:01:13.133 --> 00:01:17.521
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+17
+00:01:17.521 --> 00:01:18.911
+l'errore è risolto.
+
+18
+00:01:20.432 --> 00:01:26.360
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.067
+C2259, cannot instantiate abstract class:
+
+2
+00:00:05.067 --> 00:00:08.978
+fixed by hand, then with CppPilot.
+
+3
+00:00:10.428 --> 00:00:13.856
+Shape declares Area() const as pure virtual.
+
+4
+00:00:13.856 --> 00:00:16.584
+Square writes Area() without const:
+
+5
+00:00:16.584 --> 00:00:23.051
+that is another function, so Square stays
+abstract, and the build fails with C2259.
+
+6
+00:00:24.101 --> 00:00:28.157
+Give the override the same
+signature as the base class:
+
+7
+00:00:28.157 --> 00:00:28.894
+add const.
+
+8
+00:00:29.944 --> 00:00:30.922
+Build again:
+
+9
+00:00:30.922 --> 00:00:34.993
+Square now overrides Area,
+and the build succeeds.
+
+10
+00:00:40.090 --> 00:00:44.049
+Now the same error, fixed by CppPilot.
+
+11
+00:00:45.499 --> 00:00:49.199
+After the failed build,
+select the error in the
+
+12
+00:00:49.199 --> 00:00:52.348
+Error List, and click Fix with CppPilot.
+
+13
+00:01:00.832 --> 00:01:04.406
+Click Fix on the C2259 card.
+
+14
+00:01:06.786 --> 00:01:12.597
+The AI compares Square::Area with
+the pure virtual function of
+
+15
+00:01:12.597 --> 00:01:17.189
+Shape, and adds the missing
+const, with override.
+
+16
+00:01:18.239 --> 00:01:22.175
+CppPilot rebuilds the
+project to check the fix:
+
+17
+00:01:22.175 --> 00:01:24.017
+the error is resolved.
+
+18
+00:01:25.493 --> 00:01:31.421
+CppPilot explains and fixes C++
+build errors in Visual Studio.

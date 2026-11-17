@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.508
+C2664, impossible de convertir l'argument :
+
+2
+00:00:04.508 --> 00:00:08.183
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.633 --> 00:00:14.763
+Mailer appelle Greet avec "World",
+mais Greet prend un std::string&.
+
+4
+00:00:14.763 --> 00:00:19.893
+La chaîne temporaire ne peut pas se
+lier à une référence non const :
+
+5
+00:00:19.893 --> 00:00:21.930
+le build échoue avec C2664.
+
+6
+00:00:22.980 --> 00:00:25.107
+Greet ne modifie pas le nom :
+
+7
+00:00:25.107 --> 00:00:27.454
+prenez-le en const std::string&.
+
+8
+00:00:28.504 --> 00:00:29.720
+Relancez le build :
+
+9
+00:00:29.720 --> 00:00:34.328
+le littéral se lie maintenant à la
+référence const, et le build réussit.
+
+10
+00:00:39.290 --> 00:00:43.249
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+11
+00:00:44.699 --> 00:00:48.660
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+12
+00:00:48.660 --> 00:00:51.547
+d'erreurs et cliquez sur Fix with CppPilot.
+
+13
+00:01:00.235 --> 00:01:03.839
+Cliquez sur Fix sur la carte C2664.
+
+14
+00:01:06.289 --> 00:01:09.462
+L'IA voit que Greet ne fait que lire le nom et
+
+15
+00:01:09.462 --> 00:01:12.083
+rend son paramètre const std::string&.
+
+16
+00:01:13.133 --> 00:01:17.375
+CppPilot recompile le projet
+pour vérifier la correction :
+
+17
+00:01:17.375 --> 00:01:18.911
+l'erreur est résolue.
+
+18
+00:01:20.432 --> 00:01:26.360
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.
