@@ -1,0 +1,90 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.625
+LNK2005, símbolo ya definido:
+
+2
+00:00:03.625 --> 00:00:08.143
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.593 --> 00:00:14.210
+main.cpp y perimeter.cpp incluyen util.h.
+
+4
+00:00:14.210 --> 00:00:17.925
+La compilación falla con LNK2005:
+
+5
+00:00:17.925 --> 00:00:21.866
+Twice ya está definido en main.obj.
+
+6
+00:00:22.916 --> 00:00:25.287
+util.h define la función Twice.
+
+7
+00:00:25.287 --> 00:00:29.265
+Cada archivo fuente que lo
+incluye compila su propia
+
+8
+00:00:29.265 --> 00:00:33.014
+copia, y el enlazador
+encuentra dos definiciones.
+
+9
+00:00:34.064 --> 00:00:36.004
+Marque la función como inline:
+
+10
+00:00:36.004 --> 00:00:39.756
+así se permiten definiciones
+idénticas en varios archivos.
+
+11
+00:00:39.756 --> 00:00:42.797
+Vuelva a compilar y la
+compilación se completa.
+
+12
+00:00:49.099 --> 00:00:53.058
+Ahora, el mismo error, corregido por CppPilot.
+
+13
+00:00:54.508 --> 00:00:58.459
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+14
+00:00:58.459 --> 00:01:01.356
+de errores y haga clic en Fix with CppPilot.
+
+15
+00:01:10.055 --> 00:01:13.714
+Haga clic en Fix en la tarjeta LNK2005.
+
+16
+00:01:16.156 --> 00:01:19.867
+La IA ve que util.h define
+Twice en un encabezado
+
+17
+00:01:19.867 --> 00:01:23.654
+incluido dos veces y marca
+la función como inline.
+
+18
+00:01:24.704 --> 00:01:28.881
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+19
+00:01:28.881 --> 00:01:30.483
+el error está resuelto.
+
+20
+00:01:32.080 --> 00:01:38.008
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

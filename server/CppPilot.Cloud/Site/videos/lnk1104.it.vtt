@@ -1,0 +1,99 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.121
+LNK1104, impossibile aprire il file:
+
+2
+00:00:04.121 --> 00:00:07.683
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.133 --> 00:00:14.734
+Reporter è collegato a mylib.lib, una
+libreria di terze parti precompilata.
+
+4
+00:00:14.734 --> 00:00:16.974
+La build fallisce con LNK1104:
+
+5
+00:00:16.974 --> 00:00:19.736
+impossibile aprire il file mylib.lib.
+
+6
+00:00:22.196 --> 00:00:26.817
+Con Mostra tutti i file, la
+libreria c'è, in thirdparty/lib.
+
+7
+00:00:26.817 --> 00:00:32.054
+Ma il linker cerca solo nelle
+directory delle librerie del progetto.
+
+8
+00:00:36.080 --> 00:00:38.817
+Aprite le proprietà del progetto.
+
+9
+00:00:38.817 --> 00:00:45.121
+In Linker, Generale, aggiungete la
+cartella a Directory librerie aggiuntive:
+
+10
+00:00:45.121 --> 00:00:47.443
+$(ProjectDir)thirdparty\lib.
+
+11
+00:00:52.413 --> 00:00:55.078
+Fate clic su OK e ricompilate.
+
+12
+00:00:55.078 --> 00:00:59.342
+Ora il linker trova
+mylib.lib e la build riesce.
+
+13
+00:01:10.198 --> 00:01:14.157
+Ora lo stesso errore, corretto da CppPilot.
+
+14
+00:01:15.607 --> 00:01:19.572
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+15
+00:01:19.572 --> 00:01:22.456
+errori e fate clic su Fix with CppPilot.
+
+16
+00:01:31.107 --> 00:01:34.606
+Fate clic su Fix nella scheda LNK1104.
+
+17
+00:01:37.210 --> 00:01:41.982
+L'IA trova mylib.lib nella cartella
+del progetto e aggiunge la sua
+
+18
+00:01:41.982 --> 00:01:46.248
+cartella alle directory delle
+librerie di Reporter.vcxproj.
+
+19
+00:01:47.298 --> 00:01:50.866
+Visual Studio ricarica il
+progetto e CppPilot lo
+
+20
+00:01:50.866 --> 00:01:53.764
+ricompila per verificare la correzione:
+
+21
+00:01:53.764 --> 00:01:55.176
+l'errore è risolto.
+
+22
+00:02:02.150 --> 00:02:08.078
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

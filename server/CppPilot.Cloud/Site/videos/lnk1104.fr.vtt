@@ -1,0 +1,108 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.156
+LNK1104, impossible d'ouvrir le fichier :
+
+2
+00:00:04.156 --> 00:00:07.683
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.133 --> 00:00:14.241
+Reporter est lié à mylib.lib, une
+bibliothèque tierce précompilée.
+
+4
+00:00:14.241 --> 00:00:16.563
+Le build échoue avec LNK1104 :
+
+5
+00:00:16.563 --> 00:00:19.736
+impossible d'ouvrir le fichier mylib.lib.
+
+6
+00:00:22.196 --> 00:00:27.008
+Avec Afficher tous les fichiers, la
+bibliothèque est bien là, dans thirdparty/lib.
+
+7
+00:00:27.008 --> 00:00:29.766
+Mais l'éditeur de liens
+ne cherche que dans les
+
+8
+00:00:29.766 --> 00:00:32.054
+répertoires de bibliothèques du projet.
+
+9
+00:00:36.080 --> 00:00:38.353
+Ouvrez les propriétés du projet.
+
+10
+00:00:38.353 --> 00:00:42.188
+Dans Éditeur de liens, Général,
+ajoutez le dossier aux
+
+11
+00:00:42.188 --> 00:00:45.455
+Répertoires de bibliothèques supplémentaires :
+
+12
+00:00:45.455 --> 00:00:47.443
+$(ProjectDir)thirdparty\lib.
+
+13
+00:00:52.413 --> 00:00:54.812
+Cliquez sur OK et relancez le build.
+
+14
+00:00:54.812 --> 00:00:59.342
+L'éditeur de liens trouve maintenant
+mylib.lib, et le build réussit.
+
+15
+00:01:10.198 --> 00:01:14.157
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+16
+00:01:15.607 --> 00:01:19.569
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+17
+00:01:19.569 --> 00:01:22.456
+d'erreurs et cliquez sur Fix with CppPilot.
+
+18
+00:01:31.107 --> 00:01:34.606
+Cliquez sur Fix sur la carte LNK1104.
+
+19
+00:01:37.210 --> 00:01:42.322
+L'IA trouve mylib.lib dans le dossier
+du projet et ajoute son dossier
+
+20
+00:01:42.322 --> 00:01:46.248
+aux répertoires de bibliothèques
+de Reporter.vcxproj.
+
+21
+00:01:47.298 --> 00:01:50.799
+Visual Studio recharge le
+projet, et CppPilot le
+
+22
+00:01:50.799 --> 00:01:53.644
+recompile pour vérifier la correction :
+
+23
+00:01:53.644 --> 00:01:55.176
+l'erreur est résolue.
+
+24
+00:02:02.150 --> 00:02:08.078
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

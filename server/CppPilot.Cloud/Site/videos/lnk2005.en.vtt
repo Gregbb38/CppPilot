@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.129
+LNK2005, symbol already defined:
+
+2
+00:00:04.129 --> 00:00:08.143
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.593 --> 00:00:14.698
+main.cpp and perimeter.cpp
+both include util.h.
+
+4
+00:00:14.698 --> 00:00:17.847
+The build fails with LNK2005:
+
+5
+00:00:17.847 --> 00:00:21.866
+Twice is already defined in main.obj.
+
+6
+00:00:22.916 --> 00:00:25.619
+util.h defines the function Twice.
+
+7
+00:00:25.619 --> 00:00:29.595
+Each source file that
+includes it compiles its own
+
+8
+00:00:29.595 --> 00:00:33.014
+copy, and the linker finds two definitions.
+
+9
+00:00:34.064 --> 00:00:35.930
+Mark the function inline:
+
+10
+00:00:35.930 --> 00:00:40.110
+identical definitions are then
+allowed in several files.
+
+11
+00:00:40.110 --> 00:00:42.797
+Build again, and the build succeeds.
+
+12
+00:00:49.099 --> 00:00:53.058
+Now the same error, fixed by CppPilot.
+
+13
+00:00:54.508 --> 00:00:58.207
+After the failed build,
+select the error in the
+
+14
+00:00:58.207 --> 00:01:01.356
+Error List, and click Fix with CppPilot.
+
+15
+00:01:10.055 --> 00:01:13.714
+Click Fix on the LNK2005 card.
+
+16
+00:01:16.156 --> 00:01:20.023
+The AI sees that util.h
+defines Twice in a header
+
+17
+00:01:20.023 --> 00:01:23.654
+included twice, and marks the function inline.
+
+18
+00:01:24.704 --> 00:01:28.640
+CppPilot rebuilds the
+project to check the fix:
+
+19
+00:01:28.640 --> 00:01:30.483
+the error is resolved.
+
+20
+00:01:32.080 --> 00:01:38.008
+CppPilot explains and fixes C++
+build errors in Visual Studio.

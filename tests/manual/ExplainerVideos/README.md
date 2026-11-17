@@ -9,3 +9,6 @@ copy: never fix the errors here.
 | `Lnk2019` | `Calculator.sln` | LNK2019 | `compute.cpp` exists on disk but is not in the project |
 | `C1083` | `ConfigReader.sln` | C1083 | `thirdparty\include` is not an include directory |
 | `Lnk2038` | `RuntimeDemo.sln` (Release x64) | LNK2038 | `App` uses `/MD`, `MathLib` uses `/MT` |
+| `C2065` | `Greeter.sln` | C2065 | `std::cout` used without `#include <iostream>` |
+| `Lnk1104` | `Reporter.sln` | LNK1104 | `thirdparty\lib` is not a library directory (`vendor/mylib` builds `mylib.lib` before the take) |
+| `Lnk2005` | `Geometry.sln` | LNK2005 | `Twice` is defined in `util.h`, included by two source files |

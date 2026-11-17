@@ -1,0 +1,104 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.061
+LNK1104, Datei kann nicht geöffnet werden:
+
+2
+00:00:04.061 --> 00:00:07.683
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.133 --> 00:00:14.703
+Reporter wird mit mylib.lib gelinkt, einer
+vorkompilierten Drittanbieterbibliothek.
+
+4
+00:00:14.703 --> 00:00:16.851
+Der Build scheitert mit LNK1104:
+
+5
+00:00:16.851 --> 00:00:19.736
+Datei mylib.lib kann nicht geöffnet werden.
+
+6
+00:00:22.196 --> 00:00:27.226
+Mit „Alle Dateien anzeigen“ ist die
+Bibliothek zu sehen, in thirdparty/lib.
+
+7
+00:00:27.226 --> 00:00:32.054
+Der Linker sucht aber nur in den
+Bibliotheksverzeichnissen des Projekts.
+
+8
+00:00:36.080 --> 00:00:38.686
+Öffnen Sie die Projekteigenschaften.
+
+9
+00:00:38.686 --> 00:00:42.160
+Fügen Sie unter Linker,
+Allgemein, den Ordner zu
+
+10
+00:00:42.160 --> 00:00:45.417
+„Zusätzliche Bibliotheksverzeichnisse“ hinzu:
+
+11
+00:00:45.417 --> 00:00:47.443
+$(ProjectDir)thirdparty\lib.
+
+12
+00:00:52.413 --> 00:00:55.270
+Klicken Sie auf OK und bauen Sie erneut.
+
+13
+00:00:55.270 --> 00:00:59.342
+Der Linker findet jetzt
+mylib.lib, und der Build gelingt.
+
+14
+00:01:10.198 --> 00:01:14.157
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+15
+00:01:15.607 --> 00:01:19.150
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+16
+00:01:19.150 --> 00:01:22.456
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+17
+00:01:31.107 --> 00:01:34.606
+Klicken Sie auf der Karte LNK1104 auf „Fix“.
+
+18
+00:01:37.210 --> 00:01:42.354
+Die KI findet mylib.lib im Projektordner
+und fügt dessen Ordner zu den
+
+19
+00:01:42.354 --> 00:01:46.248
+Bibliotheksverzeichnissen
+von Reporter.vcxproj hinzu.
+
+20
+00:01:47.298 --> 00:01:50.705
+Visual Studio lädt das
+Projekt neu, und CppPilot
+
+21
+00:01:50.705 --> 00:01:53.544
+baut es neu, um die Korrektur zu prüfen:
+
+22
+00:01:53.544 --> 00:01:55.176
+Der Fehler ist behoben.
+
+23
+00:02:02.150 --> 00:02:08.078
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -188,6 +188,12 @@ function New-DemoCopy([string]$demo, [string]$name) {
     $target = Join-Path $repositoryRoot ('artifacts\explainer-videos\vs\work\' + $demo + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '\' + $name)
     New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
     Copy-Item $source $target -Recurse
+    # Prebuilt third-party libraries of a demo (vendor/<name>/<name>.vcxproj), built before the take.
+    foreach ($project in Get-ChildItem (Join-Path $target 'vendor') -Filter '*.vcxproj' -Recurse -ErrorAction SilentlyContinue) {
+        $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+        & $msbuild $project.FullName /nologo /v:q /p:Configuration=Debug /p:Platform=x64 ("/p:SolutionDir=" + $target + '\') | Out-Null
+        Assert ($LASTEXITCODE -eq 0) ('The demo library ' + $project.Name + ' did not build.')
+    }
     # CppPilot reviews and isolates AI changes with Git.
     Set-Content -Path (Join-Path $target '.gitignore') -Encoding ASCII -Value @('build/', '.vs/', '*.user')
     & git -C $target -c core.autocrlf=false init -q -b main 2>$null | Out-Null
@@ -258,6 +264,8 @@ function Set-Layout($vs, [string[]]$open) {
     $visible = Get-WindowRect $handle
     Assert ($visible[2] -eq $Width -and $visible[3] -eq $Height) ("The Visual Studio window is {0}x{1} instead of {2}x{3}." -f $visible[2], $visible[3], $Width, $Height)
     try { $vs.Dte.ExecuteCommand('Window.CloseAllDocuments') } catch { }
+    # A source file changed by CppPilot reloads silently instead of asking.
+    try { $vs.Dte.Properties('Environment', 'Documents').Item('AutoloadExternalChanges').Value = $true } catch { }
     foreach ($caption in 'CppPilot', 'Output') {
         for ($i = $vs.Dte.Windows.Count; $i -ge 1; $i--) {
             try { $window = $vs.Dte.Windows.Item($i); if ($window.Caption -like "$caption*") { $window.Close() } } catch { }
@@ -391,6 +399,23 @@ function Press([string]$key, [string[]]$modifiers = @()) {
     Start-Sleep -Milliseconds 250
 }
 
+# ---------------------------------------------------------------- editor
+# Clicks in the open document, puts the caret at a line and column, and types like a person.
+# Escape closes IntelliSense completion before the next key.
+function Edit-Code($vs, [string]$file, [int]$line, [int]$column, [string]$text) {
+    $pane = Find-Element $vs $file $CT::Pane '' 10
+    Invoke-Click $pane -x 0.4 -after 400
+    $vs.Dte.ActiveDocument.Selection.MoveToLineAndOffset($line, $column)
+    Start-Sleep -Milliseconds 500
+    $Pointer::Type($text, 70)
+    Start-Sleep -Milliseconds 300
+    Press Escape
+}
+function Get-DocumentText($vs) {
+    $document = $vs.Dte.ActiveDocument.Object('TextDocument')
+    return $document.StartPoint.CreateEditPoint().GetText($document.EndPoint)
+}
+
 # ---------------------------------------------------------------- builds
 function Wait-Build($vs, [int]$seconds = 180) {
     # The build may not have started yet when this is called.
@@ -445,10 +470,16 @@ function Expand-Node($node) {
 }
 
 # ---------------------------------------------------------------- property pages
+# Selects the project, then Project > Properties: the project's context menu is taller than the
+# window and its Properties item would be out of the video.
 function Open-ProjectProperties($vs, [string]$project) {
     $node = Find-TreeNode $vs $project
-    Invoke-Click $node -Right -after 700
-    Invoke-ContextItem $vs 'Properties'
+    Invoke-Click $node -x 0.3 -after 600
+    $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
+    Invoke-Click (Find-Element $vs 'Project' $CT::MenuItem -root $menuBar) -after 600
+    $item = Find-Matching $vs ('^(' + [regex]::Escape($project) + ' )?Properties$') $CT::MenuItem 10
+    Assert ($item.Current.BoundingRectangle.Bottom -le (Get-WindowRect $vs.Process.MainWindowHandle)[3]) 'Project > Properties is below the recorded window.'
+    Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
     Find-Matching $vs ('^' + [regex]::Escape($project) + ' Property Pages') $CT::Window 20
 }
 # The page tree is a Win32 tree view that UI Automation does not expose: Win32Tree reads it.
@@ -697,11 +728,126 @@ $takes = @{
         Invoke-CppPilotFix $vs 'LNK2038'
         Save-Changes $vs
     }
+    'c2065-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Greeter built without <iostream>.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2065') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 1 1 '#include <iostream>'
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '^#include <iostream>\r?\n#include <string>') ('Unexpected edit: ' + $text.Substring(0, [Math]::Min(80, $text.Length)))
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Greeter still fails after including <iostream>.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2065-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Greeter built without <iostream>.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2065'
+        Save-Changes $vs
+    }
+    'lnk1104-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Reporter built without its library directory.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK1104') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Show-AllFiles $vs
+        foreach ($folder in 'Reporter', 'thirdparty', 'lib') { $null = Open-TreeNode $vs $folder }
+        Move-PointerTo (Find-TreeNode $vs 'mylib.lib') 0.5 400
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        $dialog = Open-ProjectProperties $vs 'Reporter'
+        Mark 'properties'
+        Select-PropertyPage $vs $dialog 'Linker', 'General'
+        $row = Find-Element $vs 'Additional Library Directories' $null '' 10 $dialog
+        Invoke-Click $row -x 0.75 -after 600
+        Mark 'library-row'
+        $Pointer::Type('$(ProjectDir)thirdparty\lib', 45)
+        Start-Sleep -Milliseconds 600
+        Press Enter
+        Mark 'library-typed'
+        Start-Sleep -Seconds 2
+        Close-PropertyPages $vs $dialog
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Reporter still fails after adding the library directory.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk1104-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Reporter built without its library directory.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK1104'
+        Save-Changes $vs
+    }
+    'lnk2005-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Geometry built with a function defined in a header.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK2005') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $null = Open-TreeNode $vs 'Geometry'
+        Invoke-Click (Find-TreeNode $vs 'util.h') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'util.h' 4 1 'inline '
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\ninline int Twice\(int value\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Geometry still fails after making Twice inline.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk2005-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Geometry built with a function defined in a header.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK2005'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
     c1083 = @{ Folder = 'C1083'; Solution = 'ConfigReader.sln'; Projects = 1; Open = @('ConfigReader\main.cpp') }
     lnk2038 = @{ Folder = 'Lnk2038'; Solution = 'RuntimeDemo.sln'; Projects = 2; Open = @('App\main.cpp') }
+    c2065 = @{ Folder = 'C2065'; Solution = 'Greeter.sln'; Projects = 1; Open = @('Greeter\main.cpp') }
+    lnk1104 = @{ Folder = 'Lnk1104'; Solution = 'Reporter.sln'; Projects = 1; Open = @('Reporter\main.cpp') }
+    lnk2005 = @{ Folder = 'Lnk2005'; Solution = 'Geometry.sln'; Projects = 1; Open = @('Geometry\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

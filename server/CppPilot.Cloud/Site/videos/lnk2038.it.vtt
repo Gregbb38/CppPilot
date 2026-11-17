@@ -23,83 +23,83 @@ MT_StaticRelease non
 corrisponde a MD_DynamicRelease.
 
 6
-00:00:23.974 --> 00:00:29.670
+00:00:24.363 --> 00:00:30.059
 Nelle proprietà di App, in
 C/C++, Generazione codice,
 
 7
-00:00:29.670 --> 00:00:34.077
+00:00:30.059 --> 00:00:34.466
 la Libreria di runtime è DLL multithread,
 
 8
-00:00:34.077 --> 00:00:34.507
+00:00:34.466 --> 00:00:34.896
 /MD.
 
 9
-00:00:35.557 --> 00:00:37.723
+00:00:35.946 --> 00:00:38.112
 MathLib usa Multithread,
 
 10
-00:00:37.723 --> 00:00:38.084
+00:00:38.112 --> 00:00:38.473
 /MT.
 
 11
-00:00:38.084 --> 00:00:40.610
+00:00:38.473 --> 00:00:40.999
 Le due devono corrispondere:
 
 12
-00:00:40.610 --> 00:00:44.490
+00:00:40.999 --> 00:00:44.879
 impostate anche MathLib su DLL multithread.
 
 13
-00:00:50.461 --> 00:00:52.672
+00:00:51.928 --> 00:00:54.140
 Fate clic su OK e ricompilate.
 
 14
-00:00:52.672 --> 00:00:58.054
+00:00:54.140 --> 00:00:59.521
 Ora i due progetti usano la stessa
 libreria di runtime e la build riesce.
 
 15
-00:01:03.397 --> 00:01:07.356
+00:01:05.195 --> 00:01:09.154
 Ora lo stesso errore, corretto da CppPilot.
 
 16
-00:01:08.806 --> 00:01:12.770
+00:01:10.604 --> 00:01:14.569
 Dopo la build fallita,
 selezionate l'errore nell'Elenco
 
 17
-00:01:12.770 --> 00:01:15.654
+00:01:14.569 --> 00:01:17.452
 errori e fate clic su Fix with CppPilot.
 
 18
-00:01:25.142 --> 00:01:28.830
+00:01:26.940 --> 00:01:30.629
 Fate clic su Fix nella scheda LNK2038.
 
 19
-00:01:31.191 --> 00:01:35.667
+00:01:32.989 --> 00:01:37.465
 L'IA confronta le impostazioni
 della libreria di runtime dei due
 
 20
-00:01:35.667 --> 00:01:39.584
+00:01:37.465 --> 00:01:41.382
 progetti e imposta MathLib su
 DLL multithread, come App.
 
 21
-00:01:40.634 --> 00:01:44.012
+00:01:42.432 --> 00:01:45.811
 Visual Studio ricarica il progetto e CppPilot
 
 22
-00:01:44.012 --> 00:01:47.240
+00:01:45.811 --> 00:01:49.039
 ricompila App per verificare la correzione:
 
 23
-00:01:47.240 --> 00:01:48.667
+00:01:49.039 --> 00:01:50.465
 l'errore è risolto.
 
 24
-00:01:56.659 --> 00:02:02.587
+00:01:58.457 --> 00:02:04.385
 CppPilot spiega e corregge gli errori
 di compilazione C++ in Visual Studio.

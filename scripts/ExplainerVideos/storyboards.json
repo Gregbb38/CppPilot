@@ -385,6 +385,343 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2065",
+      "code": "C2065",
+      "title": {
+        "en": "A missing header",
+        "fr": "Un en-tête manquant",
+        "de": "Ein fehlender Header",
+        "it": "Un'intestazione mancante",
+        "es": "Un encabezado que falta"
+      },
+      "intro": {
+        "en": "C2065, undeclared identifier: fixed by hand, then with CppPilot.",
+        "fr": "C2065, identificateur non déclaré : corrigé à la main, puis avec CppPilot.",
+        "de": "C2065, nicht deklarierter Bezeichner: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2065, identificatore non dichiarato: corretto a mano, poi con CppPilot.",
+        "es": "C2065, identificador no declarado: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty sixty-five, undeclared identifier: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2065-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2065-manual",
+          "from": "intro",
+          "to": "error-shown+3",
+          "en": "Greeter prints a greeting with std::cout, but it only includes <string>. The build fails with C2065: cout is an undeclared identifier.",
+          "spoken": "Greeter prints a greeting with standard C out, but it only includes the string header. The build fails with C twenty sixty-five: C out is an undeclared identifier.",
+          "fr": "Greeter affiche un message avec std::cout, mais n'inclut que <string>. Le build échoue avec C2065 : cout est un identificateur non déclaré.",
+          "de": "Greeter gibt mit std::cout einen Gruß aus, bindet aber nur <string> ein. Der Build scheitert mit C2065: cout ist ein nicht deklarierter Bezeichner.",
+          "it": "Greeter stampa un saluto con std::cout, ma include solo <string>. La build fallisce con C2065: cout è un identificatore non dichiarato.",
+          "es": "Greeter muestra un saludo con std::cout, pero solo incluye <string>. La compilación falla con C2065: cout es un identificador no declarado."
+        },
+        {
+          "take": "c2065-manual",
+          "from": "error-shown+3",
+          "to": "typed+1",
+          "en": "std::cout is declared in <iostream>. Add #include <iostream> at the top of the file.",
+          "spoken": "Standard C out is declared in the I O stream header. Add an include of I O stream at the top of the file.",
+          "fr": "std::cout est déclaré dans <iostream>. Ajoutez #include <iostream> en tête du fichier.",
+          "de": "std::cout ist in <iostream> deklariert. Fügen Sie am Anfang der Datei #include <iostream> hinzu.",
+          "it": "std::cout è dichiarato in <iostream>. Aggiungete #include <iostream> all'inizio del file.",
+          "es": "std::cout se declara en <iostream>. Añada #include <iostream> al principio del archivo."
+        },
+        {
+          "take": "c2065-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the compiler now knows cout, and the build succeeds.",
+          "spoken": "Build again: the compiler now knows C out, and the build succeeds.",
+          "fr": "Relancez le build : le compilateur connaît maintenant cout, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Compiler kennt jetzt cout, und der Build gelingt.",
+          "it": "Ricompilate: ora il compilatore conosce cout e la build riesce.",
+          "es": "Vuelva a compilar: el compilador ya conoce cout y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2065-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2065-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2065 card.",
+          "spoken": "Click Fix on the C twenty sixty-five card.",
+          "fr": "Cliquez sur Fix sur la carte C2065.",
+          "de": "Klicken Sie auf der Karte C2065 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2065.",
+          "es": "Haga clic en Fix en la tarjeta C2065."
+        },
+        {
+          "take": "c2065-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI reads the error and main.cpp, and adds #include <iostream> at the top of the file.",
+          "spoken": "The A I reads the error and main dot C P P, and adds an include of I O stream at the top of the file.",
+          "fr": "L'IA lit l'erreur et main.cpp, puis ajoute #include <iostream> en tête du fichier.",
+          "de": "Die KI liest den Fehler und main.cpp und fügt am Anfang der Datei #include <iostream> hinzu.",
+          "it": "L'IA legge l'errore e main.cpp, poi aggiunge #include <iostream> all'inizio del file.",
+          "es": "La IA lee el error y main.cpp, y añade #include <iostream> al principio del archivo."
+        },
+        {
+          "take": "c2065-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "lnk1104",
+      "code": "LNK1104",
+      "title": {
+        "en": "A library folder that is not configured",
+        "fr": "Un dossier de bibliothèques non configuré",
+        "de": "Ein nicht konfiguriertes Bibliotheksverzeichnis",
+        "it": "Una directory delle librerie non configurata",
+        "es": "Un directorio de bibliotecas sin configurar"
+      },
+      "intro": {
+        "en": "LNK1104, cannot open file: fixed by hand, then with CppPilot.",
+        "fr": "LNK1104, impossible d'ouvrir le fichier : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK1104, Datei kann nicht geöffnet werden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK1104, impossibile aprire il file: corretto a mano, poi con CppPilot.",
+        "es": "LNK1104, no se puede abrir el archivo: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K eleven oh four, cannot open file: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk1104-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk1104-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Reporter links with mylib.lib, a prebuilt third-party library. The build fails with LNK1104: cannot open file mylib.lib.",
+          "spoken": "Reporter links with my lib dot lib, a prebuilt third-party library. The build fails with L N K eleven oh four: cannot open file my lib dot lib.",
+          "fr": "Reporter est lié à mylib.lib, une bibliothèque tierce précompilée. Le build échoue avec LNK1104 : impossible d'ouvrir le fichier mylib.lib.",
+          "de": "Reporter wird mit mylib.lib gelinkt, einer vorkompilierten Drittanbieterbibliothek. Der Build scheitert mit LNK1104: Datei mylib.lib kann nicht geöffnet werden.",
+          "it": "Reporter è collegato a mylib.lib, una libreria di terze parti precompilata. La build fallisce con LNK1104: impossibile aprire il file mylib.lib.",
+          "es": "Reporter se enlaza con mylib.lib, una biblioteca de terceros precompilada. La compilación falla con LNK1104: no se puede abrir el archivo mylib.lib."
+        },
+        {
+          "take": "lnk1104-manual",
+          "from": "error-shown+3.5",
+          "to": "file-shown+3.5",
+          "en": "With Show All Files, the library is there, in thirdparty, lib. But the linker only searches the library directories of the project.",
+          "spoken": "With Show All Files, the library is there, in third party, lib. But the linker only searches the library directories of the project.",
+          "fr": "Avec Afficher tous les fichiers, la bibliothèque est bien là, dans thirdparty/lib. Mais l'éditeur de liens ne cherche que dans les répertoires de bibliothèques du projet.",
+          "de": "Mit „Alle Dateien anzeigen“ ist die Bibliothek zu sehen, in thirdparty/lib. Der Linker sucht aber nur in den Bibliotheksverzeichnissen des Projekts.",
+          "it": "Con Mostra tutti i file, la libreria c'è, in thirdparty/lib. Ma il linker cerca solo nelle directory delle librerie del progetto.",
+          "es": "Con Mostrar todos los archivos, la biblioteca está ahí, en thirdparty/lib. Pero el enlazador solo busca en los directorios de bibliotecas del proyecto."
+        },
+        {
+          "take": "lnk1104-manual",
+          "from": "file-shown+3.5",
+          "to": "library-typed+1",
+          "en": "Open the project properties. Under Linker, General, add the folder to Additional Library Directories: $(ProjectDir)thirdparty\\lib.",
+          "spoken": "Open the project properties. Under Linker, General, add the folder to Additional Library Directories: project dir, third party, lib.",
+          "fr": "Ouvrez les propriétés du projet. Dans Éditeur de liens, Général, ajoutez le dossier aux Répertoires de bibliothèques supplémentaires : $(ProjectDir)thirdparty\\lib.",
+          "de": "Öffnen Sie die Projekteigenschaften. Fügen Sie unter Linker, Allgemein, den Ordner zu „Zusätzliche Bibliotheksverzeichnisse“ hinzu: $(ProjectDir)thirdparty\\lib.",
+          "it": "Aprite le proprietà del progetto. In Linker, Generale, aggiungete la cartella a Directory librerie aggiuntive: $(ProjectDir)thirdparty\\lib.",
+          "es": "Abra las propiedades del proyecto. En Vinculador, General, añada la carpeta a Directorios de bibliotecas adicionales: $(ProjectDir)thirdparty\\lib."
+        },
+        {
+          "take": "lnk1104-manual",
+          "from": "library-typed+1",
+          "to": "end",
+          "en": "Click OK and build again. The linker now finds mylib.lib, and the build succeeds.",
+          "spoken": "Click OK and build again. The linker now finds my lib dot lib, and the build succeeds.",
+          "fr": "Cliquez sur OK et relancez le build. L'éditeur de liens trouve maintenant mylib.lib, et le build réussit.",
+          "de": "Klicken Sie auf OK und bauen Sie erneut. Der Linker findet jetzt mylib.lib, und der Build gelingt.",
+          "it": "Fate clic su OK e ricompilate. Ora il linker trova mylib.lib e la build riesce.",
+          "es": "Haga clic en OK y vuelva a compilar. El enlazador encuentra ahora mylib.lib y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk1104-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk1104-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK1104 card.",
+          "spoken": "Click Fix on the L N K eleven oh four card.",
+          "fr": "Cliquez sur Fix sur la carte LNK1104.",
+          "de": "Klicken Sie auf der Karte LNK1104 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK1104.",
+          "es": "Haga clic en Fix en la tarjeta LNK1104."
+        },
+        {
+          "take": "lnk1104-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "reload-0.3",
+          "fit": true,
+          "en": "The AI finds mylib.lib in the project folder, and adds its folder to the library directories of Reporter.vcxproj.",
+          "spoken": "The A I finds my lib dot lib in the project folder, and adds its folder to the library directories of Reporter dot V C X proj.",
+          "fr": "L'IA trouve mylib.lib dans le dossier du projet et ajoute son dossier aux répertoires de bibliothèques de Reporter.vcxproj.",
+          "de": "Die KI findet mylib.lib im Projektordner und fügt dessen Ordner zu den Bibliotheksverzeichnissen von Reporter.vcxproj hinzu.",
+          "it": "L'IA trova mylib.lib nella cartella del progetto e aggiunge la sua cartella alle directory delle librerie di Reporter.vcxproj.",
+          "es": "La IA encuentra mylib.lib en la carpeta del proyecto y añade su carpeta a los directorios de bibliotecas de Reporter.vcxproj."
+        },
+        {
+          "take": "lnk1104-cpppilot",
+          "from": "reload-0.3",
+          "to": "end",
+          "en": "Visual Studio reloads the project, and CppPilot rebuilds it to check the fix: the error is resolved.",
+          "spoken": "Visual Studio reloads the project, and C plus plus Pilot rebuilds it to check the fix: the error is resolved.",
+          "fr": "Visual Studio recharge le projet, et CppPilot le recompile pour vérifier la correction : l'erreur est résolue.",
+          "de": "Visual Studio lädt das Projekt neu, und CppPilot baut es neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "Visual Studio ricarica il progetto e CppPilot lo ricompila per verificare la correzione: l'errore è risolto.",
+          "es": "Visual Studio vuelve a cargar el proyecto y CppPilot lo recompila para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "lnk2005",
+      "code": "LNK2005",
+      "title": {
+        "en": "A function defined in a header",
+        "fr": "Une fonction définie dans un en-tête",
+        "de": "Eine im Header definierte Funktion",
+        "it": "Una funzione definita in un'intestazione",
+        "es": "Una función definida en un encabezado"
+      },
+      "intro": {
+        "en": "LNK2005, symbol already defined: fixed by hand, then with CppPilot.",
+        "fr": "LNK2005, symbole déjà défini : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK2005, Symbol bereits definiert: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK2005, simbolo già definito: corretto a mano, poi con CppPilot.",
+        "es": "LNK2005, símbolo ya definido: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K twenty oh five, symbol already defined: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk2005-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk2005-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "main.cpp and perimeter.cpp both include util.h. The build fails with LNK2005: Twice is already defined in main.obj.",
+          "spoken": "Main dot C P P and perimeter dot C P P both include util dot H. The build fails with L N K twenty oh five: Twice is already defined in main dot obj.",
+          "fr": "main.cpp et perimeter.cpp incluent tous deux util.h. Le build échoue avec LNK2005 : Twice est déjà défini dans main.obj.",
+          "de": "main.cpp und perimeter.cpp binden beide util.h ein. Der Build scheitert mit LNK2005: Twice ist bereits in main.obj definiert.",
+          "it": "main.cpp e perimeter.cpp includono entrambi util.h. La build fallisce con LNK2005: Twice è già definito in main.obj.",
+          "es": "main.cpp y perimeter.cpp incluyen util.h. La compilación falla con LNK2005: Twice ya está definido en main.obj."
+        },
+        {
+          "take": "lnk2005-manual",
+          "from": "error-shown+3.5",
+          "to": "editing",
+          "en": "util.h defines the function Twice. Each source file that includes it compiles its own copy, and the linker finds two definitions.",
+          "spoken": "Util dot H defines the function Twice. Each source file that includes it compiles its own copy, and the linker finds two definitions.",
+          "fr": "util.h définit la fonction Twice. Chaque fichier source qui l'inclut en compile sa propre copie, et l'éditeur de liens trouve deux définitions.",
+          "de": "util.h definiert die Funktion Twice. Jede Quelldatei, die den Header einbindet, kompiliert eine eigene Kopie, und der Linker findet zwei Definitionen.",
+          "it": "util.h definisce la funzione Twice. Ogni file sorgente che la include ne compila una copia, e il linker trova due definizioni.",
+          "es": "util.h define la función Twice. Cada archivo fuente que lo incluye compila su propia copia, y el enlazador encuentra dos definiciones."
+        },
+        {
+          "take": "lnk2005-manual",
+          "from": "editing",
+          "to": "end",
+          "en": "Mark the function inline: identical definitions are then allowed in several files. Build again, and the build succeeds.",
+          "fr": "Déclarez la fonction inline : des définitions identiques sont alors permises dans plusieurs fichiers. Relancez le build, et il réussit.",
+          "de": "Markieren Sie die Funktion als inline: Dann sind identische Definitionen in mehreren Dateien erlaubt. Bauen Sie erneut, und der Build gelingt.",
+          "it": "Dichiarate la funzione inline: definizioni identiche sono allora consentite in più file. Ricompilate e la build riesce.",
+          "es": "Marque la función como inline: así se permiten definiciones idénticas en varios archivos. Vuelva a compilar y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk2005-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk2005-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK2005 card.",
+          "spoken": "Click Fix on the L N K twenty oh five card.",
+          "fr": "Cliquez sur Fix sur la carte LNK2005.",
+          "de": "Klicken Sie auf der Karte LNK2005 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK2005.",
+          "es": "Haga clic en Fix en la tarjeta LNK2005."
+        },
+        {
+          "take": "lnk2005-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that util.h defines Twice in a header included twice, and marks the function inline.",
+          "spoken": "The A I sees that util dot H defines Twice in a header included twice, and marks the function inline.",
+          "fr": "L'IA voit que util.h définit Twice dans un en-tête inclus deux fois, et déclare la fonction inline.",
+          "de": "Die KI erkennt, dass util.h die Funktion Twice in einem zweimal eingebundenen Header definiert, und markiert sie als inline.",
+          "it": "L'IA vede che util.h definisce Twice in un'intestazione inclusa due volte e dichiara la funzione inline.",
+          "es": "La IA ve que util.h define Twice en un encabezado incluido dos veces y marca la función como inline."
+        },
+        {
+          "take": "lnk2005-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

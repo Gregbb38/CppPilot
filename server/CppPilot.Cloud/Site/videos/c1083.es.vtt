@@ -24,78 +24,78 @@ no se puede abrir el archivo
 de inclusión json.hpp.
 
 6
-00:00:21.979 --> 00:00:27.065
+00:00:22.245 --> 00:00:27.331
 Con Mostrar todos los archivos, el
 encabezado está ahí, en thirdparty/include.
 
 7
-00:00:27.065 --> 00:00:31.956
+00:00:27.331 --> 00:00:32.222
 Pero el compilador solo busca en los
 directorios de inclusión del proyecto.
 
 8
-00:00:35.880 --> 00:00:38.986
+00:00:36.311 --> 00:00:39.417
 Abra las propiedades del proyecto.
 
 9
-00:00:38.986 --> 00:00:45.838
+00:00:39.417 --> 00:00:46.269
 En C/C++, General, añada la carpeta a
 Directorios de inclusión adicionales:
 
 10
-00:00:45.838 --> 00:00:48.762
+00:00:46.269 --> 00:00:49.193
 $(ProjectDir)thirdparty\include.
 
 11
-00:00:51.198 --> 00:00:53.945
+00:00:53.064 --> 00:00:55.811
 Haga clic en OK y vuelva a compilar.
 
 12
-00:00:53.945 --> 00:00:59.136
+00:00:55.811 --> 00:01:01.002
 El compilador encuentra ahora json.hpp
 y la compilación se completa.
 
 13
-00:01:04.168 --> 00:01:08.127
+00:01:05.976 --> 00:01:09.935
 Ahora, el mismo error, corregido por CppPilot.
 
 14
-00:01:09.577 --> 00:01:13.528
+00:01:11.385 --> 00:01:15.336
 Tras la compilación fallida,
 seleccione el error en la Lista
 
 15
-00:01:13.528 --> 00:01:16.425
+00:01:15.336 --> 00:01:18.233
 de errores y haga clic en Fix with CppPilot.
 
 16
-00:01:24.973 --> 00:01:28.042
+00:01:26.781 --> 00:01:29.850
 Haga clic en Fix en la tarjeta C1083.
 
 17
-00:01:30.995 --> 00:01:36.833
+00:01:32.803 --> 00:01:38.641
 La IA encuentra json.hpp en la carpeta
 del proyecto y añade su carpeta a los
 
 18
-00:01:36.833 --> 00:01:43.287
+00:01:38.641 --> 00:01:45.095
 directorios de inclusión de ConfigReader.vcxproj,
 conservando los valores heredados.
 
 19
-00:01:44.337 --> 00:01:47.838
+00:01:46.145 --> 00:01:49.646
 Visual Studio vuelve a cargar
 el proyecto y CppPilot
 
 20
-00:01:47.838 --> 00:01:50.666
+00:01:49.646 --> 00:01:52.474
 lo recompila para comprobar la corrección:
 
 21
-00:01:50.666 --> 00:01:52.215
+00:01:52.474 --> 00:01:54.023
 el error está resuelto.
 
 22
-00:02:00.009 --> 00:02:05.937
+00:02:01.817 --> 00:02:07.745
 CppPilot explica y corrige los errores
 de compilación de C++ en Visual Studio.

@@ -22,78 +22,78 @@ The build fails with C1083:
 cannot open include file json.hpp.
 
 6
-00:00:21.979 --> 00:00:26.148
+00:00:22.245 --> 00:00:26.414
 With Show All Files, the header
 is there, in thirdparty,
 
 7
-00:00:26.148 --> 00:00:26.744
+00:00:26.414 --> 00:00:27.010
 include.
 
 8
-00:00:26.744 --> 00:00:31.956
+00:00:27.010 --> 00:00:32.222
 But the compiler only searches the
 include directories of the project.
 
 9
-00:00:35.880 --> 00:00:38.633
+00:00:36.311 --> 00:00:39.064
 Open the project properties.
 
 10
-00:00:38.633 --> 00:00:45.615
+00:00:39.064 --> 00:00:46.046
 Under C/C++, General, add the folder
 to Additional Include Directories:
 
 11
-00:00:45.615 --> 00:00:48.762
+00:00:46.046 --> 00:00:49.193
 $(ProjectDir)thirdparty\include.
 
 12
-00:00:51.198 --> 00:00:53.648
+00:00:53.064 --> 00:00:55.514
 Click OK and build again.
 
 13
-00:00:53.648 --> 00:00:59.136
+00:00:55.514 --> 00:01:01.002
 The compiler now finds json.hpp,
 and the build succeeds.
 
 14
-00:01:04.168 --> 00:01:08.127
+00:01:05.976 --> 00:01:09.935
 Now the same error, fixed by CppPilot.
 
 15
-00:01:09.577 --> 00:01:13.276
+00:01:11.385 --> 00:01:15.084
 After the failed build,
 select the error in the
 
 16
-00:01:13.276 --> 00:01:16.425
+00:01:15.084 --> 00:01:18.233
 Error List, and click Fix with CppPilot.
 
 17
-00:01:24.973 --> 00:01:28.042
+00:01:26.781 --> 00:01:29.850
 Click Fix on the C1083 card.
 
 18
-00:01:30.995 --> 00:01:37.692
+00:01:32.803 --> 00:01:39.500
 The AI finds json.hpp in the project
 folder, and adds its folder to the include
 
 19
-00:01:37.692 --> 00:01:43.287
+00:01:39.500 --> 00:01:45.095
 directories of ConfigReader.vcxproj,
 keeping the inherited values.
 
 20
-00:01:44.337 --> 00:01:50.464
+00:01:46.145 --> 00:01:52.272
 Visual Studio reloads the project, and
 CppPilot rebuilds it to check the fix:
 
 21
-00:01:50.464 --> 00:01:52.215
+00:01:52.272 --> 00:01:54.023
 the error is resolved.
 
 22
-00:02:00.009 --> 00:02:05.937
+00:02:01.817 --> 00:02:07.745
 CppPilot explains and fixes C++
 build errors in Visual Studio.

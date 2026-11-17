@@ -24,87 +24,87 @@ Includedatei json.hpp kann
 nicht geöffnet werden.
 
 6
-00:00:21.979 --> 00:00:27.140
+00:00:22.245 --> 00:00:27.406
 Mit „Alle Dateien anzeigen“ ist der
 Header zu sehen, in thirdparty/include.
 
 7
-00:00:27.140 --> 00:00:31.956
+00:00:27.406 --> 00:00:32.222
 Der Compiler sucht aber nur in den
 Includeverzeichnissen des Projekts.
 
 8
-00:00:35.880 --> 00:00:38.852
+00:00:36.311 --> 00:00:39.283
 Öffnen Sie die Projekteigenschaften.
 
 9
-00:00:38.852 --> 00:00:42.734
+00:00:39.283 --> 00:00:43.165
 Fügen Sie unter C/C++,
 Allgemein, den Ordner zu
 
 10
-00:00:42.734 --> 00:00:46.119
+00:00:43.165 --> 00:00:46.550
 „Zusätzliche Includeverzeichnisse“ hinzu:
 
 11
-00:00:46.119 --> 00:00:48.762
+00:00:46.550 --> 00:00:49.193
 $(ProjectDir)thirdparty\include.
 
 12
-00:00:51.198 --> 00:00:54.438
+00:00:53.064 --> 00:00:56.304
 Klicken Sie auf OK und bauen Sie erneut.
 
 13
-00:00:54.438 --> 00:00:59.136
+00:00:56.304 --> 00:01:01.002
 Der Compiler findet jetzt
 json.hpp, und der Build gelingt.
 
 14
-00:01:04.168 --> 00:01:08.127
+00:01:05.976 --> 00:01:09.935
 Jetzt derselbe Fehler, behoben von CppPilot.
 
 15
-00:01:09.577 --> 00:01:13.119
+00:01:11.385 --> 00:01:14.927
 Wählen Sie nach dem fehlgeschlagenen
 Build den Fehler in der
 
 16
-00:01:13.119 --> 00:01:16.425
+00:01:14.927 --> 00:01:18.233
 Fehlerliste aus und klicken
 Sie auf „Fix with CppPilot“.
 
 17
-00:01:24.973 --> 00:01:28.042
+00:01:26.781 --> 00:01:29.850
 Klicken Sie auf der Karte C1083 auf „Fix“.
 
 18
-00:01:30.995 --> 00:01:36.166
+00:01:32.803 --> 00:01:37.974
 Die KI findet json.hpp im Projektordner
 und fügt dessen Ordner zu den
 
 19
-00:01:36.166 --> 00:01:42.013
+00:01:37.974 --> 00:01:43.821
 Includeverzeichnissen von ConfigReader.vcxproj
 hinzu, wobei die geerbten Werte
 
 20
-00:01:42.013 --> 00:01:43.287
+00:01:43.821 --> 00:01:45.095
 erhalten bleiben.
 
 21
-00:01:44.337 --> 00:01:47.743
+00:01:46.145 --> 00:01:49.551
 Visual Studio lädt das
 Projekt neu, und CppPilot
 
 22
-00:01:47.743 --> 00:01:50.582
+00:01:49.551 --> 00:01:52.390
 baut es neu, um die Korrektur zu prüfen:
 
 23
-00:01:50.582 --> 00:01:52.215
+00:01:52.390 --> 00:01:54.023
 Der Fehler ist behoben.
 
 24
-00:02:00.009 --> 00:02:05.937
+00:02:01.817 --> 00:02:07.745
 CppPilot erklärt und behebt
 C++-Buildfehler in Visual Studio.

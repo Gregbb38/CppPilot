@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.910
+C2065, identificador no declarado:
+
+2
+00:00:03.910 --> 00:00:08.098
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.548 --> 00:00:15.161
+Greeter muestra un saludo con
+std::cout, pero solo incluye <string>.
+
+4
+00:00:15.161 --> 00:00:17.719
+La compilación falla con C2065:
+
+5
+00:00:17.719 --> 00:00:20.855
+cout es un identificador no declarado.
+
+6
+00:00:22.124 --> 00:00:25.088
+std::cout se declara en <iostream>.
+
+7
+00:00:25.088 --> 00:00:29.407
+Añada #include <iostream>
+al principio del archivo.
+
+8
+00:00:30.457 --> 00:00:31.690
+Vuelva a compilar:
+
+9
+00:00:31.690 --> 00:00:35.661
+el compilador ya conoce cout
+y la compilación se completa.
+
+10
+00:00:40.993 --> 00:00:44.952
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:46.402 --> 00:00:50.353
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:50.353 --> 00:00:53.251
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:02.469 --> 00:01:05.863
+Haga clic en Fix en la tarjeta C2065.
+
+14
+00:01:08.468 --> 00:01:15.257
+La IA lee el error y main.cpp, y añade
+#include <iostream> al principio del archivo.
+
+15
+00:01:16.307 --> 00:01:20.484
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+16
+00:01:20.484 --> 00:01:22.085
+el error está resuelto.
+
+17
+00:01:23.602 --> 00:01:29.530
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

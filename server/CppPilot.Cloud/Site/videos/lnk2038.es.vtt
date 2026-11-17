@@ -24,90 +24,90 @@ MT_StaticRelease no coincide
 con MD_DynamicRelease.
 
 6
-00:00:23.974 --> 00:00:29.108
+00:00:24.363 --> 00:00:29.497
 En las propiedades de App, en
 C/C++, Generación de código,
 
 7
-00:00:29.108 --> 00:00:34.153
+00:00:29.497 --> 00:00:34.542
 la Biblioteca en tiempo de
 ejecución es DLL multiproceso,
 
 8
-00:00:34.153 --> 00:00:34.507
+00:00:34.542 --> 00:00:34.896
 /MD.
 
 9
-00:00:35.557 --> 00:00:37.813
+00:00:35.946 --> 00:00:38.202
 MathLib usa Multiproceso,
 
 10
-00:00:37.813 --> 00:00:38.174
+00:00:38.202 --> 00:00:38.563
 /MT.
 
 11
-00:00:38.174 --> 00:00:40.159
+00:00:38.563 --> 00:00:40.548
 Ambas deben coincidir:
 
 12
-00:00:40.159 --> 00:00:44.490
+00:00:40.548 --> 00:00:44.879
 configure también MathLib
 como DLL multiproceso.
 
 13
-00:00:50.461 --> 00:00:52.500
+00:00:51.928 --> 00:00:53.968
 Haga clic en OK y vuelva a compilar.
 
 14
-00:00:52.500 --> 00:00:55.674
+00:00:53.968 --> 00:00:57.141
 Ahora ambos proyectos usan la
 misma biblioteca en tiempo
 
 15
-00:00:55.674 --> 00:00:58.054
+00:00:57.141 --> 00:00:59.521
 de ejecución y la compilación se completa.
 
 16
-00:01:03.397 --> 00:01:07.356
+00:01:05.195 --> 00:01:09.154
 Ahora, el mismo error, corregido por CppPilot.
 
 17
-00:01:08.806 --> 00:01:12.756
+00:01:10.604 --> 00:01:14.555
 Tras la compilación fallida,
 seleccione el error en la Lista
 
 18
-00:01:12.756 --> 00:01:15.654
+00:01:14.555 --> 00:01:17.452
 de errores y haga clic en Fix with CppPilot.
 
 19
-00:01:25.142 --> 00:01:28.830
+00:01:26.940 --> 00:01:30.629
 Haga clic en Fix en la tarjeta LNK2038.
 
 20
-00:01:31.191 --> 00:01:35.732
+00:01:32.989 --> 00:01:37.531
 La IA compara la configuración de la
 biblioteca en tiempo de ejecución de ambos
 
 21
-00:01:35.732 --> 00:01:39.584
+00:01:37.531 --> 00:01:41.382
 proyectos y configura MathLib como
 DLL multiproceso, igual que App.
 
 22
-00:01:40.634 --> 00:01:44.174
+00:01:42.432 --> 00:01:45.972
 Visual Studio vuelve a cargar
 el proyecto y CppPilot
 
 23
-00:01:44.174 --> 00:01:47.101
+00:01:45.972 --> 00:01:48.899
 recompila App para comprobar la corrección:
 
 24
-00:01:47.101 --> 00:01:48.667
+00:01:48.899 --> 00:01:50.465
 el error está resuelto.
 
 25
-00:01:56.659 --> 00:02:02.587
+00:01:58.457 --> 00:02:04.385
 CppPilot explica y corrige los errores
 de compilación de C++ en Visual Studio.

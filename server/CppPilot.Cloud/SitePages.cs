@@ -46,7 +46,8 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string TopicsUpdated = "2026-11-13";
 
-    private static string ContentDate(string path) => path is "/errors/lnk2019" or "/errors/c1083" or "/errors/lnk2038" ? "2026-11-17"
+    private static string ContentDate(string path) => path is "/errors/lnk2019" or "/errors/c1083" or "/errors/lnk2038"
+        or "/errors/c2065" or "/errors/lnk1104" or "/errors/lnk2005" ? "2026-11-17"
         : path == "/errors/lnk2001" ? "2026-11-14"
         : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
         || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)

@@ -263,10 +263,16 @@ public static partial class SitePages
     {
         ["LNK2019"] = new(1, "lnk2019", "PT1M54S", "compute.cpp exists on disk but is not part of the project, so the linker reports LNK2019. "
             + "The video includes the file by hand in Solution Explorer, then lets CppPilot fix the same error."),
-        ["C1083"] = new(0, "c1083", "PT2M7S", "json.hpp exists, but its folder is not an include directory, so the compiler reports C1083. "
+        ["C1083"] = new(0, "c1083", "PT2M9S", "json.hpp exists, but its folder is not an include directory, so the compiler reports C1083. "
             + "The video adds the folder in the project properties by hand, then lets CppPilot fix the same error."),
-        ["LNK2038"] = new(0, "lnk2038", "PT2M4S", "An application built with /MD links a static library built with /MT, so the linker reports LNK2038. "
+        ["LNK2038"] = new(0, "lnk2038", "PT2M6S", "An application built with /MD links a static library built with /MT, so the linker reports LNK2038. "
             + "The video aligns the runtime libraries by hand, then lets CppPilot fix the same error."),
+        ["C2065"] = new(1, "c2065", "PT1M31S", "main.cpp uses std::cout but only includes the string header, so the compiler reports C2065. "
+            + "The video adds the missing include by hand, then lets CppPilot fix the same error."),
+        ["LNK1104"] = new(0, "lnk1104", "PT2M9S", "mylib.lib exists, but its folder is not a library directory, so the linker reports LNK1104. "
+            + "The video adds the folder in the project properties by hand, then lets CppPilot fix the same error."),
+        ["LNK2005"] = new(1, "lnk2005", "PT1M39S", "A function defined in a header included by two source files makes the linker report LNK2005. "
+            + "The video marks the function inline by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

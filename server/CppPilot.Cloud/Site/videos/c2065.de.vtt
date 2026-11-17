@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.025
+C2065, nicht deklarierter Bezeichner:
+
+2
+00:00:04.025 --> 00:00:08.098
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.548 --> 00:00:15.163
+Greeter gibt mit std::cout einen Gruß
+aus, bindet aber nur <string> ein.
+
+4
+00:00:15.163 --> 00:00:17.502
+Der Build scheitert mit C2065:
+
+5
+00:00:17.502 --> 00:00:20.855
+cout ist ein nicht deklarierter Bezeichner.
+
+6
+00:00:22.124 --> 00:00:25.114
+std::cout ist in <iostream> deklariert.
+
+7
+00:00:25.114 --> 00:00:29.407
+Fügen Sie am Anfang der Datei
+#include <iostream> hinzu.
+
+8
+00:00:30.457 --> 00:00:31.721
+Bauen Sie erneut:
+
+9
+00:00:31.721 --> 00:00:35.661
+Der Compiler kennt jetzt
+cout, und der Build gelingt.
+
+10
+00:00:40.993 --> 00:00:44.952
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:46.402 --> 00:00:49.945
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:49.945 --> 00:00:53.251
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:02.469 --> 00:01:05.863
+Klicken Sie auf der Karte C2065 auf „Fix“.
+
+14
+00:01:08.468 --> 00:01:12.049
+Die KI liest den Fehler
+und main.cpp und fügt am
+
+15
+00:01:12.049 --> 00:01:15.257
+Anfang der Datei #include <iostream> hinzu.
+
+16
+00:01:16.307 --> 00:01:20.444
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:20.444 --> 00:01:22.085
+Der Fehler ist behoben.
+
+18
+00:01:23.602 --> 00:01:29.530
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

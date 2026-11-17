@@ -621,7 +621,7 @@ public static partial class SitePages
                 <p class="error-eyebrow">{{family}} diagnostic <span aria-hidden="true">/</span> Visual Studio C++</p>
                 <h1><span class="error-code">{{guide.Code}}</span> {{Encode(guide.Title)}}</h1>
                 <p class="lead">{{guide.Intro}}</p>
-                {{ArticleByline()}}
+                {{ArticleByline(guide.Path)}}
                 {{ReferenceContext(guide.Path)}}
                 <div class="diagnostic-output"><div class="diagnostic-label">Build output</div><pre><code>{{Encode(guide.Message)}}</code></pre></div>
               </section>

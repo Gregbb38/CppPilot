@@ -1,0 +1,83 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.917
+C2065, undeclared identifier:
+
+2
+00:00:03.917 --> 00:00:08.098
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.548 --> 00:00:15.716
+Greeter prints a greeting with std::cout,
+but it only includes <string>.
+
+4
+00:00:15.716 --> 00:00:18.029
+The build fails with C2065:
+
+5
+00:00:18.029 --> 00:00:20.855
+cout is an undeclared identifier.
+
+6
+00:00:22.124 --> 00:00:25.283
+std::cout is declared in <iostream>.
+
+7
+00:00:25.283 --> 00:00:29.407
+Add #include <iostream>
+at the top of the file.
+
+8
+00:00:30.457 --> 00:00:31.433
+Build again:
+
+9
+00:00:31.433 --> 00:00:35.661
+the compiler now knows cout,
+and the build succeeds.
+
+10
+00:00:40.993 --> 00:00:44.952
+Now the same error, fixed by CppPilot.
+
+11
+00:00:46.402 --> 00:00:50.102
+After the failed build,
+select the error in the
+
+12
+00:00:50.102 --> 00:00:53.251
+Error List, and click Fix with CppPilot.
+
+13
+00:01:02.469 --> 00:01:05.863
+Click Fix on the C2065 card.
+
+14
+00:01:08.468 --> 00:01:11.277
+The AI reads the error and main.cpp,
+
+15
+00:01:11.277 --> 00:01:14.867
+and adds #include <iostream> at the top of the
+
+16
+00:01:14.867 --> 00:01:15.257
+file.
+
+17
+00:01:16.307 --> 00:01:20.243
+CppPilot rebuilds the
+project to check the fix:
+
+18
+00:01:20.243 --> 00:01:22.085
+the error is resolved.
+
+19
+00:01:23.602 --> 00:01:29.530
+CppPilot explains and fixes C++
+build errors in Visual Studio.
