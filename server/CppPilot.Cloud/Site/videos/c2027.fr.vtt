@@ -1,0 +1,78 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.150
+C2027, utilisation du type non défini :
+
+2
+00:00:04.150 --> 00:00:07.853
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.303 --> 00:00:12.570
+job.h ne fait que déclarer Printer.
+
+4
+00:00:12.570 --> 00:00:18.264
+job.cpp appelle printer.Print
+sans jamais inclure printer.h :
+
+5
+00:00:18.264 --> 00:00:24.330
+le compilateur connaît le nom,
+pas les membres, et signale C2027.
+
+6
+00:00:25.380 --> 00:00:31.504
+Ouvrez job.cpp et incluez
+printer.h, qui définit Printer.
+
+7
+00:00:40.335 --> 00:00:41.884
+Relancez le build :
+
+8
+00:00:41.884 --> 00:00:46.284
+Printer est complet dans
+job.cpp, et le build réussit.
+
+9
+00:00:50.412 --> 00:00:54.371
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+10
+00:00:55.821 --> 00:00:59.783
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+11
+00:00:59.783 --> 00:01:02.670
+d'erreurs et cliquez sur Fix with CppPilot.
+
+12
+00:01:10.868 --> 00:01:14.272
+Cliquez sur Fix sur la carte C2027.
+
+13
+00:01:16.790 --> 00:01:21.089
+L'IA voit que job.cpp ne
+connaît Printer que par sa
+
+14
+00:01:21.089 --> 00:01:24.629
+déclaration anticipée et inclut printer.h.
+
+15
+00:01:25.679 --> 00:01:29.921
+CppPilot recompile le projet
+pour vérifier la correction :
+
+16
+00:01:29.921 --> 00:01:31.457
+l'erreur est résolue.
+
+17
+00:01:33.026 --> 00:01:38.954
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

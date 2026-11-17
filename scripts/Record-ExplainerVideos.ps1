@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1147,6 +1147,115 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C2259'
         Save-Changes $vs
     }
+    'c2143-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Layout built although Widget is used before its declaration.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2143') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 3 1 'class Widget;'
+        Press Enter
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\nclass Widget;\r?\n\r?\nclass Window') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Layout still fails after declaring Widget.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2143-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Layout built although Widget is used before its declaration.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2143'
+        Save-Changes $vs
+    }
+    'c2011-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Palette built although color.h has no include guard.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2011') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $null = Open-TreeNode $vs 'Palette'
+        Invoke-Click (Find-TreeNode $vs 'color.h') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 3
+        Mark 'editing'
+        Edit-Code $vs 'color.h' 1 1 '#pragma once'
+        Press Enter
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '^#pragma once\r?\n\r?\nstruct Color') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Palette still fails after adding #pragma once.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2011-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Palette built although color.h has no include guard.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2011'
+        Save-Changes $vs
+    }
+    'c2027-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Jobs built although job.cpp does not include printer.h.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2027') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $null = Open-TreeNode $vs 'Jobs'
+        Invoke-Click (Find-TreeNode $vs 'job.cpp') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 3
+        Mark 'editing'
+        Edit-Code $vs 'job.cpp' 2 1 '#include "printer.h"'
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '^#include "job.h"\r?\n#include "printer.h"\r?\n\r?\nvoid Job') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Jobs still fails after including printer.h.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2027-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Jobs built although job.cpp does not include printer.h.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2027'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1164,6 +1273,9 @@ $demos = @{
     c2440 = @{ Folder = 'C2440'; Solution = 'Labels.sln'; Projects = 1; Open = @('Labels\main.cpp') }
     c2664 = @{ Folder = 'C2664'; Solution = 'Mailer.sln'; Projects = 1; Open = @('Mailer\main.cpp') }
     c2259 = @{ Folder = 'C2259'; Solution = 'Squares.sln'; Projects = 1; Open = @('Squares\main.cpp') }
+    c2143 = @{ Folder = 'C2143'; Solution = 'Layout.sln'; Projects = 1; Open = @('Layout\main.cpp') }
+    c2011 = @{ Folder = 'C2011'; Solution = 'Palette.sln'; Projects = 1; Open = @('Palette\main.cpp') }
+    c2027 = @{ Folder = 'C2027'; Solution = 'Jobs.sln'; Projects = 1; Open = @('Jobs\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

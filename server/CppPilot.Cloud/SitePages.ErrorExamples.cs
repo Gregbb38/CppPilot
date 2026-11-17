@@ -291,6 +291,12 @@ public static partial class SitePages
             + "The video makes the parameter a const reference by hand, then lets CppPilot fix the same error."),
         ["C2259"] = new(1, "c2259", "PT1M33S", "An override misses the const of the pure virtual function it should replace, so the compiler reports C2259. "
             + "The video adds const by hand, then lets CppPilot fix the same error."),
+        ["C2143"] = new(0, "c2143", "PT1M34S", "A pointer member uses a class that is declared only further down, so the compiler reports C2143. "
+            + "The video forward-declares the class by hand, then lets CppPilot fix the same error."),
+        ["C2011"] = new(0, "c2011", "PT1M37S", "A header without an include guard is included twice, so the compiler reports C2011. "
+            + "The video adds #pragma once by hand, then lets CppPilot fix the same error."),
+        ["C2027"] = new(0, "c2027", "PT1M40S", "A source file calls a member of a class it only knows by a forward declaration, so the compiler reports C2027. "
+            + "The video includes the header of the class by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

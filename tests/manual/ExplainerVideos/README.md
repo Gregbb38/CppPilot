@@ -21,3 +21,6 @@ copy: never fix the errors here.
 | `C2440` | `Labels.sln` | C2440 | the string literal `"Report"` is assigned to a `char*` (conformance mode on) |
 | `C2664` | `Mailer.sln` | C2664 | `Greet("World")` while `Greet` takes a `std::string&` (conformance mode on) |
 | `C2259` | `Squares.sln` | C2259 | `Square::Area()` misses the `const` of the pure virtual `Shape::Area() const` |
+| `C2143` | `Layout.sln` | C2143 | `Window` has a `Widget*` member while `Widget` is defined only below it |
+| `C2011` | `Palette.sln` | C2011 | `color.h` has no include guard and is included by `main.cpp` and `palette.h` |
+| `C2027` | `Jobs.sln` | C2027 | `job.cpp` calls `Printer::Print` but only `job.h` forward-declares `Printer` |

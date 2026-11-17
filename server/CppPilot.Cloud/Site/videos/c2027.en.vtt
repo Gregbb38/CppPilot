@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.804
+C2027, use of undefined type:
+
+2
+00:00:03.804 --> 00:00:07.853
+fixed by hand, then with CppPilot.
+
+3
+00:00:09.303 --> 00:00:12.727
+job.h only forward-declares Printer.
+
+4
+00:00:12.727 --> 00:00:18.244
+job.cpp calls printer.Print,
+but never includes printer.h:
+
+5
+00:00:18.244 --> 00:00:24.330
+the compiler knows the name, not
+the members, and reports C2027.
+
+6
+00:00:25.380 --> 00:00:31.504
+Open job.cpp, and include
+printer.h, which defines Printer.
+
+7
+00:00:40.335 --> 00:00:41.401
+Build again:
+
+8
+00:00:41.401 --> 00:00:46.284
+Printer is complete in job.cpp,
+and the build succeeds.
+
+9
+00:00:50.412 --> 00:00:54.371
+Now the same error, fixed by CppPilot.
+
+10
+00:00:55.821 --> 00:00:59.521
+After the failed build,
+select the error in the
+
+11
+00:00:59.521 --> 00:01:02.670
+Error List, and click Fix with CppPilot.
+
+12
+00:01:10.868 --> 00:01:14.272
+Click Fix on the C2027 card.
+
+13
+00:01:16.790 --> 00:01:20.960
+The AI sees that job.cpp
+only knows Printer by its
+
+14
+00:01:20.960 --> 00:01:24.629
+forward declaration, and includes printer.h.
+
+15
+00:01:25.679 --> 00:01:29.615
+CppPilot rebuilds the
+project to check the fix:
+
+16
+00:01:29.615 --> 00:01:31.457
+the error is resolved.
+
+17
+00:01:33.026 --> 00:01:38.954
+CppPilot explains and fixes C++
+build errors in Visual Studio.

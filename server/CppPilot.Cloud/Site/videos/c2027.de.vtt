@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.102
+C2027, Verwendung des undefinierten Typs:
+
+2
+00:00:04.102 --> 00:00:07.853
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.303 --> 00:00:12.550
+job.h deklariert Printer nur vorab.
+
+4
+00:00:12.550 --> 00:00:18.301
+job.cpp ruft printer.Print auf,
+bindet aber printer.h nie ein:
+
+5
+00:00:18.301 --> 00:00:24.330
+Der Compiler kennt den Namen,
+nicht die Member, und meldet C2027.
+
+6
+00:00:25.380 --> 00:00:31.504
+Öffnen Sie job.cpp und binden Sie
+printer.h ein, das Printer definiert.
+
+7
+00:00:40.335 --> 00:00:41.684
+Bauen Sie erneut:
+
+8
+00:00:41.684 --> 00:00:46.284
+Printer ist in job.cpp vollständig,
+und der Build gelingt.
+
+9
+00:00:50.412 --> 00:00:54.371
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+10
+00:00:55.821 --> 00:00:59.364
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+11
+00:00:59.364 --> 00:01:02.670
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+12
+00:01:10.868 --> 00:01:14.272
+Klicken Sie auf der Karte C2027 auf „Fix“.
+
+13
+00:01:16.790 --> 00:01:20.633
+Die KI erkennt, dass job.cpp
+Printer nur durch die
+
+14
+00:01:20.633 --> 00:01:24.629
+Vorwärtsdeklaration kennt,
+und bindet printer.h ein.
+
+15
+00:01:25.679 --> 00:01:29.816
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+16
+00:01:29.816 --> 00:01:31.457
+Der Fehler ist behoben.
+
+17
+00:01:33.026 --> 00:01:38.954
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

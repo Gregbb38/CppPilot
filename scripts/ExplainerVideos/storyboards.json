@@ -1696,6 +1696,332 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2143",
+      "code": "C2143",
+      "title": {
+        "en": "A type used before its declaration",
+        "fr": "Un type utilisé avant sa déclaration",
+        "de": "Ein Typ, der vor seiner Deklaration verwendet wird",
+        "it": "Un tipo usato prima della sua dichiarazione",
+        "es": "Un tipo usado antes de su declaración"
+      },
+      "intro": {
+        "en": "C2143, syntax error, missing ';': fixed by hand, then with CppPilot.",
+        "fr": "C2143, erreur de syntaxe, absence de ';' : corrigé à la main, puis avec CppPilot.",
+        "de": "C2143, Syntaxfehler, fehlendes ';': erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2143, errore di sintassi, ';' mancante: corretto a mano, poi con CppPilot.",
+        "es": "C2143, error de sintaxis, falta ';': corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-one forty-three, syntax error, missing semicolon: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2143-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2143-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Window declares a Widget* member, but Widget is only defined below. The compiler does not know the name yet, and reports C2143: missing ';' before '*'.",
+          "spoken": "Window declares a pointer to Widget, but Widget is only defined below. The compiler does not know the name yet, and reports C twenty-one forty-three: missing semicolon before the star.",
+          "fr": "Window déclare un membre Widget*, mais Widget n'est défini que plus bas. Le compilateur ne connaît pas encore ce nom et signale C2143 : absence de ';' avant '*'.",
+          "de": "Window deklariert einen Member Widget*, aber Widget wird erst weiter unten definiert. Der Compiler kennt den Namen noch nicht und meldet C2143: fehlendes ';' vor '*'.",
+          "it": "Window dichiara un membro Widget*, ma Widget è definito solo più in basso. Il compilatore non conosce ancora il nome e segnala C2143: ';' mancante prima di '*'.",
+          "es": "Window declara un miembro Widget*, pero Widget solo se define más abajo. El compilador aún no conoce el nombre e indica C2143: falta ';' antes de '*'."
+        },
+        {
+          "take": "c2143-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "The semicolon is not the problem. A pointer only needs the name: forward-declare class Widget; before Window.",
+          "spoken": "The semicolon is not the problem. A pointer only needs the name: forward-declare class Widget before Window.",
+          "fr": "Le point-virgule n'est pas le problème. Un pointeur n'a besoin que du nom : déclarez class Widget; avant Window.",
+          "de": "Das Semikolon ist nicht das Problem. Ein Zeiger braucht nur den Namen: Deklarieren Sie class Widget; vor Window vorab.",
+          "it": "Il punto e virgola non è il problema. A un puntatore basta il nome: dichiarate class Widget; prima di Window.",
+          "es": "El punto y coma no es el problema. Un puntero solo necesita el nombre: declare class Widget; antes de Window."
+        },
+        {
+          "take": "c2143-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the compiler now knows Widget, and the build succeeds.",
+          "fr": "Relancez le build : le compilateur connaît maintenant Widget, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Compiler kennt Widget jetzt, und der Build gelingt.",
+          "it": "Ricompilate: ora il compilatore conosce Widget e la build riesce.",
+          "es": "Vuelva a compilar: el compilador conoce ahora Widget y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2143-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2143-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2143 card.",
+          "spoken": "Click Fix on the C twenty-one forty-three card.",
+          "fr": "Cliquez sur Fix sur la carte C2143.",
+          "de": "Klicken Sie auf der Karte C2143 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2143.",
+          "es": "Haga clic en Fix en la tarjeta C2143."
+        },
+        {
+          "take": "c2143-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI sees that Widget is defined after Window, and adds the forward declaration class Widget; above it.",
+          "spoken": "The A I sees that Widget is defined after Window, and adds the forward declaration, class Widget, above it.",
+          "fr": "L'IA voit que Widget est défini après Window et ajoute la déclaration anticipée class Widget; au-dessus.",
+          "de": "Die KI erkennt, dass Widget nach Window definiert wird, und fügt darüber die Vorwärtsdeklaration class Widget; ein.",
+          "it": "L'IA vede che Widget è definito dopo Window e aggiunge sopra la dichiarazione anticipata class Widget;.",
+          "es": "La IA ve que Widget se define después de Window y añade encima la declaración anticipada class Widget;."
+        },
+        {
+          "take": "c2143-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2011",
+      "code": "C2011",
+      "title": {
+        "en": "A header without an include guard",
+        "fr": "Un en-tête sans garde d'inclusion",
+        "de": "Ein Header ohne Include-Guard",
+        "it": "Un header senza include guard",
+        "es": "Un encabezado sin protección de inclusión"
+      },
+      "intro": {
+        "en": "C2011, type redefinition: fixed by hand, then with CppPilot.",
+        "fr": "C2011, redéfinition du type : corrigé à la main, puis avec CppPilot.",
+        "de": "C2011, Typneudefinition: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2011, ridefinizione del tipo: corretto a mano, poi con CppPilot.",
+        "es": "C2011, redefinición de tipo: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty eleven, type redefinition: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2011-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2011-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "main.cpp includes color.h, then palette.h, which includes color.h again. Color is defined twice in the same file: the build fails with C2011.",
+          "spoken": "main dot c p p includes color dot h, then palette dot h, which includes color dot h again. Color is defined twice in the same file: the build fails with C twenty eleven.",
+          "fr": "main.cpp inclut color.h, puis palette.h, qui inclut de nouveau color.h. Color est défini deux fois dans le même fichier : le build échoue avec C2011.",
+          "de": "main.cpp bindet color.h ein, dann palette.h, das color.h erneut einbindet. Color wird in derselben Datei zweimal definiert: Der Build scheitert mit C2011.",
+          "it": "main.cpp include color.h, poi palette.h, che include di nuovo color.h. Color è definito due volte nello stesso file: la build fallisce con C2011.",
+          "es": "main.cpp incluye color.h y después palette.h, que vuelve a incluir color.h. Color se define dos veces en el mismo archivo: la compilación falla con C2011."
+        },
+        {
+          "take": "c2011-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Open color.h: it has no include guard. Add #pragma once at the top.",
+          "spoken": "Open color dot h: it has no include guard. Add pragma once at the top.",
+          "fr": "Ouvrez color.h : il n'a pas de garde d'inclusion. Ajoutez #pragma once en tête.",
+          "de": "Öffnen Sie color.h: Es hat keinen Include-Guard. Fügen Sie oben #pragma once hinzu.",
+          "it": "Aprite color.h: non ha un include guard. Aggiungete #pragma once in cima.",
+          "es": "Abra color.h: no tiene protección de inclusión. Añada #pragma once al principio."
+        },
+        {
+          "take": "c2011-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: color.h is now read once per file, and the build succeeds.",
+          "spoken": "Build again: color dot h is now read once per file, and the build succeeds.",
+          "fr": "Relancez le build : color.h est maintenant lu une seule fois par fichier, et le build réussit.",
+          "de": "Bauen Sie erneut: color.h wird jetzt einmal pro Datei gelesen, und der Build gelingt.",
+          "it": "Ricompilate: ora color.h viene letto una sola volta per file e la build riesce.",
+          "es": "Vuelva a compilar: color.h se lee ahora una sola vez por archivo y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2011-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2011-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2011 card.",
+          "spoken": "Click Fix on the C twenty eleven card.",
+          "fr": "Cliquez sur Fix sur la carte C2011.",
+          "de": "Klicken Sie auf der Karte C2011 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2011.",
+          "es": "Haga clic en Fix en la tarjeta C2011."
+        },
+        {
+          "take": "c2011-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI follows the includes, finds that color.h is read twice, and adds #pragma once to it.",
+          "spoken": "The A I follows the includes, finds that color dot h is read twice, and adds pragma once to it.",
+          "fr": "L'IA suit les includes, voit que color.h est lu deux fois et y ajoute #pragma once.",
+          "de": "Die KI verfolgt die Includes, erkennt, dass color.h zweimal gelesen wird, und ergänzt dort #pragma once.",
+          "it": "L'IA segue gli include, vede che color.h viene letto due volte e vi aggiunge #pragma once.",
+          "es": "La IA sigue los includes, ve que color.h se lee dos veces y le añade #pragma once."
+        },
+        {
+          "take": "c2011-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2027",
+      "code": "C2027",
+      "title": {
+        "en": "A class only forward-declared",
+        "fr": "Une classe seulement déclarée",
+        "de": "Eine nur vorab deklarierte Klasse",
+        "it": "Una classe solo dichiarata in anticipo",
+        "es": "Una clase solo declarada de antemano"
+      },
+      "intro": {
+        "en": "C2027, use of undefined type: fixed by hand, then with CppPilot.",
+        "fr": "C2027, utilisation du type non défini : corrigé à la main, puis avec CppPilot.",
+        "de": "C2027, Verwendung des undefinierten Typs: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2027, uso del tipo non definito: corretto a mano, poi con CppPilot.",
+        "es": "C2027, uso de tipo no definido: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty twenty-seven, use of undefined type: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2027-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2027-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "job.h only forward-declares Printer. job.cpp calls printer.Print, but never includes printer.h: the compiler knows the name, not the members, and reports C2027.",
+          "spoken": "job dot h only forward-declares Printer. job dot c p p calls printer dot Print, but never includes printer dot h: the compiler knows the name, not the members, and reports C twenty twenty-seven.",
+          "fr": "job.h ne fait que déclarer Printer. job.cpp appelle printer.Print sans jamais inclure printer.h : le compilateur connaît le nom, pas les membres, et signale C2027.",
+          "de": "job.h deklariert Printer nur vorab. job.cpp ruft printer.Print auf, bindet aber printer.h nie ein: Der Compiler kennt den Namen, nicht die Member, und meldet C2027.",
+          "it": "job.h dichiara soltanto Printer. job.cpp chiama printer.Print ma non include mai printer.h: il compilatore conosce il nome, non i membri, e segnala C2027.",
+          "es": "job.h solo declara Printer de antemano. job.cpp llama a printer.Print sin incluir printer.h: el compilador conoce el nombre, no los miembros, e indica C2027."
+        },
+        {
+          "take": "c2027-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Open job.cpp, and include printer.h, which defines Printer.",
+          "spoken": "Open job dot c p p, and include printer dot h, which defines Printer.",
+          "fr": "Ouvrez job.cpp et incluez printer.h, qui définit Printer.",
+          "de": "Öffnen Sie job.cpp und binden Sie printer.h ein, das Printer definiert.",
+          "it": "Aprite job.cpp e includete printer.h, che definisce Printer.",
+          "es": "Abra job.cpp e incluya printer.h, que define Printer."
+        },
+        {
+          "take": "c2027-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: Printer is complete in job.cpp, and the build succeeds.",
+          "spoken": "Build again: Printer is complete in job dot c p p, and the build succeeds.",
+          "fr": "Relancez le build : Printer est complet dans job.cpp, et le build réussit.",
+          "de": "Bauen Sie erneut: Printer ist in job.cpp vollständig, und der Build gelingt.",
+          "it": "Ricompilate: Printer è completo in job.cpp e la build riesce.",
+          "es": "Vuelva a compilar: Printer está completo en job.cpp y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2027-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2027-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2027 card.",
+          "spoken": "Click Fix on the C twenty twenty-seven card.",
+          "fr": "Cliquez sur Fix sur la carte C2027.",
+          "de": "Klicken Sie auf der Karte C2027 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2027.",
+          "es": "Haga clic en Fix en la tarjeta C2027."
+        },
+        {
+          "take": "c2027-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that job.cpp only knows Printer by its forward declaration, and includes printer.h.",
+          "spoken": "The A I sees that job dot c p p only knows Printer by its forward declaration, and includes printer dot h.",
+          "fr": "L'IA voit que job.cpp ne connaît Printer que par sa déclaration anticipée et inclut printer.h.",
+          "de": "Die KI erkennt, dass job.cpp Printer nur durch die Vorwärtsdeklaration kennt, und bindet printer.h ein.",
+          "it": "L'IA vede che job.cpp conosce Printer solo tramite la dichiarazione anticipata e include printer.h.",
+          "es": "La IA ve que job.cpp solo conoce Printer por su declaración anticipada e incluye printer.h."
+        },
+        {
+          "take": "c2027-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

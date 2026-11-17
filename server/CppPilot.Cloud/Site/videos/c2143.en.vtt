@@ -1,0 +1,92 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.683
+C2143, syntax error, missing ';':
+
+2
+00:00:04.683 --> 00:00:09.148
+fixed by hand, then with CppPilot.
+
+3
+00:00:10.598 --> 00:00:16.310
+Window declares a Widget* member,
+but Widget is only defined below.
+
+4
+00:00:16.310 --> 00:00:21.340
+The compiler does not know the
+name yet, and reports C2143:
+
+5
+00:00:21.340 --> 00:00:23.301
+missing ';' before '*'.
+
+6
+00:00:24.351 --> 00:00:26.820
+The semicolon is not the problem.
+
+7
+00:00:26.820 --> 00:00:29.066
+A pointer only needs the name:
+
+8
+00:00:29.066 --> 00:00:31.236
+forward-declare class Widget;
+
+9
+00:00:31.236 --> 00:00:32.284
+before Window.
+
+10
+00:00:33.334 --> 00:00:34.255
+Build again:
+
+11
+00:00:34.255 --> 00:00:38.402
+the compiler now knows Widget,
+and the build succeeds.
+
+12
+00:00:43.625 --> 00:00:47.584
+Now the same error, fixed by CppPilot.
+
+13
+00:00:49.034 --> 00:00:52.733
+After the failed build,
+select the error in the
+
+14
+00:00:52.733 --> 00:00:55.882
+Error List, and click Fix with CppPilot.
+
+15
+00:01:05.075 --> 00:01:08.594
+Click Fix on the C2143 card.
+
+16
+00:01:11.196 --> 00:01:14.769
+The AI sees that Widget
+is defined after Window,
+
+17
+00:01:14.769 --> 00:01:18.194
+and adds the forward declaration class Widget;
+
+18
+00:01:18.194 --> 00:01:18.864
+above it.
+
+19
+00:01:19.914 --> 00:01:23.850
+CppPilot rebuilds the
+project to check the fix:
+
+20
+00:01:23.850 --> 00:01:25.693
+the error is resolved.
+
+21
+00:01:27.171 --> 00:01:33.099
+CppPilot explains and fixes C++
+build errors in Visual Studio.

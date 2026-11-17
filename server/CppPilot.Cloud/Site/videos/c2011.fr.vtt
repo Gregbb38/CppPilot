@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.338
+C2011, redéfinition du type :
+
+2
+00:00:03.338 --> 00:00:07.253
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:08.703 --> 00:00:15.003
+main.cpp inclut color.h, puis palette.h,
+qui inclut de nouveau color.h.
+
+4
+00:00:15.003 --> 00:00:19.350
+Color est défini deux fois
+dans le même fichier :
+
+5
+00:00:19.350 --> 00:00:21.746
+le build échoue avec C2011.
+
+6
+00:00:22.796 --> 00:00:24.093
+Ouvrez color.h :
+
+7
+00:00:24.093 --> 00:00:26.688
+il n'a pas de garde d'inclusion.
+
+8
+00:00:26.688 --> 00:00:29.039
+Ajoutez #pragma once en tête.
+
+9
+00:00:37.533 --> 00:00:38.740
+Relancez le build :
+
+10
+00:00:38.740 --> 00:00:43.441
+color.h est maintenant lu une seule
+fois par fichier, et le build réussit.
+
+11
+00:00:47.761 --> 00:00:51.720
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+12
+00:00:53.170 --> 00:00:57.131
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+13
+00:00:57.131 --> 00:01:00.018
+d'erreurs et cliquez sur Fix with CppPilot.
+
+14
+00:01:08.521 --> 00:01:11.575
+Cliquez sur Fix sur la carte C2011.
+
+15
+00:01:14.470 --> 00:01:21.553
+L'IA suit les includes, voit que color.h
+est lu deux fois et y ajoute #pragma once.
+
+16
+00:01:22.603 --> 00:01:26.845
+CppPilot recompile le projet
+pour vérifier la correction :
+
+17
+00:01:26.845 --> 00:01:28.381
+l'erreur est résolue.
+
+18
+00:01:29.702 --> 00:01:35.630
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

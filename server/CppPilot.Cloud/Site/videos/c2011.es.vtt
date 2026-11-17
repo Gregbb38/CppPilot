@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.193
+C2011, redefinición de tipo:
+
+2
+00:00:03.193 --> 00:00:07.253
+corregido a mano y después con CppPilot.
+
+3
+00:00:08.703 --> 00:00:15.139
+main.cpp incluye color.h y después
+palette.h, que vuelve a incluir color.h.
+
+4
+00:00:15.139 --> 00:00:19.086
+Color se define dos veces en el mismo archivo:
+
+5
+00:00:19.086 --> 00:00:21.746
+la compilación falla con C2011.
+
+6
+00:00:22.796 --> 00:00:23.836
+Abra color.h:
+
+7
+00:00:23.836 --> 00:00:26.478
+no tiene protección de inclusión.
+
+8
+00:00:26.478 --> 00:00:29.039
+Añada #pragma once al principio.
+
+9
+00:00:37.533 --> 00:00:38.676
+Vuelva a compilar:
+
+10
+00:00:38.676 --> 00:00:43.441
+color.h se lee ahora una sola vez por
+archivo y la compilación se completa.
+
+11
+00:00:47.761 --> 00:00:51.720
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:53.170 --> 00:00:57.121
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:00:57.121 --> 00:01:00.018
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:08.521 --> 00:01:11.575
+Haga clic en Fix en la tarjeta C2011.
+
+15
+00:01:14.470 --> 00:01:21.553
+La IA sigue los includes, ve que color.h
+se lee dos veces y le añade #pragma once.
+
+16
+00:01:22.603 --> 00:01:26.780
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+17
+00:01:26.780 --> 00:01:28.381
+el error está resuelto.
+
+18
+00:01:29.702 --> 00:01:35.630
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

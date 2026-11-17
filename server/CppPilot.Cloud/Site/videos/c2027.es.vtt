@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.626
+C2027, uso de tipo no definido:
+
+2
+00:00:03.626 --> 00:00:07.853
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.303 --> 00:00:13.084
+job.h solo declara Printer de antemano.
+
+4
+00:00:13.084 --> 00:00:18.126
+job.cpp llama a printer.Print
+sin incluir printer.h:
+
+5
+00:00:18.126 --> 00:00:24.330
+el compilador conoce el nombre,
+no los miembros, e indica C2027.
+
+6
+00:00:25.380 --> 00:00:31.504
+Abra job.cpp e incluya
+printer.h, que define Printer.
+
+7
+00:00:40.335 --> 00:00:41.674
+Vuelva a compilar:
+
+8
+00:00:41.674 --> 00:00:46.284
+Printer está completo en job.cpp
+y la compilación se completa.
+
+9
+00:00:50.412 --> 00:00:54.371
+Ahora, el mismo error, corregido por CppPilot.
+
+10
+00:00:55.821 --> 00:00:59.772
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+11
+00:00:59.772 --> 00:01:02.670
+de errores y haga clic en Fix with CppPilot.
+
+12
+00:01:10.868 --> 00:01:14.272
+Haga clic en Fix en la tarjeta C2027.
+
+13
+00:01:16.790 --> 00:01:20.884
+La IA ve que job.cpp solo
+conoce Printer por su
+
+14
+00:01:20.884 --> 00:01:24.629
+declaración anticipada e incluye printer.h.
+
+15
+00:01:25.679 --> 00:01:29.856
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+16
+00:01:29.856 --> 00:01:31.457
+el error está resuelto.
+
+17
+00:01:33.026 --> 00:01:38.954
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

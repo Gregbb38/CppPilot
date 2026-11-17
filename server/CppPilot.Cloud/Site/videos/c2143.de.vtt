@@ -1,0 +1,97 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.402
+C2143, Syntaxfehler, fehlendes ';':
+
+2
+00:00:04.402 --> 00:00:09.148
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:10.598 --> 00:00:13.637
+Window deklariert einen Member Widget*,
+
+4
+00:00:13.637 --> 00:00:17.144
+aber Widget wird erst weiter unten definiert.
+
+5
+00:00:17.144 --> 00:00:21.586
+Der Compiler kennt den Namen
+noch nicht und meldet C2143:
+
+6
+00:00:21.586 --> 00:00:23.301
+fehlendes ';' vor '*'.
+
+7
+00:00:24.351 --> 00:00:26.834
+Das Semikolon ist nicht das Problem.
+
+8
+00:00:26.834 --> 00:00:29.110
+Ein Zeiger braucht nur den Namen:
+
+9
+00:00:29.110 --> 00:00:31.111
+Deklarieren Sie class Widget;
+
+10
+00:00:31.111 --> 00:00:32.284
+vor Window vorab.
+
+11
+00:00:33.334 --> 00:00:34.530
+Bauen Sie erneut:
+
+12
+00:00:34.530 --> 00:00:38.402
+Der Compiler kennt Widget
+jetzt, und der Build gelingt.
+
+13
+00:00:43.625 --> 00:00:47.584
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+14
+00:00:49.034 --> 00:00:52.576
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+15
+00:00:52.576 --> 00:00:55.882
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+16
+00:01:05.075 --> 00:01:08.594
+Klicken Sie auf der Karte C2143 auf „Fix“.
+
+17
+00:01:11.196 --> 00:01:14.928
+Die KI erkennt, dass Widget
+nach Window definiert wird,
+
+18
+00:01:14.928 --> 00:01:18.593
+und fügt darüber die
+Vorwärtsdeklaration class Widget;
+
+19
+00:01:18.593 --> 00:01:18.864
+ein.
+
+20
+00:01:19.914 --> 00:01:24.052
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+21
+00:01:24.052 --> 00:01:25.693
+Der Fehler ist behoben.
+
+22
+00:01:27.171 --> 00:01:33.099
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

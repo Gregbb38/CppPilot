@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.518
+C2143, error de sintaxis, falta ';':
+
+2
+00:00:04.518 --> 00:00:09.148
+corregido a mano y después con CppPilot.
+
+3
+00:00:10.598 --> 00:00:16.778
+Window declara un miembro Widget*,
+pero Widget solo se define más abajo.
+
+4
+00:00:16.778 --> 00:00:21.327
+El compilador aún no conoce
+el nombre e indica C2143:
+
+5
+00:00:21.327 --> 00:00:23.301
+falta ';' antes de '*'.
+
+6
+00:00:24.351 --> 00:00:26.895
+El punto y coma no es el problema.
+
+7
+00:00:26.895 --> 00:00:29.515
+Un puntero solo necesita el nombre:
+
+8
+00:00:29.515 --> 00:00:31.086
+declare class Widget;
+
+9
+00:00:31.086 --> 00:00:32.284
+antes de Window.
+
+10
+00:00:33.334 --> 00:00:34.460
+Vuelva a compilar:
+
+11
+00:00:34.460 --> 00:00:38.402
+el compilador conoce ahora Widget
+y la compilación se completa.
+
+12
+00:00:43.625 --> 00:00:47.584
+Ahora, el mismo error, corregido por CppPilot.
+
+13
+00:00:49.034 --> 00:00:52.985
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+14
+00:00:52.985 --> 00:00:55.882
+de errores y haga clic en Fix with CppPilot.
+
+15
+00:01:05.075 --> 00:01:08.594
+Haga clic en Fix en la tarjeta C2143.
+
+16
+00:01:11.196 --> 00:01:15.331
+La IA ve que Widget se define
+después de Window y añade
+
+17
+00:01:15.331 --> 00:01:18.864
+encima la declaración
+anticipada class Widget;.
+
+18
+00:01:19.914 --> 00:01:24.091
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+19
+00:01:24.091 --> 00:01:25.693
+el error está resuelto.
+
+20
+00:01:27.171 --> 00:01:33.099
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.
