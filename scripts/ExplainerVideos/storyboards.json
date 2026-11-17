@@ -3553,6 +3553,111 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Review with CppPilot"
+    },
+    {
+      "id": "crash",
+      "code": "CppPilot",
+      "title": {
+        "en": "Explain crashes with AI",
+        "fr": "Expliquer les crashs avec l'IA",
+        "de": "Abstürze mit KI erklären",
+        "it": "Spiegare i crash con l'IA",
+        "es": "Explicar bloqueos con IA"
+      },
+      "intro": {
+        "en": "A C++ crash explained by CppPilot under the Visual Studio debugger, then fixed.",
+        "fr": "Un crash C++ expliqué par CppPilot sous le débogueur de Visual Studio, puis corrigé.",
+        "de": "Ein C++-Absturz, von CppPilot im Visual Studio-Debugger erklärt und dann behoben.",
+        "it": "Un crash C++ spiegato da CppPilot nel debugger di Visual Studio, poi corretto.",
+        "es": "Un bloqueo de C++ explicado por CppPilot en el depurador de Visual Studio y después corregido."
+      },
+      "introSpoken": "A C plus plus crash explained by C plus plus Pilot under the Visual Studio debugger, then fixed.",
+      "poster": {
+        "take": "crash-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "crash-cpppilot",
+          "from": "intro",
+          "to": "debug-started+2",
+          "en": "Loyalty adds points to customers found by name. Press F5 to debug it.",
+          "fr": "Loyalty ajoute des points à des clients trouvés par leur nom. Appuyez sur F5 pour le déboguer.",
+          "de": "Loyalty schreibt Kunden, die über ihren Namen gefunden werden, Punkte gut. Drücken Sie F5, um es zu debuggen.",
+          "it": "Loyalty aggiunge punti ai clienti trovati per nome. Premete F5 per eseguirne il debug.",
+          "es": "Loyalty suma puntos a clientes buscados por su nombre. Pulse F5 para depurarlo."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "notification-3.5",
+          "to": "notification+2.5",
+          "en": "The program breaks on an access violation in AddPoints. CppPilot offers an analysis in a notification that does not interrupt you.",
+          "fr": "Le programme s'arrête sur une violation d'accès dans AddPoints. CppPilot propose une analyse dans une notification qui ne vous interrompt pas.",
+          "de": "Das Programm hält bei einer Zugriffsverletzung in AddPoints an. CppPilot bietet eine Analyse in einer Benachrichtigung an, die Sie nicht unterbricht.",
+          "it": "Il programma si ferma su una violazione di accesso in AddPoints. CppPilot propone un'analisi in una notifica che non vi interrompe.",
+          "es": "El programa se detiene en una infracción de acceso en AddPoints. CppPilot ofrece un análisis en una notificación que no lo interrumpe."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "notification+2.5",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "Click Analyze crash. CppPilot reads the call stack, the arguments, and the local variables, and asks the AI for the likely cause.",
+          "spoken": "Click Analyze crash. C plus plus Pilot reads the call stack, the arguments, and the local variables, and asks the A I for the likely cause.",
+          "fr": "Cliquez sur Analyze crash. CppPilot lit la pile des appels, les arguments et les variables locales, et demande à l'IA la cause probable.",
+          "de": "Klicken Sie auf „Analyze crash“. CppPilot liest die Aufrufliste, die Argumente und die lokalen Variablen und fragt die KI nach der wahrscheinlichen Ursache.",
+          "it": "Fate clic su Analyze crash. CppPilot legge lo stack di chiamate, gli argomenti e le variabili locali, e chiede all'IA la causa probabile.",
+          "es": "Haga clic en Analyze crash. CppPilot lee la pila de llamadas, los argumentos y las variables locales, y pide a la IA la causa probable."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "fix-button",
+          "en": "The cause: FindCustomer found no customer named Grace and returned nullptr, which AddPoints dereferenced. The analysis shows the evidence, and changes nothing.",
+          "spoken": "The cause: Find Customer found no customer named Grace and returned a null pointer, which Add Points dereferenced. The analysis shows the evidence, and changes nothing.",
+          "fr": "La cause : FindCustomer n'a trouvé aucun client nommé Grace et a renvoyé nullptr, que AddPoints a déréférencé. L'analyse montre les preuves et ne modifie rien.",
+          "de": "Die Ursache: FindCustomer fand keine Kundin namens Grace und gab nullptr zurück, das AddPoints dereferenzierte. Die Analyse zeigt die Belege und ändert nichts.",
+          "it": "La causa: FindCustomer non ha trovato alcun cliente di nome Grace e ha restituito nullptr, che AddPoints ha dereferenziato. L'analisi mostra le prove e non modifica nulla.",
+          "es": "La causa: FindCustomer no encontró ningún cliente llamado Grace y devolvió nullptr, que AddPoints desreferenció. El análisis muestra las pruebas y no cambia nada."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "To apply the proposed correction, click Fix crash.",
+          "fr": "Pour appliquer la correction proposée, cliquez sur Fix crash.",
+          "de": "Um die vorgeschlagene Korrektur anzuwenden, klicken Sie auf „Fix crash“.",
+          "it": "Per applicare la correzione proposta, fate clic su Fix crash.",
+          "es": "Para aplicar la corrección propuesta, haga clic en Fix crash."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished+1",
+          "fit": true,
+          "en": "The AI makes the smallest correction: AddPoints checks the pointer before using it.",
+          "spoken": "The A I makes the smallest correction: Add Points checks the pointer before using it.",
+          "fr": "L'IA fait la plus petite correction : AddPoints vérifie le pointeur avant de l'utiliser.",
+          "de": "Die KI nimmt die kleinste Korrektur vor: AddPoints prüft den Zeiger, bevor es ihn verwendet.",
+          "it": "L'IA fa la correzione più piccola: AddPoints controlla il puntatore prima di usarlo.",
+          "es": "La IA hace la corrección mínima: AddPoints comprueba el puntero antes de usarlo."
+        },
+        {
+          "take": "crash-cpppilot",
+          "from": "fix-finished+1",
+          "to": "run-ok+3",
+          "fit": true,
+          "en": "Stop debugging and run it again: the program ends normally.",
+          "fr": "Arrêtez le débogage et relancez : le programme se termine normalement.",
+          "de": "Beenden Sie das Debuggen und starten Sie erneut: Das Programm endet normal.",
+          "it": "Interrompete il debug e rieseguite: il programma termina normalmente.",
+          "es": "Detenga la depuración y vuelva a ejecutarlo: el programa termina con normalidad."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Analyze crash with CppPilot"
     }
   ]
 }

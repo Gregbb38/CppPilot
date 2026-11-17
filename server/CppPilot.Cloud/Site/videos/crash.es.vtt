@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.923
+Un bloqueo de C++ explicado por CppPilot en el
+
+2
+00:00:03.923 --> 00:00:07.573
+depurador de Visual Studio
+y después corregido.
+
+3
+00:00:09.023 --> 00:00:13.120
+Loyalty suma puntos a clientes
+buscados por su nombre.
+
+4
+00:00:13.120 --> 00:00:14.942
+Pulse F5 para depurarlo.
+
+5
+00:00:16.262 --> 00:00:20.816
+El programa se detiene en una
+infracción de acceso en AddPoints.
+
+6
+00:00:20.816 --> 00:00:25.725
+CppPilot ofrece un análisis en una
+notificación que no lo interrumpe.
+
+7
+00:00:26.775 --> 00:00:28.941
+Haga clic en Analyze crash.
+
+8
+00:00:28.941 --> 00:00:33.272
+CppPilot lee la pila de
+llamadas, los argumentos y las
+
+9
+00:00:33.272 --> 00:00:37.443
+variables locales, y pide
+a la IA la causa probable.
+
+10
+00:00:38.493 --> 00:00:39.159
+La causa:
+
+11
+00:00:39.159 --> 00:00:43.231
+FindCustomer no encontró
+ningún cliente llamado Grace y
+
+12
+00:00:43.231 --> 00:00:46.637
+devolvió nullptr, que AddPoints desreferenció.
+
+13
+00:00:46.637 --> 00:00:50.265
+El análisis muestra las
+pruebas y no cambia nada.
+
+14
+00:00:51.315 --> 00:00:55.354
+Para aplicar la corrección
+propuesta, haga clic en Fix crash.
+
+15
+00:00:56.404 --> 00:00:58.641
+La IA hace la corrección mínima:
+
+16
+00:00:58.641 --> 00:01:01.928
+AddPoints comprueba el
+puntero antes de usarlo.
+
+17
+00:01:02.978 --> 00:01:05.419
+Detenga la depuración y vuelva a ejecutarlo:
+
+18
+00:01:05.419 --> 00:01:07.361
+el programa termina con normalidad.
+
+19
+00:01:08.411 --> 00:01:14.339
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

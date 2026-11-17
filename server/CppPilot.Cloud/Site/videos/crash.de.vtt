@@ -1,0 +1,93 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:07.573
+Ein C++-Absturz, von CppPilot im Visual
+Studio-Debugger erklärt und dann behoben.
+
+2
+00:00:09.023 --> 00:00:12.452
+Loyalty schreibt Kunden, die über
+ihren Namen gefunden werden,
+
+3
+00:00:12.452 --> 00:00:13.061
+Punkte gut.
+
+4
+00:00:13.061 --> 00:00:14.942
+Drücken Sie F5, um es zu debuggen.
+
+5
+00:00:16.262 --> 00:00:20.318
+Das Programm hält bei einer
+Zugriffsverletzung in AddPoints an.
+
+6
+00:00:20.318 --> 00:00:22.699
+CppPilot bietet eine Analyse in einer
+
+7
+00:00:22.699 --> 00:00:25.725
+Benachrichtigung an, die
+Sie nicht unterbricht.
+
+8
+00:00:26.775 --> 00:00:28.992
+Klicken Sie auf „Analyze crash“.
+
+9
+00:00:28.992 --> 00:00:33.217
+CppPilot liest die Aufrufliste,
+die Argumente und die lokalen
+
+10
+00:00:33.217 --> 00:00:37.443
+Variablen und fragt die KI nach
+der wahrscheinlichen Ursache.
+
+11
+00:00:38.493 --> 00:00:39.398
+Die Ursache:
+
+12
+00:00:39.398 --> 00:00:43.247
+FindCustomer fand keine
+Kundin namens Grace und gab
+
+13
+00:00:43.247 --> 00:00:46.718
+nullptr zurück, das AddPoints dereferenzierte.
+
+14
+00:00:46.718 --> 00:00:50.265
+Die Analyse zeigt die
+Belege und ändert nichts.
+
+15
+00:00:51.315 --> 00:00:55.354
+Um die vorgeschlagene Korrektur
+anzuwenden, klicken Sie auf „Fix crash“.
+
+16
+00:00:56.404 --> 00:00:58.832
+Die KI nimmt die kleinste Korrektur vor:
+
+17
+00:00:58.832 --> 00:01:01.928
+AddPoints prüft den Zeiger,
+bevor es ihn verwendet.
+
+18
+00:01:02.978 --> 00:01:05.821
+Beenden Sie das Debuggen
+und starten Sie erneut:
+
+19
+00:01:05.821 --> 00:01:07.361
+Das Programm endet normal.
+
+20
+00:01:08.411 --> 00:01:14.339
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

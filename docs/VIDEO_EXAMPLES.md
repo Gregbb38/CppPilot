@@ -120,7 +120,13 @@ findings (vidéo `analysis`, 85 s) : runtime aligné sur `/MD` et `_DEBUG`
 retiré de Release. `/features/code-review` montre la démo `CodeReview`
 (Ledger) : la prise écrit un changement non commité
 (`CodeReviewChange/main.cpp`), le relit par Review with CppPilot dans
-Modifications Git, puis Fix review findings (vidéo `review`, 79 s). Ces vidéos sont
+Modifications Git, puis Fix review findings (vidéo `review`, 79 s). `/features/crash-analysis` montre la démo
+`CrashAnalysis` (Loyalty) lancée par F5 : arrêt sur une violation
+d'accès, Analyze crash dans la notification, Fix crash, puis nouvelle
+exécution sans arrêt (vidéo `crash`, 75 s). Le passage du débogage peut
+rouvrir une fenêtre CppPilot flottante : la prise la ferme, et le montage
+saute ces secondes. `/features/debugging` n'a pas de vidéo : il passe par
+le chat IA avec un compte Codex ou Claude. Ces vidéos sont
 déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
 en tête de la colonne principale de la page.
 

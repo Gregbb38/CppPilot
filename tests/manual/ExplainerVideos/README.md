@@ -38,3 +38,4 @@ copy: never fix the errors here.
 | `FixBuildErrors` | `Library.sln` | C2039, C2065, C3861 | five errors for the feature video: `pushback` twice, `std::cout` without `<iostream>`, `Count` used before its declaration |
 | `ProjectAnalysis` | `Storefront.sln` | (none: settings) | feature video: Engine uses `/MT` and Storefront `/MD` in Release, Storefront defines `_DEBUG` in Release, Release include directories drop inherited values |
 | `CodeReview` | `Ledger.sln` | (none: review) | feature video: the take writes `CodeReviewChange/main.cpp` over the committed file (loop with `<=` and no empty-vector guard) |
+| `CrashAnalysis` | `Loyalty.sln` | (none: crash) | feature video: `AddPoints` dereferences the `nullptr` that `FindCustomer` returns for an unknown name; Windows subsystem, so no console window |

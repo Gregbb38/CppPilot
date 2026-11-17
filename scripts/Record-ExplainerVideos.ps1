@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review', 'crash'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -75,7 +75,23 @@ $cppPilotData = Join-Path $env:LOCALAPPDATA 'CppPilot'
 $preferencesPath = Join-Path $cppPilotData 'preferences.json'
 $sharedFiles = @($preferencesPath) + @('chat-history.json', 'chat-history.json.bak' | ForEach-Object { Join-Path $cppPilotData $_ })
 $sharedBackups = @{}
-foreach ($file in $sharedFiles) { $sharedBackups[$file] = if (Test-Path $file) { [IO.File]::ReadAllBytes($file) } else { $null } }
+# The backup also goes to disk: if a run is killed before it restores the files, the next run
+# restores them from there first. A missing file is backed up as an empty marker.
+$backupFolder = Join-Path $cppPilotData 'explainer-videos-backup'
+if (Test-Path $backupFolder) {
+    foreach ($file in $sharedFiles) {
+        $copy = Join-Path $backupFolder ([IO.Path]::GetFileName($file))
+        if (Test-Path ($copy + '.missing')) { if (Test-Path $file) { Remove-Item $file } }
+        elseif (Test-Path $copy) { Copy-Item $copy $file -Force }
+    }
+    Write-Host 'Restored the CppPilot preferences left by an interrupted run.'
+}
+New-Item -ItemType Directory -Force -Path $backupFolder | Out-Null
+foreach ($file in $sharedFiles) {
+    $sharedBackups[$file] = if (Test-Path $file) { [IO.File]::ReadAllBytes($file) } else { $null }
+    $copy = Join-Path $backupFolder ([IO.Path]::GetFileName($file))
+    if ($null -ne $sharedBackups[$file]) { [IO.File]::WriteAllBytes($copy, $sharedBackups[$file]) } else { [IO.File]::WriteAllText($copy + '.missing', '') }
+}
 function Update-Preferences([hashtable]$values) {
     $preferences = if (Test-Path $preferencesPath) { Get-Content $preferencesPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { New-Object psobject }
     foreach ($entry in $values.GetEnumerator()) { $preferences | Add-Member -NotePropertyName $entry.Key -NotePropertyValue $entry.Value -Force }
@@ -86,6 +102,7 @@ function Restore-Preferences {
         if ($null -ne $sharedBackups[$file]) { [IO.File]::WriteAllBytes($file, $sharedBackups[$file]) }
         elseif (Test-Path $file) { Remove-Item $file }
     }
+    Remove-Item $backupFolder -Recurse -Force -ErrorAction SilentlyContinue
 }
 $logDirectory = Join-Path $cppPilotData 'logs'
 function Get-LogPath { Join-Path $logDirectory ('cpppilot-' + [DateTime]::UtcNow.ToString('yyyyMMdd') + '.log') }
@@ -408,7 +425,7 @@ function Invoke-ContextItem($vs, [string]$name) {
     Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
 }
 function Press([string]$key, [string[]]$modifiers = @()) {
-    $codes = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; End = 0x23; Home = 0x24; Down = 0x28; Up = 0x26; Left = 0x25; Right = 0x27; A = 0x41; F7 = 0x76; Delete = 0x2E }
+    $codes = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; End = 0x23; Home = 0x24; Down = 0x28; Up = 0x26; Left = 0x25; Right = 0x27; A = 0x41; F5 = 0x74; F7 = 0x76; Delete = 0x2E }
     $mods = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12 }
     $Pointer::Key([uint16]$codes[$key], [uint16[]]@($modifiers | ForEach-Object { $mods[$_] }))
     Start-Sleep -Milliseconds 250
@@ -1861,6 +1878,93 @@ $takes = @{
         Mark 'result'
         Start-Sleep -Seconds 5
     }
+    'crash-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        $pane = Find-Element $vs 'main.cpp' $CT::Pane '' 10
+        Invoke-Click $pane -x 0.6 -after 400
+        Start-Sleep -Seconds 3
+        Press F5
+        Mark 'debug-started'
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 2 } 120 'Loyalty did not break on the crash.' | Out-Null
+        Mark 'crashed'
+        # The debugging layout may reopen a floating CppPilot window over the editor.
+        for ($i = $vs.Dte.Windows.Count; $i -ge 1; $i--) {
+            try { $window = $vs.Dte.Windows.Item($i); if ($window.Caption -like 'CppPilot*') { $window.Close() } } catch { }
+        }
+        Close-CppPilotWindows $vs
+        Start-Sleep -Seconds 3
+        $analyze = Find-Element $vs 'Analyze crash' $null '' 30
+        $script:take.Facts['analyzeControl'] = $analyze.Current.ControlType.ProgrammaticName
+        Move-PointerTo $analyze 0.5 800
+        Mark 'notification'
+        Start-Sleep -Seconds 3
+        $mark = Get-LogMark
+        Invoke-Click $analyze -after 300
+        # The info bar link may ignore the synthetic click: invoke it through automation then.
+        $started = $false
+        try { $started = [bool](Wait-Until { (Read-LogFrom $mark) -match 'Operation started: AnalyzeCurrentCrashAsync' } 5 'no start') } catch { }
+        if (-not $started) {
+            $pattern = $null
+            if ($analyze.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
+            $script:take.Facts['analyzeInvoked'] = $true
+            Wait-Until { (Read-LogFrom $mark) -match 'Operation started: AnalyzeCurrentCrashAsync' } 10 'Analyze crash did not start the analysis.' | Out-Null
+        }
+        Mark 'analysis-started'
+        Start-Sleep -Seconds 3
+        Set-CppPilotWindowPlacement $vs
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): AnalyzeCurrentCrashAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $script:take.Facts['analysisOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: AnalyzeCurrentCrashAsync') { 'completed' } else { 'failed' }
+        Mark 'analysis-finished'
+        Start-Sleep -Seconds 2
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        Mark 'findings'
+        for ($i = 0; $i -lt 4; $i++) { $Pointer::Scroll(-2); Start-Sleep -Milliseconds 1500 }
+        $fix = Find-Element $vs '' $null 'FixCrashButton' 10
+        Move-PointerTo $fix 0.5 800
+        Mark 'fix-button'
+        Start-Sleep -Seconds 2
+        $mark = Get-LogMark
+        Invoke-Click $fix -after 300
+        Mark 'fix-started'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): FixCrashAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            if (Approve-Reload $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $script:take.Facts['fixOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: FixCrashAsync') { 'completed' } else { 'failed' }
+        Mark 'fix-finished'
+        Save-Changes $vs
+        Start-Sleep -Seconds 4
+        # Stop debugging, then run the corrected program: it ends without breaking.
+        if ($vs.Dte.Debugger.CurrentMode -ne 1) { Press F5 @('Shift') }
+        Wait-Until { $vs.Dte.Debugger.CurrentMode -eq 1 } 30 'The debugger did not stop.' | Out-Null
+        Mark 'stopped'
+        Start-Sleep -Seconds 2
+        Invoke-Click (Find-Element $vs 'main.cpp' $CT::Pane '' 10) -x 0.6 -after 400
+        Press F5
+        Mark 'rerun'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $broke = $false
+        while ($timer.Elapsed.TotalSeconds -lt 120) {
+            $mode = $vs.Dte.Debugger.CurrentMode
+            if ($mode -eq 2) { $broke = $true; break }
+            if ($mode -eq 1 -and $timer.Elapsed.TotalSeconds -gt 8) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        $script:take.Facts['rerunBroke'] = $broke
+        if ($broke) { $vs.Dte.Debugger.Stop($true) }
+        Mark 'run-ok'
+        Start-Sleep -Seconds 4
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1895,12 +1999,13 @@ $demos = @{
     fixall = @{ Folder = 'FixBuildErrors'; Solution = 'Library.sln'; Projects = 1; Open = @('Library\main.cpp') }
     analysis = @{ Folder = 'ProjectAnalysis'; Solution = 'Storefront.sln'; Projects = 2; Open = @('Storefront\main.cpp') }
     review = @{ Folder = 'CodeReview'; Solution = 'Ledger.sln'; Projects = 1; Open = @('Ledger\main.cpp') }
+    crash = @{ Folder = 'CrashAnalysis'; Solution = 'Loyalty.sln'; Projects = 1; Open = @('Loyalty\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()
 if ($Provider) { Update-Preferences @{ AgentProvider = $Provider; AgentProviderSelected = $true } }
 # English answers and no remembered permissions, which name local folders.
-Update-Preferences @{ UiLanguage = 'en'; PersistentPermissions = @() }
+Update-Preferences @{ UiLanguage = 'en'; PersistentPermissions = @(); CrashNotificationsEnabled = $true }
 $failed = 0
 $vs = $null
 try {

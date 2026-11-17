@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.554
+A C++ crash explained by CppPilot
+under the Visual Studio debugger,
+
+2
+00:00:06.554 --> 00:00:07.573
+then fixed.
+
+3
+00:00:09.023 --> 00:00:13.114
+Loyalty adds points to
+customers found by name.
+
+4
+00:00:13.114 --> 00:00:14.942
+Press F5 to debug it.
+
+5
+00:00:16.262 --> 00:00:20.297
+The program breaks on an
+access violation in AddPoints.
+
+6
+00:00:20.297 --> 00:00:25.725
+CppPilot offers an analysis in a
+notification that does not interrupt you.
+
+7
+00:00:26.775 --> 00:00:28.455
+Click Analyze crash.
+
+8
+00:00:28.455 --> 00:00:32.235
+CppPilot reads the call stack, the arguments,
+
+9
+00:00:32.235 --> 00:00:37.443
+and the local variables, and asks
+the AI for the likely cause.
+
+10
+00:00:38.493 --> 00:00:39.247
+The cause:
+
+11
+00:00:39.247 --> 00:00:42.719
+FindCustomer found no customer named Grace and
+
+12
+00:00:42.719 --> 00:00:46.266
+returned nullptr, which
+AddPoints dereferenced.
+
+13
+00:00:46.266 --> 00:00:50.265
+The analysis shows the
+evidence, and changes nothing.
+
+14
+00:00:51.315 --> 00:00:55.354
+To apply the proposed
+correction, click Fix crash.
+
+15
+00:00:56.404 --> 00:00:58.896
+The AI makes the smallest correction:
+
+16
+00:00:58.896 --> 00:01:01.928
+AddPoints checks the pointer before using it.
+
+17
+00:01:02.978 --> 00:01:05.396
+Stop debugging and run it again:
+
+18
+00:01:05.396 --> 00:01:07.361
+the program ends normally.
+
+19
+00:01:08.411 --> 00:01:14.339
+CppPilot explains and fixes C++
+build errors in Visual Studio.

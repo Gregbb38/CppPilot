@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.354
+Un crash C++ spiegato da CppPilot
+nel debugger di Visual Studio,
+
+2
+00:00:06.354 --> 00:00:07.573
+poi corretto.
+
+3
+00:00:09.023 --> 00:00:12.574
+Loyalty aggiunge punti ai
+clienti trovati per nome.
+
+4
+00:00:12.574 --> 00:00:14.942
+Premete F5 per eseguirne il debug.
+
+5
+00:00:16.262 --> 00:00:20.921
+Il programma si ferma su una
+violazione di accesso in AddPoints.
+
+6
+00:00:20.921 --> 00:00:25.725
+CppPilot propone un'analisi in una
+notifica che non vi interrompe.
+
+7
+00:00:26.775 --> 00:00:28.908
+Fate clic su Analyze crash.
+
+8
+00:00:28.908 --> 00:00:33.255
+CppPilot legge lo stack di
+chiamate, gli argomenti e le
+
+9
+00:00:33.255 --> 00:00:37.443
+variabili locali, e chiede
+all'IA la causa probabile.
+
+10
+00:00:38.493 --> 00:00:39.123
+La causa:
+
+11
+00:00:39.123 --> 00:00:43.328
+FindCustomer non ha trovato
+alcun cliente di nome Grace e ha
+
+12
+00:00:43.328 --> 00:00:46.972
+restituito nullptr, che
+AddPoints ha dereferenziato.
+
+13
+00:00:46.972 --> 00:00:50.265
+L'analisi mostra le prove
+e non modifica nulla.
+
+14
+00:00:51.315 --> 00:00:55.354
+Per applicare la correzione
+proposta, fate clic su Fix crash.
+
+15
+00:00:56.404 --> 00:00:58.667
+L'IA fa la correzione più piccola:
+
+16
+00:00:58.667 --> 00:01:01.928
+AddPoints controlla il
+puntatore prima di usarlo.
+
+17
+00:01:02.978 --> 00:01:05.234
+Interrompete il debug e rieseguite:
+
+18
+00:01:05.234 --> 00:01:07.361
+il programma termina normalmente.
+
+19
+00:01:08.411 --> 00:01:14.339
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

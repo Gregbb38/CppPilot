@@ -335,6 +335,9 @@ public static partial class SitePages
         ["/features/code-review"] = new("review", "PT1M19S", "Review a C++ change with AI before the commit with CppPilot",
             "CppPilot reviews an uncommitted C++ change from the Git Changes window of Visual Studio, finds an out-of-bounds read and a "
             + "division by zero, then fixes both findings on request."),
+        ["/features/crash-analysis"] = new("crash", "PT1M15S", "Explain and fix a C++ crash with AI in the Visual Studio debugger",
+            "A C++ program breaks on an access violation under the Visual Studio debugger. CppPilot explains the null pointer from the call "
+            + "stack and local variables, then fixes it on request."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =
