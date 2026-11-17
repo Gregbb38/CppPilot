@@ -1,0 +1,76 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.108
+C3861, identificateur introuvable :
+
+2
+00:00:04.108 --> 00:00:08.188
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.638 --> 00:00:14.610
+main appelle Average, mais
+Average est définie après main.
+
+4
+00:00:14.610 --> 00:00:17.010
+Le build échoue avec C3861 :
+
+5
+00:00:17.010 --> 00:00:20.096
+Average, identificateur introuvable.
+
+6
+00:00:22.648 --> 00:00:26.101
+Le compilateur lit le fichier de haut en bas.
+
+7
+00:00:26.101 --> 00:00:28.557
+Déclarez la fonction avant main.
+
+8
+00:00:31.121 --> 00:00:32.273
+Relancez le build :
+
+9
+00:00:32.273 --> 00:00:36.455
+l'appel correspond maintenant à une
+déclaration, et le build réussit.
+
+10
+00:00:41.452 --> 00:00:45.411
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+11
+00:00:46.861 --> 00:00:50.822
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+12
+00:00:50.822 --> 00:00:53.709
+d'erreurs et cliquez sur Fix with CppPilot.
+
+13
+00:01:02.482 --> 00:01:05.996
+Cliquez sur Fix sur la carte C3861.
+
+14
+00:01:08.481 --> 00:01:14.495
+L'IA voit qu'Average est définie après
+main et ajoute sa déclaration avant main.
+
+15
+00:01:15.545 --> 00:01:19.787
+CppPilot recompile le projet
+pour vérifier la correction :
+
+16
+00:01:19.787 --> 00:01:21.323
+l'erreur est résolue.
+
+17
+00:01:22.619 --> 00:01:28.547
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

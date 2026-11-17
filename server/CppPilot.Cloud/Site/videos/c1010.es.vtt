@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.047
+C1010, final de archivo inesperado al
+buscar el encabezado precompilado:
+
+2
+00:00:06.047 --> 00:00:09.213
+corregido a mano y después con CppPilot.
+
+3
+00:00:10.663 --> 00:00:13.911
+Inventory usa encabezados precompilados:
+
+4
+00:00:13.911 --> 00:00:18.296
+cada archivo fuente debe
+empezar por #include "pch.h".
+
+5
+00:00:18.296 --> 00:00:21.951
+La compilación falla con C1010 en report.cpp.
+
+6
+00:00:23.913 --> 00:00:25.372
+Abra report.cpp:
+
+7
+00:00:25.372 --> 00:00:28.289
+incluye report.h, pero no pch.h.
+
+8
+00:00:28.289 --> 00:00:35.765
+El compilador llega al final del archivo
+sin encontrar el encabezado precompilado.
+
+9
+00:00:36.815 --> 00:00:41.558
+Añada #include "pch.h" como
+primera línea y vuelva a compilar:
+
+10
+00:00:41.558 --> 00:00:43.624
+la compilación se completa.
+
+11
+00:00:52.712 --> 00:00:56.671
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:58.121 --> 00:01:02.072
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:01:02.072 --> 00:01:04.969
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:13.843 --> 00:01:16.667
+Haga clic en Fix en la tarjeta C1010.
+
+15
+00:01:19.996 --> 00:01:25.084
+La IA lee la configuración de
+encabezados precompilados del proyecto
+
+16
+00:01:25.084 --> 00:01:28.974
+y añade #include "pch.h" al
+principio de report.cpp.
+
+17
+00:01:30.024 --> 00:01:34.201
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+18
+00:01:34.201 --> 00:01:35.802
+el error está resuelto.
+
+19
+00:01:37.233 --> 00:01:43.161
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

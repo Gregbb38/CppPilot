@@ -273,6 +273,12 @@ public static partial class SitePages
             + "The video adds the folder in the project properties by hand, then lets CppPilot fix the same error."),
         ["LNK2005"] = new(1, "lnk2005", "PT1M39S", "A function defined in a header included by two source files makes the linker report LNK2005. "
             + "The video marks the function inline by hand, then lets CppPilot fix the same error."),
+        ["LNK2001"] = new(0, "lnk2001", "PT1M45S", "Counter declares a static member that is never defined, so the linker reports LNK2001. "
+            + "The video defines it by hand in counter.cpp, then lets CppPilot fix the same error."),
+        ["C1010"] = new(0, "c1010", "PT1M44S", "A source file of a project that uses precompiled headers does not include pch.h, so the compiler reports C1010. "
+            + "The video adds the include by hand, then lets CppPilot fix the same error."),
+        ["C3861"] = new(0, "c3861", "PT1M30S", "main calls a function that is only defined below it, so the compiler reports C3861. "
+            + "The video declares the function before main by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

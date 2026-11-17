@@ -150,7 +150,7 @@ public class SitePagesTests
     public void FilmedErrorGuidesShowTheirVideoWithSubtitlesInThePageLanguage()
     {
         var site = new SiteOptions();
-        foreach (var name in new[] { "lnk2019", "c1083", "lnk2038", "c2065", "lnk1104", "lnk2005" })
+        foreach (var name in new[] { "lnk2019", "c1083", "lnk2038", "c2065", "lnk1104", "lnk2005", "lnk2001", "c1010", "c3861" })
         {
             var english = Html(SitePages.RenderPublicPage(site, "/errors/" + name));
             Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);
@@ -178,8 +178,8 @@ public class SitePagesTests
         Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
-        Assert.Equal(30, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
-        Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk2001")));
+        Assert.Equal(45, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk1120")));
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
         Assert.IsNotType<NotFound>(SitePages.Video("lnk2019.mp4"));

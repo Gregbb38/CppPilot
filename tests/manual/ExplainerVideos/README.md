@@ -12,3 +12,6 @@ copy: never fix the errors here.
 | `C2065` | `Greeter.sln` | C2065 | `std::cout` used without `#include <iostream>` |
 | `Lnk1104` | `Reporter.sln` | LNK1104 | `thirdparty\lib` is not a library directory (`vendor/mylib` builds `mylib.lib` before the take) |
 | `Lnk2005` | `Geometry.sln` | LNK2005 | `Twice` is defined in `util.h`, included by two source files |
+| `Lnk2001` | `Counter.sln` | LNK2001 | `Counter::count` is declared `static` but never defined |
+| `C1010` | `Inventory.sln` | C1010 | `report.cpp` does not include `pch.h` in a project that uses it |
+| `C3861` | `Stats.sln` | C3861 | `Average` is called in `main` but declared only below it |

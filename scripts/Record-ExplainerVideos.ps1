@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -840,6 +840,115 @@ $takes = @{
         Invoke-CppPilotFix $vs 'LNK2005'
         Save-Changes $vs
     }
+    'lnk2001-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Counter built without a definition of Counter::count.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK2001') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $null = Open-TreeNode $vs 'Counter'
+        Invoke-Click (Find-TreeNode $vs 'counter.cpp') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'counter.cpp' 3 1 'int Counter::count = 0;'
+        Press Enter
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\nint Counter::count = 0;\r?\n\r?\nvoid Counter::Increment') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Counter still fails after defining Counter::count.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk2001-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Counter built without a definition of Counter::count.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK2001'
+        Save-Changes $vs
+    }
+    'c1010-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Inventory built although report.cpp does not include pch.h.'
+        Move-PointerTo (Find-ErrorRow $vs 'C1010') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        $null = Open-TreeNode $vs 'Inventory'
+        Invoke-Click (Find-TreeNode $vs 'report.cpp') -Double -x 0.3 -after 1500
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'report.cpp' 1 1 '#include "pch.h"'
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '^#include "pch.h"\r?\n#include "report.h"') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Inventory still fails after including pch.h.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c1010-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Inventory built although report.cpp does not include pch.h.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C1010'
+        Save-Changes $vs
+    }
+    'c3861-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Stats built although Average is not declared before main.'
+        Move-PointerTo (Find-ErrorRow $vs 'C3861') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 3 1 'int Average(const int* values, int count);'
+        Press Enter
+        Press Enter
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\nint Average\(const int\* values, int count\);\r?\n\r?\nint main\(\)') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Stats still fails after declaring Average.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c3861-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Stats built although Average is not declared before main.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C3861'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -848,6 +957,9 @@ $demos = @{
     c2065 = @{ Folder = 'C2065'; Solution = 'Greeter.sln'; Projects = 1; Open = @('Greeter\main.cpp') }
     lnk1104 = @{ Folder = 'Lnk1104'; Solution = 'Reporter.sln'; Projects = 1; Open = @('Reporter\main.cpp') }
     lnk2005 = @{ Folder = 'Lnk2005'; Solution = 'Geometry.sln'; Projects = 1; Open = @('Geometry\main.cpp') }
+    lnk2001 = @{ Folder = 'Lnk2001'; Solution = 'Counter.sln'; Projects = 1; Open = @('Counter\main.cpp') }
+    c1010 = @{ Folder = 'C1010'; Solution = 'Inventory.sln'; Projects = 1; Open = @('Inventory\main.cpp') }
+    c3861 = @{ Folder = 'C3861'; Solution = 'Stats.sln'; Projects = 1; Open = @('Stats\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

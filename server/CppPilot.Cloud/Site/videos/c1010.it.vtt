@@ -1,0 +1,86 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.615
+C1010, fine del file imprevista durante la
+ricerca dell'intestazione precompilata:
+
+2
+00:00:06.615 --> 00:00:09.213
+corretto a mano, poi con CppPilot.
+
+3
+00:00:10.663 --> 00:00:13.983
+Inventory usa intestazioni precompilate:
+
+4
+00:00:13.983 --> 00:00:18.465
+ogni file sorgente deve
+iniziare con #include "pch.h".
+
+5
+00:00:18.465 --> 00:00:21.951
+La build fallisce con C1010 in report.cpp.
+
+6
+00:00:23.913 --> 00:00:25.529
+Aprite report.cpp:
+
+7
+00:00:25.529 --> 00:00:28.313
+include report.h, ma non pch.h.
+
+8
+00:00:28.313 --> 00:00:35.765
+Il compilatore arriva alla fine del file
+senza trovare l'intestazione precompilata.
+
+9
+00:00:36.815 --> 00:00:42.152
+Aggiungete #include "pch.h"
+come prima riga e ricompilate:
+
+10
+00:00:42.152 --> 00:00:43.624
+la build riesce.
+
+11
+00:00:52.712 --> 00:00:56.671
+Ora lo stesso errore, corretto da CppPilot.
+
+12
+00:00:58.121 --> 00:01:02.086
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+13
+00:01:02.086 --> 00:01:04.969
+errori e fate clic su Fix with CppPilot.
+
+14
+00:01:13.843 --> 00:01:16.667
+Fate clic su Fix nella scheda C1010.
+
+15
+00:01:19.996 --> 00:01:25.106
+L'IA legge le impostazioni
+dell'intestazione precompilata del progetto
+
+16
+00:01:25.106 --> 00:01:28.974
+e aggiunge #include "pch.h"
+all'inizio di report.cpp.
+
+17
+00:01:30.024 --> 00:01:34.413
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+18
+00:01:34.413 --> 00:01:35.802
+l'errore è risolto.
+
+19
+00:01:37.233 --> 00:01:43.161
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

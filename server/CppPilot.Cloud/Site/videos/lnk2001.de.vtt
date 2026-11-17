@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.342
+LNK2001, nicht aufgelöstes externes Symbol:
+
+2
+00:00:04.342 --> 00:00:08.148
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.598 --> 00:00:13.961
+Counter deklariert ein statisches
+Member count und erhöht es.
+
+4
+00:00:13.961 --> 00:00:16.250
+Der Build scheitert mit LNK2001:
+
+5
+00:00:16.250 --> 00:00:19.756
+nicht aufgelöstes externes
+Symbol Counter::count.
+
+6
+00:00:22.243 --> 00:00:26.386
+In der Klasse ist static int
+count nur eine Deklaration.
+
+7
+00:00:26.386 --> 00:00:30.974
+Die Variable muss einmal in einer
+Quelldatei definiert werden:
+
+8
+00:00:30.974 --> 00:00:32.676
+Öffnen Sie counter.cpp.
+
+9
+00:00:33.726 --> 00:00:35.143
+Definieren Sie sie:
+
+10
+00:00:35.143 --> 00:00:36.858
+int Counter::count = 0.
+
+11
+00:00:36.858 --> 00:00:38.125
+Bauen Sie erneut:
+
+12
+00:00:38.125 --> 00:00:42.599
+Der Linker findet jetzt die
+Variable, und der Build gelingt.
+
+13
+00:00:55.313 --> 00:00:59.272
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+14
+00:01:00.722 --> 00:01:04.264
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+15
+00:01:04.264 --> 00:01:07.570
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+16
+00:01:16.079 --> 00:01:19.618
+Klicken Sie auf der Karte LNK2001 auf „Fix“.
+
+17
+00:01:21.997 --> 00:01:25.201
+Die KI stellt fest, dass
+Counter::count deklariert,
+
+18
+00:01:25.201 --> 00:01:29.535
+aber nie definiert ist, und fügt
+die Definition in counter.cpp hinzu.
+
+19
+00:01:30.585 --> 00:01:34.723
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+20
+00:01:34.723 --> 00:01:36.364
+Der Fehler ist behoben.
+
+21
+00:01:37.800 --> 00:01:43.728
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

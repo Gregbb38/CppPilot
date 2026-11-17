@@ -722,6 +722,330 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "lnk2001",
+      "code": "LNK2001",
+      "title": {
+        "en": "A static member that is never defined",
+        "fr": "Un membre static jamais défini",
+        "de": "Ein statisches Member ohne Definition",
+        "it": "Un membro static mai definito",
+        "es": "Un miembro static que nunca se define"
+      },
+      "intro": {
+        "en": "LNK2001, unresolved external symbol: fixed by hand, then with CppPilot.",
+        "fr": "LNK2001, symbole externe non résolu : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK2001, nicht aufgelöstes externes Symbol: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK2001, simbolo esterno non risolto: corretto a mano, poi con CppPilot.",
+        "es": "LNK2001, símbolo externo sin resolver: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K twenty oh one, unresolved external symbol: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk2001-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk2001-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Counter declares a static member, count, and increments it. The build fails with LNK2001: unresolved external symbol Counter::count.",
+          "spoken": "Counter declares a static member, count, and increments it. The build fails with L N K twenty oh one: unresolved external symbol Counter count.",
+          "fr": "Counter déclare un membre static, count, et l'incrémente. Le build échoue avec LNK2001 : symbole externe non résolu Counter::count.",
+          "de": "Counter deklariert ein statisches Member count und erhöht es. Der Build scheitert mit LNK2001: nicht aufgelöstes externes Symbol Counter::count.",
+          "it": "Counter dichiara un membro static, count, e lo incrementa. La build fallisce con LNK2001: simbolo esterno non risolto Counter::count.",
+          "es": "Counter declara un miembro static, count, y lo incrementa. La compilación falla con LNK2001: símbolo externo sin resolver Counter::count."
+        },
+        {
+          "take": "lnk2001-manual",
+          "from": "error-shown+3.5",
+          "to": "editing",
+          "en": "In the class, static int count is only a declaration. The variable must be defined once, in a source file: open counter.cpp.",
+          "spoken": "In the class, static int count is only a declaration. The variable must be defined once, in a source file: open counter dot C P P.",
+          "fr": "Dans la classe, static int count n'est qu'une déclaration. La variable doit être définie une fois, dans un fichier source : ouvrez counter.cpp.",
+          "de": "In der Klasse ist static int count nur eine Deklaration. Die Variable muss einmal in einer Quelldatei definiert werden: Öffnen Sie counter.cpp.",
+          "it": "Nella classe, static int count è solo una dichiarazione. La variabile va definita una volta, in un file sorgente: aprite counter.cpp.",
+          "es": "En la clase, static int count es solo una declaración. La variable debe definirse una vez, en un archivo fuente: abra counter.cpp."
+        },
+        {
+          "take": "lnk2001-manual",
+          "from": "editing",
+          "to": "end",
+          "en": "Define it: int Counter::count = 0. Build again: the linker now finds the variable, and the build succeeds.",
+          "spoken": "Define it: int Counter count equals zero. Build again: the linker now finds the variable, and the build succeeds.",
+          "fr": "Définissez-la : int Counter::count = 0. Relancez le build : l'éditeur de liens trouve maintenant la variable, et le build réussit.",
+          "de": "Definieren Sie sie: int Counter::count = 0. Bauen Sie erneut: Der Linker findet jetzt die Variable, und der Build gelingt.",
+          "it": "Definitela: int Counter::count = 0. Ricompilate: ora il linker trova la variabile e la build riesce.",
+          "es": "Defínala: int Counter::count = 0. Vuelva a compilar: el enlazador encuentra ahora la variable y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk2001-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk2001-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK2001 card.",
+          "spoken": "Click Fix on the L N K twenty oh one card.",
+          "fr": "Cliquez sur Fix sur la carte LNK2001.",
+          "de": "Klicken Sie auf der Karte LNK2001 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK2001.",
+          "es": "Haga clic en Fix en la tarjeta LNK2001."
+        },
+        {
+          "take": "lnk2001-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI finds that Counter::count is declared but never defined, and adds its definition to counter.cpp.",
+          "spoken": "The A I finds that Counter count is declared but never defined, and adds its definition to counter dot C P P.",
+          "fr": "L'IA constate que Counter::count est déclaré mais jamais défini, et ajoute sa définition dans counter.cpp.",
+          "de": "Die KI stellt fest, dass Counter::count deklariert, aber nie definiert ist, und fügt die Definition in counter.cpp hinzu.",
+          "it": "L'IA rileva che Counter::count è dichiarato ma mai definito e ne aggiunge la definizione in counter.cpp.",
+          "es": "La IA detecta que Counter::count está declarado pero nunca definido y añade su definición en counter.cpp."
+        },
+        {
+          "take": "lnk2001-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c1010",
+      "code": "C1010",
+      "title": {
+        "en": "A missing precompiled header include",
+        "fr": "Un include d'en-tête précompilé manquant",
+        "de": "Ein fehlendes Include des vorkompilierten Headers",
+        "it": "Un include dell'intestazione precompilata mancante",
+        "es": "Un include del encabezado precompilado que falta"
+      },
+      "intro": {
+        "en": "C1010, unexpected end of file while looking for precompiled header: fixed by hand, then with CppPilot.",
+        "fr": "C1010, fin de fichier inattendue lors de la recherche de l'en-tête précompilé : corrigé à la main, puis avec CppPilot.",
+        "de": "C1010, unerwartetes Dateiende bei der Suche nach dem vorkompilierten Header: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C1010, fine del file imprevista durante la ricerca dell'intestazione precompilata: corretto a mano, poi con CppPilot.",
+        "es": "C1010, final de archivo inesperado al buscar el encabezado precompilado: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C ten ten, unexpected end of file while looking for precompiled header: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c1010-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c1010-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Inventory uses precompiled headers: each source file must start with #include \"pch.h\". The build fails with C1010 in report.cpp.",
+          "spoken": "Inventory uses precompiled headers: each source file must start with an include of P C H dot H. The build fails with C ten ten in report dot C P P.",
+          "fr": "Inventory utilise des en-têtes précompilés : chaque fichier source doit commencer par #include \"pch.h\". Le build échoue avec C1010 dans report.cpp.",
+          "de": "Inventory verwendet vorkompilierte Header: Jede Quelldatei muss mit #include \"pch.h\" beginnen. Der Build scheitert mit C1010 in report.cpp.",
+          "it": "Inventory usa intestazioni precompilate: ogni file sorgente deve iniziare con #include \"pch.h\". La build fallisce con C1010 in report.cpp.",
+          "es": "Inventory usa encabezados precompilados: cada archivo fuente debe empezar por #include \"pch.h\". La compilación falla con C1010 en report.cpp."
+        },
+        {
+          "take": "c1010-manual",
+          "from": "error-shown+3.5",
+          "to": "editing",
+          "en": "Open report.cpp: it includes report.h, but not pch.h. The compiler reaches the end of the file without finding the precompiled header.",
+          "spoken": "Open report dot C P P: it includes report dot H, but not P C H dot H. The compiler reaches the end of the file without finding the precompiled header.",
+          "fr": "Ouvrez report.cpp : il inclut report.h, mais pas pch.h. Le compilateur atteint la fin du fichier sans trouver l'en-tête précompilé.",
+          "de": "Öffnen Sie report.cpp: Die Datei bindet report.h ein, aber nicht pch.h. Der Compiler erreicht das Dateiende, ohne den vorkompilierten Header zu finden.",
+          "it": "Aprite report.cpp: include report.h, ma non pch.h. Il compilatore arriva alla fine del file senza trovare l'intestazione precompilata.",
+          "es": "Abra report.cpp: incluye report.h, pero no pch.h. El compilador llega al final del archivo sin encontrar el encabezado precompilado."
+        },
+        {
+          "take": "c1010-manual",
+          "from": "editing",
+          "to": "end",
+          "en": "Add #include \"pch.h\" as the first line, and build again: the build succeeds.",
+          "spoken": "Add an include of P C H dot H as the first line, and build again: the build succeeds.",
+          "fr": "Ajoutez #include \"pch.h\" en première ligne, puis relancez le build : il réussit.",
+          "de": "Fügen Sie #include \"pch.h\" als erste Zeile hinzu und bauen Sie erneut: Der Build gelingt.",
+          "it": "Aggiungete #include \"pch.h\" come prima riga e ricompilate: la build riesce.",
+          "es": "Añada #include \"pch.h\" como primera línea y vuelva a compilar: la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c1010-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c1010-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C1010 card.",
+          "spoken": "Click Fix on the C ten ten card.",
+          "fr": "Cliquez sur Fix sur la carte C1010.",
+          "de": "Klicken Sie auf der Karte C1010 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C1010.",
+          "es": "Haga clic en Fix en la tarjeta C1010."
+        },
+        {
+          "take": "c1010-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI reads the precompiled header settings of the project, and adds #include \"pch.h\" at the top of report.cpp.",
+          "spoken": "The A I reads the precompiled header settings of the project, and adds an include of P C H dot H at the top of report dot C P P.",
+          "fr": "L'IA lit les réglages d'en-tête précompilé du projet et ajoute #include \"pch.h\" en tête de report.cpp.",
+          "de": "Die KI liest die Einstellungen für vorkompilierte Header und fügt am Anfang von report.cpp #include \"pch.h\" hinzu.",
+          "it": "L'IA legge le impostazioni dell'intestazione precompilata del progetto e aggiunge #include \"pch.h\" all'inizio di report.cpp.",
+          "es": "La IA lee la configuración de encabezados precompilados del proyecto y añade #include \"pch.h\" al principio de report.cpp."
+        },
+        {
+          "take": "c1010-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c3861",
+      "code": "C3861",
+      "title": {
+        "en": "A function called before its declaration",
+        "fr": "Une fonction appelée avant sa déclaration",
+        "de": "Eine Funktion, die vor ihrer Deklaration aufgerufen wird",
+        "it": "Una funzione chiamata prima della sua dichiarazione",
+        "es": "Una función llamada antes de su declaración"
+      },
+      "intro": {
+        "en": "C3861, identifier not found: fixed by hand, then with CppPilot.",
+        "fr": "C3861, identificateur introuvable : corrigé à la main, puis avec CppPilot.",
+        "de": "C3861, Bezeichner nicht gefunden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C3861, identificatore non trovato: corretto a mano, poi con CppPilot.",
+        "es": "C3861, no se encontró el identificador: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C thirty-eight sixty-one, identifier not found: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c3861-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c3861-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "main calls Average, but Average is defined below main. The build fails with C3861: Average, identifier not found.",
+          "spoken": "Main calls Average, but Average is defined below main. The build fails with C thirty-eight sixty-one: Average, identifier not found.",
+          "fr": "main appelle Average, mais Average est définie après main. Le build échoue avec C3861 : Average, identificateur introuvable.",
+          "de": "main ruft Average auf, Average ist aber erst unterhalb von main definiert. Der Build scheitert mit C3861: Average, Bezeichner nicht gefunden.",
+          "it": "main chiama Average, ma Average è definita dopo main. La build fallisce con C3861: Average, identificatore non trovato.",
+          "es": "main llama a Average, pero Average se define después de main. La compilación falla con C3861: Average, no se encontró el identificador."
+        },
+        {
+          "take": "c3861-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "The compiler reads the file from top to bottom. Declare the function before main.",
+          "fr": "Le compilateur lit le fichier de haut en bas. Déclarez la fonction avant main.",
+          "de": "Der Compiler liest die Datei von oben nach unten. Deklarieren Sie die Funktion vor main.",
+          "it": "Il compilatore legge il file dall'alto in basso. Dichiarate la funzione prima di main.",
+          "es": "El compilador lee el archivo de arriba abajo. Declare la función antes de main."
+        },
+        {
+          "take": "c3861-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the call now matches a declaration, and the build succeeds.",
+          "fr": "Relancez le build : l'appel correspond maintenant à une déclaration, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Aufruf passt jetzt zu einer Deklaration, und der Build gelingt.",
+          "it": "Ricompilate: ora la chiamata corrisponde a una dichiarazione e la build riesce.",
+          "es": "Vuelva a compilar: la llamada corresponde ahora a una declaración y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c3861-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c3861-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C3861 card.",
+          "spoken": "Click Fix on the C thirty-eight sixty-one card.",
+          "fr": "Cliquez sur Fix sur la carte C3861.",
+          "de": "Klicken Sie auf der Karte C3861 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C3861.",
+          "es": "Haga clic en Fix en la tarjeta C3861."
+        },
+        {
+          "take": "c3861-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI sees that Average is defined after main, and adds its declaration before main.",
+          "fr": "L'IA voit qu'Average est définie après main et ajoute sa déclaration avant main.",
+          "de": "Die KI erkennt, dass Average nach main definiert ist, und fügt ihre Deklaration vor main hinzu.",
+          "it": "L'IA vede che Average è definita dopo main e ne aggiunge la dichiarazione prima di main.",
+          "es": "La IA ve que Average se define después de main y añade su declaración antes de main."
+        },
+        {
+          "take": "c3861-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:06.107
+C1010, unerwartetes Dateiende bei der
+Suche nach dem vorkompilierten Header:
+
+2
+00:00:06.107 --> 00:00:09.213
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:10.663 --> 00:00:14.123
+Inventory verwendet vorkompilierte Header:
+
+4
+00:00:14.123 --> 00:00:18.325
+Jede Quelldatei muss mit
+#include "pch.h" beginnen.
+
+5
+00:00:18.325 --> 00:00:21.951
+Der Build scheitert mit C1010 in report.cpp.
+
+6
+00:00:23.913 --> 00:00:25.663
+Öffnen Sie report.cpp:
+
+7
+00:00:25.663 --> 00:00:29.481
+Die Datei bindet report.h
+ein, aber nicht pch.h.
+
+8
+00:00:29.481 --> 00:00:35.765
+Der Compiler erreicht das Dateiende, ohne
+den vorkompilierten Header zu finden.
+
+9
+00:00:36.815 --> 00:00:42.231
+Fügen Sie #include "pch.h" als erste
+Zeile hinzu und bauen Sie erneut:
+
+10
+00:00:42.231 --> 00:00:43.624
+Der Build gelingt.
+
+11
+00:00:52.712 --> 00:00:56.671
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+12
+00:00:58.121 --> 00:01:01.663
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+13
+00:01:01.663 --> 00:01:04.969
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+14
+00:01:13.843 --> 00:01:16.667
+Klicken Sie auf der Karte C1010 auf „Fix“.
+
+15
+00:01:19.996 --> 00:01:25.160
+Die KI liest die Einstellungen
+für vorkompilierte Header und fügt
+
+16
+00:01:25.160 --> 00:01:28.974
+am Anfang von report.cpp
+#include "pch.h" hinzu.
+
+17
+00:01:30.024 --> 00:01:34.162
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+18
+00:01:34.162 --> 00:01:35.802
+Der Fehler ist behoben.
+
+19
+00:01:37.233 --> 00:01:43.161
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

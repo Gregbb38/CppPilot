@@ -21,24 +21,28 @@ se trouvent dans `artifacts/explainer-videos/source/storyboards.en.json`.
 
 ## Version filmée dans Visual Studio
 
-Six erreurs ont été filmées dans Visual Studio 2026, en anglais, avec le
+Neuf erreurs ont été filmées dans Visual Studio 2026, en anglais, avec le
 vrai pointeur : LNK2019, C1083, LNK2038, C2065 (include manquant), LNK1104
-(dossier de bibliothèques non configuré) et LNK2005 (fonction définie dans
-un en-tête). Chaque vidéo montre d'abord la correction à la main, puis la
+(dossier de bibliothèques non configuré), LNK2005 (fonction définie dans
+un en-tête), LNK2001 (membre static non défini), C1010 (include de
+`pch.h` manquant) et C3861 (fonction appelée avant sa déclaration). Chaque vidéo montre d'abord la correction à la main, puis la
 même erreur corrigée par CppPilot (Fix with CppPilot dans la Liste
 d'erreurs, puis Fix sur la carte). Durées : LNK2019, 114 s ; C1083, 129 s ;
-LNK2038, 126 s ; C2065, 91 s ; LNK1104, 129 s ; LNK2005, 99 s. Mêmes
+LNK2038, 126 s ; C2065, 91 s ; LNK1104, 129 s ; LNK2005, 99 s ; LNK2001,
+105 s ; C1010, 104 s ; C3861, 90 s. Mêmes
 livrables que les schémas animés : MP4 avec cinq pistes de sous-titres,
 WebVTT, transcriptions et posters dans `artifacts/explainer-videos/vs/media`,
 aperçu dans `artifacts/explainer-videos/vs/index.html` (à ouvrir par un
 serveur HTTP).
 
 Lors des tournages du 17 novembre 2026 (Codex), CppPilot a fait la même
-correction qu'à la main dans les six cas : ajout de `compute.cpp` au
+correction qu'à la main dans les neuf cas : ajout de `compute.cpp` au
 projet, ajout de `$(ProjectDir)thirdparty\include` aux répertoires
 d'inclusion, passage de MathLib en `/MD`, ajout de `#include <iostream>`,
 ajout de `$(ProjectDir)thirdparty\lib` aux répertoires de bibliothèques et
-`inline` devant `Twice`. Ces corrections varient d'un tournage à l'autre :
+`inline` devant `Twice`, définition de `Counter::count` dans `counter.cpp`,
+`#include "pch.h"` en tête de `report.cpp` et déclaration de `Average`
+avant `main`. Ces corrections varient d'un tournage à l'autre :
 `<take>.json` conserve le diff réel, à comparer aux narrations avant
 publication.
 
