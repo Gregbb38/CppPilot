@@ -329,6 +329,9 @@ public static partial class SitePages
         ["/features/fix-build-errors"] = new("fixall", "PT1M6S", "Fix five C++ build errors at once with CppPilot in Visual Studio",
             "Library fails to build with five errors of three kinds. CppPilot shows each one as a card, and Fix all errors corrects them in one "
             + "pass, then rebuilds the project to check every fix."),
+        ["/features/project-analysis"] = new("analysis", "PT1M25S", "Analyze and fix the build settings of a C++ solution with CppPilot",
+            "CppPilot analyzes a solution with an application and a static library, finds runtime libraries that differ in Release and _DEBUG "
+            + "defined in a Release build, then fixes the two project files on request."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

@@ -36,3 +36,4 @@ copy: never fix the errors here.
 | `Msb3073` | `Launcher.sln` | MSB3073 | the post-build event copies `app settings.json` without quotes around the paths |
 | `Msb8020` | `Legacy.sln` | MSB8020 | **General > Platform Toolset** is `v120` (Visual Studio 2013), which is not installed |
 | `FixBuildErrors` | `Library.sln` | C2039, C2065, C3861 | five errors for the feature video: `pushback` twice, `std::cout` without `<iostream>`, `Count` used before its declaration |
+| `ProjectAnalysis` | `Storefront.sln` | (none: settings) | feature video: Engine uses `/MT` and Storefront `/MD` in Release, Storefront defines `_DEBUG` in Release, Release include directories drop inherited values |

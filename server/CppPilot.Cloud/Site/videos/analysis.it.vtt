@@ -1,0 +1,96 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.767
+Una soluzione analizzata da CppPilot in Visual
+
+2
+00:00:03.767 --> 00:00:06.663
+Studio, e le sue impostazioni corrette.
+
+3
+00:00:08.113 --> 00:00:12.766
+Storefront è un'applicazione che
+collega una libreria statica,
+
+4
+00:00:12.766 --> 00:00:13.291
+Engine.
+
+5
+00:00:13.291 --> 00:00:17.419
+Per verificarne le impostazioni,
+scegliete Estensioni >
+
+6
+00:00:17.419 --> 00:00:21.096
+CppPilot > Project &
+Solution > Analyze Solution.
+
+7
+00:00:22.146 --> 00:00:26.327
+CppPilot legge la soluzione
+e i due file di progetto,
+
+8
+00:00:26.327 --> 00:00:31.219
+con i valori che Visual Studio
+valuta per ogni configurazione.
+
+9
+00:00:31.219 --> 00:00:33.743
+Poi l'IA esamina ogni candidato.
+
+10
+00:00:34.793 --> 00:00:35.776
+Due rilievi.
+
+11
+00:00:35.776 --> 00:00:40.444
+In Release, Engine usa il
+runtime statico e Storefront il
+
+12
+00:00:40.444 --> 00:00:44.703
+runtime DLL, un conflitto
+di collegamento in arrivo.
+
+13
+00:00:44.703 --> 00:00:48.060
+E Storefront definisce _DEBUG in Release.
+
+14
+00:00:49.110 --> 00:00:52.808
+Ogni rilievo indica il file
+e la riga da modificare.
+
+15
+00:00:52.808 --> 00:00:55.154
+Fate clic su Fix review findings.
+
+16
+00:00:56.204 --> 00:00:59.008
+L'IA modifica solo queste due righe:
+
+17
+00:00:59.008 --> 00:01:04.537
+Engine passa al runtime DLL e _DEBUG
+esce dalle definizioni di Release.
+
+18
+00:01:04.537 --> 00:01:07.497
+Visual Studio ricarica i due progetti.
+
+19
+00:01:08.547 --> 00:01:11.263
+L'analisi in sé non modifica alcun file:
+
+20
+00:01:11.263 --> 00:01:15.270
+i file di progetto cambiano
+solo se chiedete la correzione.
+
+21
+00:01:17.837 --> 00:01:23.765
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

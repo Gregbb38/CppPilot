@@ -3353,6 +3353,101 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Fix all errors with CppPilot"
+    },
+    {
+      "id": "analysis",
+      "code": "CppPilot",
+      "title": {
+        "en": "Check your build settings",
+        "fr": "Vérifier vos réglages de build",
+        "de": "Build-Einstellungen prüfen",
+        "it": "Verificare le impostazioni di build",
+        "es": "Comprobar la configuración de compilación"
+      },
+      "intro": {
+        "en": "A solution analyzed by CppPilot in Visual Studio, and its settings fixed.",
+        "fr": "Une solution analysée par CppPilot dans Visual Studio, et ses réglages corrigés.",
+        "de": "Eine Projektmappe, von CppPilot in Visual Studio analysiert, und ihre Einstellungen korrigiert.",
+        "it": "Una soluzione analizzata da CppPilot in Visual Studio, e le sue impostazioni corrette.",
+        "es": "Una solución analizada por CppPilot en Visual Studio, y su configuración corregida."
+      },
+      "introSpoken": "A solution analyzed by C plus plus Pilot in Visual Studio, and its settings fixed.",
+      "poster": {
+        "take": "analysis-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "analysis-cpppilot",
+          "from": "intro",
+          "to": "analysis-started+1",
+          "en": "Storefront is an application that links a static library, Engine. To check their settings, choose Extensions > CppPilot > Project & Solution > Analyze Solution.",
+          "spoken": "Storefront is an application that links a static library, Engine. To check their settings, choose Extensions, C plus plus Pilot, Project and Solution, Analyze Solution.",
+          "fr": "Storefront est une application liée à une bibliothèque statique, Engine. Pour vérifier leurs réglages, choisissez Extensions > CppPilot > Project & Solution > Analyze Solution.",
+          "de": "Storefront ist eine Anwendung, die die statische Bibliothek Engine linkt. Um ihre Einstellungen zu prüfen, wählen Sie Erweiterungen > CppPilot > Project & Solution > Analyze Solution.",
+          "it": "Storefront è un'applicazione che collega una libreria statica, Engine. Per verificarne le impostazioni, scegliete Estensioni > CppPilot > Project & Solution > Analyze Solution.",
+          "es": "Storefront es una aplicación que enlaza una biblioteca estática, Engine. Para comprobar su configuración, elija Extensiones > CppPilot > Project & Solution > Analyze Solution."
+        },
+        {
+          "take": "analysis-cpppilot",
+          "from": "analysis-started+1",
+          "to": "analysis-finished+1",
+          "fit": true,
+          "en": "CppPilot reads the solution and both project files, with the values Visual Studio evaluates for every configuration. Then the AI reviews each candidate.",
+          "spoken": "C plus plus Pilot reads the solution and both project files, with the values Visual Studio evaluates for every configuration. Then the A I reviews each candidate.",
+          "fr": "CppPilot lit la solution et les deux fichiers projet, avec les valeurs que Visual Studio évalue pour chaque configuration. Puis l'IA examine chaque point relevé.",
+          "de": "CppPilot liest die Projektmappe und beide Projektdateien mit den Werten, die Visual Studio für jede Konfiguration auswertet. Dann prüft die KI jeden Kandidaten.",
+          "it": "CppPilot legge la soluzione e i due file di progetto, con i valori che Visual Studio valuta per ogni configurazione. Poi l'IA esamina ogni candidato.",
+          "es": "CppPilot lee la solución y los dos archivos de proyecto, con los valores que Visual Studio evalúa para cada configuración. Después, la IA revisa cada candidato."
+        },
+        {
+          "take": "analysis-cpppilot",
+          "from": "analysis-finished+1",
+          "to": "fix-button",
+          "en": "Two findings. In Release, Engine uses the static runtime while Storefront uses the DLL runtime, a link conflict waiting to happen. And Storefront defines _DEBUG in Release.",
+          "spoken": "Two findings. In Release, Engine uses the static runtime while Storefront uses the D L L runtime, a link conflict waiting to happen. And Storefront defines debug in Release.",
+          "fr": "Deux constats. En Release, Engine utilise le runtime statique et Storefront le runtime DLL, un conflit à l'édition de liens en perspective. Et Storefront définit _DEBUG en Release.",
+          "de": "Zwei Befunde. In Release verwendet Engine die statische Laufzeit und Storefront die DLL-Laufzeit, ein absehbarer Linkkonflikt. Und Storefront definiert _DEBUG in Release.",
+          "it": "Due rilievi. In Release, Engine usa il runtime statico e Storefront il runtime DLL, un conflitto di collegamento in arrivo. E Storefront definisce _DEBUG in Release.",
+          "es": "Dos hallazgos. En Release, Engine usa el runtime estático y Storefront el runtime DLL, un conflicto de enlazado a la vista. Y Storefront define _DEBUG en Release."
+        },
+        {
+          "take": "analysis-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "Each finding names the file and the line to change. Click Fix review findings.",
+          "fr": "Chaque constat indique le fichier et la ligne à modifier. Cliquez sur Fix review findings.",
+          "de": "Jeder Befund nennt die Datei und die zu ändernde Zeile. Klicken Sie auf „Fix review findings“.",
+          "it": "Ogni rilievo indica il file e la riga da modificare. Fate clic su Fix review findings.",
+          "es": "Cada hallazgo indica el archivo y la línea que hay que cambiar. Haga clic en Fix review findings."
+        },
+        {
+          "take": "analysis-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished",
+          "fit": true,
+          "en": "The AI changes only these two lines: Engine moves to the DLL runtime, and _DEBUG leaves the Release definitions. Visual Studio reloads both projects.",
+          "spoken": "The A I changes only these two lines: Engine moves to the D L L runtime, and debug leaves the Release definitions. Visual Studio reloads both projects.",
+          "fr": "L'IA ne modifie que ces deux lignes : Engine passe au runtime DLL, et _DEBUG quitte les définitions de Release. Visual Studio recharge les deux projets.",
+          "de": "Die KI ändert nur diese beiden Zeilen: Engine wechselt zur DLL-Laufzeit, und _DEBUG verschwindet aus den Release-Definitionen. Visual Studio lädt beide Projekte neu.",
+          "it": "L'IA modifica solo queste due righe: Engine passa al runtime DLL e _DEBUG esce dalle definizioni di Release. Visual Studio ricarica i due progetti.",
+          "es": "La IA solo cambia esas dos líneas: Engine pasa al runtime DLL y _DEBUG sale de las definiciones de Release. Visual Studio recarga los dos proyectos."
+        },
+        {
+          "take": "analysis-cpppilot",
+          "from": "fix-finished",
+          "to": "end",
+          "en": "The analysis itself never changes a file: project files change only when you ask for the fix.",
+          "fr": "L'analyse elle-même ne modifie aucun fichier : les fichiers projet ne changent que si vous demandez la correction.",
+          "de": "Die Analyse selbst ändert keine Datei: Projektdateien ändern sich nur, wenn Sie die Korrektur anfordern.",
+          "it": "L'analisi in sé non modifica alcun file: i file di progetto cambiano solo se chiedete la correzione.",
+          "es": "El análisis en sí nunca modifica un archivo: los archivos de proyecto solo cambian si usted pide la corrección."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Analyze Solution with CppPilot"
     }
   ]
 }

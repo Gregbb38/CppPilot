@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -105,7 +105,7 @@ function Read-LogFrom([long]$offset) {
 $script:take = $null
 function Start-Take([string]$name, $vs) {
     $script:take = [pscustomobject]@{ Name = $name; Markers = New-Object Collections.Generic.List[object]; Clock = $null; Process = $null; Path = $null; Facts = [ordered]@{} }
-    $rect = Get-WindowRect $vs.Process.MainWindowHandle
+    $rect = Get-WindowRect (Get-MainHandle $vs)
     $script:take | Add-Member Rect $rect
     if ($NoRecord) { $script:take.Clock = [Diagnostics.Stopwatch]::StartNew(); return }
     New-Item -ItemType Directory -Force -Path $OutputPath | Out-Null
@@ -248,8 +248,14 @@ function Stop-Instance($vs) {
 # context menus opened near its right edge open leftward and stay in the video; every
 # document closed, Solution Explorer and the Error List visible, the CppPilot window closed.
 function Set-Layout($vs, [string[]]$open) {
+    # A floating CppPilot window saved maximized can become the process main window: close it
+    # first, and size the IDE frame DTE names.
+    for ($i = $vs.Dte.Windows.Count; $i -ge 1; $i--) {
+        try { $window = $vs.Dte.Windows.Item($i); if ($window.Caption -like 'CppPilot*') { $window.Close() } } catch { }
+    }
+    Start-Sleep -Milliseconds 800
     $vs.Process.Refresh()
-    $handle = $vs.Process.MainWindowHandle
+    $handle = Get-MainHandle $vs
     [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($handle, $Width, $Height)
     # The visible frame is smaller than the window (invisible resize borders): make it the video size.
     Start-Sleep -Milliseconds 300
@@ -276,7 +282,7 @@ function Set-Layout($vs, [string[]]$open) {
     $vs.Dte.ExecuteCommand('View.ErrorList')
     foreach ($file in $open) { $null = $vs.Dte.ItemOperations.OpenFile((Join-Path $vs.Folder $file)) }
     Start-Sleep -Seconds 2
-    $rect = Get-WindowRect $vs.Process.MainWindowHandle
+    $rect = Get-WindowRect (Get-MainHandle $vs)
     $Pointer::MoveTo([int]($rect[0] + $rect[2] * 0.55), [int]($rect[1] + $rect[3] * 0.45), 0)
     Start-Sleep -Seconds 1
 }
@@ -295,12 +301,21 @@ function Close-CppPilotWindows($vs) {
 }
 
 # ---------------------------------------------------------------- UI elements
-function Get-Main($vs) { $vs.Process.Refresh(); $A::FromHandle($vs.Process.MainWindowHandle) }
+# The IDE frame. Process.MainWindowHandle can name a tooltip or a floating tool window instead.
+function Get-MainHandle($vs) {
+    $vs.Process.Refresh()
+    $condition = New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $vs.Process.Id)
+    foreach ($window in $A::RootElement.FindAll('Children', $condition)) {
+        try { if ($window.Current.Name -like '*Microsoft Visual Studio*') { return [IntPtr]$window.Current.NativeWindowHandle } } catch { }
+    }
+    return $vs.Process.MainWindowHandle
+}
+function Get-Main($vs) { $A::FromHandle((Get-MainHandle $vs)) }
 # Windows of the instance other than the main window: popup menus, dialogs, floating tool
 # windows. UI Automation shows owned windows under their owner, so walk the window tree.
 function Get-Windows($vs) {
     $vs.Process.Refresh()
-    $mainHandle = $vs.Process.MainWindowHandle
+    $mainHandle = Get-MainHandle $vs
     $windowType = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, $CT::Window)
     $found = New-Object Collections.Generic.List[object]
     $pending = New-Object Collections.Generic.Queue[object]
@@ -393,7 +408,7 @@ function Invoke-ContextItem($vs, [string]$name) {
     Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
 }
 function Press([string]$key, [string[]]$modifiers = @()) {
-    $codes = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; End = 0x23; Home = 0x24; Down = 0x28; Up = 0x26; A = 0x41; F7 = 0x76; Delete = 0x2E }
+    $codes = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; End = 0x23; Home = 0x24; Down = 0x28; Up = 0x26; Left = 0x25; Right = 0x27; A = 0x41; F7 = 0x76; Delete = 0x2E }
     $mods = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12 }
     $Pointer::Key([uint16]$codes[$key], [uint16[]]@($modifiers | ForEach-Object { $mods[$_] }))
     Start-Sleep -Milliseconds 250
@@ -485,7 +500,7 @@ function Open-ProjectProperties($vs, [string]$project, [string]$label = $project
     $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
     Invoke-Click (Find-Element $vs 'Project' $CT::MenuItem -root $menuBar) -after 600
     $item = Find-Matching $vs ('^(' + [regex]::Escape($project) + ' )?Properties$') $CT::MenuItem 10
-    Assert ($item.Current.BoundingRectangle.Bottom -le (Get-WindowRect $vs.Process.MainWindowHandle)[3]) 'Project > Properties is below the recorded window.'
+    Assert ($item.Current.BoundingRectangle.Bottom -le (Get-WindowRect (Get-MainHandle $vs))[3]) 'Project > Properties is below the recorded window.'
     Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
     Find-Matching $vs ('^' + [regex]::Escape($project) + ' Property Pages') $CT::Window 20
 }
@@ -555,13 +570,37 @@ function Set-CppPilotWindowPlacement($vs) {
         foreach ($window in Get-Windows $vs) { if ($window.Current.Name -like 'CppPilot*' -and $window.Current.Name -notlike 'CppPilot:*') { $floating = $window } }
     }
     if ($null -eq $floating) { Write-Step '  The CppPilot window does not float; left docked.'; return }
-    $main = Get-WindowRect $vs.Process.MainWindowHandle
+    $main = Get-WindowRect (Get-MainHandle $vs)
     $left = [int]($main[0] + $main[2] * 0.40)
     $top = [int]($main[1] + 70)
     [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow([IntPtr]$floating.Current.NativeWindowHandle, $left, $top, [int]($main[0] + $main[2] - $left - 12), [int]($main[1] + $main[3] - $top - 34))
     Start-Sleep -Milliseconds 600
 }
 # Right-click on the error in the Error List, Fix with CppPilot, then Fix on its card.
+# Clicks an item of an open menu. Visual Studio rebuilds submenus as they open, so an item found a
+# moment before may have no position any more: look again until the click lands.
+function Invoke-OpenMenuItem($vs, [string]$pattern, [int]$after = 600, [string]$expect = '') {
+    for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $clicked = $false
+        while (-not $clicked) {
+            $item = $null
+            try { $item = Find-Matching $vs $pattern $CT::MenuItem 3 } catch { }
+            $r = if ($item) { $item.Current.BoundingRectangle } else { $null }
+            if ($r -and -not [double]::IsNaN($r.Left) -and $r.Width -gt 0 -and $r.Top -gt 0) {
+                try { Invoke-Click $item -x 0.3 -after $after -VerticalFirst; $clicked = $true } catch { }
+            }
+            if (-not $clicked) {
+                if ($timer.Elapsed.TotalSeconds -gt 10) { throw "Menu item /$pattern/ has no position." }
+                Start-Sleep -Milliseconds 300
+            }
+        }
+        if (-not $expect) { return }
+        # A submenu: done once its first expected item shows.
+        try { $null = Find-Matching $vs $expect $CT::MenuItem 3; return } catch { }
+    }
+    throw "Menu item /$pattern/ did not open /$expect/."
+}
 # Opens the CppPilot error page from the Error List and lets the AI fix every error with Fix all errors.
 function Invoke-CppPilotFixAll($vs, [string]$code) {
     $row = Find-ErrorRow $vs $code
@@ -1704,6 +1743,65 @@ $takes = @{
         Mark 'build-ok'
         Start-Sleep -Seconds 4
     }
+    'analysis-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 3
+        # Extensions > CppPilot > Project & Solution > Analyze Solution.
+        $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
+        Invoke-Click (Find-Element $vs 'Extensions' $CT::MenuItem -root $menuBar) -after 800
+        # Submenus leave the automation tree as soon as the pointer moves: go through them with the
+        # keyboard. CppPilot is the last item of Extensions; Project & Solution its fourth item.
+        foreach ($key in 'End', 'Right', 'Down', 'Down', 'Down', 'Right') { Press $key; Start-Sleep -Milliseconds 550 }
+        Start-Sleep -Milliseconds 600
+        $mark = Get-LogMark
+        Press Enter
+        Mark 'analysis-started'
+        Start-Sleep -Seconds 3
+        Set-CppPilotWindowPlacement $vs
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): AnalyzeSolutionAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $log = Read-LogFrom $mark
+        $script:take.Facts['analysisOutcome'] = if ($log -match 'Operation completed: AnalyzeSolutionAsync') { 'completed' } else { 'failed' }
+        Mark 'analysis-finished'
+        Start-Sleep -Seconds 2
+        # Read the findings: scroll the result slowly.
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        Mark 'findings'
+        for ($i = 0; $i -lt 6; $i++) { $Pointer::Scroll(-2); Start-Sleep -Milliseconds 1400 }
+        Start-Sleep -Seconds 1
+        $fix = Find-Element $vs '' $null 'FixReviewFindingsButton' 10
+        Move-PointerTo $fix 0.5 800
+        Mark 'fix-button'
+        Start-Sleep -Seconds 2
+        $mark = Get-LogMark
+        Invoke-Click $fix -after 300
+        Mark 'fix-started'
+        $reloaded = $false
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): FixReviewFindingsAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            if (Approve-Reload $vs) { $reloaded = $true; continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $log = Read-LogFrom $mark
+        $script:take.Facts['fixOutcome'] = if ($log -match 'Operation completed: FixReviewFindingsAsync') { 'completed' } else { 'failed' }
+        Start-Sleep -Seconds 2
+        if (Approve-Reload $vs) { $reloaded = $true }
+        $script:take.Facts['projectReloaded'] = $reloaded
+        Mark 'fix-finished'
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        for ($i = 0; $i -lt 3; $i++) { $Pointer::Scroll(-3); Start-Sleep -Milliseconds 900 }
+        Mark 'result'
+        Start-Sleep -Seconds 5
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1736,6 +1834,7 @@ $demos = @{
     msb3073 = @{ Folder = 'Msb3073'; Solution = 'Launcher.sln'; Projects = 1; Open = @('Launcher\main.cpp') }
     msb8020 = @{ Folder = 'Msb8020'; Solution = 'Legacy.sln'; Projects = 1; Open = @('Legacy\main.cpp') }
     fixall = @{ Folder = 'FixBuildErrors'; Solution = 'Library.sln'; Projects = 1; Open = @('Library\main.cpp') }
+    analysis = @{ Folder = 'ProjectAnalysis'; Solution = 'Storefront.sln'; Projects = 2; Open = @('Storefront\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

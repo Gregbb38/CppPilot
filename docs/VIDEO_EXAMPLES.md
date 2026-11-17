@@ -111,7 +111,13 @@ Pages fonctionnalités : leurs vidéos montrent CppPilot seul, sans partie
 à la main (prise `<vidéo>-cpppilot` uniquement, champ `tagline` du
 storyboard pour l'écran d'ouverture). `/features/fix-build-errors` montre
 la démo `FixBuildErrors` (cinq erreurs C2039, C2065 et C3861) corrigée par
-Fix all errors en une passe (vidéo `fixall`, 66 s). Ces vidéos sont
+Fix all errors en une passe (vidéo `fixall`, 66 s). `/features/project-analysis` montre
+la démo `ProjectAnalysis` (solution Storefront : une application et une
+bibliothèque statique) analysée par Extensions > CppPilot > Project &
+Solution > Analyze Solution, ouverts au clavier (les sous-menus quittent
+l'arbre d'automatisation dès que le pointeur bouge), puis Fix review
+findings (vidéo `analysis`, 85 s) : runtime aligné sur `/MD` et `_DEBUG`
+retiré de Release. Ces vidéos sont
 déclarées dans `PageVideos` (`SitePages.ErrorExamples.cs`) et s'affichent
 en tête de la colonne principale de la page.
 
