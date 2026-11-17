@@ -78,7 +78,8 @@ public class SitePagesTests
             var html = Html(page);
             var title = System.Text.RegularExpressions.Regex.Match(html, "<title>(.*?)</title>").Groups[1].Value;
             var description = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"description\" content=\"([^\"]+)\">").Groups[1].Value;
-            Assert.Contains("CppPilot", title);
+            Assert.True(System.Net.WebUtility.HtmlDecode(title).Length <= 70, path + ": title longer than 70 characters: " + title);
+            if (SitePages.PathLanguage(path) == "en") Assert.Contains("CppPilot", title);
             Assert.True(titles.Add(title), "Duplicate title: " + path);
             Assert.False(string.IsNullOrWhiteSpace(description), path);
             Assert.True(descriptions.Add(description), "Duplicate description: " + path);

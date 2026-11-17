@@ -314,7 +314,7 @@
   "Windows SDK version not found": "version du SDK Windows introuvable",
   "command exited with code": "la commande s’est terminée avec un code",
   "exited with code": "s’est terminé avec un code",
-  "Fix common MSVC build errors: {0}, {1}, {2} and more | CppPilot": "Corriger les erreurs MSVC courantes : {0}, {1}, {2} et autres | CppPilot",
+  "Fix MSVC build errors: {0}, {1}, {2} and more | CppPilot": "Corriger les erreurs MSVC : {0}, {1}, {2} et autres | CppPilot",
   "Guides to common Visual Studio C++ compiler, linker, and MSBuild errors: what each means, why it happens, and how to fix it.": "Guides des erreurs courantes du compilateur C++, de l’éditeur de liens et de MSBuild dans Visual Studio : signification, causes et corrections.",
   "Fix common MSVC build errors: {0}, {1}, {2} and more": "Corriger les erreurs MSVC courantes : {0}, {1}, {2} et autres",
   "C++ / Practical guides": "C++ / Guides pratiques",
@@ -1482,7 +1482,7 @@
   "How to use it": "Mode d’emploi",
   "Debugging with the AI works in {0}Extensions > CppPilot > AI Chat...{1} with your own Codex or Claude account: pause your program, then ask, for example, why a value is wrong or which thread holds a lock. The tools come from CppPilot's integrated MCP server, which is configured by the extension.": "Le débogage avec l’IA fonctionne dans {0}Extensions > CppPilot > Chat IA...{1} avec votre compte Codex ou Claude : mettez le programme en pause et demandez par exemple pourquoi une valeur est incorrecte ou quel thread détient un verrou. Les outils proviennent du serveur MCP intégré à CppPilot, configuré par l’extension.",
   "{0}Explain crashes and dumps with AI{1}, {2}Analyze a crash dump in Visual Studio{3}, {4}Get started{5}": "{0}Expliquer les plantages et dumps avec l’IA{1}, {2}Analyser un dump dans Visual Studio{3}, {4}Bien démarrer{5}",
-  "Debug C++ with Codex or Claude in the Visual Studio debugger - CppPilot": "Déboguer C++ avec Codex ou Claude dans le débogueur Visual Studio - CppPilot",
+  "Debug C++ with Codex or Claude in Visual Studio - CppPilot": "Déboguer C++ avec Codex ou Claude dans Visual Studio - CppPilot",
   "C++ / Documentation search": "C++ / Recherche dans la documentation",
   "Find the error. Find the next step.": "Trouver l’erreur. Trouver la prochaine étape.",
   "Search by diagnostic code, copied message, or symptom. Filter by content and project system.": "Recherchez par code de diagnostic, message copié ou symptôme. Filtrez par contenu et système de projet.",
@@ -1686,5 +1686,10 @@
   "main calls a function that is only defined below it, so the compiler reports {0}. The video declares the function before main by hand, then lets CppPilot fix the same error.": "main appelle une fonction définie seulement plus bas : le compilateur signale donc {0}. La vidéo déclare la fonction avant main à la main, puis laisse CppPilot corriger la même erreur.",
   "push_back is misspelled pushback, so the compiler reports {0}. The video corrects the name by hand, then lets CppPilot fix the same error.": "push_back est mal orthographié en pushback : le compilateur signale donc {0}. La vidéo corrige le nom à la main, puis laisse CppPilot corriger la même erreur.",
   "A std::unique_ptr is copied instead of moved, so the compiler reports {0}. The video moves it with std::move by hand, then lets CppPilot fix the same error.": "Un std::unique_ptr est copié au lieu d’être déplacé : le compilateur signale donc {0}. La vidéo le déplace à la main avec std::move, puis laisse CppPilot corriger la même erreur.",
-  "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports {0}. The video passes the arguments by hand, then lets CppPilot fix the same error.": "Un objet est créé sans argument alors que sa classe n’a qu’un constructeur avec paramètres : le compilateur signale donc {0}. La vidéo passe les arguments à la main, puis laisse CppPilot corriger la même erreur."
+  "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports {0}. The video passes the arguments by hand, then lets CppPilot fix the same error.": "Un objet est créé sans argument alors que sa classe n’a qu’un constructeur avec paramètres : le compilateur signale donc {0}. La vidéo passe les arguments à la main, puis laisse CppPilot corriger la même erreur.",
+  "Speed up C++ builds in Visual Studio | CppPilot": "Accélérer les compilations C++ dans Visual Studio | CppPilot",
+  "Precompiled headers in Visual Studio | CppPilot": "En-têtes précompilés dans Visual Studio | CppPilot",
+  "Use vcpkg libraries in Visual Studio | CppPilot": "Utiliser les bibliothèques vcpkg dans Visual Studio | CppPilot",
+  "Upgrade an old C++ project to a newer Visual Studio | CppPilot": "Migrer un ancien projet C++ vers un Visual Studio plus récent | CppPilot",
+  "Analyze a crash dump in Visual Studio | CppPilot": "Analyser un dump de plantage dans Visual Studio | CppPilot"
 }

@@ -435,6 +435,16 @@ public static partial class SitePages
 
     private static string Missing(string what) => "<mark>[" + Encode(what) + "]</mark>";
 
+    // Search engines cut titles beyond about 70 characters: past that length a translated title
+    // leaves out the brand suffix and keeps what the page is about.
+    public static string FitTitle(string title)
+    {
+        if (title.Length <= 70) return title;
+        foreach (var suffix in new[] { " | CppPilot", " - CppPilot", " – CppPilot" })
+            if (title.EndsWith(suffix, StringComparison.Ordinal)) return title[..^suffix.Length];
+        return title;
+    }
+
     private static IResult Page(string title, string description, string path, SiteOptions site, string body, string head = "", bool indexable = true)
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";

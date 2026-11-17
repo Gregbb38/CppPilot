@@ -370,7 +370,7 @@ public static partial class SitePages
             ],
             ["/guides/speed-up-cpp-builds", "/guides/upgrade-cpp-project", "/features/fix-build-errors"]),
         new("/features/debugging", "Debug with the AI",
-            "Debug C++ with Codex or Claude in the Visual Studio debugger - CppPilot",
+            "Debug C++ with Codex or Claude in Visual Studio - CppPilot",
             "Use your own Codex or Claude account to inspect a paused C++ program in Visual Studio and request debugger actions with your approval.",
             "CppPilot connects either Codex or Claude to the Visual Studio debugger using your own account. While your program is paused, "
             + "the AI can inspect its state and request breakpoints or stepping, with your approval. This workflow uses AI chat, which is "
@@ -460,7 +460,8 @@ public static partial class SitePages
         var related = string.Join(", ", topic.Related.Select(other =>
             "<a href=\"" + other + "\">" + Encode(TitleOf(other)) + "</a>"));
         var parent = topic.IsGuide ? "<a href=\"/guides\">How-to guides</a>" : "<a href=\"/features\">Features</a>";
-        return Page(topic.Headline, topic.Description, topic.Path, site, $$"""
+        // A guide's headline is a sentence, too long for a search result: its title names it.
+        return Page(topic.IsGuide ? topic.Title : topic.Headline, topic.Description, topic.Path, site, $$"""
             <article class="topic-guide">
               <nav class="error-breadcrumb" aria-label="Breadcrumb">{{parent}}<span aria-hidden="true">/</span>{{Encode(topic.Title)}}</nav>
               <section class="error-hero"><p class="error-eyebrow">{{(topic.IsGuide ? "Practical guide" : "CppPilot feature")}} <span aria-hidden="true">/</span> Visual Studio C++</p>

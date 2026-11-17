@@ -576,7 +576,7 @@ public static partial class SitePages
             ["MSB3073", "MSB8020"]),
     ];
 
-    public static IResult Errors(SiteOptions site) => Page("Fix common MSVC build errors: LNK2019, C1083, C2065 and more",
+    public static IResult Errors(SiteOptions site) => Page("Fix MSVC build errors: LNK2019, C1083, C2065 and more",
         "Guides to common Visual Studio C++ compiler, linker, and MSBuild errors: what each means, why it happens, and how to fix it.",
         "/errors", site, $$"""
         <div class="error-index">

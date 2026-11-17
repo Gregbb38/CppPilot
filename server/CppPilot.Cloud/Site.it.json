@@ -314,7 +314,7 @@
   "Windows SDK version not found": "Versione di Windows SDK non trovata",
   "command exited with code": "comando terminato con codice",
   "exited with code": "terminato con codice",
-  "Fix common MSVC build errors: {0}, {1}, {2} and more | CppPilot": "Correggi gli errori comuni di build MSVC: {0}, {1}, {2} e altri | CppPilot",
+  "Fix MSVC build errors: {0}, {1}, {2} and more | CppPilot": "Correggere gli errori di build MSVC: {0}, {1}, {2} e altri | CppPilot",
   "Guides to common Visual Studio C++ compiler, linker, and MSBuild errors: what each means, why it happens, and how to fix it.": "Guide agli errori comuni del compilatore, del linker e di MSBuild di Visual Studio C++: cosa significa ciascuno, perché si verifica e come risolverlo.",
   "Fix common MSVC build errors: {0}, {1}, {2} and more": "Correggi gli errori comuni di build MSVC: {0}, {1}, {2} e altro",
   "C++ / Practical guides": "C++ / Guide pratiche",
@@ -1450,7 +1450,7 @@
   "{0}{1}Request{2}{3}Fix selected findings{4}": "{0}{1}Richiedi{2}{3}Correggi le segnalazioni selezionate{4}",
   "Analysis is read-only. Request a correction only after checking whether the reported setting is intentional for this project.": "L'analisi è di sola lettura. Richiedi una correzione solo dopo aver verificato se l'impostazione segnalata è intenzionale per questo progetto.",
   "{0}Speed up C++ builds in Visual Studio{1}, {2}Upgrade an old C++ project to a newer Visual Studio{3}, {4}Fix build errors with AI{5}": "{0}Velocizzare le build C++ in Visual Studio{1}, {2}Aggiornare un vecchio progetto C++ a un Visual Studio più recente{3}, {4}Correggere gli errori di build con l'IA{5}",
-  "Analyze Visual Studio C++ solution and project settings - CppPilot": "Analizzare le impostazioni della soluzione e del progetto Visual Studio C++ - CppPilot",
+  "Analyze Visual Studio C++ solution and project settings - CppPilot": "Analizzare soluzione e progetti Visual Studio C++ - CppPilot",
   "CppPilot connects either Codex or Claude to the Visual Studio debugger using your own account. While your program is paused, the AI can inspect its state and request breakpoints or stepping, with your approval. This workflow uses AI chat, which is not included in CppPilot Cloud Free or Pro.": "CppPilot collega Codex o Claude al debugger di Visual Studio con il tuo account. Mentre il programma è in pausa, l'IA può esaminarne lo stato e richiedere punti di interruzione o l'esecuzione passo passo, con la tua approvazione. Questo flusso di lavoro usa la chat IA, che non è inclusa nei piani Gratuito e Pro di CppPilot Cloud.",
   "{0}{1}{2}Read values while paused{3}{4}": "{0}{1}{2}Leggi i valori durante la pausa{3}{4}",
   "{0}{1}{2}Breakpoints and stepping, with your approval{3}{4}": "{0}{1}{2}Punti di interruzione ed esecuzione passo passo, con la tua approvazione{3}{4}",
@@ -1482,7 +1482,7 @@
   "How to use it": "Come usarlo",
   "Debugging with the AI works in {0}Extensions > CppPilot > AI Chat...{1} with your own Codex or Claude account: pause your program, then ask, for example, why a value is wrong or which thread holds a lock. The tools come from CppPilot's integrated MCP server, which is configured by the extension.": "Il debug con l'IA funziona in {0}Extensions > CppPilot > Chat IA...{1} con il tuo account Codex o Claude: metti in pausa il programma, quindi chiedi, ad esempio, perché un valore è sbagliato o quale thread detiene un lock. Gli strumenti provengono dal server MCP integrato di CppPilot, configurato dall'estensione.",
   "{0}Explain crashes and dumps with AI{1}, {2}Analyze a crash dump in Visual Studio{3}, {4}Get started{5}": "{0}Spiega arresti anomali e dump con l'IA{1}, {2}Analizzare un dump di arresto anomalo in Visual Studio{3}, {4}Per iniziare{5}",
-  "Debug C++ with Codex or Claude in the Visual Studio debugger - CppPilot": "Debug di C++ con Codex o Claude nel debugger di Visual Studio - CppPilot",
+  "Debug C++ with Codex or Claude in Visual Studio - CppPilot": "Debug di C++ con Codex o Claude in Visual Studio - CppPilot",
   "C++ / Documentation search": "C++ / Ricerca nella documentazione",
   "Find the error. Find the next step.": "Trova l'errore. Trova il passo successivo.",
   "Search by diagnostic code, copied message, or symptom. Filter by content and project system.": "Cerca per codice diagnostico, messaggio copiato o sintomo. Filtra per contenuto e sistema di progetto.",
@@ -1686,5 +1686,10 @@
   "main calls a function that is only defined below it, so the compiler reports {0}. The video declares the function before main by hand, then lets CppPilot fix the same error.": "main chiama una funzione definita solo più in basso, quindi il compilatore segnala {0}. Il video dichiara la funzione prima di main a mano, poi lascia che CppPilot corregga lo stesso errore.",
   "push_back is misspelled pushback, so the compiler reports {0}. The video corrects the name by hand, then lets CppPilot fix the same error.": "push_back è scritto male come pushback, quindi il compilatore segnala {0}. Il video corregge il nome a mano, poi lascia che CppPilot corregga lo stesso errore.",
   "A std::unique_ptr is copied instead of moved, so the compiler reports {0}. The video moves it with std::move by hand, then lets CppPilot fix the same error.": "Uno std::unique_ptr viene copiato invece che spostato, quindi il compilatore segnala {0}. Il video lo sposta a mano con std::move, poi lascia che CppPilot corregga lo stesso errore.",
-  "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports {0}. The video passes the arguments by hand, then lets CppPilot fix the same error.": "Un oggetto viene creato senza argomenti mentre la sua classe ha solo un costruttore con parametri, quindi il compilatore segnala {0}. Il video passa gli argomenti a mano, poi lascia che CppPilot corregga lo stesso errore."
+  "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports {0}. The video passes the arguments by hand, then lets CppPilot fix the same error.": "Un oggetto viene creato senza argomenti mentre la sua classe ha solo un costruttore con parametri, quindi il compilatore segnala {0}. Il video passa gli argomenti a mano, poi lascia che CppPilot corregga lo stesso errore.",
+  "Speed up C++ builds in Visual Studio | CppPilot": "Accelera le build C++ in Visual Studio | CppPilot",
+  "Precompiled headers in Visual Studio | CppPilot": "Intestazioni precompilate in Visual Studio | CppPilot",
+  "Use vcpkg libraries in Visual Studio | CppPilot": "Usare le librerie vcpkg in Visual Studio | CppPilot",
+  "Upgrade an old C++ project to a newer Visual Studio | CppPilot": "Aggiornare un vecchio progetto C++ a un Visual Studio più recente | CppPilot",
+  "Analyze a crash dump in Visual Studio | CppPilot": "Analizzare un dump di arresto anomalo in Visual Studio | CppPilot"
 }

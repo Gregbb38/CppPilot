@@ -15,7 +15,7 @@ public static class WebsiteTranslations
     public static string Page(string html, SiteOptions site, string path)
     {
         html = html.Replace("<html lang=\"en\">", "<html lang=\"" + site.Language + "\">", StringComparison.Ordinal);
-        html = Regex.Replace(html, "<title>(.*?)</title>", match => "<title>" + WebUtility.HtmlEncode(Text(WebUtility.HtmlDecode(match.Groups[1].Value), site)) + "</title>", RegexOptions.Singleline);
+        html = Regex.Replace(html, "<title>(.*?)</title>", match => "<title>" + WebUtility.HtmlEncode(SitePages.FitTitle(Text(WebUtility.HtmlDecode(match.Groups[1].Value), site))) + "</title>", RegexOptions.Singleline);
         html = Regex.Replace(html, "<meta\\b[^>]*>", match =>
         {
             var name = Regex.Match(match.Value, "(?:name|property)=\"([^\"]+)\"").Groups[1].Value;
