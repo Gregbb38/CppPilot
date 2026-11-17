@@ -170,6 +170,8 @@ public class SitePagesTests
             using var video = System.Text.Json.JsonDocument.Parse(data);
             Assert.EndsWith("dans Visual Studio, à la main et avec CppPilot", video.RootElement.GetProperty("name").GetString());
             Assert.Contains("CppPilot", video.RootElement.GetProperty("transcript").GetString());
+            // Search Console warns about a date without a time and a time zone.
+            Assert.Equal("2026-11-17T11:00:00+01:00", video.RootElement.GetProperty("uploadDate").GetString());
             Assert.Contains("<summary>Transcription</summary>", french);
         }
         var sitemap = Html(SitePages.Sitemap(site));

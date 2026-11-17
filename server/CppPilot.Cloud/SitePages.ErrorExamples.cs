@@ -256,7 +256,8 @@ public static partial class SitePages
     // as search engines expect it; the description is translated by the site catalogs.
     private sealed record ErrorVideo(int Cause, string Name, string Duration, string Description);
 
-    private const string VideosUploaded = "2026-11-17";
+    // With a time and a time zone, as search engines expect for uploadDate.
+    private const string VideosUploaded = "2026-11-17T11:00:00+01:00";
 
     private static readonly IReadOnlyDictionary<string, ErrorVideo> ErrorVideos = new Dictionary<string, ErrorVideo>
     {
