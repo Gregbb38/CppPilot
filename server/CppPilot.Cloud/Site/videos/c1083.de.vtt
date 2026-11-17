@@ -1,0 +1,110 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.304
+C1083, Includedatei kann
+nicht geöffnet werden:
+
+2
+00:00:04.304 --> 00:00:07.754
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:09.204 --> 00:00:13.836
+ConfigReader bindet json.hpp
+in spitzen Klammern ein.
+
+4
+00:00:13.836 --> 00:00:16.458
+Der Build scheitert mit C1083:
+
+5
+00:00:16.458 --> 00:00:20.741
+Includedatei json.hpp kann
+nicht geöffnet werden.
+
+6
+00:00:21.979 --> 00:00:27.140
+Mit „Alle Dateien anzeigen“ ist der
+Header zu sehen, in thirdparty/include.
+
+7
+00:00:27.140 --> 00:00:31.956
+Der Compiler sucht aber nur in den
+Includeverzeichnissen des Projekts.
+
+8
+00:00:35.880 --> 00:00:38.852
+Öffnen Sie die Projekteigenschaften.
+
+9
+00:00:38.852 --> 00:00:42.734
+Fügen Sie unter C/C++,
+Allgemein, den Ordner zu
+
+10
+00:00:42.734 --> 00:00:46.119
+„Zusätzliche Includeverzeichnisse“ hinzu:
+
+11
+00:00:46.119 --> 00:00:48.762
+$(ProjectDir)thirdparty\include.
+
+12
+00:00:51.198 --> 00:00:54.438
+Klicken Sie auf OK und bauen Sie erneut.
+
+13
+00:00:54.438 --> 00:00:59.136
+Der Compiler findet jetzt
+json.hpp, und der Build gelingt.
+
+14
+00:01:04.168 --> 00:01:08.127
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+15
+00:01:09.577 --> 00:01:13.119
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+16
+00:01:13.119 --> 00:01:16.425
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+17
+00:01:24.973 --> 00:01:28.042
+Klicken Sie auf der Karte C1083 auf „Fix“.
+
+18
+00:01:30.995 --> 00:01:36.166
+Die KI findet json.hpp im Projektordner
+und fügt dessen Ordner zu den
+
+19
+00:01:36.166 --> 00:01:42.013
+Includeverzeichnissen von ConfigReader.vcxproj
+hinzu, wobei die geerbten Werte
+
+20
+00:01:42.013 --> 00:01:43.287
+erhalten bleiben.
+
+21
+00:01:44.337 --> 00:01:47.743
+Visual Studio lädt das
+Projekt neu, und CppPilot
+
+22
+00:01:47.743 --> 00:01:50.582
+baut es neu, um die Korrektur zu prüfen:
+
+23
+00:01:50.582 --> 00:01:52.215
+Der Fehler ist behoben.
+
+24
+00:02:00.009 --> 00:02:05.937
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

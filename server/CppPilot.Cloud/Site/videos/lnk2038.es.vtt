@@ -1,0 +1,113 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.232
+LNK2038, discrepancia
+detectada para RuntimeLibrary:
+
+2
+00:00:05.232 --> 00:00:08.988
+corregida a mano y después con CppPilot.
+
+3
+00:00:10.438 --> 00:00:14.354
+App se enlaza con la
+biblioteca estática MathLib.
+
+4
+00:00:14.354 --> 00:00:17.950
+En Release, la compilación falla con LNK2038:
+
+5
+00:00:17.950 --> 00:00:22.025
+MT_StaticRelease no coincide
+con MD_DynamicRelease.
+
+6
+00:00:23.974 --> 00:00:29.108
+En las propiedades de App, en
+C/C++, Generación de código,
+
+7
+00:00:29.108 --> 00:00:34.153
+la Biblioteca en tiempo de
+ejecución es DLL multiproceso,
+
+8
+00:00:34.153 --> 00:00:34.507
+/MD.
+
+9
+00:00:35.557 --> 00:00:37.813
+MathLib usa Multiproceso,
+
+10
+00:00:37.813 --> 00:00:38.174
+/MT.
+
+11
+00:00:38.174 --> 00:00:40.159
+Ambas deben coincidir:
+
+12
+00:00:40.159 --> 00:00:44.490
+configure también MathLib
+como DLL multiproceso.
+
+13
+00:00:50.461 --> 00:00:52.500
+Haga clic en OK y vuelva a compilar.
+
+14
+00:00:52.500 --> 00:00:55.674
+Ahora ambos proyectos usan la
+misma biblioteca en tiempo
+
+15
+00:00:55.674 --> 00:00:58.054
+de ejecución y la compilación se completa.
+
+16
+00:01:03.397 --> 00:01:07.356
+Ahora, el mismo error, corregido por CppPilot.
+
+17
+00:01:08.806 --> 00:01:12.756
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+18
+00:01:12.756 --> 00:01:15.654
+de errores y haga clic en Fix with CppPilot.
+
+19
+00:01:25.142 --> 00:01:28.830
+Haga clic en Fix en la tarjeta LNK2038.
+
+20
+00:01:31.191 --> 00:01:35.732
+La IA compara la configuración de la
+biblioteca en tiempo de ejecución de ambos
+
+21
+00:01:35.732 --> 00:01:39.584
+proyectos y configura MathLib como
+DLL multiproceso, igual que App.
+
+22
+00:01:40.634 --> 00:01:44.174
+Visual Studio vuelve a cargar
+el proyecto y CppPilot
+
+23
+00:01:44.174 --> 00:01:47.101
+recompila App para comprobar la corrección:
+
+24
+00:01:47.101 --> 00:01:48.667
+el error está resuelto.
+
+25
+00:01:56.659 --> 00:02:02.587
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

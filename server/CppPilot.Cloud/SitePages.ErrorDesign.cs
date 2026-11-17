@@ -62,6 +62,9 @@ public static partial class SitePages
         .example-after .line-change{background:rgba(128,200,173,.065);border-left-color:#65a28e}
         .syntax-comment{color:#8c9bb1;font-style:italic}.syntax-string{color:#a6d6b4}.syntax-keyword{color:#c5b6f1}.syntax-number{color:#e5bf94}.syntax-directive{color:#91bee7}
         .error-example figcaption{display:flex;gap:10px;align-items:baseline;margin:0;padding:13px 17px;font-size:12px;line-height:1.75;color:var(--muted);border-top:1px solid var(--line)}
+        .error-video{margin-top:16px}.error-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#0b1220}
+        .video-transcript{margin-top:10px;font-size:13px;line-height:1.75;color:var(--muted)}.video-transcript summary{cursor:pointer;color:var(--accent);font-size:12px}
+        .video-transcript p{margin:8px 0 0}
         .example-note{flex-shrink:0;font:10px/1.5 Consolas,ui-monospace,monospace;color:var(--accent);text-transform:uppercase;letter-spacing:.5px}
         .error-workflow{border:1px solid var(--line);border-radius:10px;padding:24px 28px;background:var(--card);margin:0 0 36px}
         .error-workflow .error-eyebrow{margin-bottom:10px}.error-workflow h2{margin:0 0 12px;font-size:21px;letter-spacing:-.4px}

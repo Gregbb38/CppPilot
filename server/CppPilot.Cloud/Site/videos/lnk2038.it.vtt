@@ -1,0 +1,105 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.533
+LNK2038, mancata corrispondenza
+per RuntimeLibrary:
+
+2
+00:00:05.533 --> 00:00:08.988
+corretta a mano, poi con CppPilot.
+
+3
+00:00:10.438 --> 00:00:14.245
+App è collegata alla libreria statica MathLib.
+
+4
+00:00:14.245 --> 00:00:17.639
+In Release la build fallisce con LNK2038:
+
+5
+00:00:17.639 --> 00:00:22.025
+MT_StaticRelease non
+corrisponde a MD_DynamicRelease.
+
+6
+00:00:23.974 --> 00:00:29.670
+Nelle proprietà di App, in
+C/C++, Generazione codice,
+
+7
+00:00:29.670 --> 00:00:34.077
+la Libreria di runtime è DLL multithread,
+
+8
+00:00:34.077 --> 00:00:34.507
+/MD.
+
+9
+00:00:35.557 --> 00:00:37.723
+MathLib usa Multithread,
+
+10
+00:00:37.723 --> 00:00:38.084
+/MT.
+
+11
+00:00:38.084 --> 00:00:40.610
+Le due devono corrispondere:
+
+12
+00:00:40.610 --> 00:00:44.490
+impostate anche MathLib su DLL multithread.
+
+13
+00:00:50.461 --> 00:00:52.672
+Fate clic su OK e ricompilate.
+
+14
+00:00:52.672 --> 00:00:58.054
+Ora i due progetti usano la stessa
+libreria di runtime e la build riesce.
+
+15
+00:01:03.397 --> 00:01:07.356
+Ora lo stesso errore, corretto da CppPilot.
+
+16
+00:01:08.806 --> 00:01:12.770
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+17
+00:01:12.770 --> 00:01:15.654
+errori e fate clic su Fix with CppPilot.
+
+18
+00:01:25.142 --> 00:01:28.830
+Fate clic su Fix nella scheda LNK2038.
+
+19
+00:01:31.191 --> 00:01:35.667
+L'IA confronta le impostazioni
+della libreria di runtime dei due
+
+20
+00:01:35.667 --> 00:01:39.584
+progetti e imposta MathLib su
+DLL multithread, come App.
+
+21
+00:01:40.634 --> 00:01:44.012
+Visual Studio ricarica il progetto e CppPilot
+
+22
+00:01:44.012 --> 00:01:47.240
+ricompila App per verificare la correzione:
+
+23
+00:01:47.240 --> 00:01:48.667
+l'errore è risolto.
+
+24
+00:01:56.659 --> 00:02:02.587
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

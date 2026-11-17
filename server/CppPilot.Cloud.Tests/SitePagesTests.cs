@@ -137,13 +137,50 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            var date = page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+            var date = page is "/errors/lnk2019" or "/errors/c1083" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
                 || page.StartsWith("/errors/", StringComparison.Ordinal) || page.StartsWith("/features/", StringComparison.Ordinal)
                 || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
         Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
+    }
+
+    [Fact]
+    public void FilmedErrorGuidesShowTheirVideoWithSubtitlesInThePageLanguage()
+    {
+        var site = new SiteOptions();
+        foreach (var name in new[] { "lnk2019", "c1083", "lnk2038" })
+        {
+            var english = Html(SitePages.RenderPublicPage(site, "/errors/" + name));
+            Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);
+            Assert.Contains("preload=\"none\"", english);
+            Assert.Contains("srclang=\"en\" label=\"English\" src=\"/videos/" + name + ".en.vtt\" default=\"default\"", english);
+            var french = Html(SitePages.RenderPublicPage(site, "/fr/errors/" + name));
+            Assert.Contains("srclang=\"fr\" label=\"Français\" src=\"/videos/" + name + ".fr.vtt\" default=\"default\"", french);
+            Assert.DoesNotContain(".en.vtt\" default", french);
+            foreach (var file in new[] { name + ".mp4", name + ".poster.jpg", name + ".es.vtt" })
+                Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("videos/" + file));
+
+            // Search engines get the video in the page language, with a transcript.
+            Assert.Contains("\"@type\":\"VideoObject\"", english);
+            Assert.Contains("\"contentUrl\":\"https://cpppilot.com/videos/" + name + ".mp4\"", english);
+            Assert.Contains("in Visual Studio, by hand and with CppPilot", english);
+            var data = System.Text.RegularExpressions.Regex.Match(french, "<script type=\"application/ld\\+json\">(\\{[^<]*\"VideoObject\"[^<]*)</script>").Groups[1].Value;
+            using var video = System.Text.Json.JsonDocument.Parse(data);
+            Assert.EndsWith("dans Visual Studio, à la main et avec CppPilot", video.RootElement.GetProperty("name").GetString());
+            Assert.Contains("CppPilot", video.RootElement.GetProperty("transcript").GetString());
+            Assert.Contains("<summary>Transcription</summary>", french);
+        }
+        var sitemap = Html(SitePages.Sitemap(site));
+        Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
+        Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>124</video:duration>", sitemap);
+        Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
+        Assert.Equal(15, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk2001")));
+        Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
+        Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
+        Assert.IsNotType<NotFound>(SitePages.Video("lnk2019.mp4"));
     }
 
     [Fact]

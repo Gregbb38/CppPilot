@@ -1,0 +1,101 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.684
+C1083, impossibile aprire
+il file di inclusione:
+
+2
+00:00:04.684 --> 00:00:07.754
+corretto a mano, poi con CppPilot.
+
+3
+00:00:09.204 --> 00:00:13.872
+ConfigReader include json.hpp
+tra parentesi angolari.
+
+4
+00:00:13.872 --> 00:00:16.338
+La build fallisce con C1083:
+
+5
+00:00:16.338 --> 00:00:20.741
+impossibile aprire il file
+di inclusione json.hpp.
+
+6
+00:00:21.979 --> 00:00:26.788
+Con Mostra tutti i file, l'intestazione
+c'è, in thirdparty/include.
+
+7
+00:00:26.788 --> 00:00:31.956
+Ma il compilatore cerca solo nelle
+directory di inclusione del progetto.
+
+8
+00:00:35.880 --> 00:00:38.811
+Aprite le proprietà del progetto.
+
+9
+00:00:38.811 --> 00:00:45.919
+In C/C++, Generale, aggiungete la cartella
+a Directory di inclusione aggiuntive:
+
+10
+00:00:45.919 --> 00:00:48.762
+$(ProjectDir)thirdparty\include.
+
+11
+00:00:51.198 --> 00:00:54.102
+Fate clic su OK e ricompilate.
+
+12
+00:00:54.102 --> 00:00:59.136
+Il compilatore ora trova
+json.hpp e la build riesce.
+
+13
+00:01:04.168 --> 00:01:08.127
+Ora lo stesso errore, corretto da CppPilot.
+
+14
+00:01:09.577 --> 00:01:13.541
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+15
+00:01:13.541 --> 00:01:16.425
+errori e fate clic su Fix with CppPilot.
+
+16
+00:01:24.973 --> 00:01:28.042
+Fate clic su Fix nella scheda C1083.
+
+17
+00:01:30.995 --> 00:01:37.141
+L'IA trova json.hpp nella cartella del
+progetto e aggiunge la sua cartella alle
+
+18
+00:01:37.141 --> 00:01:43.287
+directory di inclusione di ConfigReader.vcxproj,
+mantenendo i valori ereditati.
+
+19
+00:01:44.337 --> 00:01:47.904
+Visual Studio ricarica il
+progetto e CppPilot lo
+
+20
+00:01:47.904 --> 00:01:50.803
+ricompila per verificare la correzione:
+
+21
+00:01:50.803 --> 00:01:52.215
+l'errore è risolto.
+
+22
+00:02:00.009 --> 00:02:05.937
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

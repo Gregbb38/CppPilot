@@ -608,7 +608,7 @@ public static partial class SitePages
             causes.Append("<li id=\"cause-").Append(number)
                 .Append("\"><div class=\"cause-heading\"><span class=\"cause-number\" aria-hidden=\"true\">")
                 .Append(number.PadLeft(2, '0')).Append("</span><h2>").Append(cause).Append("</h2></div><p>").Append(fix).Append("</p>")
-                .Append(IllustrateError(guide.Code, index)).Append("</li>");
+                .Append(IllustrateError(guide.Code, index)).Append(FilmError(guide.Code, index, site.Language)).Append("</li>");
         }
         var related = string.Join(", ", guide.Related.Select(other =>
             "<a href=\"/errors/" + other.ToLowerInvariant() + "\">" + other + "</a>"));
@@ -648,7 +648,7 @@ public static partial class SitePages
                 </div>
               </div>
             </article>
-            """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description));
+            """, ArticleData(site, guide.Path, guide.Code + ": " + guide.Title, guide.Description) + VideoData(site, guide.Code));
     }
 
     private static string GuideGroup(string title, string prefix) =>

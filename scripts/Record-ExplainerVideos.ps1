@@ -1,0 +1,738 @@
+param(
+    # Videos to film.
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038'),
+    # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
+    [ValidateSet('manual', 'cpppilot')]
+    [string[]]$Part = @('manual', 'cpppilot'),
+    # Where takes (MKV + markers JSON) are written.
+    [string]$OutputPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'artifacts\explainer-videos\vs\takes'),
+    # AI CLI used by CppPilot for the cpppilot part; the previous choice is restored at the end.
+    [ValidateSet('', 'Codex', 'Claude')]
+    [string]$Provider = '',
+    # Size of the Visual Studio window, which is also the size of the video.
+    [int]$Width = 1600,
+    [int]$Height = 900,
+    # Drive Visual Studio without recording, to rehearse a take.
+    [switch]$NoRecord,
+    # Leave the instance open after the last take, to inspect it.
+    [switch]$KeepOpen
+)
+
+# Films the explainer videos in a Visual Studio 2026 experimental instance, in English, with
+# the real mouse pointer. Each take opens a fresh copy of a demo of tests/manual/ExplainerVideos,
+# records the window with FFmpeg and writes <video>-<part>.mkv with <video>-<part>.json, the
+# times of the steps used by ExplainerVideos/compose.py to cut and narrate.
+# CppPilot must already be installed in the experimental instance (Test-ManualScenarios.ps1
+# installs it). The instance takes the mouse and the keyboard: do not touch them while it runs.
+$ErrorActionPreference = 'Stop'
+if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
+    $arguments = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+    foreach ($entry in $PSBoundParameters.GetEnumerator()) {
+        if ($entry.Value -is [switch]) { if ($entry.Value) { $arguments += '-' + $entry.Key } }
+        else { $arguments += '-' + $entry.Key; $arguments += ($entry.Value -join ',') }
+    }
+    & powershell.exe @arguments
+    exit $LASTEXITCODE
+}
+# Lists arrive comma-joined through -File.
+$Video = @($Video | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$Part = @($Part | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -Path (Join-Path $PSScriptRoot 'ManualScenarios\VisualStudioAutomation.cs') -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type -Path (Join-Path $PSScriptRoot 'ExplainerVideos\Pointer.cs')
+[CppPilot.ManualScenarios.VisualStudioAutomation]::EnableDpiAwareness()
+$A = [Windows.Automation.AutomationElement]
+$CT = [Windows.Automation.ControlType]
+$Pointer = [CppPilot.ExplainerVideos.Pointer]
+$CommandSet = '{C5C49E45-18C6-4CFA-9BB7-C2E7B46F8FA6}'
+
+function Write-Step([string]$text) { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] ' + $text) }
+function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw $message } }
+function Wait-Until([scriptblock]$test, [int]$seconds, [string]$message) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $seconds) {
+        $value = & $test
+        if ($value) { return $value }
+        Start-Sleep -Milliseconds 250
+    }
+    throw $message
+}
+
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$devenv = & $vswhere -version '[18.0,19.0)' -property productPath | Select-Object -First 1
+Assert (-not [string]::IsNullOrWhiteSpace($devenv)) 'Visual Studio 2026 is not installed.'
+$ffmpeg = Get-ChildItem (Join-Path $repositoryRoot 'artifacts\video-tools\imageio_ffmpeg\binaries') -Filter 'ffmpeg*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+Assert ($NoRecord -or $null -ne $ffmpeg) 'FFmpeg was not found under artifacts\video-tools (pip install --target artifacts\video-tools imageio-ffmpeg).'
+$running = @(Get-CimInstance Win32_Process -Filter "Name='devenv.exe'" | Where-Object { $_.CommandLine -match '/rootsuffix\s+Exp' })
+Assert ($running.Count -eq 0) 'Close every Visual Studio experimental instance first.'
+
+# ---------------------------------------------------------------- shared CppPilot files
+# Shared with the user's own Visual Studio: saved now, restored at the end.
+$cppPilotData = Join-Path $env:LOCALAPPDATA 'CppPilot'
+$preferencesPath = Join-Path $cppPilotData 'preferences.json'
+$sharedFiles = @($preferencesPath) + @('chat-history.json', 'chat-history.json.bak' | ForEach-Object { Join-Path $cppPilotData $_ })
+$sharedBackups = @{}
+foreach ($file in $sharedFiles) { $sharedBackups[$file] = if (Test-Path $file) { [IO.File]::ReadAllBytes($file) } else { $null } }
+function Update-Preferences([hashtable]$values) {
+    $preferences = if (Test-Path $preferencesPath) { Get-Content $preferencesPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { New-Object psobject }
+    foreach ($entry in $values.GetEnumerator()) { $preferences | Add-Member -NotePropertyName $entry.Key -NotePropertyValue $entry.Value -Force }
+    [IO.File]::WriteAllText($preferencesPath, ($preferences | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
+}
+function Restore-Preferences {
+    foreach ($file in $sharedFiles) {
+        if ($null -ne $sharedBackups[$file]) { [IO.File]::WriteAllBytes($file, $sharedBackups[$file]) }
+        elseif (Test-Path $file) { Remove-Item $file }
+    }
+}
+$logDirectory = Join-Path $cppPilotData 'logs'
+function Get-LogPath { Join-Path $logDirectory ('cpppilot-' + [DateTime]::UtcNow.ToString('yyyyMMdd') + '.log') }
+function Get-LogMark { $path = Get-LogPath; if (Test-Path $path) { (Get-Item $path).Length } else { 0 } }
+function Read-LogFrom([long]$offset) {
+    $path = Get-LogPath
+    if (-not (Test-Path $path)) { return '' }
+    $stream = New-Object IO.FileStream($path, 'Open', 'Read', 'ReadWrite')
+    try {
+        if ($offset -gt $stream.Length) { $offset = 0 }
+        $stream.Position = $offset
+        return (New-Object IO.StreamReader($stream)).ReadToEnd()
+    } finally { $stream.Dispose() }
+}
+
+# ---------------------------------------------------------------- recording
+$script:take = $null
+function Start-Take([string]$name, $vs) {
+    $script:take = [pscustomobject]@{ Name = $name; Markers = New-Object Collections.Generic.List[object]; Clock = $null; Process = $null; Path = $null; Facts = [ordered]@{} }
+    $rect = Get-WindowRect $vs.Process.MainWindowHandle
+    $script:take | Add-Member Rect $rect
+    if ($NoRecord) { $script:take.Clock = [Diagnostics.Stopwatch]::StartNew(); return }
+    New-Item -ItemType Directory -Force -Path $OutputPath | Out-Null
+    $script:take.Path = Join-Path $OutputPath ($name + '.mkv')
+    $progress = Join-Path $OutputPath ($name + '.progress.txt')
+    foreach ($file in $script:take.Path, $progress) { if (Test-Path $file) { Remove-Item $file } }
+    # Even sizes for H.264.
+    $w = $rect[2] - ($rect[2] % 2); $h = $rect[3] - ($rect[3] % 2)
+    $arguments = @('-hide_banner', '-loglevel', 'error', '-f', 'gdigrab', '-framerate', '30', '-draw_mouse', '1',
+        '-offset_x', $rect[0], '-offset_y', $rect[1], '-video_size', "${w}x${h}", '-i', 'desktop',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-pix_fmt', 'yuv420p',
+        '-progress', "`"$progress`"", "`"$($script:take.Path)`"")
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $ffmpeg.FullName
+    $info.Arguments = $arguments -join ' '
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.CreateNoWindow = $true
+    $script:take.Process = [Diagnostics.Process]::Start($info)
+    # The clock starts with the first frame: FFmpeg reports its output time in the progress file.
+    $start = Wait-Until {
+        if (-not (Test-Path $progress)) { return $null }
+        $text = Get-Content $progress -Raw -ErrorAction SilentlyContinue
+        # "$text": a [string] cast of $null still passes null to a .NET method.
+        $match = [regex]::Matches("$text", 'out_time_us=(\d+)') | Select-Object -Last 1
+        if ($null -ne $match -and [long]$match.Groups[1].Value -gt 0) { return [long]$match.Groups[1].Value }
+        $null
+    } 20 'FFmpeg did not start recording.'
+    $script:take.Clock = [Diagnostics.Stopwatch]::StartNew()
+    $script:take | Add-Member ClockOffset ([double]$start / 1e6)
+    Start-Sleep -Milliseconds 800
+}
+function Mark([string]$name) {
+    $offset = if ($null -ne $script:take.ClockOffset) { $script:take.ClockOffset } else { 0 }
+    $seconds = [Math]::Round($script:take.Clock.Elapsed.TotalSeconds + $offset, 3)
+    $script:take.Markers.Add([pscustomobject]@{ name = $name; t = $seconds })
+    Write-Step ("  {0,7:0.0}s  {1}" -f $seconds, $name)
+}
+function Stop-Take {
+    if ($null -eq $script:take) { return }
+    if ($null -ne $script:take.Clock) { Mark 'end' }
+    if ($null -ne $script:take.Process -and -not $script:take.Process.HasExited) {
+        Start-Sleep -Milliseconds 600
+        $script:take.Process.StandardInput.Write('q')
+        $script:take.Process.StandardInput.Close()
+        if (-not $script:take.Process.WaitForExit(30000)) { $script:take.Process.Kill() }
+        Remove-Item (Join-Path $OutputPath ($script:take.Name + '.progress.txt')) -ErrorAction SilentlyContinue
+    }
+    if (-not $NoRecord -and $null -ne $script:take.Clock) {
+        $data = [ordered]@{
+            name = $script:take.Name; video = [IO.Path]::GetFileName($script:take.Path)
+            width = $script:take.Rect[2]; height = $script:take.Rect[3]
+            recorded = (Get-Date).ToString('o'); markers = $script:take.Markers; facts = $script:take.Facts
+        }
+        [IO.File]::WriteAllText((Join-Path $OutputPath ($script:take.Name + '.json')), ($data | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+        Write-Step ('  Saved ' + $script:take.Path)
+    }
+}
+
+# ---------------------------------------------------------------- Visual Studio
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class ExplainerWindow
+{
+    [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int a, out R r, int s);
+    public static int[] Bounds(IntPtr w)
+    {
+        R r; DwmGetWindowAttribute(w, 9, out r, Marshal.SizeOf(typeof(R)));
+        return new[] { r.L, r.T, r.Rt - r.L, r.B - r.T };
+    }
+}
+'@
+function Get-WindowRect([IntPtr]$handle) { [ExplainerWindow]::Bounds($handle) }
+
+# The copy is named after the solution: Visual Studio shows the folder name as the repository.
+function New-DemoCopy([string]$demo, [string]$name) {
+    $source = Join-Path $repositoryRoot "tests\manual\ExplainerVideos\$demo"
+    $target = Join-Path $repositoryRoot ('artifacts\explainer-videos\vs\work\' + $demo + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '\' + $name)
+    New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+    Copy-Item $source $target -Recurse
+    # CppPilot reviews and isolates AI changes with Git.
+    Set-Content -Path (Join-Path $target '.gitignore') -Encoding ASCII -Value @('build/', '.vs/', '*.user')
+    & git -C $target -c core.autocrlf=false init -q -b main 2>$null | Out-Null
+    & git -C $target -c user.name='CppPilot Demo' -c user.email='demo@cpppilot.invalid' -c core.autocrlf=false add -A 2>$null | Out-Null
+    & git -C $target -c user.name='CppPilot Demo' -c user.email='demo@cpppilot.invalid' -c core.autocrlf=false commit -q -m 'Demo' 2>$null | Out-Null
+    return $target
+}
+
+function Skip-FirstLaunch($process) {
+    foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $process.Id)))) {
+        try {
+            foreach ($name in 'Not now, maybe later.', 'Start Visual Studio') {
+                $element = $window.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+                    (New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name)),
+                    (New-Object Windows.Automation.PropertyCondition($A::IsInvokePatternAvailableProperty, $true)))))
+                if ($null -ne $element) { $element.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+            }
+        } catch { }
+    }
+}
+
+function Start-Instance([string]$solution, [int]$projects) {
+    $process = Start-Process -FilePath $devenv -ArgumentList @("`"$solution`"", '/rootsuffix', 'Exp', '/LCID', '1033') -PassThru
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $dte = $null
+    while ($null -eq $dte -and $timer.Elapsed.TotalSeconds -lt 180) {
+        Start-Sleep -Milliseconds 500
+        Skip-FirstLaunch $process
+        $dte = [CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($process.Id)
+    }
+    Assert ($null -ne $dte) 'Visual Studio did not register its automation object.'
+    Write-Step ('  Visual Studio started in {0:0}s' -f $timer.Elapsed.TotalSeconds)
+    $ready = $false
+    while (-not $ready -and $timer.Elapsed.TotalSeconds -lt 240) {
+        try { $null = $dte.Commands.Item($CommandSet, 0x010A); $ready = $dte.Solution.Projects.Count -ge $projects } catch { }
+        if (-not $ready) { Start-Sleep -Seconds 1 }
+    }
+    Assert $ready 'The demo solution or CppPilot did not load. Is CppPilot installed in the experimental instance?'
+    Write-Step ('  Solution and CppPilot loaded in {0:0}s' -f $timer.Elapsed.TotalSeconds)
+    $vs = [pscustomobject]@{ Process = $process; Dte = $dte; Folder = Split-Path $solution }
+    # Let the IDE settle (background scans, info bars) before arranging the layout.
+    Start-Sleep -Seconds 6
+    return $vs
+}
+
+function Stop-Instance($vs) {
+    try { $vs.Dte.Quit() } catch { }
+    if (-not $vs.Process.WaitForExit(60000)) { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue; $vs.Process.WaitForExit(10000) | Out-Null }
+}
+
+# Same layout for every take: window against the top right corner of the screen, so that
+# context menus opened near its right edge open leftward and stay in the video; every
+# document closed, Solution Explorer and the Error List visible, the CppPilot window closed.
+function Set-Layout($vs, [string[]]$open) {
+    $vs.Process.Refresh()
+    $handle = $vs.Process.MainWindowHandle
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($handle, $Width, $Height)
+    # The visible frame is smaller than the window (invisible resize borders): make it the video size.
+    Start-Sleep -Milliseconds 300
+    $visible = Get-WindowRect $handle
+    $outerWidth = 2 * $Width - $visible[2]
+    $outerHeight = 2 * $Height - $visible[3]
+    $border = $visible[0]
+    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($handle, $outerWidth, $outerHeight)
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow($handle, $screen.Right - $Width - $border, 0, $outerWidth, $outerHeight)
+    Start-Sleep -Milliseconds 300
+    $visible = Get-WindowRect $handle
+    Assert ($visible[2] -eq $Width -and $visible[3] -eq $Height) ("The Visual Studio window is {0}x{1} instead of {2}x{3}." -f $visible[2], $visible[3], $Width, $Height)
+    try { $vs.Dte.ExecuteCommand('Window.CloseAllDocuments') } catch { }
+    foreach ($caption in 'CppPilot', 'Output') {
+        for ($i = $vs.Dte.Windows.Count; $i -ge 1; $i--) {
+            try { $window = $vs.Dte.Windows.Item($i); if ($window.Caption -like "$caption*") { $window.Close() } } catch { }
+        }
+    }
+    Close-CppPilotWindows $vs
+    $vs.Dte.ExecuteCommand('View.SolutionExplorer')
+    $vs.Dte.ExecuteCommand('View.ErrorList')
+    foreach ($file in $open) { $null = $vs.Dte.ItemOperations.OpenFile((Join-Path $vs.Folder $file)) }
+    Start-Sleep -Seconds 2
+    $rect = Get-WindowRect $vs.Process.MainWindowHandle
+    $Pointer::MoveTo([int]($rect[0] + $rect[2] * 0.55), [int]($rect[1] + $rect[3] * 0.45), 0)
+    Start-Sleep -Seconds 1
+}
+
+# A floating CppPilot window remembered by the instance would cover the scene. Shift+Esc
+# closes the active tool window when the automation object cannot.
+function Close-CppPilotWindows($vs) {
+    for ($attempt = 0; $attempt -lt 3; $attempt++) {
+        $open = @(Get-Windows $vs | Where-Object { $_.Current.Name -like 'CppPilot*' })
+        if ($open.Count -eq 0) { return }
+        foreach ($window in $open) {
+            try { $window.SetFocus(); Start-Sleep -Milliseconds 400; Press Escape @('Shift'); Start-Sleep -Milliseconds 600 } catch { }
+        }
+    }
+    Assert (@(Get-Windows $vs | Where-Object { $_.Current.Name -like 'CppPilot*' }).Count -eq 0) 'A floating CppPilot window could not be closed.'
+}
+
+# ---------------------------------------------------------------- UI elements
+function Get-Main($vs) { $vs.Process.Refresh(); $A::FromHandle($vs.Process.MainWindowHandle) }
+# Windows of the instance other than the main window: popup menus, dialogs, floating tool
+# windows. UI Automation shows owned windows under their owner, so walk the window tree.
+function Get-Windows($vs) {
+    $vs.Process.Refresh()
+    $mainHandle = $vs.Process.MainWindowHandle
+    $windowType = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, $CT::Window)
+    $found = New-Object Collections.Generic.List[object]
+    $pending = New-Object Collections.Generic.Queue[object]
+    foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $vs.Process.Id)))) { $pending.Enqueue($window) }
+    while ($pending.Count -gt 0) {
+        $window = $pending.Dequeue()
+        try {
+            if ([IntPtr]$window.Current.NativeWindowHandle -ne $mainHandle) { $found.Add($window) }
+            foreach ($owned in $window.FindAll('Children', $windowType)) { $pending.Enqueue($owned) }
+        } catch { }
+    }
+    return $found.ToArray()
+}
+function New-Condition([string]$name, $type, [string]$id) {
+    $parts = @()
+    if ($name) { $parts += New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+    if ($type) { $parts += New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, $type) }
+    if ($id) { $parts += New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, $id) }
+    if ($parts.Count -eq 1) { return $parts[0] }
+    return New-Object Windows.Automation.AndCondition([Windows.Automation.Condition[]]$parts)
+}
+function Test-Visible($element) {
+    try { return -not $element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Width -gt 0 } catch { return $false }
+}
+# Waits for an element anywhere in the instance (main window first, then popups and dialogs).
+function Find-Element($vs, [string]$name, $type = $null, [string]$id = '', [int]$seconds = 15, $root = $null) {
+    $condition = New-Condition $name $type $id
+    Wait-Until {
+        $roots = if ($null -ne $root) { @($root) } else { @(Get-Windows $vs) + @(Get-Main $vs) }
+        foreach ($candidate in $roots) {
+            try {
+                foreach ($element in $candidate.FindAll('Descendants', $condition)) { if (Test-Visible $element) { return $element } }
+            } catch { }
+        }
+        $null
+    } $seconds ("Not found: '$name' $id")
+}
+# Waits for an element whose name matches a regular expression.
+function Find-Matching($vs, [string]$pattern, $type, [int]$seconds = 15, $root = $null) {
+    $condition = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, $type)
+    Wait-Until {
+        $roots = if ($null -ne $root) { @($root) } else { @(Get-Windows $vs) + @(Get-Main $vs) }
+        foreach ($candidate in $roots) {
+            try {
+                foreach ($element in $candidate.FindAll('Descendants', $condition)) {
+                    if ($element.Current.Name -match $pattern -and (Test-Visible $element)) { return $element }
+                }
+            } catch { }
+        }
+        $null
+    } $seconds ("Nothing matches /$pattern/")
+}
+
+function Get-Center($element, [double]$x = 0.5) {
+    $r = $element.Current.BoundingRectangle
+    return @([int]($r.Left + [Math]::Min($r.Width * $x, 400)), [int]($r.Top + $r.Height / 2))
+}
+# -VerticalFirst goes straight down before going sideways, so the pointer stays inside an open
+# menu instead of crossing the menu bar, which would switch to another menu.
+function Move-PointerTo($element, [double]$x = 0.5, [int]$pause = 250, [switch]$VerticalFirst) {
+    $p = Get-Center $element $x
+    if ($VerticalFirst) {
+        $now = $Pointer::Position()
+        $Pointer::MoveTo($now[0], $p[1], $Pointer::TravelTime($now[0], $p[1]))
+    }
+    $Pointer::MoveTo($p[0], $p[1], $Pointer::TravelTime($p[0], $p[1]))
+    # Toolbars and lists can move while the pointer travels: follow the element.
+    $q = Get-Center $element $x
+    if ([Math]::Abs($q[0] - $p[0]) + [Math]::Abs($q[1] - $p[1]) -gt 3) { $Pointer::MoveTo($q[0], $q[1], 200) }
+    Start-Sleep -Milliseconds $pause
+}
+function Invoke-Click($element, [switch]$Right, [switch]$Double, [double]$x = 0.5, [int]$after = 400, [switch]$VerticalFirst) {
+    Move-PointerTo $element $x -VerticalFirst:$VerticalFirst
+    if ($Right) { $Pointer::RightClick() } elseif ($Double) { $Pointer::DoubleClick() } else { $Pointer::Click() }
+    Start-Sleep -Milliseconds $after
+}
+# Opens a menu path from the main menu bar, such as 'Build', 'Build Solution'.
+function Invoke-Menu($vs, [string[]]$path) {
+    $menuBar = (Get-Main $vs).FindFirst('Descendants', (New-Condition '' $CT::MenuBar ''))
+    $item = Find-Element $vs $path[0] $CT::MenuItem -root $menuBar
+    Invoke-Click $item -after 500
+    for ($i = 1; $i -lt $path.Count; $i++) {
+        $item = Find-Element $vs $path[$i] $CT::MenuItem
+        Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
+    }
+}
+# Picks an item of the context menu just opened.
+function Invoke-ContextItem($vs, [string]$name) {
+    $item = Find-Element $vs $name $CT::MenuItem
+    Invoke-Click $item -x 0.3 -after 500 -VerticalFirst
+}
+function Press([string]$key, [string[]]$modifiers = @()) {
+    $codes = @{ Enter = 0x0D; Escape = 0x1B; Tab = 0x09; End = 0x23; Home = 0x24; Down = 0x28; Up = 0x26; A = 0x41; F7 = 0x76; Delete = 0x2E }
+    $mods = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12 }
+    $Pointer::Key([uint16]$codes[$key], [uint16[]]@($modifiers | ForEach-Object { $mods[$_] }))
+    Start-Sleep -Milliseconds 250
+}
+
+# ---------------------------------------------------------------- builds
+function Wait-Build($vs, [int]$seconds = 180) {
+    # The build may not have started yet when this is called.
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($vs.Dte.Solution.SolutionBuild.BuildState -ne 2 -and $timer.Elapsed.TotalSeconds -lt 5) { Start-Sleep -Milliseconds 100 }
+    Wait-Until { $vs.Dte.Solution.SolutionBuild.BuildState -ne 2 } $seconds 'The build did not finish.' | Out-Null
+    Start-Sleep -Milliseconds 800
+    return $vs.Dte.Solution.SolutionBuild.LastBuildInfo
+}
+function Invoke-SolutionBuild($vs) {
+    Invoke-Menu $vs 'Build', 'Build Solution'
+    Mark 'build-started'
+    $failures = Wait-Build $vs
+    # Errors in the Error List; a success in the Output window ("Build: 1 succeeded").
+    if ($failures -gt 0) { $vs.Dte.ExecuteCommand('View.ErrorList') } else { $vs.Dte.ExecuteCommand('View.Output') }
+    Start-Sleep -Milliseconds 700
+    return $failures
+}
+# The Error List row of a diagnostic code.
+function Find-ErrorRow($vs, [string]$code) { Find-Matching $vs ([regex]::Escape($code)) $CT::DataItem 20 }
+
+# ---------------------------------------------------------------- Solution Explorer
+function Get-SolutionExplorer($vs) {
+    $vs.Dte.ExecuteCommand('View.SolutionExplorer')
+    Find-Element $vs 'Solution Explorer' $CT::Pane -seconds 10
+}
+function Show-AllFiles($vs) {
+    $explorer = Get-SolutionExplorer $vs
+    $button = Find-Element $vs 'Show All Files' $CT::Button -root $explorer
+    Invoke-Click $button -after 900
+}
+function Find-TreeNode($vs, [string]$name) {
+    $explorer = Get-SolutionExplorer $vs
+    Find-Element $vs $name $CT::TreeItem -root $explorer
+}
+# Double-clicks a collapsed node, as a person would, to expand it.
+function Open-TreeNode($vs, [string]$name) {
+    $node = Find-TreeNode $vs $name
+    $pattern = $null
+    if ($node.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pattern) -and
+        $pattern.Current.ExpandCollapseState -eq 'Expanded') { return $node }
+    Invoke-Click $node -Double -x 0.3 -after 700
+    return $node
+}
+function Expand-Node($node) {
+    $pattern = $null
+    if ($node.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pattern) -and
+        $pattern.Current.ExpandCollapseState -ne 'Expanded') {
+        $pattern.Expand()
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# ---------------------------------------------------------------- property pages
+function Open-ProjectProperties($vs, [string]$project) {
+    $node = Find-TreeNode $vs $project
+    Invoke-Click $node -Right -after 700
+    Invoke-ContextItem $vs 'Properties'
+    Find-Matching $vs ('^' + [regex]::Escape($project) + ' Property Pages') $CT::Window 20
+}
+# The page tree is a Win32 tree view that UI Automation does not expose: Win32Tree reads it.
+# A category is double-clicked to expand it; each name is looked up below the previous one.
+function Select-PropertyPage($vs, $dialog, [string[]]$path) {
+    $tree = $dialog.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ClassNameProperty, 'SysTreeView32')))
+    Assert ($null -ne $tree) 'The Property Pages tree was not found.'
+    $handle = [IntPtr]$tree.Current.NativeWindowHandle
+    $top = [int]::MinValue
+    for ($i = 0; $i -lt $path.Count; $i++) {
+        $rect = Wait-Until { [CppPilot.ExplainerVideos.Win32Tree]::FindVisibleItem($handle, $path[$i], $top) } 10 ("Property page not found: " + $path[$i])
+        $x = [int]($rect[0] + $rect[2] / 2); $y = [int]($rect[1] + $rect[3] / 2)
+        $Pointer::MoveTo($x, $y, $Pointer::TravelTime($x, $y))
+        Start-Sleep -Milliseconds 250
+        if ($i -lt $path.Count - 1) {
+            $Pointer::DoubleClick()
+            Start-Sleep -Milliseconds 700
+            # The dialog remembers the last page: the category may have been expanded already,
+            # and the double-click collapsed it.
+            if ($null -eq [CppPilot.ExplainerVideos.Win32Tree]::FindVisibleItem($handle, $path[$i + 1], $rect[1])) { $Pointer::DoubleClick() }
+        } else { $Pointer::Click() }
+        Start-Sleep -Milliseconds 700
+        $top = $rect[1]
+    }
+}
+# The dialog buttons follow the Windows language: find them by control ID (OK 1, Cancel 2).
+function Close-PropertyPages($vs, $dialog, [string]$button = 'OK') {
+    $id = if ($button -eq 'OK') { '1' } else { '2' }
+    Invoke-Click (Find-Element $vs '' $null $id 10 $dialog) -after 1200
+}
+
+# ---------------------------------------------------------------- CppPilot
+function Approve-Prompts($vs) {
+    foreach ($label in 'Allow until this request ends', 'Allow once') {
+        $button = $null
+        try { $button = (Get-Main $vs).FindFirst('Descendants', (New-Condition $label $CT::Button '')) } catch { }
+        if ($null -eq $button) {
+            foreach ($window in Get-Windows $vs) { try { $button = $window.FindFirst('Descendants', (New-Condition $label $CT::Button '')) } catch { }; if ($button) { break } }
+        }
+        if ($null -ne $button -and (Test-Visible $button)) { Mark 'permission'; Invoke-Click $button -after 600; return $true }
+    }
+    return $false
+}
+# Visual Studio asks to reload a project that changed on disk.
+function Approve-Reload($vs) {
+    foreach ($label in 'Reload All', 'Reload') {
+        foreach ($window in Get-Windows $vs) {
+            $button = $null
+            try { $button = $window.FindFirst('Descendants', (New-Condition $label $CT::Button '')) } catch { }
+            if ($null -ne $button -and (Test-Visible $button)) { Mark 'reload'; Invoke-Click $button -after 1500; return $true }
+        }
+    }
+    if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickButtonByText($vs.Process.Id, [string[]]('Reload All', 'Reload'))) { Mark 'reload'; Start-Sleep -Seconds 2; return $true }
+    return $false
+}
+# The CppPilot window floats over the right part of Visual Studio, as in the screenshots.
+function Set-CppPilotWindowPlacement($vs) {
+    $floating = $null
+    foreach ($window in Get-Windows $vs) { if ($window.Current.Name -like 'CppPilot*' -and $window.Current.Name -notlike 'CppPilot:*') { $floating = $window } }
+    if ($null -eq $floating) {
+        $button = Find-Element $vs '' $null 'PageScrollViewer' 20
+        try { $button.SetFocus() } catch { }
+        Start-Sleep -Milliseconds 300
+        try { $vs.Dte.ExecuteCommand('Window.Float') } catch { }
+        Start-Sleep -Milliseconds 700
+        foreach ($window in Get-Windows $vs) { if ($window.Current.Name -like 'CppPilot*' -and $window.Current.Name -notlike 'CppPilot:*') { $floating = $window } }
+    }
+    if ($null -eq $floating) { Write-Step '  The CppPilot window does not float; left docked.'; return }
+    $main = Get-WindowRect $vs.Process.MainWindowHandle
+    $left = [int]($main[0] + $main[2] * 0.40)
+    $top = [int]($main[1] + 70)
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow([IntPtr]$floating.Current.NativeWindowHandle, $left, $top, [int]($main[0] + $main[2] - $left - 12), [int]($main[1] + $main[3] - $top - 34))
+    Start-Sleep -Milliseconds 600
+}
+# Right-click on the error in the Error List, Fix with CppPilot, then Fix on its card.
+function Invoke-CppPilotFix($vs, [string]$code) {
+    $row = Find-ErrorRow $vs $code
+    Invoke-Click $row -x 0.35 -after 500
+    $mark = Get-LogMark
+    $errorList = Find-Element $vs 'Error List' $CT::Pane -seconds 10
+    Invoke-Click (Find-Element $vs 'Fix with CppPilot' $null '' 10 $errorList) -after 500
+    Mark 'fix-picker'
+    Wait-Until { (Read-LogFrom $mark) -match 'Operation (completed|failed): OpenErrorFixPickerAsync' } 60 'The CppPilot error page did not open.' | Out-Null
+    Set-CppPilotWindowPlacement $vs
+    Start-Sleep -Milliseconds 800
+    $headings = Wait-Until { $all = @((Get-Main $vs).FindAll('Descendants', (New-Condition '' $null 'DiagnosticHeading'))) + @(Get-Windows $vs | ForEach-Object { $_.FindAll('Descendants', (New-Condition '' $null 'DiagnosticHeading')) }); if ($all.Count) { $all } } 20 'No error card.'
+    $fixes = @((Get-Main $vs).FindAll('Descendants', (New-Condition '' $null 'FixDiagnosticButton'))) + @(Get-Windows $vs | ForEach-Object { $_.FindAll('Descendants', (New-Condition '' $null 'FixDiagnosticButton')) })
+    $index = 0
+    for ($i = 0; $i -lt $headings.Count; $i++) { if ($headings[$i].Current.Name -match [regex]::Escape($code)) { $index = $i; break } }
+    Move-PointerTo $headings[$index] 0.3 1200
+    Mark 'card'
+    Start-Sleep -Seconds 2
+    $mark = Get-LogMark
+    Invoke-Click $fixes[$index] -after 300
+    Mark 'fix-started'
+    $reloaded = $false
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 900) {
+        $log = Read-LogFrom $mark
+        if ($log -match 'Operation (completed|failed|cancelled): FixSelectedDiagnosticAsync') { break }
+        if ($log -match 'Build started' -and -not ($script:take.Markers | Where-Object name -eq 'verify-build')) { Mark 'verify-build' }
+        if (Approve-Prompts $vs) { continue }
+        if (Approve-Reload $vs) { $reloaded = $true; continue }
+        Start-Sleep -Milliseconds 400
+    }
+    $log = Read-LogFrom $mark
+    Mark 'fix-finished'
+    $script:take.Facts['fixOutcome'] = if ($log -match 'Operation completed: FixSelectedDiagnosticAsync') { 'completed' } else { 'failed' }
+    $script:take.Facts['projectReloaded'] = $reloaded
+    $status = Find-Element $vs '' $null 'DiagnosticStatus' 10
+    $script:take.Facts['cardStatus'] = $status.Current.Name
+    Move-PointerTo $status 0.3 600
+    Mark 'resolved'
+    Start-Sleep -Seconds 4
+}
+# What the AI changed, for checking the narration against the take.
+function Save-Changes($vs) {
+    $diff = & git -C $vs.Folder -c core.autocrlf=false diff --stat 2>$null
+    $script:take.Facts['changedFiles'] = @($diff | Where-Object { $_ -match '\|' } | ForEach-Object { ($_ -split '\|')[0].Trim() })
+    $script:take.Facts['diff'] = (& git -C $vs.Folder -c core.autocrlf=false diff 2>$null) -join "`n"
+}
+
+# ---------------------------------------------------------------- takes
+# Each take: fresh copy, layout, recording, the steps, then the facts checked by compose.py.
+$takes = @{
+    'lnk2019-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Calculator built although compute.cpp is not in the project.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK2019') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Show-AllFiles $vs
+        $null = Open-TreeNode $vs 'Calculator'
+        $node = Find-TreeNode $vs 'compute.cpp'
+        Move-PointerTo $node 0.5 400
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        Invoke-Click $node -Right -after 800
+        Invoke-ContextItem $vs 'Include In Project'
+        Mark 'included'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Calculator still fails after including compute.cpp.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk2019-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Calculator built although compute.cpp is not in the project.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK2019'
+        Save-Changes $vs
+    }
+    'c1083-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'ConfigReader built without its include directory.'
+        Move-PointerTo (Find-ErrorRow $vs 'C1083') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Show-AllFiles $vs
+        foreach ($folder in 'ConfigReader', 'thirdparty', 'include') { $null = Open-TreeNode $vs $folder }
+        Move-PointerTo (Find-TreeNode $vs 'json.hpp') 0.5 400
+        Mark 'file-shown'
+        Start-Sleep -Seconds 4
+        $dialog = Open-ProjectProperties $vs 'ConfigReader'
+        Mark 'properties'
+        Select-PropertyPage $vs $dialog 'C/C++', 'General'
+        $row = Find-Element $vs 'Additional Include Directories' $null '' 10 $dialog
+        Invoke-Click $row -x 0.75 -after 600
+        Mark 'include-row'
+        $Pointer::Type('$(ProjectDir)thirdparty\include', 45)
+        Start-Sleep -Milliseconds 600
+        Press Enter
+        Mark 'include-typed'
+        Start-Sleep -Seconds 2
+        Close-PropertyPages $vs $dialog
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'ConfigReader still fails after adding the include directory.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c1083-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'ConfigReader built without its include directory.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C1083'
+        Save-Changes $vs
+    }
+    'lnk2038-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'RuntimeDemo built with mismatched runtimes.'
+        Move-PointerTo (Find-ErrorRow $vs 'LNK2038') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        foreach ($project in 'App', 'MathLib') {
+            $dialog = Open-ProjectProperties $vs $project
+            Select-PropertyPage $vs $dialog 'C/C++', 'Code Generation'
+            $row = Find-Element $vs 'Runtime Library' $null '' 10 $dialog
+            Move-PointerTo $row 0.75 400
+            Mark ("runtime-" + $project.ToLowerInvariant())
+            Start-Sleep -Seconds 3
+            if ($project -eq 'App') { Close-PropertyPages $vs $dialog 'Cancel'; continue }
+            Invoke-Click $row -x 0.75 -after 600
+            # The value becomes a drop-down list: open it and pick /MD.
+            Press Down @('Alt')
+            Start-Sleep -Milliseconds 700
+            $choice = Find-Matching $vs '\(/MD\)$' $CT::ListItem 10
+            Invoke-Click $choice -after 700
+            Mark 'runtime-changed'
+            Start-Sleep -Seconds 2
+            Close-PropertyPages $vs $dialog
+        }
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'RuntimeDemo still fails after aligning the runtime libraries.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'lnk2038-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'RuntimeDemo built with mismatched runtimes.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'LNK2038'
+        Save-Changes $vs
+    }
+}
+$demos = @{
+    lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
+    c1083 = @{ Folder = 'C1083'; Solution = 'ConfigReader.sln'; Projects = 1; Open = @('ConfigReader\main.cpp') }
+    lnk2038 = @{ Folder = 'Lnk2038'; Solution = 'RuntimeDemo.sln'; Projects = 2; Open = @('App\main.cpp') }
+}
+
+[CppPilot.ManualScenarios.RetryMessageFilter]::Register()
+if ($Provider) { Update-Preferences @{ AgentProvider = $Provider; AgentProviderSelected = $true } }
+# English answers and no remembered permissions, which name local folders.
+Update-Preferences @{ UiLanguage = 'en'; PersistentPermissions = @() }
+$failed = 0
+$vs = $null
+try {
+    foreach ($name in $Video) {
+        foreach ($kind in $Part) {
+            $takeName = "$name-$kind"
+            Write-Step "Take $takeName"
+            $demo = $demos[$name]
+            $folder = New-DemoCopy $demo.Folder ([IO.Path]::GetFileNameWithoutExtension($demo.Solution))
+            $vs = Start-Instance (Join-Path $folder $demo.Solution) $demo.Projects
+            try {
+                Set-Layout $vs $demo.Open
+                try { Start-Take $takeName $vs; & $takes[$takeName] $vs }
+                finally { Stop-Take }
+            } catch {
+                $failed++
+                Write-Step ("  FAILED: " + $_.Exception.Message + ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')')
+            } finally {
+                if (-not ($KeepOpen -and $name -eq $Video[-1] -and $kind -eq $Part[-1])) { Stop-Instance $vs }
+            }
+        }
+    }
+} finally {
+    [CppPilot.ManualScenarios.RetryMessageFilter]::Revoke()
+    if (-not $KeepOpen) { Restore-Preferences } else { Write-Step 'Preferences are restored when you rerun without -KeepOpen; close the instance first.' }
+}
+Write-Step ("{0} take(s) failed." -f $failed)
+exit ([int]($failed -gt 0))

@@ -46,7 +46,8 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string TopicsUpdated = "2026-11-13";
 
-    private static string ContentDate(string path) => path == "/errors/lnk2001" ? "2026-11-14"
+    private static string ContentDate(string path) => path is "/errors/lnk2019" or "/errors/c1083" or "/errors/lnk2038" ? "2026-11-17"
+        : path == "/errors/lnk2001" ? "2026-11-14"
         : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
         || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
             ? TopicsUpdated : ContentUpdated;
@@ -344,10 +345,12 @@ public static partial class SitePages
 
     public static IResult Sitemap(SiteOptions site)
     {
-        var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        foreach (var path in PublicPaths.SelectMany(path => Languages.Select(language => LanguagePath(path, language.Code))))
+        var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" "
+            + "xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n");
+        foreach (var (path, language) in PublicPaths.SelectMany(path => Languages.Select(language => (LanguagePath(path, language.Code), language.Code))))
         {
-            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(EnglishPath(path))).Append("</lastmod></url>\n");
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(EnglishPath(path))).Append("</lastmod>")
+                .Append(VideoSitemap(site, path, language)).Append("</url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
@@ -367,6 +370,16 @@ public static partial class SitePages
         typeof(SitePages).Assembly.GetManifestResourceStream("images/" + name) is { } image && name.EndsWith(".png", StringComparison.Ordinal)
             ? Results.Stream(image, "image/png")
             : Results.NotFound();
+
+    // The videos of the error guides, their posters and subtitles: only the embedded ones, by name.
+    // Range requests let the player seek without downloading the whole file.
+    public static IResult Video(string name)
+    {
+        var type = Path.GetExtension(name) switch { ".mp4" => "video/mp4", ".jpg" => "image/jpeg", ".vtt" => "text/vtt; charset=utf-8", _ => null };
+        return type != null && typeof(SitePages).Assembly.GetManifestResourceStream("videos/" + name) is { } video
+            ? Results.Stream(video, type, enableRangeProcessing: true)
+            : Results.NotFound();
+    }
 
     // Each screenshot opens full size; the first one loads with the page, the others when they are scrolled to.
     private static string Screenshot(string name, string description, bool first) =>

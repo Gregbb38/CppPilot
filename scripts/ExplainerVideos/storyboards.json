@@ -1,0 +1,390 @@
+{
+  "_comment": "Scenes of the explainer videos filmed by Record-ExplainerVideos.ps1. 'from'/'to' name markers of the take JSON: 'name', 'name#2' for the second one, with an optional +/- offset in seconds. 'fit': speed the clip up so that it lasts as long as its narration (AI wait). 'speed': fixed speed factor. 'spoken': English text given to the speech synthesizer when it differs from the subtitle. Cards are full-screen title cards.",
+  "cards": {
+    "cpppilot": {
+      "title": {
+        "en": "Now with CppPilot",
+        "fr": "Avec CppPilot",
+        "de": "Jetzt mit CppPilot",
+        "it": "Ora con CppPilot",
+        "es": "Ahora con CppPilot"
+      },
+      "text": {
+        "en": "Now the same error, fixed by CppPilot.",
+        "fr": "Maintenant, la même erreur, corrigée par CppPilot.",
+        "de": "Jetzt derselbe Fehler, behoben von CppPilot.",
+        "it": "Ora lo stesso errore, corretto da CppPilot.",
+        "es": "Ahora, el mismo error, corregido por CppPilot."
+      }
+    },
+    "end": {
+      "title": {
+        "en": "CppPilot for Visual Studio",
+        "fr": "CppPilot pour Visual Studio",
+        "de": "CppPilot für Visual Studio",
+        "it": "CppPilot per Visual Studio",
+        "es": "CppPilot para Visual Studio"
+      },
+      "subtitle": "cpppilot.com",
+      "text": {
+        "en": "CppPilot explains and fixes C++ build errors in Visual Studio.",
+        "fr": "CppPilot explique et corrige les erreurs de build C++ dans Visual Studio.",
+        "de": "CppPilot erklärt und behebt C++-Buildfehler in Visual Studio.",
+        "it": "CppPilot spiega e corregge gli errori di compilazione C++ in Visual Studio.",
+        "es": "CppPilot explica y corrige los errores de compilación de C++ en Visual Studio."
+      },
+      "spoken": "C plus plus Pilot explains and fixes C plus plus build errors in Visual Studio."
+    }
+  },
+  "videos": [
+    {
+      "id": "lnk2019",
+      "code": "LNK2019",
+      "title": {
+        "en": "A source file missing from the project",
+        "fr": "Un fichier source absent du projet",
+        "de": "Eine Quelldatei fehlt im Projekt",
+        "it": "Un file sorgente assente dal progetto",
+        "es": "Un archivo fuente que falta en el proyecto"
+      },
+      "intro": {
+        "en": "LNK2019, unresolved external symbol: fixed by hand, then with CppPilot.",
+        "fr": "LNK2019, symbole externe non résolu : corrigé à la main, puis avec CppPilot.",
+        "de": "LNK2019, nicht aufgelöstes externes Symbol: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK2019, simbolo esterno non risolto: corretto a mano, poi con CppPilot.",
+        "es": "LNK2019, símbolo externo sin resolver: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K twenty nineteen, unresolved external symbol: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk2019-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk2019-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Calculator calls Compute, which is declared in compute.h. The build fails at link time with LNK2019: the linker cannot find the definition of Compute.",
+          "spoken": "Calculator calls Compute, which is declared in compute dot H. The build fails at link time with L N K twenty nineteen: the linker cannot find the definition of Compute.",
+          "fr": "Calculator appelle Compute, déclarée dans compute.h. Le build échoue à l'édition de liens avec LNK2019 : l'éditeur de liens ne trouve pas la définition de Compute.",
+          "de": "Calculator ruft Compute auf, deklariert in compute.h. Der Build scheitert beim Linken mit LNK2019: Der Linker findet die Definition von Compute nicht.",
+          "it": "Calculator chiama Compute, dichiarata in compute.h. La build fallisce al collegamento con LNK2019: il linker non trova la definizione di Compute.",
+          "es": "Calculator llama a Compute, declarada en compute.h. La compilación falla al enlazar con LNK2019: el enlazador no encuentra la definición de Compute."
+        },
+        {
+          "take": "lnk2019-manual",
+          "from": "error-shown+3.5",
+          "to": "included-1.6",
+          "en": "Turn on Show All Files in Solution Explorer. compute.cpp, which defines Compute, is on disk, but it is not part of the project, so it is never compiled.",
+          "spoken": "Turn on Show All Files in Solution Explorer. Compute dot C P P, which defines Compute, is on disk, but it is not part of the project, so it is never compiled.",
+          "fr": "Activez Afficher tous les fichiers dans l'Explorateur de solutions. compute.cpp, qui définit Compute, est sur le disque, mais il ne fait pas partie du projet : il n'est jamais compilé.",
+          "de": "Aktivieren Sie im Projektmappen-Explorer „Alle Dateien anzeigen“. compute.cpp definiert Compute und liegt auf der Festplatte, gehört aber nicht zum Projekt und wird daher nie kompiliert.",
+          "it": "Attivate Mostra tutti i file in Esplora soluzioni. compute.cpp, che definisce Compute, è sul disco, ma non fa parte del progetto: non viene mai compilato.",
+          "es": "Active Mostrar todos los archivos en el Explorador de soluciones. compute.cpp, que define Compute, está en el disco, pero no forma parte del proyecto, así que nunca se compila."
+        },
+        {
+          "take": "lnk2019-manual",
+          "from": "included-1.6",
+          "to": "end",
+          "en": "Include it in the project, then build again. The linker now finds the definition, and the build succeeds.",
+          "fr": "Incluez-le dans le projet, puis relancez le build. L'éditeur de liens trouve maintenant la définition, et le build réussit.",
+          "de": "Nehmen Sie die Datei ins Projekt auf und bauen Sie erneut. Der Linker findet jetzt die Definition, und der Build gelingt.",
+          "it": "Includetelo nel progetto, poi ricompilate. Il linker ora trova la definizione e la build riesce.",
+          "es": "Inclúyalo en el proyecto y vuelva a compilar. El enlazador encuentra ahora la definición y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk2019-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot. CppPilot shows a card for each error of the last build.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot. C plus plus Pilot shows a card for each error of the last build.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot. CppPilot affiche une carte pour chaque erreur du dernier build.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“. CppPilot zeigt für jeden Fehler des letzten Builds eine Karte.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot. CppPilot mostra una scheda per ogni errore dell'ultima build.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot. CppPilot muestra una tarjeta por cada error de la última compilación."
+        },
+        {
+          "take": "lnk2019-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK2019 card.",
+          "spoken": "Click Fix on the L N K twenty nineteen card.",
+          "fr": "Cliquez sur Fix sur la carte LNK2019.",
+          "de": "Klicken Sie auf der Karte LNK2019 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK2019.",
+          "es": "Haga clic en Fix en la tarjeta LNK2019."
+        },
+        {
+          "take": "lnk2019-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "reload-0.3",
+          "fit": true,
+          "en": "The AI reads the build output and the project. It finds that compute.cpp is not compiled, and adds it to Calculator.vcxproj.",
+          "spoken": "The A I reads the build output and the project. It finds that compute dot C P P is not compiled, and adds it to Calculator dot V C X proj.",
+          "fr": "L'IA lit la sortie du build et le projet. Elle constate que compute.cpp n'est pas compilé et l'ajoute à Calculator.vcxproj.",
+          "de": "Die KI liest die Buildausgabe und das Projekt. Sie stellt fest, dass compute.cpp nicht kompiliert wird, und fügt die Datei zu Calculator.vcxproj hinzu.",
+          "it": "L'IA legge l'output della build e il progetto. Scopre che compute.cpp non viene compilato e lo aggiunge a Calculator.vcxproj.",
+          "es": "La IA lee la salida de la compilación y el proyecto. Detecta que compute.cpp no se compila y lo añade a Calculator.vcxproj."
+        },
+        {
+          "take": "lnk2019-cpppilot",
+          "from": "reload-0.3",
+          "to": "end",
+          "en": "Visual Studio reloads the changed project. CppPilot then rebuilds only this project to check the fix: the error is resolved.",
+          "spoken": "Visual Studio reloads the changed project. C plus plus Pilot then rebuilds only this project to check the fix: the error is resolved.",
+          "fr": "Visual Studio recharge le projet modifié. CppPilot recompile ensuite ce seul projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "Visual Studio lädt das geänderte Projekt neu. CppPilot baut dann nur dieses Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "Visual Studio ricarica il progetto modificato. CppPilot ricompila poi solo questo progetto per verificare la correzione: l'errore è risolto.",
+          "es": "Visual Studio vuelve a cargar el proyecto modificado. Después, CppPilot recompila solo este proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c1083",
+      "code": "C1083",
+      "title": {
+        "en": "An include directory that is not configured",
+        "fr": "Un dossier d'en-têtes non configuré",
+        "de": "Ein nicht konfiguriertes Includeverzeichnis",
+        "it": "Una directory di inclusione non configurata",
+        "es": "Un directorio de inclusión sin configurar"
+      },
+      "intro": {
+        "en": "C1083, cannot open include file: fixed by hand, then with CppPilot.",
+        "fr": "C1083, impossible d'ouvrir le fichier include : corrigé à la main, puis avec CppPilot.",
+        "de": "C1083, Includedatei kann nicht geöffnet werden: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C1083, impossibile aprire il file di inclusione: corretto a mano, poi con CppPilot.",
+        "es": "C1083, no se puede abrir el archivo de inclusión: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C ten eighty three, cannot open include file: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c1083-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c1083-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "ConfigReader includes json.hpp with angle brackets. The build fails with C1083: cannot open include file json.hpp.",
+          "spoken": "Config Reader includes JSON dot H P P with angle brackets. The build fails with C ten eighty three: cannot open include file JSON dot H P P.",
+          "fr": "ConfigReader inclut json.hpp entre chevrons. Le build échoue avec C1083 : impossible d'ouvrir le fichier include json.hpp.",
+          "de": "ConfigReader bindet json.hpp in spitzen Klammern ein. Der Build scheitert mit C1083: Includedatei json.hpp kann nicht geöffnet werden.",
+          "it": "ConfigReader include json.hpp tra parentesi angolari. La build fallisce con C1083: impossibile aprire il file di inclusione json.hpp.",
+          "es": "ConfigReader incluye json.hpp entre corchetes angulares. La compilación falla con C1083: no se puede abrir el archivo de inclusión json.hpp."
+        },
+        {
+          "take": "c1083-manual",
+          "from": "error-shown+3.5",
+          "to": "file-shown+3.5",
+          "en": "With Show All Files, the header is there, in thirdparty, include. But the compiler only searches the include directories of the project.",
+          "spoken": "With Show All Files, the header is there, in third party, include. But the compiler only searches the include directories of the project.",
+          "fr": "Avec Afficher tous les fichiers, l'en-tête est bien là, dans thirdparty/include. Mais le compilateur ne cherche que dans les répertoires d'inclusion du projet.",
+          "de": "Mit „Alle Dateien anzeigen“ ist der Header zu sehen, in thirdparty/include. Der Compiler sucht aber nur in den Includeverzeichnissen des Projekts.",
+          "it": "Con Mostra tutti i file, l'intestazione c'è, in thirdparty/include. Ma il compilatore cerca solo nelle directory di inclusione del progetto.",
+          "es": "Con Mostrar todos los archivos, el encabezado está ahí, en thirdparty/include. Pero el compilador solo busca en los directorios de inclusión del proyecto."
+        },
+        {
+          "take": "c1083-manual",
+          "from": "file-shown+3.5",
+          "to": "include-typed+1",
+          "en": "Open the project properties. Under C/C++, General, add the folder to Additional Include Directories: $(ProjectDir)thirdparty\\include.",
+          "spoken": "Open the project properties. Under C, C plus plus, General, add the folder to Additional Include Directories: project dir, third party, include.",
+          "fr": "Ouvrez les propriétés du projet. Dans C/C++, Général, ajoutez le dossier aux Autres répertoires Include : $(ProjectDir)thirdparty\\include.",
+          "de": "Öffnen Sie die Projekteigenschaften. Fügen Sie unter C/C++, Allgemein, den Ordner zu „Zusätzliche Includeverzeichnisse“ hinzu: $(ProjectDir)thirdparty\\include.",
+          "it": "Aprite le proprietà del progetto. In C/C++, Generale, aggiungete la cartella a Directory di inclusione aggiuntive: $(ProjectDir)thirdparty\\include.",
+          "es": "Abra las propiedades del proyecto. En C/C++, General, añada la carpeta a Directorios de inclusión adicionales: $(ProjectDir)thirdparty\\include."
+        },
+        {
+          "take": "c1083-manual",
+          "from": "include-typed+1",
+          "to": "end",
+          "en": "Click OK and build again. The compiler now finds json.hpp, and the build succeeds.",
+          "spoken": "Click OK and build again. The compiler now finds JSON dot H P P, and the build succeeds.",
+          "fr": "Cliquez sur OK et relancez le build. Le compilateur trouve maintenant json.hpp, et le build réussit.",
+          "de": "Klicken Sie auf OK und bauen Sie erneut. Der Compiler findet jetzt json.hpp, und der Build gelingt.",
+          "it": "Fate clic su OK e ricompilate. Il compilatore ora trova json.hpp e la build riesce.",
+          "es": "Haga clic en OK y vuelva a compilar. El compilador encuentra ahora json.hpp y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c1083-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c1083-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C1083 card.",
+          "spoken": "Click Fix on the C ten eighty three card.",
+          "fr": "Cliquez sur Fix sur la carte C1083.",
+          "de": "Klicken Sie auf der Karte C1083 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C1083.",
+          "es": "Haga clic en Fix en la tarjeta C1083."
+        },
+        {
+          "take": "c1083-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "reload-0.3",
+          "fit": true,
+          "en": "The AI finds json.hpp in the project folder, and adds its folder to the include directories of ConfigReader.vcxproj, keeping the inherited values.",
+          "spoken": "The A I finds JSON dot H P P in the project folder, and adds its folder to the include directories of Config Reader dot V C X proj, keeping the inherited values.",
+          "fr": "L'IA trouve json.hpp dans le dossier du projet et ajoute son dossier aux répertoires d'inclusion de ConfigReader.vcxproj, en conservant les valeurs héritées.",
+          "de": "Die KI findet json.hpp im Projektordner und fügt dessen Ordner zu den Includeverzeichnissen von ConfigReader.vcxproj hinzu, wobei die geerbten Werte erhalten bleiben.",
+          "it": "L'IA trova json.hpp nella cartella del progetto e aggiunge la sua cartella alle directory di inclusione di ConfigReader.vcxproj, mantenendo i valori ereditati.",
+          "es": "La IA encuentra json.hpp en la carpeta del proyecto y añade su carpeta a los directorios de inclusión de ConfigReader.vcxproj, conservando los valores heredados."
+        },
+        {
+          "take": "c1083-cpppilot",
+          "from": "reload-0.3",
+          "to": "end",
+          "en": "Visual Studio reloads the project, and CppPilot rebuilds it to check the fix: the error is resolved.",
+          "spoken": "Visual Studio reloads the project, and C plus plus Pilot rebuilds it to check the fix: the error is resolved.",
+          "fr": "Visual Studio recharge le projet, et CppPilot le recompile pour vérifier la correction : l'erreur est résolue.",
+          "de": "Visual Studio lädt das Projekt neu, und CppPilot baut es neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "Visual Studio ricarica il progetto e CppPilot lo ricompila per verificare la correzione: l'errore è risolto.",
+          "es": "Visual Studio vuelve a cargar el proyecto y CppPilot lo recompila para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "lnk2038",
+      "code": "LNK2038",
+      "title": {
+        "en": "Mismatched runtime libraries",
+        "fr": "Des bibliothèques runtime incompatibles",
+        "de": "Inkompatible Laufzeitbibliotheken",
+        "it": "Librerie di runtime incompatibili",
+        "es": "Bibliotecas en tiempo de ejecución incompatibles"
+      },
+      "intro": {
+        "en": "LNK2038, mismatch detected for RuntimeLibrary: fixed by hand, then with CppPilot.",
+        "fr": "LNK2038, incompatibilité détectée pour RuntimeLibrary : corrigée à la main, puis avec CppPilot.",
+        "de": "LNK2038, Konflikt für RuntimeLibrary erkannt: erst von Hand behoben, dann mit CppPilot.",
+        "it": "LNK2038, mancata corrispondenza per RuntimeLibrary: corretta a mano, poi con CppPilot.",
+        "es": "LNK2038, discrepancia detectada para RuntimeLibrary: corregida a mano y después con CppPilot."
+      },
+      "introSpoken": "L N K twenty thirty eight, mismatch detected for Runtime Library: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "lnk2038-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "lnk2038-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "App links with the static library MathLib. In Release, the build fails with LNK2038: MT_StaticRelease does not match MD_DynamicRelease.",
+          "spoken": "App links with the static library Math Lib. In Release, the build fails with L N K twenty thirty eight: M T static release does not match M D dynamic release.",
+          "fr": "App est liée à la bibliothèque statique MathLib. En Release, le build échoue avec LNK2038 : MT_StaticRelease ne correspond pas à MD_DynamicRelease.",
+          "de": "App wird mit der statischen Bibliothek MathLib gelinkt. In Release scheitert der Build mit LNK2038: MT_StaticRelease passt nicht zu MD_DynamicRelease.",
+          "it": "App è collegata alla libreria statica MathLib. In Release la build fallisce con LNK2038: MT_StaticRelease non corrisponde a MD_DynamicRelease.",
+          "es": "App se enlaza con la biblioteca estática MathLib. En Release, la compilación falla con LNK2038: MT_StaticRelease no coincide con MD_DynamicRelease."
+        },
+        {
+          "take": "lnk2038-manual",
+          "from": "error-shown+3.5",
+          "to": "runtime-app+3",
+          "speed": 1.4,
+          "en": "In the properties of App, under C/C++, Code Generation, the Runtime Library is Multi-threaded DLL, /MD.",
+          "spoken": "In the properties of App, under C, C plus plus, Code Generation, the Runtime Library is Multi-threaded D L L, slash M D.",
+          "fr": "Dans les propriétés d'App, sous C/C++, Génération de code, la Bibliothèque runtime est DLL multithread, /MD.",
+          "de": "In den Eigenschaften von App, unter C/C++, Codegenerierung, ist die Laufzeitbibliothek Multithreaded-DLL, /MD.",
+          "it": "Nelle proprietà di App, in C/C++, Generazione codice, la Libreria di runtime è DLL multithread, /MD.",
+          "es": "En las propiedades de App, en C/C++, Generación de código, la Biblioteca en tiempo de ejecución es DLL multiproceso, /MD."
+        },
+        {
+          "take": "lnk2038-manual",
+          "from": "runtime-app+3",
+          "to": "runtime-changed+1",
+          "speed": 1.4,
+          "en": "MathLib uses Multi-threaded, /MT. Both must match: set MathLib to Multi-threaded DLL as well.",
+          "spoken": "Math Lib uses Multi-threaded, slash M T. Both must match: set Math Lib to Multi-threaded D L L as well.",
+          "fr": "MathLib utilise Multithread, /MT. Les deux doivent correspondre : passez aussi MathLib en DLL multithread.",
+          "de": "MathLib verwendet Multithreaded, /MT. Beide müssen übereinstimmen: Stellen Sie MathLib ebenfalls auf Multithreaded-DLL.",
+          "it": "MathLib usa Multithread, /MT. Le due devono corrispondere: impostate anche MathLib su DLL multithread.",
+          "es": "MathLib usa Multiproceso, /MT. Ambas deben coincidir: configure también MathLib como DLL multiproceso."
+        },
+        {
+          "take": "lnk2038-manual",
+          "from": "runtime-changed+1",
+          "to": "end",
+          "en": "Click OK and build again. Both projects now use the same runtime library, and the build succeeds.",
+          "fr": "Cliquez sur OK et relancez le build. Les deux projets utilisent maintenant la même bibliothèque runtime, et le build réussit.",
+          "de": "Klicken Sie auf OK und bauen Sie erneut. Beide Projekte verwenden jetzt dieselbe Laufzeitbibliothek, und der Build gelingt.",
+          "it": "Fate clic su OK e ricompilate. Ora i due progetti usano la stessa libreria di runtime e la build riesce.",
+          "es": "Haga clic en OK y vuelva a compilar. Ahora ambos proyectos usan la misma biblioteca en tiempo de ejecución y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "lnk2038-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "lnk2038-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the LNK2038 card.",
+          "spoken": "Click Fix on the L N K twenty thirty eight card.",
+          "fr": "Cliquez sur Fix sur la carte LNK2038.",
+          "de": "Klicken Sie auf der Karte LNK2038 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda LNK2038.",
+          "es": "Haga clic en Fix en la tarjeta LNK2038."
+        },
+        {
+          "take": "lnk2038-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "reload-0.3",
+          "fit": true,
+          "en": "The AI compares the runtime library settings of both projects, and sets MathLib to Multi-threaded DLL, like App.",
+          "spoken": "The A I compares the runtime library settings of both projects, and sets Math Lib to Multi-threaded D L L, like App.",
+          "fr": "L'IA compare les réglages de bibliothèque runtime des deux projets et passe MathLib en DLL multithread, comme App.",
+          "de": "Die KI vergleicht die Laufzeitbibliothek-Einstellungen beider Projekte und stellt MathLib wie App auf Multithreaded-DLL.",
+          "it": "L'IA confronta le impostazioni della libreria di runtime dei due progetti e imposta MathLib su DLL multithread, come App.",
+          "es": "La IA compara la configuración de la biblioteca en tiempo de ejecución de ambos proyectos y configura MathLib como DLL multiproceso, igual que App."
+        },
+        {
+          "take": "lnk2038-cpppilot",
+          "from": "reload-0.3",
+          "to": "end",
+          "en": "Visual Studio reloads the project, and CppPilot rebuilds App to check the fix: the error is resolved.",
+          "spoken": "Visual Studio reloads the project, and C plus plus Pilot rebuilds App to check the fix: the error is resolved.",
+          "fr": "Visual Studio recharge le projet, et CppPilot recompile App pour vérifier la correction : l'erreur est résolue.",
+          "de": "Visual Studio lädt das Projekt neu, und CppPilot baut App neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "Visual Studio ricarica il progetto e CppPilot ricompila App per verificare la correzione: l'errore è risolto.",
+          "es": "Visual Studio vuelve a cargar el proyecto y CppPilot recompila App para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    }
+  ]
+}

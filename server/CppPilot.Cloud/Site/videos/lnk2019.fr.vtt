@@ -1,0 +1,102 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.266
+LNK2019, symbole externe non résolu :
+
+2
+00:00:04.266 --> 00:00:08.288
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.738 --> 00:00:13.619
+Calculator appelle Compute,
+déclarée dans compute.h.
+
+4
+00:00:13.619 --> 00:00:17.426
+Le build échoue à l'édition
+de liens avec LNK2019 :
+
+5
+00:00:17.426 --> 00:00:21.755
+l'éditeur de liens ne trouve
+pas la définition de Compute.
+
+6
+00:00:22.805 --> 00:00:27.428
+Activez Afficher tous les fichiers
+dans l'Explorateur de solutions.
+
+7
+00:00:27.428 --> 00:00:31.016
+compute.cpp, qui définit
+Compute, est sur le disque,
+
+8
+00:00:31.016 --> 00:00:33.637
+mais il ne fait pas partie du projet :
+
+9
+00:00:33.637 --> 00:00:35.293
+il n'est jamais compilé.
+
+10
+00:00:36.343 --> 00:00:39.557
+Incluez-le dans le projet,
+puis relancez le build.
+
+11
+00:00:39.557 --> 00:00:44.186
+L'éditeur de liens trouve maintenant
+la définition, et le build réussit.
+
+12
+00:00:54.244 --> 00:00:58.203
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+13
+00:00:59.653 --> 00:01:03.720
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+14
+00:01:03.720 --> 00:01:06.683
+d'erreurs et cliquez sur Fix with CppPilot.
+
+15
+00:01:06.683 --> 00:01:11.026
+CppPilot affiche une carte pour
+chaque erreur du dernier build.
+
+16
+00:01:14.786 --> 00:01:18.475
+Cliquez sur Fix sur la carte LNK2019.
+
+17
+00:01:20.838 --> 00:01:24.514
+L'IA lit la sortie du build et le projet.
+
+18
+00:01:24.514 --> 00:01:31.776
+Elle constate que compute.cpp n'est pas
+compilé et l'ajoute à Calculator.vcxproj.
+
+19
+00:01:32.826 --> 00:01:35.851
+Visual Studio recharge le projet modifié.
+
+20
+00:01:35.851 --> 00:01:41.089
+CppPilot recompile ensuite ce seul
+projet pour vérifier la correction :
+
+21
+00:01:41.089 --> 00:01:42.638
+l'erreur est résolue.
+
+22
+00:01:47.131 --> 00:01:53.059
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

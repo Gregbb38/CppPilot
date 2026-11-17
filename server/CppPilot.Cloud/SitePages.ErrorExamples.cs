@@ -252,6 +252,99 @@ public static partial class SitePages
             ],
         };
 
+    // A case filmed in Visual Studio (scripts/Record-ExplainerVideos.ps1). Duration is ISO 8601,
+    // as search engines expect it; the description is translated by the site catalogs.
+    private sealed record ErrorVideo(int Cause, string Name, string Duration, string Description);
+
+    private const string VideosUploaded = "2026-11-17";
+
+    private static readonly IReadOnlyDictionary<string, ErrorVideo> ErrorVideos = new Dictionary<string, ErrorVideo>
+    {
+        ["LNK2019"] = new(1, "lnk2019", "PT1M54S", "compute.cpp exists on disk but is not part of the project, so the linker reports LNK2019. "
+            + "The video includes the file by hand in Solution Explorer, then lets CppPilot fix the same error."),
+        ["C1083"] = new(0, "c1083", "PT2M7S", "json.hpp exists, but its folder is not an include directory, so the compiler reports C1083. "
+            + "The video adds the folder in the project properties by hand, then lets CppPilot fix the same error."),
+        ["LNK2038"] = new(0, "lnk2038", "PT2M4S", "An application built with /MD links a static library built with /MT, so the linker reports LNK2038. "
+            + "The video aligns the runtime libraries by hand, then lets CppPilot fix the same error."),
+    };
+
+    private static readonly (string Code, string Label)[] SubtitleLanguages =
+        [("en", "English"), ("fr", "Français"), ("de", "Deutsch"), ("it", "Italiano"), ("es", "Español")];
+
+    private static string VideoName(string code) => "Fix " + code + " in Visual Studio, by hand and with CppPilot";
+
+    // The narration in a page language, read from the embedded subtitles: one paragraph every
+    // two sentences.
+    private static string[] VideoTranscript(string name, string language)
+    {
+        using var stream = typeof(SitePages).Assembly.GetManifestResourceStream("videos/" + name + "." + language + ".vtt")!;
+        var lines = new StreamReader(stream).ReadToEnd().Replace("\r", string.Empty).Split('\n');
+        var text = string.Join(' ', lines.Skip(1).Where(line => line.Length > 0 && !line.Contains("-->", StringComparison.Ordinal)
+            && !line.All(char.IsDigit)));
+        var sentences = System.Text.RegularExpressions.Regex.Split(text, @"(?<=[.!?])\s+");
+        return sentences.Chunk(2).Select(pair => string.Join(' ', pair)).ToArray();
+    }
+
+    // Lets search engines index the video of a guide, in the page language.
+    private static string VideoData(SiteOptions site, string code)
+    {
+        if (!ErrorVideos.TryGetValue(code, out var video))
+        {
+            return string.Empty;
+        }
+        return JsonLd(new Dictionary<string, object>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "VideoObject",
+            ["name"] = VideoName(code),
+            ["description"] = video.Description,
+            ["thumbnailUrl"] = site.Url + "/videos/" + video.Name + ".poster.jpg",
+            ["contentUrl"] = site.Url + "/videos/" + video.Name + ".mp4",
+            ["uploadDate"] = VideosUploaded,
+            ["duration"] = video.Duration,
+            ["transcript"] = string.Join(' ', VideoTranscript(video.Name, site.Language)),
+            ["publisher"] = Publisher(site),
+        });
+    }
+
+    // Video entries of the sitemap, for a page in one language.
+    private static string VideoSitemap(SiteOptions site, string path, string language)
+    {
+        var code = Guides.FirstOrDefault(guide => guide.Path == EnglishPath(path))?.Code;
+        if (code == null || !ErrorVideos.TryGetValue(code, out var video))
+        {
+            return string.Empty;
+        }
+        var local = site.ForLanguage(language);
+        // XML escaping only: the sitemap keeps accented letters as they are.
+        static string Xml(string value) => System.Security.SecurityElement.Escape(value);
+        var seconds = (int)System.Xml.XmlConvert.ToTimeSpan(video.Duration).TotalSeconds;
+        return "<video:video><video:thumbnail_loc>" + Xml(site.Url + "/videos/" + video.Name + ".poster.jpg") + "</video:thumbnail_loc>"
+            + "<video:title>" + Xml(WebsiteTranslations.Text(VideoName(code), local)) + "</video:title>"
+            + "<video:description>" + Xml(WebsiteTranslations.Text(video.Description, local)) + "</video:description>"
+            + "<video:content_loc>" + Xml(site.Url + "/videos/" + video.Name + ".mp4") + "</video:content_loc>"
+            + "<video:duration>" + seconds.ToString(System.Globalization.CultureInfo.InvariantCulture) + "</video:duration>"
+            + "<video:publication_date>" + VideosUploaded + "</video:publication_date></video:video>";
+    }
+
+    // The video of a cause, loaded only when played; subtitles and transcript in the page language.
+    private static string FilmError(string code, int index, string language)
+    {
+        if (!ErrorVideos.TryGetValue(code, out var video) || video.Cause != index)
+        {
+            return string.Empty;
+        }
+        var transcript = "<details class=\"video-transcript\"><summary>Transcript</summary><div data-site-value=\"true\">"
+            + string.Concat(VideoTranscript(video.Name, language).Select(paragraph => "<p>" + Encode(paragraph) + "</p>")) + "</div></details>";
+        var tracks = string.Concat(SubtitleLanguages.Select(track =>
+            "<track kind=\"subtitles\" srclang=\"" + track.Code + "\" label=\"" + track.Label + "\" src=\"/videos/" + video.Name + "." + track.Code + ".vtt\""
+            + (track.Code == language ? " default=\"default\"" : string.Empty) + " />"));
+        return "<figure class=\"error-example error-video\"><video controls=\"controls\" preload=\"none\" playsinline=\"playsinline\" width=\"1600\" height=\"900\" poster=\"/videos/"
+            + video.Name + ".poster.jpg\"><source src=\"/videos/" + video.Name + ".mp4\" type=\"video/mp4\" />" + tracks + "</video>"
+            + "<figcaption><span class=\"example-note\">Video</span><span>Filmed in Visual Studio: this case fixed by hand, then with CppPilot. "
+            + "English narration, with subtitles in English, French, German, Italian and Spanish.</span></figcaption></figure>" + transcript;
+    }
+
     private static string IllustrateError(string code, int index)
     {
         var example = ErrorExamples[code][index];

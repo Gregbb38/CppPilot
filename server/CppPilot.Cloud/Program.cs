@@ -138,6 +138,11 @@ app.MapGet("/images/{name}", (string name, HttpContext context) =>
     context.Response.Headers.CacheControl = "public, max-age=86400";
     return SitePages.Image(name);
 });
+app.MapGet("/videos/{name}", (string name, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=86400";
+    return SitePages.Video(name);
+});
 
 app.MapGet("/stats", (HttpContext context) =>
 {

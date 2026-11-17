@@ -1,0 +1,101 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.317
+LNK2038, mismatch detected for RuntimeLibrary:
+
+2
+00:00:05.317 --> 00:00:08.988
+fixed by hand, then with CppPilot.
+
+3
+00:00:10.438 --> 00:00:14.097
+App links with the static library MathLib.
+
+4
+00:00:14.097 --> 00:00:17.669
+In Release, the build fails with LNK2038:
+
+5
+00:00:17.669 --> 00:00:22.025
+MT_StaticRelease does not
+match MD_DynamicRelease.
+
+6
+00:00:23.974 --> 00:00:29.710
+In the properties of App,
+under C/C++, Code Generation,
+
+7
+00:00:29.710 --> 00:00:34.090
+the Runtime Library is Multi-threaded DLL,
+
+8
+00:00:34.090 --> 00:00:34.507
+/MD.
+
+9
+00:00:35.557 --> 00:00:38.336
+MathLib uses Multi-threaded,
+
+10
+00:00:38.336 --> 00:00:38.733
+/MT.
+
+11
+00:00:38.733 --> 00:00:40.321
+Both must match:
+
+12
+00:00:40.321 --> 00:00:44.490
+set MathLib to Multi-threaded DLL as well.
+
+13
+00:00:50.461 --> 00:00:52.438
+Click OK and build again.
+
+14
+00:00:52.438 --> 00:00:58.054
+Both projects now use the same runtime
+library, and the build succeeds.
+
+15
+00:01:03.397 --> 00:01:07.356
+Now the same error, fixed by CppPilot.
+
+16
+00:01:08.806 --> 00:01:12.505
+After the failed build,
+select the error in the
+
+17
+00:01:12.505 --> 00:01:15.654
+Error List, and click Fix with CppPilot.
+
+18
+00:01:25.142 --> 00:01:28.830
+Click Fix on the LNK2038 card.
+
+19
+00:01:31.191 --> 00:01:35.879
+The AI compares the runtime
+library settings of both projects,
+
+20
+00:01:35.879 --> 00:01:39.584
+and sets MathLib to
+Multi-threaded DLL, like App.
+
+21
+00:01:40.634 --> 00:01:46.899
+Visual Studio reloads the project, and
+CppPilot rebuilds App to check the fix:
+
+22
+00:01:46.899 --> 00:01:48.667
+the error is resolved.
+
+23
+00:01:56.659 --> 00:02:02.587
+CppPilot explains and fixes C++
+build errors in Visual Studio.
