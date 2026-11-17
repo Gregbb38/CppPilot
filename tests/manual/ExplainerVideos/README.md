@@ -15,3 +15,6 @@ copy: never fix the errors here.
 | `Lnk2001` | `Counter.sln` | LNK2001 | `Counter::count` is declared `static` but never defined |
 | `C1010` | `Inventory.sln` | C1010 | `report.cpp` does not include `pch.h` in a project that uses it |
 | `C3861` | `Stats.sln` | C3861 | `Average` is called in `main` but declared only below it |
+| `C2039` | `Scores.sln` | C2039 | `push_back` is misspelled `pushback` |
+| `C2280` | `Widgets.sln` | C2280 | a `std::unique_ptr` is copied instead of moved |
+| `C2512` | `Shapes.sln` | C2512 | `Point origin;` while `Point` only has a constructor with parameters |

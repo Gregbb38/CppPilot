@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -401,11 +401,17 @@ function Press([string]$key, [string[]]$modifiers = @()) {
 
 # ---------------------------------------------------------------- editor
 # Clicks in the open document, puts the caret at a line and column, and types like a person.
+# With -Replace, the characters after the caret are selected first, so the typing replaces them.
 # Escape closes IntelliSense completion before the next key.
-function Edit-Code($vs, [string]$file, [int]$line, [int]$column, [string]$text) {
+function Edit-Code($vs, [string]$file, [int]$line, [int]$column, [string]$text, [int]$Replace = 0) {
     $pane = Find-Element $vs $file $CT::Pane '' 10
     Invoke-Click $pane -x 0.4 -after 400
     $vs.Dte.ActiveDocument.Selection.MoveToLineAndOffset($line, $column)
+    if ($Replace -gt 0) {
+        Start-Sleep -Milliseconds 400
+        $vs.Dte.ActiveDocument.Selection.MoveToLineAndOffset($line, $column + $Replace, $true)
+        Start-Sleep -Milliseconds 900
+    }
     Start-Sleep -Milliseconds 500
     $Pointer::Type($text, 70)
     Start-Sleep -Milliseconds 300
@@ -949,6 +955,102 @@ $takes = @{
         Invoke-CppPilotFix $vs 'C3861'
         Save-Changes $vs
     }
+    'c2039-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Scores built with pushback.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2039') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 7 12 'push_back' -Replace 8
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    scores\.push_back\(42\);') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Scores still fails after fixing push_back.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2039-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Scores built with pushback.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2039'
+        Save-Changes $vs
+    }
+    'c2280-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Widgets built although a unique_ptr is copied.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2280') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 12 37 'std::move(widget)' -Replace 6
+        $text = Get-DocumentText $vs
+        Assert ($text -match 'owner = std::move\(widget\);') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Widgets still fails after moving the unique_ptr.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2280-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Widgets built although a unique_ptr is copied.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2280'
+        Save-Changes $vs
+    }
+    'c2512-manual' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Shapes built without arguments for Point.'
+        Move-PointerTo (Find-ErrorRow $vs 'C2512') 0.45 400
+        Mark 'error-shown'
+        Start-Sleep -Seconds 4
+        Mark 'editing'
+        Edit-Code $vs 'main.cpp' 17 17 '(0, 0)' -Replace 0
+        $text = Get-DocumentText $vs
+        Assert ($text -match '\n    Point origin\(0, 0\);') ('Unexpected edit: ' + $text)
+        Mark 'typed'
+        Start-Sleep -Seconds 2
+        $failures = Invoke-SolutionBuild $vs
+        $script:take.Facts['rebuildFailures'] = $failures
+        Assert ($failures -eq 0) 'Shapes still fails after passing the coordinates.'
+        Mark 'build-ok'
+        Start-Sleep -Seconds 4
+    }
+    'c2512-cpppilot' = {
+        param($vs)
+        Mark 'intro'
+        Start-Sleep -Seconds 1
+        $failures = Invoke-SolutionBuild $vs
+        Assert ($failures -gt 0) 'Shapes built without arguments for Point.'
+        Mark 'error-shown'
+        Start-Sleep -Seconds 2
+        Invoke-CppPilotFix $vs 'C2512'
+        Save-Changes $vs
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -960,6 +1062,9 @@ $demos = @{
     lnk2001 = @{ Folder = 'Lnk2001'; Solution = 'Counter.sln'; Projects = 1; Open = @('Counter\main.cpp') }
     c1010 = @{ Folder = 'C1010'; Solution = 'Inventory.sln'; Projects = 1; Open = @('Inventory\main.cpp') }
     c3861 = @{ Folder = 'C3861'; Solution = 'Stats.sln'; Projects = 1; Open = @('Stats\main.cpp') }
+    c2039 = @{ Folder = 'C2039'; Solution = 'Scores.sln'; Projects = 1; Open = @('Scores\main.cpp') }
+    c2280 = @{ Folder = 'C2280'; Solution = 'Widgets.sln'; Projects = 1; Open = @('Widgets\main.cpp') }
+    c2512 = @{ Folder = 'C2512'; Solution = 'Shapes.sln'; Projects = 1; Open = @('Shapes\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

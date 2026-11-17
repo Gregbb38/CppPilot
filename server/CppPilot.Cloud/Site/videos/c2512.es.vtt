@@ -1,0 +1,80 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.745
+C2512, no hay ningún constructor
+predeterminado adecuado disponible:
+
+2
+00:00:05.745 --> 00:00:08.918
+corregido a mano y después con CppPilot.
+
+3
+00:00:10.368 --> 00:00:13.905
+Point solo tiene un
+constructor que recibe x e y.
+
+4
+00:00:13.905 --> 00:00:16.648
+main crea Point origin sin argumentos:
+
+5
+00:00:16.648 --> 00:00:18.886
+la compilación falla con C2512.
+
+6
+00:00:23.113 --> 00:00:26.912
+Pase las coordenadas al constructor:
+
+7
+00:00:26.912 --> 00:00:28.917
+Point origin(0, 0).
+
+8
+00:00:29.967 --> 00:00:31.134
+Vuelva a compilar:
+
+9
+00:00:31.134 --> 00:00:36.065
+el objeto se crea con el constructor
+existente y la compilación se completa.
+
+10
+00:00:40.180 --> 00:00:44.139
+Ahora, el mismo error, corregido por CppPilot.
+
+11
+00:00:45.589 --> 00:00:49.540
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+12
+00:00:49.540 --> 00:00:52.437
+de errores y haga clic en Fix with CppPilot.
+
+13
+00:01:06.392 --> 00:01:09.701
+Haga clic en Fix en la tarjeta C2512.
+
+14
+00:01:12.358 --> 00:01:18.177
+La IA lee el constructor de
+Point y pasa las coordenadas:
+
+15
+00:01:18.177 --> 00:01:20.116
+Point origin(0, 0).
+
+16
+00:01:21.166 --> 00:01:25.343
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+17
+00:01:25.343 --> 00:01:26.945
+el error está resuelto.
+
+18
+00:01:28.305 --> 00:01:34.233
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

@@ -279,6 +279,12 @@ public static partial class SitePages
             + "The video adds the include by hand, then lets CppPilot fix the same error."),
         ["C3861"] = new(0, "c3861", "PT1M30S", "main calls a function that is only defined below it, so the compiler reports C3861. "
             + "The video declares the function before main by hand, then lets CppPilot fix the same error."),
+        ["C2039"] = new(0, "c2039", "PT1M28S", "push_back is misspelled pushback, so the compiler reports C2039. "
+            + "The video corrects the name by hand, then lets CppPilot fix the same error."),
+        ["C2280"] = new(0, "c2280", "PT1M33S", "A std::unique_ptr is copied instead of moved, so the compiler reports C2280. "
+            + "The video moves it with std::move by hand, then lets CppPilot fix the same error."),
+        ["C2512"] = new(0, "c2512", "PT1M35S", "An object is created without arguments while its class only has a constructor with parameters, so the compiler reports C2512. "
+            + "The video passes the arguments by hand, then lets CppPilot fix the same error."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =

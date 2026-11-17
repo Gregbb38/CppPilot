@@ -1046,6 +1046,331 @@
           "card": "end"
         }
       ]
+    },
+    {
+      "id": "c2039",
+      "code": "C2039",
+      "title": {
+        "en": "A misspelled member name",
+        "fr": "Un nom de membre mal orthographié",
+        "de": "Ein falsch geschriebener Membername",
+        "it": "Un nome di membro scritto male",
+        "es": "Un nombre de miembro mal escrito"
+      },
+      "intro": {
+        "en": "C2039, is not a member of: fixed by hand, then with CppPilot.",
+        "fr": "C2039, n'est pas membre de : corrigé à la main, puis avec CppPilot.",
+        "de": "C2039, ist kein Member von: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2039, non è un membro di: corretto a mano, poi con CppPilot.",
+        "es": "C2039, no es un miembro de: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty thirty-nine, is not a member of: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2039-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2039-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Scores adds a value to a std::vector with pushback. The build fails with C2039: pushback is not a member of std::vector.",
+          "spoken": "Scores adds a value to a standard vector with push back, written as one word. The build fails with C twenty thirty-nine: it is not a member of standard vector.",
+          "fr": "Scores ajoute une valeur à un std::vector avec pushback. Le build échoue avec C2039 : pushback n'est pas membre de std::vector.",
+          "de": "Scores fügt einem std::vector mit pushback einen Wert hinzu. Der Build scheitert mit C2039: pushback ist kein Member von std::vector.",
+          "it": "Scores aggiunge un valore a un std::vector con pushback. La build fallisce con C2039: pushback non è un membro di std::vector.",
+          "es": "Scores añade un valor a un std::vector con pushback. La compilación falla con C2039: pushback no es un miembro de std::vector."
+        },
+        {
+          "take": "c2039-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "The member function is spelled push_back, with an underscore. Correct the name.",
+          "spoken": "The member function is spelled push underscore back. Correct the name.",
+          "fr": "La fonction membre s'écrit push_back, avec un trait de soulignement. Corrigez le nom.",
+          "de": "Die Memberfunktion heißt push_back, mit Unterstrich. Korrigieren Sie den Namen.",
+          "it": "La funzione membro si scrive push_back, con il trattino basso. Correggete il nome.",
+          "es": "La función miembro se escribe push_back, con guion bajo. Corrija el nombre."
+        },
+        {
+          "take": "c2039-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the compiler finds push_back, and the build succeeds.",
+          "spoken": "Build again: the compiler finds push back, and the build succeeds.",
+          "fr": "Relancez le build : le compilateur trouve push_back, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Compiler findet push_back, und der Build gelingt.",
+          "it": "Ricompilate: il compilatore trova push_back e la build riesce.",
+          "es": "Vuelva a compilar: el compilador encuentra push_back y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2039-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2039-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2039 card.",
+          "spoken": "Click Fix on the C twenty thirty-nine card.",
+          "fr": "Cliquez sur Fix sur la carte C2039.",
+          "de": "Klicken Sie auf der Karte C2039 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2039.",
+          "es": "Haga clic en Fix en la tarjeta C2039."
+        },
+        {
+          "take": "c2039-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "fix-finished-1.5",
+          "fit": true,
+          "en": "The AI compares the call with the members of std::vector, and corrects pushback to push_back.",
+          "spoken": "The A I compares the call with the members of standard vector, and corrects the name to push underscore back.",
+          "fr": "L'IA compare l'appel aux membres de std::vector et corrige pushback en push_back.",
+          "de": "Die KI vergleicht den Aufruf mit den Membern von std::vector und korrigiert pushback zu push_back.",
+          "it": "L'IA confronta la chiamata con i membri di std::vector e corregge pushback in push_back.",
+          "es": "La IA compara la llamada con los miembros de std::vector y corrige pushback por push_back."
+        },
+        {
+          "take": "c2039-cpppilot",
+          "from": "fix-finished-1.5",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2280",
+      "code": "C2280",
+      "title": {
+        "en": "A unique_ptr copied instead of moved",
+        "fr": "Un unique_ptr copié au lieu d'être déplacé",
+        "de": "Ein kopierter statt verschobener unique_ptr",
+        "it": "Un unique_ptr copiato invece che spostato",
+        "es": "Un unique_ptr copiado en lugar de movido"
+      },
+      "intro": {
+        "en": "C2280, attempting to reference a deleted function: fixed by hand, then with CppPilot.",
+        "fr": "C2280, tentative de référencer une fonction supprimée : corrigé à la main, puis avec CppPilot.",
+        "de": "C2280, Versuch, auf eine gelöschte Funktion zu verweisen: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2280, tentativo di fare riferimento a una funzione eliminata: corretto a mano, poi con CppPilot.",
+        "es": "C2280, se intenta hacer referencia a una función eliminada: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-two eighty, attempting to reference a deleted function: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2280-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2280-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Widgets copies a std::unique_ptr into owner. The build fails with C2280: the copy constructor of unique_ptr is a deleted function.",
+          "spoken": "Widgets copies a standard unique pointer into owner. The build fails with C twenty-two eighty: the copy constructor of unique pointer is a deleted function.",
+          "fr": "Widgets copie un std::unique_ptr dans owner. Le build échoue avec C2280 : le constructeur de copie de unique_ptr est une fonction supprimée.",
+          "de": "Widgets kopiert einen std::unique_ptr nach owner. Der Build scheitert mit C2280: Der Kopierkonstruktor von unique_ptr ist eine gelöschte Funktion.",
+          "it": "Widgets copia uno std::unique_ptr in owner. La build fallisce con C2280: il costruttore di copia di unique_ptr è una funzione eliminata.",
+          "es": "Widgets copia un std::unique_ptr en owner. La compilación falla con C2280: el constructor de copia de unique_ptr es una función eliminada."
+        },
+        {
+          "take": "c2280-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "A unique_ptr owns its object alone: it cannot be copied, only moved. Write std::move(widget).",
+          "spoken": "A unique pointer owns its object alone: it cannot be copied, only moved. Write standard move of widget.",
+          "fr": "Un unique_ptr possède seul son objet : il ne peut pas être copié, seulement déplacé. Écrivez std::move(widget).",
+          "de": "Ein unique_ptr besitzt sein Objekt allein: Er kann nicht kopiert, nur verschoben werden. Schreiben Sie std::move(widget).",
+          "it": "Uno unique_ptr possiede da solo il suo oggetto: non può essere copiato, solo spostato. Scrivete std::move(widget).",
+          "es": "Un unique_ptr es el único propietario de su objeto: no se puede copiar, solo mover. Escriba std::move(widget)."
+        },
+        {
+          "take": "c2280-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: ownership now moves to owner, and the build succeeds.",
+          "fr": "Relancez le build : la propriété passe maintenant à owner, et le build réussit.",
+          "de": "Bauen Sie erneut: Der Besitz geht jetzt auf owner über, und der Build gelingt.",
+          "it": "Ricompilate: ora la proprietà passa a owner e la build riesce.",
+          "es": "Vuelva a compilar: la propiedad pasa ahora a owner y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2280-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2280-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2280 card.",
+          "spoken": "Click Fix on the C twenty-two eighty card.",
+          "fr": "Cliquez sur Fix sur la carte C2280.",
+          "de": "Klicken Sie auf der Karte C2280 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2280.",
+          "es": "Haga clic en Fix en la tarjeta C2280."
+        },
+        {
+          "take": "c2280-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI sees that a unique_ptr is copied, moves it with std::move, and includes <utility>.",
+          "spoken": "The A I sees that a unique pointer is copied, moves it with standard move, and includes the utility header.",
+          "fr": "L'IA voit qu'un unique_ptr est copié, le déplace avec std::move et inclut <utility>.",
+          "de": "Die KI erkennt, dass ein unique_ptr kopiert wird, verschiebt ihn mit std::move und bindet <utility> ein.",
+          "it": "L'IA vede che uno unique_ptr viene copiato, lo sposta con std::move e include <utility>.",
+          "es": "La IA ve que se copia un unique_ptr, lo mueve con std::move e incluye <utility>."
+        },
+        {
+          "take": "c2280-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
+    },
+    {
+      "id": "c2512",
+      "code": "C2512",
+      "title": {
+        "en": "A class without a default constructor",
+        "fr": "Une classe sans constructeur par défaut",
+        "de": "Eine Klasse ohne Standardkonstruktor",
+        "it": "Una classe senza costruttore predefinito",
+        "es": "Una clase sin constructor predeterminado"
+      },
+      "intro": {
+        "en": "C2512, no appropriate default constructor available: fixed by hand, then with CppPilot.",
+        "fr": "C2512, aucun constructeur par défaut approprié disponible : corrigé à la main, puis avec CppPilot.",
+        "de": "C2512, kein geeigneter Standardkonstruktor verfügbar: erst von Hand behoben, dann mit CppPilot.",
+        "it": "C2512, nessun costruttore predefinito appropriato disponibile: corretto a mano, poi con CppPilot.",
+        "es": "C2512, no hay ningún constructor predeterminado adecuado disponible: corregido a mano y después con CppPilot."
+      },
+      "introSpoken": "C twenty-five twelve, no appropriate default constructor available: fixed by hand, then with C plus plus Pilot.",
+      "poster": {
+        "take": "c2512-manual",
+        "at": "error-shown+1"
+      },
+      "scenes": [
+        {
+          "take": "c2512-manual",
+          "from": "intro",
+          "to": "error-shown+3.5",
+          "en": "Point only has a constructor that takes x and y. main creates Point origin without arguments: the build fails with C2512.",
+          "spoken": "Point only has a constructor that takes x and y. Main creates Point origin without arguments: the build fails with C twenty-five twelve.",
+          "fr": "Point n'a qu'un constructeur qui prend x et y. main crée Point origin sans argument : le build échoue avec C2512.",
+          "de": "Point hat nur einen Konstruktor, der x und y erwartet. main erstellt Point origin ohne Argumente: Der Build scheitert mit C2512.",
+          "it": "Point ha solo un costruttore che riceve x e y. main crea Point origin senza argomenti: la build fallisce con C2512.",
+          "es": "Point solo tiene un constructor que recibe x e y. main crea Point origin sin argumentos: la compilación falla con C2512."
+        },
+        {
+          "take": "c2512-manual",
+          "from": "error-shown+3.5",
+          "to": "typed+1",
+          "en": "Pass the coordinates to the constructor: Point origin(0, 0).",
+          "spoken": "Pass the coordinates to the constructor: Point origin, zero, zero.",
+          "fr": "Passez les coordonnées au constructeur : Point origin(0, 0).",
+          "de": "Übergeben Sie dem Konstruktor die Koordinaten: Point origin(0, 0).",
+          "it": "Passate le coordinate al costruttore: Point origin(0, 0).",
+          "es": "Pase las coordenadas al constructor: Point origin(0, 0)."
+        },
+        {
+          "take": "c2512-manual",
+          "from": "typed+1",
+          "to": "end",
+          "en": "Build again: the object is created with the existing constructor, and the build succeeds.",
+          "fr": "Relancez le build : l'objet est créé avec le constructeur existant, et le build réussit.",
+          "de": "Bauen Sie erneut: Das Objekt wird mit dem vorhandenen Konstruktor erstellt, und der Build gelingt.",
+          "it": "Ricompilate: l'oggetto viene creato con il costruttore esistente e la build riesce.",
+          "es": "Vuelva a compilar: el objeto se crea con el constructor existente y la compilación se completa."
+        },
+        {
+          "card": "cpppilot"
+        },
+        {
+          "take": "c2512-cpppilot",
+          "from": "intro",
+          "to": "card-1",
+          "en": "After the failed build, select the error in the Error List, and click Fix with CppPilot.",
+          "spoken": "After the failed build, select the error in the Error List, and click Fix with C plus plus Pilot.",
+          "fr": "Après l'échec du build, sélectionnez l'erreur dans la Liste d'erreurs et cliquez sur Fix with CppPilot.",
+          "de": "Wählen Sie nach dem fehlgeschlagenen Build den Fehler in der Fehlerliste aus und klicken Sie auf „Fix with CppPilot“.",
+          "it": "Dopo la build fallita, selezionate l'errore nell'Elenco errori e fate clic su Fix with CppPilot.",
+          "es": "Tras la compilación fallida, seleccione el error en la Lista de errores y haga clic en Fix with CppPilot."
+        },
+        {
+          "take": "c2512-cpppilot",
+          "from": "card-1",
+          "to": "fix-started+1.5",
+          "en": "Click Fix on the C2512 card.",
+          "spoken": "Click Fix on the C twenty-five twelve card.",
+          "fr": "Cliquez sur Fix sur la carte C2512.",
+          "de": "Klicken Sie auf der Karte C2512 auf „Fix“.",
+          "it": "Fate clic su Fix nella scheda C2512.",
+          "es": "Haga clic en Fix en la tarjeta C2512."
+        },
+        {
+          "take": "c2512-cpppilot",
+          "from": "fix-started+1.5",
+          "to": "verify-build-0.3",
+          "fit": true,
+          "en": "The AI reads the constructor of Point, and passes the coordinates: Point origin(0, 0).",
+          "spoken": "The A I reads the constructor of Point, and passes the coordinates: Point origin, zero, zero.",
+          "fr": "L'IA lit le constructeur de Point et passe les coordonnées : Point origin(0, 0).",
+          "de": "Die KI liest den Konstruktor von Point und übergibt die Koordinaten: Point origin(0, 0).",
+          "it": "L'IA legge il costruttore di Point e passa le coordinate: Point origin(0, 0).",
+          "es": "La IA lee el constructor de Point y pasa las coordenadas: Point origin(0, 0)."
+        },
+        {
+          "take": "c2512-cpppilot",
+          "from": "verify-build-0.3",
+          "to": "end",
+          "en": "CppPilot rebuilds the project to check the fix: the error is resolved.",
+          "spoken": "C plus plus Pilot rebuilds the project to check the fix: the error is resolved.",
+          "fr": "CppPilot recompile le projet pour vérifier la correction : l'erreur est résolue.",
+          "de": "CppPilot baut das Projekt neu, um die Korrektur zu prüfen: Der Fehler ist behoben.",
+          "it": "CppPilot ricompila il progetto per verificare la correzione: l'errore è risolto.",
+          "es": "CppPilot recompila el proyecto para comprobar la corrección: el error está resuelto."
+        },
+        {
+          "card": "end"
+        }
+      ]
     }
   ]
 }

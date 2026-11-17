@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.086
+C2280, tentative de référencer
+une fonction supprimée :
+
+2
+00:00:05.086 --> 00:00:08.358
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:09.808 --> 00:00:13.021
+Widgets copie un std::unique_ptr dans owner.
+
+4
+00:00:13.021 --> 00:00:15.066
+Le build échoue avec C2280 :
+
+5
+00:00:15.066 --> 00:00:19.885
+le constructeur de copie de unique_ptr
+est une fonction supprimée.
+
+6
+00:00:22.954 --> 00:00:25.737
+Un unique_ptr possède seul son objet :
+
+7
+00:00:25.737 --> 00:00:29.033
+il ne peut pas être copié, seulement déplacé.
+
+8
+00:00:29.033 --> 00:00:30.937
+Écrivez std::move(widget).
+
+9
+00:00:31.987 --> 00:00:33.226
+Relancez le build :
+
+10
+00:00:33.226 --> 00:00:37.076
+la propriété passe maintenant
+à owner, et le build réussit.
+
+11
+00:00:42.417 --> 00:00:46.376
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+12
+00:00:47.826 --> 00:00:51.787
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+13
+00:00:51.787 --> 00:00:54.674
+d'erreurs et cliquez sur Fix with CppPilot.
+
+14
+00:01:04.173 --> 00:01:07.327
+Cliquez sur Fix sur la carte C2280.
+
+15
+00:01:10.131 --> 00:01:17.334
+L'IA voit qu'un unique_ptr est copié, le
+déplace avec std::move et inclut <utility>.
+
+16
+00:01:18.384 --> 00:01:22.627
+CppPilot recompile le projet
+pour vérifier la correction :
+
+17
+00:01:22.627 --> 00:01:24.163
+l'erreur est résolue.
+
+18
+00:01:25.560 --> 00:01:31.488
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.181
+C2512, kein geeigneter
+Standardkonstruktor verfügbar:
+
+2
+00:00:05.181 --> 00:00:08.918
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:10.368 --> 00:00:14.018
+Point hat nur einen Konstruktor,
+der x und y erwartet.
+
+4
+00:00:14.018 --> 00:00:16.858
+main erstellt Point origin ohne Argumente:
+
+5
+00:00:16.858 --> 00:00:18.886
+Der Build scheitert mit C2512.
+
+6
+00:00:23.113 --> 00:00:27.220
+Übergeben Sie dem Konstruktor die Koordinaten:
+
+7
+00:00:27.220 --> 00:00:28.917
+Point origin(0, 0).
+
+8
+00:00:29.967 --> 00:00:31.035
+Bauen Sie erneut:
+
+9
+00:00:31.035 --> 00:00:36.065
+Das Objekt wird mit dem vorhandenen
+Konstruktor erstellt, und der Build gelingt.
+
+10
+00:00:40.180 --> 00:00:44.139
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:45.589 --> 00:00:49.131
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:49.131 --> 00:00:52.437
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:06.392 --> 00:01:09.701
+Klicken Sie auf der Karte C2512 auf „Fix“.
+
+14
+00:01:12.358 --> 00:01:18.422
+Die KI liest den Konstruktor von
+Point und übergibt die Koordinaten:
+
+15
+00:01:18.422 --> 00:01:20.116
+Point origin(0, 0).
+
+16
+00:01:21.166 --> 00:01:25.304
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:25.304 --> 00:01:26.945
+Der Fehler ist behoben.
+
+18
+00:01:28.305 --> 00:01:34.233
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

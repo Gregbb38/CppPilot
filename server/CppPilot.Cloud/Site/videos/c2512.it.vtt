@@ -1,0 +1,79 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.883
+C2512, nessun costruttore
+predefinito appropriato disponibile:
+
+2
+00:00:05.883 --> 00:00:08.918
+corretto a mano, poi con CppPilot.
+
+3
+00:00:10.368 --> 00:00:13.835
+Point ha solo un costruttore che riceve x e y.
+
+4
+00:00:13.835 --> 00:00:16.775
+main crea Point origin senza argomenti:
+
+5
+00:00:16.775 --> 00:00:18.886
+la build fallisce con C2512.
+
+6
+00:00:23.113 --> 00:00:26.948
+Passate le coordinate al costruttore:
+
+7
+00:00:26.948 --> 00:00:28.917
+Point origin(0, 0).
+
+8
+00:00:29.967 --> 00:00:30.859
+Ricompilate:
+
+9
+00:00:30.859 --> 00:00:36.065
+l'oggetto viene creato con il
+costruttore esistente e la build riesce.
+
+10
+00:00:40.180 --> 00:00:44.139
+Ora lo stesso errore, corretto da CppPilot.
+
+11
+00:00:45.589 --> 00:00:49.553
+Dopo la build fallita,
+selezionate l'errore nell'Elenco
+
+12
+00:00:49.553 --> 00:00:52.437
+errori e fate clic su Fix with CppPilot.
+
+13
+00:01:06.392 --> 00:01:09.701
+Fate clic su Fix nella scheda C2512.
+
+14
+00:01:12.358 --> 00:01:18.177
+L'IA legge il costruttore di
+Point e passa le coordinate:
+
+15
+00:01:18.177 --> 00:01:20.116
+Point origin(0, 0).
+
+16
+00:01:21.166 --> 00:01:25.555
+CppPilot ricompila il progetto
+per verificare la correzione:
+
+17
+00:01:25.555 --> 00:01:26.945
+l'errore è risolto.
+
+18
+00:01:28.305 --> 00:01:34.233
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

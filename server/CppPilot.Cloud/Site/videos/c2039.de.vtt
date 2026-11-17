@@ -1,0 +1,82 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.194
+C2039, ist kein Member von:
+
+2
+00:00:03.194 --> 00:00:07.513
+erst von Hand behoben, dann mit CppPilot.
+
+3
+00:00:08.963 --> 00:00:13.861
+Scores fügt einem std::vector
+mit pushback einen Wert hinzu.
+
+4
+00:00:13.861 --> 00:00:16.309
+Der Build scheitert mit C2039:
+
+5
+00:00:16.309 --> 00:00:19.656
+pushback ist kein Member von std::vector.
+
+6
+00:00:21.964 --> 00:00:25.380
+Die Memberfunktion heißt
+push_back, mit Unterstrich.
+
+7
+00:00:25.380 --> 00:00:27.088
+Korrigieren Sie den Namen.
+
+8
+00:00:28.445 --> 00:00:29.703
+Bauen Sie erneut:
+
+9
+00:00:29.703 --> 00:00:33.624
+Der Compiler findet push_back,
+und der Build gelingt.
+
+10
+00:00:38.900 --> 00:00:42.859
+Jetzt derselbe Fehler, behoben von CppPilot.
+
+11
+00:00:44.309 --> 00:00:47.852
+Wählen Sie nach dem fehlgeschlagenen
+Build den Fehler in der
+
+12
+00:00:47.852 --> 00:00:51.158
+Fehlerliste aus und klicken
+Sie auf „Fix with CppPilot“.
+
+13
+00:01:00.352 --> 00:01:03.646
+Klicken Sie auf der Karte C2039 auf „Fix“.
+
+14
+00:01:06.343 --> 00:01:09.586
+Die KI vergleicht den
+Aufruf mit den Membern von
+
+15
+00:01:09.586 --> 00:01:12.897
+std::vector und korrigiert
+pushback zu push_back.
+
+16
+00:01:13.947 --> 00:01:18.084
+CppPilot baut das Projekt neu,
+um die Korrektur zu prüfen:
+
+17
+00:01:18.084 --> 00:01:19.725
+Der Fehler ist behoben.
+
+18
+00:01:21.120 --> 00:01:27.048
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

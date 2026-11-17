@@ -1,0 +1,77 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:03.389
+C2039, n'est pas membre de :
+
+2
+00:00:03.389 --> 00:00:07.513
+corrigé à la main, puis avec CppPilot.
+
+3
+00:00:08.963 --> 00:00:13.754
+Scores ajoute une valeur à un
+std::vector avec pushback.
+
+4
+00:00:13.754 --> 00:00:16.149
+Le build échoue avec C2039 :
+
+5
+00:00:16.149 --> 00:00:19.656
+pushback n'est pas membre de std::vector.
+
+6
+00:00:21.964 --> 00:00:26.112
+La fonction membre s'écrit push_back,
+avec un trait de soulignement.
+
+7
+00:00:26.112 --> 00:00:27.088
+Corrigez le nom.
+
+8
+00:00:28.445 --> 00:00:29.812
+Relancez le build :
+
+9
+00:00:29.812 --> 00:00:33.624
+le compilateur trouve
+push_back, et le build réussit.
+
+10
+00:00:38.900 --> 00:00:42.859
+Maintenant, la même erreur,
+corrigée par CppPilot.
+
+11
+00:00:44.309 --> 00:00:48.271
+Après l'échec du build,
+sélectionnez l'erreur dans la Liste
+
+12
+00:00:48.271 --> 00:00:51.158
+d'erreurs et cliquez sur Fix with CppPilot.
+
+13
+00:01:00.352 --> 00:01:03.646
+Cliquez sur Fix sur la carte C2039.
+
+14
+00:01:06.343 --> 00:01:12.897
+L'IA compare l'appel aux membres de
+std::vector et corrige pushback en push_back.
+
+15
+00:01:13.947 --> 00:01:18.189
+CppPilot recompile le projet
+pour vérifier la correction :
+
+16
+00:01:18.189 --> 00:01:19.725
+l'erreur est résolue.
+
+17
+00:01:21.120 --> 00:01:27.048
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

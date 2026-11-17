@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:05.122
+C2280, se intenta hacer referencia
+a una función eliminada:
+
+2
+00:00:05.122 --> 00:00:08.358
+corregido a mano y después con CppPilot.
+
+3
+00:00:09.808 --> 00:00:12.920
+Widgets copia un std::unique_ptr en owner.
+
+4
+00:00:12.920 --> 00:00:15.217
+La compilación falla con C2280:
+
+5
+00:00:15.217 --> 00:00:19.885
+el constructor de copia de
+unique_ptr es una función eliminada.
+
+6
+00:00:22.954 --> 00:00:26.724
+Un unique_ptr es el único
+propietario de su objeto:
+
+7
+00:00:26.724 --> 00:00:29.015
+no se puede copiar, solo mover.
+
+8
+00:00:29.015 --> 00:00:30.937
+Escriba std::move(widget).
+
+9
+00:00:31.987 --> 00:00:33.146
+Vuelva a compilar:
+
+10
+00:00:33.146 --> 00:00:37.076
+la propiedad pasa ahora a owner
+y la compilación se completa.
+
+11
+00:00:42.417 --> 00:00:46.376
+Ahora, el mismo error, corregido por CppPilot.
+
+12
+00:00:47.826 --> 00:00:51.777
+Tras la compilación fallida,
+seleccione el error en la Lista
+
+13
+00:00:51.777 --> 00:00:54.674
+de errores y haga clic en Fix with CppPilot.
+
+14
+00:01:04.173 --> 00:01:07.327
+Haga clic en Fix en la tarjeta C2280.
+
+15
+00:01:10.131 --> 00:01:17.334
+La IA ve que se copia un unique_ptr, lo
+mueve con std::move e incluye <utility>.
+
+16
+00:01:18.384 --> 00:01:22.561
+CppPilot recompila el proyecto
+para comprobar la corrección:
+
+17
+00:01:22.561 --> 00:01:24.163
+el error está resuelto.
+
+18
+00:01:25.560 --> 00:01:31.488
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.
