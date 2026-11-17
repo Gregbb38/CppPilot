@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:07.128
+Un changement C++ relu par CppPilot avant
+le commit, et ses constats corrigés.
+
+2
+00:00:08.578 --> 00:00:13.175
+La fonction Average de Ledger vient d'être
+réécrite avec une boucle sur un indice.
+
+3
+00:00:13.175 --> 00:00:15.361
+Le changement n'est pas encore commité.
+
+4
+00:00:16.411 --> 00:00:19.908
+Avant de commiter, ouvrez
+la fenêtre Modifications
+
+5
+00:00:19.908 --> 00:00:22.705
+Git et cliquez sur Review with CppPilot.
+
+6
+00:00:23.825 --> 00:00:27.302
+L'IA lit les changements
+indexés, non indexés et
+
+7
+00:00:27.302 --> 00:00:30.272
+non suivis, avec le code qui les entoure.
+
+8
+00:00:30.272 --> 00:00:33.459
+La revue elle-même ne modifie aucun fichier.
+
+9
+00:00:34.509 --> 00:00:37.827
+Deux constats, avec priorité et emplacement.
+
+10
+00:00:37.827 --> 00:00:38.431
+Élevée :
+
+11
+00:00:38.431 --> 00:00:42.127
+la boucle lit un élément
+après la fin du vecteur.
+
+12
+00:00:42.127 --> 00:00:42.805
+Moyenne :
+
+13
+00:00:42.805 --> 00:00:48.236
+la garde du vecteur vide a disparu,
+une liste vide divise donc par zéro.
+
+14
+00:00:49.286 --> 00:00:53.820
+Gardez les constats qui comptent et
+cliquez sur Fix review findings.
+
+15
+00:00:54.870 --> 00:00:58.183
+L'IA corrige seulement ce
+que décrivent les constats :
+
+16
+00:00:58.183 --> 00:01:02.478
+la boucle s'arrête avant la fin, et
+la garde de l'entrée vide revient.
+
+17
+00:01:03.528 --> 00:01:06.942
+Vérifiez le diff dans
+Modifications Git, puis commitez.
+
+18
+00:01:12.201 --> 00:01:18.129
+CppPilot explique et corrige les
+erreurs de build C++ dans Visual Studio.

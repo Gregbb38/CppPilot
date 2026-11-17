@@ -3448,6 +3448,111 @@
         }
       ],
       "tagline": "Visual Studio 2026  ·  Analyze Solution with CppPilot"
+    },
+    {
+      "id": "review",
+      "code": "CppPilot",
+      "title": {
+        "en": "Review Git changes with AI",
+        "fr": "Relire les changements Git avec l'IA",
+        "de": "Git-Änderungen mit KI prüfen",
+        "it": "Revisionare le modifiche Git con l'IA",
+        "es": "Revisar cambios de Git con IA"
+      },
+      "intro": {
+        "en": "A C++ change reviewed by CppPilot before the commit, and its findings fixed.",
+        "fr": "Un changement C++ relu par CppPilot avant le commit, et ses constats corrigés.",
+        "de": "Eine C++-Änderung, vor dem Commit von CppPilot geprüft, und ihre Befunde behoben.",
+        "it": "Una modifica C++ revisionata da CppPilot prima del commit, e i suoi rilievi corretti.",
+        "es": "Un cambio de C++ revisado por CppPilot antes del commit, y sus hallazgos corregidos."
+      },
+      "introSpoken": "A C plus plus change reviewed by C plus plus Pilot before the commit, and its findings fixed.",
+      "poster": {
+        "take": "review-cpppilot",
+        "at": "findings+1"
+      },
+      "scenes": [
+        {
+          "take": "review-cpppilot",
+          "from": "intro",
+          "to": "change-shown+0.5",
+          "en": "The Average function of Ledger was just rewritten with an index loop. The change is not committed yet.",
+          "fr": "La fonction Average de Ledger vient d'être réécrite avec une boucle sur un indice. Le changement n'est pas encore commité.",
+          "de": "Die Funktion Average von Ledger wurde gerade mit einer Indexschleife neu geschrieben. Die Änderung ist noch nicht committet.",
+          "it": "La funzione Average di Ledger è stata appena riscritta con un ciclo su indice. La modifica non è ancora stata sottoposta a commit.",
+          "es": "La función Average de Ledger se acaba de reescribir con un bucle por índice. El cambio aún no está confirmado."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "change-shown+0.5",
+          "to": "git-changes+2.5",
+          "en": "Before you commit, open the Git Changes window, and click Review with CppPilot.",
+          "spoken": "Before you commit, open the Git Changes window, and click Review with C plus plus Pilot.",
+          "fr": "Avant de commiter, ouvrez la fenêtre Modifications Git et cliquez sur Review with CppPilot.",
+          "de": "Öffnen Sie vor dem Commit das Fenster „Git-Änderungen“ und klicken Sie auf „Review with CppPilot“.",
+          "it": "Prima del commit, aprite la finestra Modifiche Git e fate clic su Review with CppPilot.",
+          "es": "Antes de confirmar, abra la ventana Cambios de Git y haga clic en Review with CppPilot."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "git-changes+2.5",
+          "to": "review-finished+1",
+          "fit": true,
+          "en": "The AI reads the staged, unstaged, and untracked changes, with the code around them. The review itself changes no file.",
+          "spoken": "The A I reads the staged, unstaged, and untracked changes, with the code around them. The review itself changes no file.",
+          "fr": "L'IA lit les changements indexés, non indexés et non suivis, avec le code qui les entoure. La revue elle-même ne modifie aucun fichier.",
+          "de": "Die KI liest die bereitgestellten, nicht bereitgestellten und nicht verfolgten Änderungen mit dem umgebenden Code. Die Prüfung selbst ändert keine Datei.",
+          "it": "L'IA legge le modifiche preparate, non preparate e non tracciate, con il codice intorno. La revisione in sé non modifica alcun file.",
+          "es": "La IA lee los cambios preparados, sin preparar y sin seguimiento, con el código que los rodea. La revisión en sí no modifica ningún archivo."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "review-finished+1",
+          "to": "fix-button",
+          "en": "Two findings, with priority and location. High: the loop reads one element past the end of the vector. Medium: the empty-vector guard is gone, so an empty list divides by zero.",
+          "spoken": "Two findings, with priority and location. High: the loop reads one element past the end of the vector. Medium: the empty vector guard is gone, so an empty list divides by zero.",
+          "fr": "Deux constats, avec priorité et emplacement. Élevée : la boucle lit un élément après la fin du vecteur. Moyenne : la garde du vecteur vide a disparu, une liste vide divise donc par zéro.",
+          "de": "Zwei Befunde mit Priorität und Fundstelle. Hoch: Die Schleife liest ein Element hinter dem Ende des Vektors. Mittel: Die Prüfung auf einen leeren Vektor fehlt, eine leere Liste teilt also durch null.",
+          "it": "Due rilievi, con priorità e posizione. Alta: il ciclo legge un elemento oltre la fine del vettore. Media: il controllo del vettore vuoto è sparito, quindi una lista vuota divide per zero.",
+          "es": "Dos hallazgos, con prioridad y ubicación. Alta: el bucle lee un elemento más allá del final del vector. Media: ha desaparecido la comprobación del vector vacío, así que una lista vacía divide entre cero."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "fix-button",
+          "to": "fix-started+1",
+          "en": "Keep the findings that matter, and click Fix review findings.",
+          "fr": "Gardez les constats qui comptent et cliquez sur Fix review findings.",
+          "de": "Behalten Sie die wichtigen Befunde und klicken Sie auf „Fix review findings“.",
+          "it": "Tenete i rilievi importanti e fate clic su Fix review findings.",
+          "es": "Conserve los hallazgos importantes y haga clic en Fix review findings."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "fix-started+1",
+          "to": "fix-finished",
+          "fit": true,
+          "en": "The AI corrects only what the findings describe: the loop stops before the end, and the empty-input guard is back.",
+          "spoken": "The A I corrects only what the findings describe: the loop stops before the end, and the empty input guard is back.",
+          "fr": "L'IA corrige seulement ce que décrivent les constats : la boucle s'arrête avant la fin, et la garde de l'entrée vide revient.",
+          "de": "Die KI behebt nur, was die Befunde beschreiben: Die Schleife endet vor dem Ende, und die Prüfung auf leere Eingaben ist zurück.",
+          "it": "L'IA corregge solo ciò che descrivono i rilievi: il ciclo si ferma prima della fine e il controllo dell'input vuoto torna.",
+          "es": "La IA corrige solo lo que describen los hallazgos: el bucle se detiene antes del final y vuelve la comprobación de la entrada vacía."
+        },
+        {
+          "take": "review-cpppilot",
+          "from": "fix-finished",
+          "to": "end",
+          "en": "Check the diff in Git Changes, then commit.",
+          "fr": "Vérifiez le diff dans Modifications Git, puis commitez.",
+          "de": "Prüfen Sie den Diff in „Git-Änderungen“ und committen Sie dann.",
+          "it": "Controllate il diff in Modifiche Git, poi eseguite il commit.",
+          "es": "Revise el diff en Cambios de Git y después confirme."
+        },
+        {
+          "card": "end"
+        }
+      ],
+      "tagline": "Visual Studio 2026  ·  Review with CppPilot"
     }
   ]
 }

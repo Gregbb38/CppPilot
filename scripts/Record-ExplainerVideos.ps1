@@ -1,7 +1,7 @@
 param(
     # Videos to film.
-    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis')]
-    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis'),
+    [ValidateSet('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review')]
+    [string[]]$Video = @('lnk2019', 'c1083', 'lnk2038', 'c2065', 'lnk1104', 'lnk2005', 'lnk2001', 'c1010', 'c3861', 'c2039', 'c2280', 'c2512', 'c2440', 'c2664', 'c2259', 'c2143', 'c2011', 'c2027', 'c2061', 'c2084', 'c4996', 'c2001', 'c4430', 'c4244', 'lnk1120', 'lnk1112', 'c4267', 'msb3073', 'msb8020', 'fixall', 'analysis', 'review'),
     # manual: the fix done by hand in Visual Studio. cpppilot: the same error fixed by CppPilot.
     [ValidateSet('manual', 'cpppilot')]
     [string[]]$Part = @('manual', 'cpppilot'),
@@ -1802,6 +1802,65 @@ $takes = @{
         Mark 'result'
         Start-Sleep -Seconds 5
     }
+    'review-cpppilot' = {
+        param($vs)
+        # The change to review: written over the committed file, which the editor reloads.
+        Copy-Item (Join-Path $repositoryRoot 'tests\manual\ExplainerVideos\CodeReviewChange\main.cpp') (Join-Path $vs.Folder 'Ledger\main.cpp') -Force
+        Start-Sleep -Seconds 3
+        Mark 'intro'
+        $pane = Find-Element $vs 'main.cpp' $CT::Pane '' 10
+        Move-PointerTo $pane 0.35 600
+        Start-Sleep -Seconds 4
+        Mark 'change-shown'
+        $tab = $null
+        try { $tab = Find-Element $vs 'Git Changes' $null '' 5 } catch { }
+        if ($tab) { Invoke-Click $tab -after 1500 } else { $vs.Dte.ExecuteCommand('View.GitWindow'); Start-Sleep -Milliseconds 1500 }
+        $review = Find-Element $vs 'Review with CppPilot' $CT::Button '' 20
+        Move-PointerTo $review 0.5 800
+        Mark 'git-changes'
+        Start-Sleep -Seconds 3
+        $mark = Get-LogMark
+        Invoke-Click $review -after 300
+        Mark 'review-started'
+        Start-Sleep -Seconds 3
+        Set-CppPilotWindowPlacement $vs
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): ReviewCurrentChangesAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $script:take.Facts['reviewOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: ReviewCurrentChangesAsync') { 'completed' } else { 'failed' }
+        Mark 'review-finished'
+        Start-Sleep -Seconds 2
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        Mark 'findings'
+        for ($i = 0; $i -lt 5; $i++) { $Pointer::Scroll(-2); Start-Sleep -Milliseconds 1400 }
+        Start-Sleep -Seconds 1
+        $fix = Find-Element $vs '' $null 'FixReviewFindingsButton' 10
+        Move-PointerTo $fix 0.5 800
+        Mark 'fix-button'
+        Start-Sleep -Seconds 2
+        $mark = Get-LogMark
+        Invoke-Click $fix -after 300
+        Mark 'fix-started'
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 900) {
+            if ((Read-LogFrom $mark) -match 'Operation (completed|failed|cancelled): FixReviewFindingsAsync') { break }
+            if (Approve-Prompts $vs) { continue }
+            if (Approve-Reload $vs) { continue }
+            Start-Sleep -Milliseconds 400
+        }
+        $script:take.Facts['fixOutcome'] = if ((Read-LogFrom $mark) -match 'Operation completed: FixReviewFindingsAsync') { 'completed' } else { 'failed' }
+        Mark 'fix-finished'
+        $page = Find-Element $vs '' $null 'PageScrollViewer' 10
+        Move-PointerTo $page 0.5 600
+        Start-Sleep -Seconds 2
+        Save-Changes $vs
+        Mark 'result'
+        Start-Sleep -Seconds 5
+    }
 }
 $demos = @{
     lnk2019 = @{ Folder = 'Lnk2019'; Solution = 'Calculator.sln'; Projects = 1; Open = @('Calculator\main.cpp') }
@@ -1835,6 +1894,7 @@ $demos = @{
     msb8020 = @{ Folder = 'Msb8020'; Solution = 'Legacy.sln'; Projects = 1; Open = @('Legacy\main.cpp') }
     fixall = @{ Folder = 'FixBuildErrors'; Solution = 'Library.sln'; Projects = 1; Open = @('Library\main.cpp') }
     analysis = @{ Folder = 'ProjectAnalysis'; Solution = 'Storefront.sln'; Projects = 2; Open = @('Storefront\main.cpp') }
+    review = @{ Folder = 'CodeReview'; Solution = 'Ledger.sln'; Projects = 1; Open = @('Ledger\main.cpp') }
 }
 
 [CppPilot.ManualScenarios.RetryMessageFilter]::Register()

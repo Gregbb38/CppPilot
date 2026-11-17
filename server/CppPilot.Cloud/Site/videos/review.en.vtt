@@ -1,0 +1,75 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:07.128
+A C++ change reviewed by CppPilot before
+the commit, and its findings fixed.
+
+2
+00:00:08.578 --> 00:00:13.212
+The Average function of Ledger was
+just rewritten with an index loop.
+
+3
+00:00:13.212 --> 00:00:15.361
+The change is not committed yet.
+
+4
+00:00:16.411 --> 00:00:22.705
+Before you commit, open the Git Changes
+window, and click Review with CppPilot.
+
+5
+00:00:23.825 --> 00:00:30.683
+The AI reads the staged, unstaged, and
+untracked changes, with the code around them.
+
+6
+00:00:30.683 --> 00:00:33.459
+The review itself changes no file.
+
+7
+00:00:34.509 --> 00:00:37.781
+Two findings, with priority and location.
+
+8
+00:00:37.781 --> 00:00:38.180
+High:
+
+9
+00:00:38.180 --> 00:00:42.490
+the loop reads one element
+past the end of the vector.
+
+10
+00:00:42.490 --> 00:00:43.048
+Medium:
+
+11
+00:00:43.048 --> 00:00:48.236
+the empty-vector guard is gone,
+so an empty list divides by zero.
+
+12
+00:00:49.286 --> 00:00:53.820
+Keep the findings that matter,
+and click Fix review findings.
+
+13
+00:00:54.870 --> 00:00:58.101
+The AI corrects only what
+the findings describe:
+
+14
+00:00:58.101 --> 00:01:02.478
+the loop stops before the end,
+and the empty-input guard is back.
+
+15
+00:01:03.528 --> 00:01:06.942
+Check the diff in Git Changes, then commit.
+
+16
+00:01:12.201 --> 00:01:18.129
+CppPilot explains and fixes C++
+build errors in Visual Studio.

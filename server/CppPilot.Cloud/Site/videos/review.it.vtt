@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:04.062
+Una modifica C++ revisionata da CppPilot prima
+
+2
+00:00:04.062 --> 00:00:07.128
+del commit, e i suoi rilievi corretti.
+
+3
+00:00:08.578 --> 00:00:12.680
+La funzione Average di Ledger è stata
+appena riscritta con un ciclo su indice.
+
+4
+00:00:12.680 --> 00:00:15.361
+La modifica non è ancora
+stata sottoposta a commit.
+
+5
+00:00:16.411 --> 00:00:20.070
+Prima del commit, aprite
+la finestra Modifiche Git
+
+6
+00:00:20.070 --> 00:00:22.705
+e fate clic su Review with CppPilot.
+
+7
+00:00:23.825 --> 00:00:27.531
+L'IA legge le modifiche
+preparate, non preparate e
+
+8
+00:00:27.531 --> 00:00:30.272
+non tracciate, con il codice intorno.
+
+9
+00:00:30.272 --> 00:00:33.459
+La revisione in sé non modifica alcun file.
+
+10
+00:00:34.509 --> 00:00:37.359
+Due rilievi, con priorità e posizione.
+
+11
+00:00:37.359 --> 00:00:37.734
+Alta:
+
+12
+00:00:37.734 --> 00:00:41.710
+il ciclo legge un elemento
+oltre la fine del vettore.
+
+13
+00:00:41.710 --> 00:00:42.160
+Media:
+
+14
+00:00:42.160 --> 00:00:48.236
+il controllo del vettore vuoto è sparito,
+quindi una lista vuota divide per zero.
+
+15
+00:00:49.286 --> 00:00:53.820
+Tenete i rilievi importanti e
+fate clic su Fix review findings.
+
+16
+00:00:54.870 --> 00:00:57.888
+L'IA corregge solo ciò
+che descrivono i rilievi:
+
+17
+00:00:57.888 --> 00:01:02.478
+il ciclo si ferma prima della fine e
+il controllo dell'input vuoto torna.
+
+18
+00:01:03.528 --> 00:01:06.942
+Controllate il diff in Modifiche
+Git, poi eseguite il commit.
+
+19
+00:01:12.201 --> 00:01:18.129
+CppPilot spiega e corregge gli errori
+di compilazione C++ in Visual Studio.

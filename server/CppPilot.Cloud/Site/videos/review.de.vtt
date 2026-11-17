@@ -1,0 +1,89 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:07.128
+Eine C++-Änderung, vor dem Commit von
+CppPilot geprüft, und ihre Befunde behoben.
+
+2
+00:00:08.578 --> 00:00:11.247
+Die Funktion Average von
+Ledger wurde gerade mit
+
+3
+00:00:11.247 --> 00:00:13.249
+einer Indexschleife neu geschrieben.
+
+4
+00:00:13.249 --> 00:00:15.361
+Die Änderung ist noch nicht committet.
+
+5
+00:00:16.411 --> 00:00:19.915
+Öffnen Sie vor dem Commit
+das Fenster „Git-Änderungen“
+
+6
+00:00:19.915 --> 00:00:22.705
+und klicken Sie auf „Review with CppPilot“.
+
+7
+00:00:23.825 --> 00:00:27.717
+Die KI liest die bereitgestellten,
+nicht bereitgestellten und
+
+8
+00:00:27.717 --> 00:00:31.034
+nicht verfolgten Änderungen
+mit dem umgebenden Code.
+
+9
+00:00:31.034 --> 00:00:33.459
+Die Prüfung selbst ändert keine Datei.
+
+10
+00:00:34.509 --> 00:00:37.465
+Zwei Befunde mit Priorität und Fundstelle.
+
+11
+00:00:37.465 --> 00:00:37.817
+Hoch:
+
+12
+00:00:37.817 --> 00:00:41.971
+Die Schleife liest ein Element
+hinter dem Ende des Vektors.
+
+13
+00:00:41.971 --> 00:00:42.463
+Mittel:
+
+14
+00:00:42.463 --> 00:00:48.236
+Die Prüfung auf einen leeren Vektor fehlt,
+eine leere Liste teilt also durch null.
+
+15
+00:00:49.286 --> 00:00:53.820
+Behalten Sie die wichtigen Befunde und
+klicken Sie auf „Fix review findings“.
+
+16
+00:00:54.870 --> 00:00:57.708
+Die KI behebt nur, was
+die Befunde beschreiben:
+
+17
+00:00:57.708 --> 00:01:02.478
+Die Schleife endet vor dem Ende, und die
+Prüfung auf leere Eingaben ist zurück.
+
+18
+00:01:03.528 --> 00:01:06.942
+Prüfen Sie den Diff in „Git-Änderungen“
+und committen Sie dann.
+
+19
+00:01:12.201 --> 00:01:18.129
+CppPilot erklärt und behebt
+C++-Buildfehler in Visual Studio.

@@ -1,0 +1,88 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:07.128
+Un cambio de C++ revisado por CppPilot antes
+del commit, y sus hallazgos corregidos.
+
+2
+00:00:08.578 --> 00:00:13.308
+La función Average de Ledger se acaba
+de reescribir con un bucle por índice.
+
+3
+00:00:13.308 --> 00:00:15.361
+El cambio aún no está confirmado.
+
+4
+00:00:16.411 --> 00:00:20.070
+Antes de confirmar, abra
+la ventana Cambios de Git
+
+5
+00:00:20.070 --> 00:00:22.705
+y haga clic en Review with CppPilot.
+
+6
+00:00:23.825 --> 00:00:27.455
+La IA lee los cambios
+preparados, sin preparar y sin
+
+7
+00:00:27.455 --> 00:00:30.317
+seguimiento, con el código que los rodea.
+
+8
+00:00:30.317 --> 00:00:33.459
+La revisión en sí no modifica ningún archivo.
+
+9
+00:00:34.509 --> 00:00:37.351
+Dos hallazgos, con prioridad y ubicación.
+
+10
+00:00:37.351 --> 00:00:37.698
+Alta:
+
+11
+00:00:37.698 --> 00:00:41.511
+el bucle lee un elemento más
+allá del final del vector.
+
+12
+00:00:41.511 --> 00:00:41.927
+Media:
+
+13
+00:00:41.927 --> 00:00:45.324
+ha desaparecido la
+comprobación del vector vacío,
+
+14
+00:00:45.324 --> 00:00:48.236
+así que una lista vacía divide entre cero.
+
+15
+00:00:49.286 --> 00:00:53.820
+Conserve los hallazgos importantes
+y haga clic en Fix review findings.
+
+16
+00:00:54.870 --> 00:00:57.774
+La IA corrige solo lo que
+describen los hallazgos:
+
+17
+00:00:57.774 --> 00:01:02.478
+el bucle se detiene antes del final y
+vuelve la comprobación de la entrada vacía.
+
+18
+00:01:03.528 --> 00:01:06.942
+Revise el diff en Cambios
+de Git y después confirme.
+
+19
+00:01:12.201 --> 00:01:18.129
+CppPilot explica y corrige los errores
+de compilación de C++ en Visual Studio.

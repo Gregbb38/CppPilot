@@ -332,6 +332,9 @@ public static partial class SitePages
         ["/features/project-analysis"] = new("analysis", "PT1M25S", "Analyze and fix the build settings of a C++ solution with CppPilot",
             "CppPilot analyzes a solution with an application and a static library, finds runtime libraries that differ in Release and _DEBUG "
             + "defined in a Release build, then fixes the two project files on request."),
+        ["/features/code-review"] = new("review", "PT1M19S", "Review a C++ change with AI before the commit with CppPilot",
+            "CppPilot reviews an uncommitted C++ change from the Git Changes window of Visual Studio, finds an out-of-bounds read and a "
+            + "division by zero, then fixes both findings on request."),
     };
 
     private static readonly (string Code, string Label)[] SubtitleLanguages =
