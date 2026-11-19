@@ -31,6 +31,7 @@ public sealed class SignInStore
     private readonly ConcurrentDictionary<string, Session> sessionsBySecret = new();
     private readonly ConcurrentDictionary<string, string> secretsByPublicId = new();
     private readonly ConcurrentDictionary<string, Link> links = new();
+    private readonly ConcurrentDictionary<string, Session> confirmationReceipts = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> lastEmailByAddress = new();
     private readonly ConcurrentDictionary<string, Ticket> checkoutTickets = new();
     private readonly ConcurrentDictionary<string, TimedWebLink> webLinks = new();
@@ -48,6 +49,9 @@ public sealed class SignInStore
 
     public string? GetUserCode(string publicId, DateTimeOffset now) =>
         FindByPublicId(publicId, now)?.UserCode;
+
+    public DateTimeOffset? GetExpiresAt(string publicId, DateTimeOffset now) =>
+        FindByPublicId(publicId, now)?.CreatedAt + Lifetime;
 
     // Returns the one-time link token to email, or null when the session is unknown, expired,
     // or when too many emails were requested.
@@ -83,15 +87,52 @@ public sealed class SignInStore
             return null;
         }
         var session = FindByPublicId(link.PublicId, now);
-        if (session == null || session.ApprovedEmail != null)
+        if (session == null)
         {
             return null;
         }
-        session.ApprovedEmail = link.Email;
+        lock (session)
+        {
+            if (session.ApprovedEmail != null)
+            {
+                return null;
+            }
+            session.ApprovedEmail = link.Email;
+            confirmationReceipts[AccountStore.Hash(linkToken)] = session;
+        }
         return (link.Email, session.UserCode);
     }
 
-    // An approved session is consumed by the poll that reports it, so its token is issued once.
+    // The consumed email link can only read a status, never obtain the installation token.
+    public string ConfirmationStatus(string receipt, DateTimeOffset now)
+    {
+        if (!confirmationReceipts.TryGetValue(AccountStore.Hash(receipt), out var session)
+            || now - session.CreatedAt > Lifetime)
+        {
+            return "expired";
+        }
+        lock (session)
+        {
+            return session.Completed ? "completed" : "waiting";
+        }
+    }
+
+    // Called only after the account token was successfully issued by the poll endpoint.
+    public void Complete(string secret)
+    {
+        if (sessionsBySecret.TryGetValue(AccountStore.Hash(secret), out var session))
+        {
+            lock (session)
+            {
+                if (session.Claimed)
+                {
+                    session.Completed = true;
+                }
+            }
+        }
+    }
+
+    // An approved session is claimed once. Keep its receipt until expiry for browser status.
     public (SignInState State, string? Email, string DeviceName) Poll(string secret, DateTimeOffset now)
     {
         var key = AccountStore.Hash(secret);
@@ -99,13 +140,20 @@ public sealed class SignInStore
         {
             return (SignInState.Expired, null, string.Empty);
         }
-        if (session.ApprovedEmail == null)
+        lock (session)
         {
-            return (SignInState.Pending, null, session.DeviceName);
+            if (session.Claimed)
+            {
+                return (SignInState.Expired, null, string.Empty);
+            }
+            if (session.ApprovedEmail == null)
+            {
+                return (SignInState.Pending, null, session.DeviceName);
+            }
+            session.Claimed = true;
+            secretsByPublicId.TryRemove(session.PublicId, out _);
+            return (SignInState.Approved, session.ApprovedEmail, session.DeviceName);
         }
-        sessionsBySecret.TryRemove(key, out _);
-        secretsByPublicId.TryRemove(session.PublicId, out _);
-        return (SignInState.Approved, session.ApprovedEmail, session.DeviceName);
     }
 
     // The account page signs in with an emailed link too, and an email change is confirmed
@@ -204,6 +252,10 @@ public sealed class SignInStore
 
     private void RemoveExpired(DateTimeOffset now)
     {
+        foreach (var pair in confirmationReceipts.Where(pair => now - pair.Value.CreatedAt > Lifetime).ToArray())
+        {
+            confirmationReceipts.TryRemove(pair.Key, out _);
+        }
         foreach (var pair in sessionsBySecret.Where(pair => now - pair.Value.CreatedAt > Lifetime).ToArray())
         {
             sessionsBySecret.TryRemove(pair.Key, out _);
@@ -262,6 +314,8 @@ public sealed class SignInStore
         public string DeviceName { get; }
         public int Emails { get; set; }
         public string? ApprovedEmail { get; set; }
+        public bool Claimed { get; set; }
+        public bool Completed { get; set; }
     }
 
     private sealed record Link(string PublicId, string Email);

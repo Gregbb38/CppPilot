@@ -105,6 +105,80 @@ public sealed class AccountAndSignInTests : IDisposable
     }
 
     [Fact]
+    public void ResendingALinkKeepsTheOriginalDeadlineAndRequiresConfirmation()
+    {
+        var signIns = new SignInStore();
+        var (secret, publicId, userCode) = signIns.Start(Now);
+        var first = signIns.RequestLink(publicId, "dev@example.com", Now)!;
+        Assert.Null(signIns.RequestLink(publicId, "dev@example.com", Now.AddSeconds(59)));
+        var resent = signIns.RequestLink(publicId, "dev@example.com", Now.AddMinutes(1));
+        Assert.NotNull(resent);
+        Assert.Equal(Now + SignInStore.Lifetime, signIns.GetExpiresAt(publicId, Now.AddMinutes(1)));
+
+        // Opening either email (including by a scanner) must not approve the session.
+        Assert.Equal(("dev@example.com", userCode), signIns.PeekLink(first, Now.AddMinutes(1)));
+        Assert.Equal(("dev@example.com", userCode), signIns.PeekLink(resent!, Now.AddMinutes(1)));
+        Assert.Equal(SignInState.Pending, signIns.Poll(secret, Now.AddMinutes(1)).State);
+
+        var expired = Now + SignInStore.Lifetime + TimeSpan.FromSeconds(1);
+        Assert.Null(signIns.GetExpiresAt(publicId, expired));
+        Assert.Null(signIns.Confirm(resent!, expired));
+        Assert.Equal(SignInState.Expired, signIns.Poll(secret, expired).State);
+    }
+
+    [Fact]
+    public void BrowserStatusWaitsUntilATokenIsIssuedAndCannotConsumeTheSignIn()
+    {
+        var signIns = new SignInStore();
+        var (secret, publicId, _) = signIns.Start(Now);
+        var link = signIns.RequestLink(publicId, "dev@example.com", Now)!;
+        Assert.Equal("expired", signIns.ConfirmationStatus(link, Now));
+        Assert.NotNull(signIns.Confirm(link, Now));
+        Assert.Equal("waiting", signIns.ConfirmationStatus(link, Now));
+        signIns.Complete(secret);
+        Assert.Equal("waiting", signIns.ConfirmationStatus(link, Now));
+
+        Assert.Equal(SignInState.Approved, signIns.Poll(secret, Now).State);
+        Assert.Equal("waiting", signIns.ConfirmationStatus(link, Now));
+        Assert.Null(signIns.GetUserCode(publicId, Now));
+        signIns.Complete(secret);
+        Assert.Equal("completed", signIns.ConfirmationStatus(link, Now));
+        Assert.Equal(SignInState.Expired, signIns.Poll(secret, Now).State);
+        Assert.Null(signIns.Confirm(link, Now));
+        Assert.Equal("expired", signIns.ConfirmationStatus(secret, Now));
+        Assert.Equal("expired", signIns.ConfirmationStatus("unknown", Now));
+    }
+
+    [Fact]
+    public void BrowserStatusExpiresWhenVisualStudioNeverFinishesAndAfterARestart()
+    {
+        var signIns = new SignInStore();
+        var (secret, publicId, _) = signIns.Start(Now);
+        var link = signIns.RequestLink(publicId, "dev@example.com", Now)!;
+        Assert.NotNull(signIns.Confirm(link, Now));
+        Assert.Equal("waiting", signIns.ConfirmationStatus(link, Now.AddMinutes(14)));
+        var expired = Now + SignInStore.Lifetime + TimeSpan.FromSeconds(1);
+        Assert.Equal("expired", signIns.ConfirmationStatus(link, expired));
+        signIns.Start(expired); // Cleanup must preserve the expired state.
+        Assert.Equal("expired", signIns.ConfirmationStatus(link, expired));
+        Assert.Equal(SignInState.Expired, signIns.Poll(secret, expired).State);
+        Assert.Equal("expired", new SignInStore().ConfirmationStatus(link, Now));
+    }
+
+    [Fact]
+    public void ConcurrentPollsCanOnlyClaimTheApprovedSessionOnce()
+    {
+        var signIns = new SignInStore();
+        var (secret, publicId, _) = signIns.Start(Now);
+        var link = signIns.RequestLink(publicId, "dev@example.com", Now)!;
+        signIns.Confirm(link, Now);
+        var results = new System.Collections.Concurrent.ConcurrentBag<SignInState>();
+        Parallel.For(0, 20, _ => results.Add(signIns.Poll(secret, Now).State));
+        Assert.Single(results, state => state == SignInState.Approved);
+        Assert.Equal(19, results.Count(state => state == SignInState.Expired));
+    }
+
+    [Fact]
     public void CheckoutTicketsExpire()
     {
         var signIns = new SignInStore();

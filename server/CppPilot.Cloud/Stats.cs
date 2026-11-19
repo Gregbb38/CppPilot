@@ -15,6 +15,9 @@ public static class Stats
     public const string Funnel = "funnel";
 
     public const string SignInStarted = "signin-started";
+    public const string SignInEmailSent = "signin-email-sent";
+    public const string SignInConfirmationOpened = "signin-confirmation-opened";
+    public const string SignInConfirmed = "signin-confirmed";
     public const string SignedIn = "signed-in";
     public const string CheckoutLink = "checkout-link";
     public const string CheckoutOpened = "checkout-opened";
@@ -34,6 +37,9 @@ public static class Stats
     private static readonly (string Name, string Label)[] Steps =
     {
         (SignInStarted, "Sign-ins started from Visual Studio"),
+        (SignInEmailSent, "Sign-in emails sent"),
+        (SignInConfirmationOpened, "Sign-in confirmation page views"),
+        (SignInConfirmed, "Sign-ins confirmed in the browser"),
         (SignedIn, "Sign-ins completed"),
         (CheckoutLink, "Checkout links given"),
         (CheckoutOpened, "Checkout pages opened"),
@@ -126,7 +132,10 @@ public static class Stats
             body.Append("<tr><td>").Append(Encode(label)).Append("</td>")
                 .Append(Cells(count => count.Source == Funnel && count.Name == name)).Append("</tr>");
         }
-        body.Append("</table>");
+        body.Append("</table><p class=\"muted\">Sign-in counts are events, not unique accounts. Email resends and repeated page views count again. "
+            + "Confirmation page views may include mail scanners; only an explicit confirmation approves a sign-in. "
+            + "Completed sign-ins are confirmations retrieved by Visual Studio. "
+            + "Email, confirmation view, and browser confirmation counts are available only since these steps were added.</p>");
 
         foreach (var (source, label) in Sources.Append((Install, "Install clicks on the website, by page")))
         {

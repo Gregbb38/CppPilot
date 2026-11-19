@@ -98,6 +98,22 @@ public sealed class StatsTests : IDisposable
         Assert.Contains("noindex", html);
     }
 
+    [Fact]
+    public void SignInStagesRemainSeparateAcrossPersistenceAndReporting()
+    {
+        var store = new AccountStore(directory);
+        store.CountEvent(Stats.Funnel, Stats.SignInEmailSent, Now);
+        store.CountEvent(Stats.Funnel, Stats.SignInEmailSent, Now);
+        store.CountEvent(Stats.Funnel, Stats.SignInConfirmationOpened, Now);
+        store.CountEvent(Stats.Funnel, Stats.SignInConfirmed, Now.AddDays(-1));
+
+        var html = Render(Stats.Page(new AccountStore(directory).GetEventCounts(Now.AddDays(-89)), Now));
+        Assert.Contains("<tr><td>Sign-in emails sent</td><td>2</td><td>2</td><td>2</td><td>2</td></tr>", html);
+        Assert.Contains("<tr><td>Sign-in confirmation page views</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
+        Assert.Contains("<tr><td>Sign-ins confirmed in the browser</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>", html);
+        Assert.Contains("<tr><td>Sign-ins completed</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>", html);
+    }
+
     private static string Render(IResult result) =>
         Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult>(result).ResponseContent!;
 }

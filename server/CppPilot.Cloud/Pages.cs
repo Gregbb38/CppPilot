@@ -13,15 +13,29 @@ public static class Pages
         + "<p>CppPilot Cloud provides optional AI access. You can also use the extension with your own Codex or Claude account, "
         + "without a CppPilot subscription. <a href=\"/get-started\">Setup instructions</a>.</p>"
         + "<p>Enter your email address. We will send you a sign-in link.</p>"
+        + "<p>Keep Visual Studio open. Open the emailed link, click <strong>Connect Visual Studio</strong>, then return to Visual Studio.</p>"
         + (error == null ? string.Empty : "<p class=\"error\">" + Encode(error) + "</p>")
         + "<form method=\"post\" action=\"/signin/" + Encode(publicId) + "\">"
         + "<input type=\"email\" name=\"email\" required autocomplete=\"email\" placeholder=\"you@example.com\">"
         + "<button type=\"submit\">Send the link</button></form>");
 
-    public static IResult CheckEmail(string email, string userCode) => Page(
+    public static IResult CheckEmail(string email, string userCode, string publicId, DateTimeOffset expiresAt) => Page(
         "Check your email",
         Code(userCode)
-        + "<p>A sign-in link was sent to <strong>" + Encode(email) + "</strong>. It expires in 15 minutes.</p>");
+        + "<p>A sign-in link was sent to <strong>" + Encode(email) + "</strong>.</p>"
+        + "<ol><li>Keep Visual Studio open.</li><li>Open the link in your email and click <strong>Connect Visual Studio</strong>.</li>"
+        + "<li>Return to Visual Studio to finish signing in.</li></ol>"
+        + "<p>This sign-in expires at <strong>" + Encode(expiresAt.UtcDateTime.ToString("HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture))
+        + "</strong>, 15 minutes after it was started in Visual Studio. Sending another email does not extend it.</p>"
+        + "<p class=\"muted\">No email? Check your spam folder and the address above. Wait one minute before requesting another link. "
+        + "You can request up to three links per sign-in.</p>"
+        + "<form method=\"post\" action=\"/signin/" + Encode(publicId) + "\">"
+        + "<input type=\"hidden\" name=\"email\" value=\"" + Encode(email) + "\">"
+        + "<button type=\"submit\" id=\"resend\">Resend the link</button></form>"
+        + "<script>(()=>{const button=document.getElementById('resend');const ready=Date.now()+60000;"
+        + "function update(){const seconds=Math.max(0,Math.ceil((ready-Date.now())/1000));button.disabled=seconds>0;"
+        + "button.textContent=seconds?'Resend the link ('+seconds+'s)':'Resend the link';if(!seconds)clearInterval(timer);}"
+        + "const timer=setInterval(update,1000);update();})();</script>");
 
     public static IResult Confirm(string linkToken, string email, string userCode) => Page(
         "Confirm the sign-in",
@@ -29,12 +43,26 @@ public static class Pages
         + "<p>Sign in to CppPilot Cloud as <strong>" + Encode(email) + "</strong>?</p>"
         + "<form method=\"post\" action=\"/signin/confirm\">"
         + "<input type=\"hidden\" name=\"t\" value=\"" + Encode(linkToken) + "\">"
-        + "<button type=\"submit\">Confirm</button></form>");
+        + "<p>Keep Visual Studio open. Click below, then return to Visual Studio to finish signing in.</p>"
+        + "<button type=\"submit\">Connect Visual Studio</button></form>");
 
-    public static IResult SignedIn(string email) => Page(
-        "You are signed in",
-        "<p>Visual Studio is now signed in to CppPilot Cloud as <strong>" + Encode(email)
-        + "</strong>. You can close this page.</p>");
+    public static IResult SignedIn(string email, string receipt) => Page(
+        "Email address confirmed",
+        "<p>Your email address <strong>" + Encode(email)
+        + "</strong> is confirmed. Return to Visual Studio to finish signing in to CppPilot Cloud.</p>"
+        + "<p id=\"signin-status\" class=\"notice\" role=\"status\" aria-live=\"polite\">Waiting for Visual Studio...</p>"
+        + "<p id=\"signin-help\">Keep Visual Studio open while it retrieves the confirmation.</p>"
+        + "<noscript><p>Automatic status updates require JavaScript. Check the connection in Visual Studio. "
+        + "If it has expired, start the sign-in again there.</p></noscript>"
+        + "<script>(()=>{const status=document.getElementById('signin-status');const help=document.getElementById('signin-help');"
+        + "const url=" + JsonSerializer.Serialize("/signin/status?t=" + Uri.EscapeDataString(receipt)) + ";"
+        + "async function update(){let finished=false;try{const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});"
+        + "if(!response.ok)throw new Error('status');const value=await response.json();"
+        + "if(value.status==='completed'){status.textContent='Visual Studio is connected';help.textContent='You can close this page and return to Visual Studio.';finished=true;}"
+        + "else if(value.status==='expired'){status.textContent='Sign-in expired';help.textContent='Start the sign-in again from Visual Studio, then open and confirm the new email link.';finished=true;}"
+        + "else{status.textContent='Waiting for Visual Studio...';help.textContent='Keep Visual Studio open while it retrieves the confirmation.';}"
+        + "}catch{status.textContent='Unable to check the connection. Retrying...';help.textContent='Check your connection and keep Visual Studio open. You can also check the sign-in directly in Visual Studio.';}"
+        + "if(!finished)setTimeout(update,3000);}update();})();</script>");
 
     public static IResult Message(string title, string text, int statusCode = 200) =>
         Page(title, "<p>" + Encode(text) + "</p>", statusCode);
@@ -175,6 +203,7 @@ public static class Pages
         + "input{width:100%;box-sizing:border-box;padding:10px;margin:8px 0;font:inherit;border:1px solid var(--muted);border-radius:6px;background:transparent;color:inherit}"
         + "button{padding:10px 18px;font:inherit;color:#fff;background:var(--accent);border:0;border-radius:6px;cursor:pointer}"
         + "button.link{padding:0;color:var(--accent);background:none;text-decoration:underline}"
+        + "button:disabled{opacity:.6;cursor:wait}"
         + "button.danger{background:var(--error)}form.inline{display:inline}"
         + "h2{font-size:17px;margin:28px 0 8px}.notice{padding:10px;border-radius:6px;background:rgba(110,86,207,.12)}"
         + "table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid rgba(128,128,128,.25)}"

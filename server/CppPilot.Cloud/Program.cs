@@ -226,6 +226,7 @@ app.MapPost("/v1/cpppilot/auth/poll", (AuthPoll request) =>
         return Error(StatusCodes.Status410Gone, "expired", "The sign-in expired. Start it again from Visual Studio.");
     }
     var (account, token) = store.IssueToken(signedInEmail!, deviceName: deviceName);
+    signIns.Complete(request.Session ?? string.Empty);
     app.Logger.LogInformation("Account {Account} signed in a new installation.", account.Id);
     CountEvent(Stats.Funnel, Stats.SignedIn);
     return Results.Json(new { status = "approved", token, email = account.Email, plan = account.Plan });
@@ -243,6 +244,10 @@ app.MapPost("/v1/cpppilot/auth/revoke", (HttpContext context) =>
 app.MapGet("/signin/confirm", (string? t) =>
 {
     var link = string.IsNullOrEmpty(t) ? null : signIns.PeekLink(t, DateTimeOffset.UtcNow);
+    if (link != null)
+    {
+        CountEvent(Stats.Funnel, Stats.SignInConfirmationOpened);
+    }
     return link == null
         ? Pages.Message("Invalid or expired link", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
         : Pages.Confirm(t!, link.Value.Email, link.Value.UserCode);
@@ -250,11 +255,23 @@ app.MapGet("/signin/confirm", (string? t) =>
 
 app.MapPost("/signin/confirm", async (HttpContext context) =>
 {
+    context.Response.Headers.CacheControl = "no-store";
     var form = await context.Request.ReadFormAsync(context.RequestAborted);
-    var confirmed = signIns.Confirm(form["t"].ToString(), DateTimeOffset.UtcNow);
+    var receipt = form["t"].ToString();
+    var confirmed = signIns.Confirm(receipt, DateTimeOffset.UtcNow);
+    if (confirmed != null)
+    {
+        CountEvent(Stats.Funnel, Stats.SignInConfirmed);
+    }
     return confirmed == null
         ? Pages.Message("Invalid or expired link", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
-        : Pages.SignedIn(confirmed.Value.Email);
+        : Pages.SignedIn(confirmed.Value.Email, receipt);
+});
+
+app.MapGet("/signin/status", (string? t, HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(new { status = signIns.ConfirmationStatus(t ?? string.Empty, DateTimeOffset.UtcNow) });
 });
 
 app.MapGet("/signin/{publicId}", (string publicId) =>
@@ -282,16 +299,23 @@ app.MapPost("/signin/{publicId}", async (string publicId, HttpContext context) =
     var linkToken = signIns.RequestLink(publicId, address, now);
     if (linkToken == null)
     {
-        return Pages.SignIn(publicId, userCode, "Too many links were requested. Wait a minute and try again.");
+        return Pages.SignIn(publicId, userCode, "Wait at least one minute between emails. You can request up to three links per sign-in. If you have used all three, start again from Visual Studio.");
     }
     await email.SendAsync(
         address,
         "Sign in to CppPilot Cloud",
-        "Open this link to sign in to CppPilot Cloud from Visual Studio (code " + userCode + "):\n\n"
+        "Keep Visual Studio open. Check that it shows code " + userCode + ".\n\n"
+            + "1. Open this link:\n\n"
             + PublicUrl(context) + "/signin/confirm?t=" + linkToken
-            + "\n\nThe link expires in 15 minutes. If you did not request it, ignore this email.",
+            + "\n\n2. Click Connect Visual Studio on the page, then return to Visual Studio."
+            + "\n\nThe sign-in expires 15 minutes after it was started in Visual Studio. Requesting another email does not extend it."
+            + " If you did not request it, ignore this email.",
         context.RequestAborted);
-    return Pages.CheckEmail(address, userCode);
+    CountEvent(Stats.Funnel, Stats.SignInEmailSent);
+    var expiresAt = signIns.GetExpiresAt(publicId, DateTimeOffset.UtcNow);
+    return expiresAt == null
+        ? Pages.Message("Sign-in expired", "Start the sign-in again from Visual Studio.", StatusCodes.Status410Gone)
+        : Pages.CheckEmail(address, userCode, publicId, expiresAt.Value);
 });
 
 // Upgrade or manage the subscription: Visual Studio asks for a link and opens it.
