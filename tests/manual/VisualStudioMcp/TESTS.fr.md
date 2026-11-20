@@ -232,6 +232,15 @@ Ouvre la liste d'erreurs avec le filtre **Build**, puis teste **Fix with CppPilo
 sur une erreur. Termine avec **Fix all** sur l'autre si elle est encore présente.
 La vérification doit reconstruire BrokenBuild et non la solution entière.
 
+Teste aussi l'ampoule de l'éditeur : après le build de BrokenBuild, ouvre
+`scale.cpp`, place le curseur sur la ligne `return cout * 7;` et fais **Ctrl+.**.
+Attendu : une seule entrée **Fix with CppPilot: C2065 …**, et aucune sur les autres
+lignes. Ajoute une ligne en haut du fichier sans recompiler : l'entrée suit
+l'erreur sur sa nouvelle ligne. Choisis-la : la page des erreurs s'ouvre, l'erreur
+de `scale.cpp` est corrigée puis vérifiée par une reconstruction de BrokenBuild,
+et celle de `combine.cpp` reste listée. Une erreur corrigée puis recompilée
+n'est plus proposée.
+
 Dans une copie neuve, teste aussi le parcours MCP :
 
 > Lis errors_list et build_output. Corrige uniquement les deux fautes de frappe

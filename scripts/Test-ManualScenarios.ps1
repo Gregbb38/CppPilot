@@ -3098,8 +3098,128 @@ Add-Scenario 94 'Pas à pas et modules depuis le chat' -Ai {
     'After approval, the agent stepped out to RunBasket and found the symbols of DebugSnapshot.exe loaded.'
 }
 
+# ---------------------------------------------------------------- light bulb
+# The CppPilot entries of the open light bulb, which Visual Studio shows in a popup window.
+function Get-LightBulbItems($vs) {
+    $prefix = (T 'Fix with CppPilot: {0}').Replace('{0}', '')
+    $items = New-Object Collections.Generic.List[object]
+    foreach ($window in (Get-DialogWindows $vs)) {
+        try {
+            foreach ($element in $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+                $name = $element.Current.Name
+                if ($null -ne $name -and $name.StartsWith($prefix) -and -not $element.Current.IsOffscreen) { $items.Add($element) }
+            }
+        } catch { }
+    }
+    # An entry is exposed twice, as the item and as the text inside it: keep the item, which
+    # comes first in tree order.
+    $seen = New-Object Collections.Generic.HashSet[string]
+    return @($items | Where-Object { $seen.Add($_.Current.Name) })
+}
+function Close-LightBulb($vs) {
+    $vs.Process.Refresh()
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($vs.Process.MainWindowHandle)
+    [Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 500
+}
+# Opens the light bulb (Ctrl+.) on a line of the active document and returns its CppPilot entries.
+# -ExpectNone waits long enough for the entries to appear, then returns what is shown.
+function Open-LightBulb($vs, [int]$line, [switch]$ExpectNone) {
+    $document = $vs.Dte.ActiveDocument
+    $document.Activate()
+    $document.Selection.GotoLine($line)
+    $vs.Process.Refresh()
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($vs.Process.MainWindowHandle)
+    $vs.Dte.ExecuteCommand('View.QuickActions')
+    if ($ExpectNone) { Start-Sleep -Seconds 5; return @(Get-LightBulbItems $vs) }
+    $script:lightBulb = @()
+    Wait-Until { $script:lightBulb = @(Get-LightBulbItems $vs); $script:lightBulb.Count -gt 0 } 30 "The light bulb of line $line does not offer Fix with CppPilot."
+    return $script:lightBulb
+}
+function Open-BrokenScale($vs) {
+    $file = Join-Path $vs.Workspace 'projects\BrokenBuild\scale.cpp'
+    Close-Document $vs $file
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 20 'scale.cpp was not opened.'
+    # The comment at the top of the file also names the typo.
+    $line = (Select-String -Path $file -Pattern '^\s*[^/\s].*\bcout\b' | Select-Object -First 1).LineNumber
+    return [pscustomobject]@{ File = $file; Line = $line }
+}
+
+Add-Scenario 95 'Ampoule : Corriger avec CppPilot sur la ligne d''une erreur' {
+    param($vs)
+    Restore-Fixture $vs 'BrokenBuild' @('scale.cpp', 'combine.cpp')
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $scale = Open-BrokenScale $vs
+    try {
+        $items = @(Open-LightBulb $vs $scale.Line)
+        $names = ($items | ForEach-Object { $_.Current.Name }) -join ' / '
+        Assert ($items.Count -eq 1 -and $names -match 'C2065') ('Expected one C2065 entry, found: ' + $names)
+        Close-LightBulb $vs
+        Assert (@(Open-LightBulb $vs ($scale.Line - 2) -ExpectNone).Count -eq 0) 'Fix with CppPilot is offered on a line without error.'
+        Close-LightBulb $vs
+
+        # A line added above the error: the entry follows the error, without a new build.
+        $vs.Dte.ActiveDocument.Object('TextDocument').StartPoint.CreateEditPoint().Insert("// CPPPILOT_LIGHT_BULB_MARKER`r`n")
+        Assert (@(Open-LightBulb $vs ($scale.Line + 1)).Count -eq 1) 'The entry did not follow the error to its new line.'
+        Close-LightBulb $vs
+        Assert (@(Open-LightBulb $vs $scale.Line -ExpectNone).Count -eq 0) 'The entry stayed on the line the error had before the edit.'
+        Close-LightBulb $vs
+    } finally {
+        Close-LightBulb $vs
+        Close-Document $vs $scale.File
+    }
+
+    # Fixed and rebuilt: the light bulb no longer offers the error of the previous build.
+    (Get-Content $scale.File -Raw).Replace('return cout', 'return count') | Set-Content $scale.File -NoNewline
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $scale = Open-BrokenScale $vs
+    try {
+        Assert ($null -eq $scale.Line) 'scale.cpp still names cout after the manual fix.'
+        $fixedLine = (Select-String -Path $scale.File -Pattern 'return count' | Select-Object -First 1).LineNumber
+        Assert (@(Open-LightBulb $vs $fixedLine -ExpectNone).Count -eq 0) 'Fix with CppPilot is still offered after the error was fixed and rebuilt.'
+    } finally {
+        Close-LightBulb $vs
+        Close-Document $vs $scale.File
+        Restore-Fixture $vs 'BrokenBuild' @('scale.cpp', 'combine.cpp')
+    }
+    "One entry ($names) on the error line only; it follows the error when a line is added above and disappears after a fix and a rebuild."
+}
+
+Add-Scenario 96 'Ampoule : correction et reconstruction ciblée' -Ai {
+    param($vs)
+    Restore-Fixture $vs 'BrokenBuild' @('scale.cpp', 'combine.cpp')
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $scale = Open-BrokenScale $vs
+    try {
+        $item = @(Open-LightBulb $vs $scale.Line)[0]
+        $mark = Get-LogMark
+        $invoke = $null
+        if ($item.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
+        else {
+            $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        }
+        $null = Wait-Operation $vs $mark 'FixFromEditorAsync' 600
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Operation completed: FixFromEditorAsync') 'The fix started from the light bulb did not complete.'
+        Assert ($log -match 'Build started for projects\\BrokenBuild\\BrokenBuild\.vcxproj') 'The fix was not verified by rebuilding BrokenBuild.'
+        Assert ((Get-Content $scale.File -Raw) -match 'return\s+count\s*\*\s*7') 'scale.cpp does not return count * 7.'
+        $card = @(Get-Cards $vs | Where-Object { $_.Heading -match 'scale\.cpp' })[0]
+        Assert ($null -ne $card -and $card.Status -match [regex]::Escape((T 'Resolved'))) ('The scale.cpp card is not resolved: ' + $card.Status)
+        $other = @(Get-Cards $vs | Where-Object { $_.Heading -match 'combine\.cpp' })
+        Assert ($other.Count -eq 1) 'The other error of the build is not listed with the fixed one.'
+        Assert (Test-SameAsFixture $vs 'BrokenBuild' 'combine.cpp') 'The fix of scale.cpp also changed combine.cpp.'
+    } finally {
+        Close-LightBulb $vs
+        Close-Document $vs $scale.File
+        Restore-Fixture $vs 'BrokenBuild' @('scale.cpp', 'combine.cpp')
+    }
+    'Fixed from the light bulb: scale.cpp returns count * 7, verified by a BrokenBuild rebuild; combine.cpp untouched and still listed.'
+}
+
 # ---------------------------------------------------------------- run
-$Scenario = @($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$Scenario =@($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.
 $candidates = @($scenarios | Where-Object { $_.Screenshot -eq [bool]$Screenshots })
 if ($Screenshots) { $IncludeAi = $true; New-Item -ItemType Directory -Force -Path $Screenshots | Out-Null }

@@ -178,6 +178,7 @@ namespace CppPilot
             }
             solutionEvents = dte.Events.SolutionEvents;
             solutionEvents.Opened += OnSolutionOpened;
+            RegisterEditorErrorFixes();
             // Submenus have no handler; registering them lets Visual Studio read their
             // translated text (TextChanges in Commands.vsct).
             foreach (var submenu in new[]

@@ -103,6 +103,8 @@
 | debugger_control : pas à pas avec approbation | | |
 | Threads et modules du programme débogué | | |
 | Pas à pas et modules depuis le chat | | |
+| Ampoule : Corriger avec CppPilot sur la ligne d'une erreur | | |
+| Ampoule : correction et reconstruction ciblée | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

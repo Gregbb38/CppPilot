@@ -51,6 +51,32 @@ namespace CppPilot.Tests
                 "CppPilot.VS2019.e2b3ac36-7184-4e7d-be91-ba4c9984df91");
         }
 
+        // Without the MEF asset, Visual Studio never loads the light bulb provider and the editor
+        // silently stops offering Fix with CppPilot.
+        private static void BothPackagesDeclareTheEditorLightBulb()
+        {
+            var root = FindRepositoryRoot();
+            foreach (var package in new[] { "CppPilot", "CppPilot.VS2019" })
+            {
+                var manifest = XDocument.Load(Path.Combine(root, "src", package, "source.extension.vsixmanifest"));
+                var assets = manifest.Descendants().Where(element => element.Name.LocalName == "Asset").ToArray();
+                Assert(assets.Any(asset => asset.Attribute("Type")?.Value == "Microsoft.VisualStudio.MefComponent"
+                        && asset.Attribute("Path")?.Value == "|%CurrentProject%|"),
+                    package + " does not declare its MEF component: the editor light bulb would not load.");
+                Assert(assets.Any(asset => asset.Attribute("Type")?.Value == "Microsoft.VisualStudio.VsPackage"),
+                    package + " lost its VS package asset.");
+                var project = XDocument.Load(Path.Combine(root, "src", package, package + ".csproj"));
+                Assert(project.Descendants("Reference").Any(reference =>
+                        reference.Attribute("Include")?.Value == "System.ComponentModel.Composition"),
+                    package + " does not reference System.ComponentModel.Composition for the light bulb exports.");
+            }
+
+            var provider = File.ReadAllText(Path.Combine(root, "src", "CppPilot", "CppPilotSuggestedActions.cs"));
+            Assert(provider.Contains("[Export(typeof(ISuggestedActionsSourceProvider))]")
+                    && provider.Contains("[ContentType(\"C/C++\")]"),
+                "The light bulb provider is no longer exported for C and C++ editors.");
+        }
+
         private static void AssertPackageContract(
             string projectPath,
             string manifestPath,
