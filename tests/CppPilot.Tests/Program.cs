@@ -451,7 +451,9 @@ namespace CppPilot.Tests
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
-            if (!thread.Join(TimeSpan.FromSeconds(10)))
+            // A test takes about a second here, but the first WPF window of a run can take more
+            // than ten on a GitHub runner; the limit only has to catch a test that hangs.
+            if (!thread.Join(TimeSpan.FromSeconds(60)))
             {
                 throw new InvalidOperationException(
                     "The WPF chat rendering test did not complete.");
