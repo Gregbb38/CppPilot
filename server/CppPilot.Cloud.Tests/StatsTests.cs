@@ -78,6 +78,31 @@ public sealed class StatsTests : IDisposable
         Assert.False(Stats.IsAuthorized(null, "s3cret"));
     }
 
+    [Theory]
+    [InlineData("GET", "?1", "navigate", "document", null, null, true)]
+    [InlineData("HEAD", "?1", "navigate", "document", null, null, false)]
+    [InlineData("POST", "?1", "navigate", "document", null, null, false)]
+    [InlineData("GET", null, null, null, null, null, false)]
+    [InlineData("GET", null, "navigate", "document", null, null, false)]
+    [InlineData("GET", "?0", "navigate", "document", null, null, false)]
+    [InlineData("GET", "?1", "cors", "empty", null, null, false)]
+    [InlineData("GET", "?1", "navigate", "iframe", null, null, false)]
+    [InlineData("GET", "?1", "navigate", "document", "prefetch", null, false)]
+    [InlineData("GET", "?1", "navigate", "document", null, "prefetch;prerender", false)]
+    public void InstallCountsRequireUserNavigationInsteadOfLinkChecksOrPrefetch(
+        string method, string? user, string? mode, string? destination, string? purpose, string? secPurpose, bool expected)
+    {
+        var request = new DefaultHttpContext().Request;
+        request.Method = method;
+        foreach (var (name, value) in new[] {
+            ("Sec-Fetch-User", user), ("Sec-Fetch-Mode", mode), ("Sec-Fetch-Dest", destination),
+            ("Purpose", purpose), ("Sec-Purpose", secPurpose) })
+        {
+            if (value != null) request.Headers[name] = value;
+        }
+        Assert.Equal(expected, Stats.IsInstallNavigation(request));
+    }
+
     [Fact]
     public void CountsAddUpByDaySourceAndName()
     {

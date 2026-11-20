@@ -68,6 +68,17 @@ public static class Stats
     public static string? InstallPage(string? page, string? userAgent) =>
         SitePages.IsPublicPage(page) && !IsRobot(userAgent) ? page : null;
 
+    // A redirect request alone is not evidence of a click: crawlers and link checkers
+    // follow it too. Require the browser's user-activation signal and reject prefetches.
+    // Clients without Fetch Metadata still reach the Marketplace, but are not counted.
+    public static bool IsInstallNavigation(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method)
+        && request.Headers["Sec-Fetch-User"] == "?1"
+        && request.Headers["Sec-Fetch-Mode"] == "navigate"
+        && request.Headers["Sec-Fetch-Dest"] == "document"
+        && !request.Headers.ContainsKey("Purpose")
+        && !request.Headers.ContainsKey("Sec-Purpose");
+
     private static bool IsRobot(string? userAgent) =>
         string.IsNullOrWhiteSpace(userAgent) || Robots.Any(robot => userAgent.Contains(robot, StringComparison.OrdinalIgnoreCase));
 
@@ -136,6 +147,10 @@ public static class Stats
             + "Confirmation page views may include mail scanners; only an explicit confirmation approves a sign-in. "
             + "Completed sign-ins are confirmations retrieved by Visual Studio. "
             + "Email, confirmation view, and browser confirmation counts are available only since these steps were added.</p>");
+
+        body.Append("<p class=\"muted\">Install clicks count user-activated browser navigations to the Marketplace, not installations or unique visitors. "
+            + "Browsers without the activation signal are excluded. Earlier counts used a less strict filter and may include automated requests. "
+            + "Visit tables count only tagged links, so they do not include all website visits.</p>");
 
         foreach (var (source, label) in Sources.Append((Install, "Install clicks on the website, by page")))
         {

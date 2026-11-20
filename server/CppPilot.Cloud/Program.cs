@@ -64,12 +64,20 @@ var email = new EmailSender(options.Email, app.Logger, app.Services.GetRequiredS
 // Visits of the website from a tagged link (see Stats), counted once the page was served.
 app.Use(async (context, next) =>
 {
+    // Capture before the HEAD compatibility middleware temporarily rewrites the method.
+    var isGet = HttpMethods.IsGet(context.Request.Method);
     await next(context);
-    if (HttpMethods.IsGet(context.Request.Method) && context.Response.StatusCode == StatusCodes.Status200OK
+    if (isGet && context.Response.StatusCode == StatusCodes.Status200OK
         && Stats.VisitSource(context.Request.Query["from"], context.Request.Headers.UserAgent) is { } source
         && Stats.PageName(context.Request.Path.Value ?? string.Empty) is { } page)
     {
         CountEvent(source, page);
+    }
+    if (isGet && context.Request.Path == "/install" && context.Response.StatusCode == StatusCodes.Status302Found
+        && Stats.IsInstallNavigation(context.Request)
+        && Stats.InstallPage(context.Request.Query["page"], context.Request.Headers.UserAgent) is { } from)
+    {
+        CountEvent(Stats.Install, from);
     }
 });
 
@@ -119,13 +127,9 @@ IResult PublicPage(HttpContext context)
 foreach (var route in new[] { "/", "/docs", "/search", "/get-started", "/errors", "/errors/{code}",
     "/guides", "/guides/{slug}", "/features", "/features/{slug}", "/pricing", "/terms", "/refunds", "/privacy", "/fr/{**page}", "/de/{**page}", "/it/{**page}", "/es/{**page}" })
     app.MapGet(route, PublicPage);
-// The website's links to the Marketplace: count the click with its page, then go to the Marketplace.
-app.MapGet("/install", (HttpContext context, string? page) =>
+// Redirect every client; the middleware counts only user-activated browser navigations.
+app.MapGet("/install", (HttpContext context) =>
 {
-    if (Stats.InstallPage(page, context.Request.Headers.UserAgent) is { } from)
-    {
-        CountEvent(Stats.Install, from);
-    }
     context.Response.Headers.CacheControl = "no-store";
     return Results.Redirect(options.Site.MarketplaceUrl);
 });
