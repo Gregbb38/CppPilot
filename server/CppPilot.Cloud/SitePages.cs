@@ -60,7 +60,6 @@ public static partial class SitePages
         or "/features/code-review" or "/features/crash-analysis"
         or "/guides/analyze-crash-dump" or "/guides/speed-up-cpp-builds" or "/guides/upgrade-cpp-project"
         or "/guides/precompiled-headers" ? "2026-11-17"
-        : path == "/errors/lnk2001" ? "2026-11-14"
         : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
         || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
             ? TopicsUpdated : ContentUpdated;
@@ -359,11 +358,19 @@ public static partial class SitePages
     public static IResult Sitemap(SiteOptions site)
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" "
-            + "xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n");
+            + "xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
         foreach (var (path, language) in PublicPaths.SelectMany(path => Languages.Select(language => (LanguagePath(path, language.Code), language.Code))))
         {
-            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(EnglishPath(path))).Append("</lastmod>")
-                .Append(VideoSitemap(site, path, language)).Append("</url>\n");
+            var englishPath = EnglishPath(path);
+            xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(englishPath)).Append("</lastmod>")
+                .Append(VideoSitemap(site, path, language));
+            foreach (var alternate in Languages)
+            {
+                xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"").Append(alternate.Code)
+                    .Append("\" href=\"").Append(Encode(site.Url + LanguagePath(englishPath, alternate.Code))).Append("\" />");
+            }
+            xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(Encode(site.Url + englishPath)).Append("\" />")
+                .Append("</url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }

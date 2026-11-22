@@ -8,6 +8,36 @@ namespace CppPilot.Cloud.Tests;
 
 public class WebsiteTranslationTests
 {
+    [Fact]
+    public void SitemapLanguageAlternatesAreCompleteAndReciprocal()
+    {
+        var site = new SiteOptions();
+        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        XNamespace xhtml = "http://www.w3.org/1999/xhtml";
+        var sitemap = XDocument.Parse(Assert.IsType<ContentHttpResult>(SitePages.Sitemap(site)).ResponseContent!);
+        var pages = sitemap.Root!.Elements(ns + "url").ToDictionary(page => page.Element(ns + "loc")!.Value);
+        Assert.NotEmpty(pages);
+        foreach (var (url, page) in pages)
+        {
+            var englishPath = SitePages.EnglishPath(new Uri(url).AbsolutePath);
+            var links = page.Elements(xhtml + "link").ToArray();
+            Assert.Equal(SitePages.Languages.Count + 1, links.Length);
+            foreach (var language in SitePages.Languages)
+            {
+                var alternateUrl = site.Url + SitePages.LanguagePath(englishPath, language.Code);
+                var link = Assert.Single(links, link => (string?)link.Attribute("hreflang") == language.Code);
+                Assert.Equal("alternate", (string?)link.Attribute("rel"));
+                Assert.Equal(alternateUrl, (string?)link.Attribute("href"));
+                Assert.Contains(pages[alternateUrl].Elements(xhtml + "link"), reciprocal =>
+                    (string?)reciprocal.Attribute("hreflang") == SitePages.PathLanguage(new Uri(url).AbsolutePath)
+                    && (string?)reciprocal.Attribute("href") == url);
+            }
+            var fallback = Assert.Single(links, link => (string?)link.Attribute("hreflang") == "x-default");
+            Assert.Equal("alternate", (string?)fallback.Attribute("rel"));
+            Assert.Equal(site.Url + englishPath, (string?)fallback.Attribute("href"));
+        }
+    }
+
     [Theory]
     [InlineData("fr")]
     [InlineData("de")]
