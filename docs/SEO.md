@@ -3,6 +3,14 @@
 Reviewed on 14 November 2026. Website source: `server/CppPilot.Cloud`.
 This revision adds the multilingual version and the editorial corrections described below.
 
+On 26 November 2026, the LNK2001, C2440, and C2664 guides gained complete downloadable
+reproductions. Each ZIP contains broken and corrected console sources, a build script, and
+English instructions. The article sections are translated into all five site languages and
+show the same source files as the downloads. Both expected failures and corrected program
+outputs were verified with MSVC 19.51.36260 for x64 on Windows. Only these three guides'
+editorial dates were advanced. This improves reproducibility; it does not establish or
+guarantee Google indexing.
+
 ## Implemented
 
 - Each of the 56 public pages has five language variants (280 sitemap URLs), with its own title and description, one H1, and a canonical URL without attribution parameters. The documentation portal is included; search-result pages use noindex and are excluded.
@@ -25,6 +33,13 @@ The targeted SitePagesTests cover metadata uniqueness across the sitemap, valid 
 ```powershell
 dotnet test server/CppPilot.Cloud.Tests/CppPilot.Cloud.Tests.csproj --no-restore --filter FullyQualifiedName~SitePagesTests
 ```
+
+Include `DownloadExamplesTests` and `WebsiteTranslationTests` when changing the downloadable
+examples. Downloads are served at `/examples/lnk2001.zip`, `/examples/c2440.zip`, and
+`/examples/c2664.zip`; only these names are accepted. Generated sample build outputs are
+excluded from embedded resources and Git. To verify a sample, extract its ZIP and follow its
+README from an x64 Native Tools Command Prompt; check the broken build's diagnostic, then
+the corrected build's exit code and executable output.
 
 Local HTTP checks verify the sitemap pages, GET/HEAD redirects with attribution parameters, unknown-guide 404s, and account-page noindex. Search regression tests are in DocumentationSearchTests. These checks validate the implementation, not Google's indexing state.
 

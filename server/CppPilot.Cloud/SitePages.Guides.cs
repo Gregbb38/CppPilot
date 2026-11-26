@@ -635,6 +635,7 @@ public static partial class SitePages
                   <div class="examples-intro"><p class="error-eyebrow">Causes &amp; corrections</p>
                   <p>Find the case that matches your build. Each example shows what changes and why.</p></div>
                   <ol class="causes">{{causes}}</ol>
+                  {{ReproducibleErrorExample(guide.Code)}}
                   {{SourceNotes(guide.Path)}}
                   <section class="error-workflow">
                     <p class="error-eyebrow">In your workspace</p><h2>Investigate {{guide.Code}} with CppPilot</h2>

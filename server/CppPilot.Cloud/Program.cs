@@ -136,6 +136,7 @@ app.MapGet("/install", (HttpContext context) =>
 app.MapGet("/robots.txt", (HttpContext context) => SitePages.Robots(options.Site, context.Request.Host.Host));
 app.MapGet("/sitemap.xml", () => SitePages.Sitemap(options.Site));
 app.MapGet("/favicon.png", () => SitePages.Favicon());
+app.MapGet("/examples/{name}", (string name) => SitePages.DownloadErrorExample(name));
 app.MapGet("/favicon.ico", () => Results.Redirect("/favicon.png", permanent: true));
 app.MapGet("/images/{name}", (string name, HttpContext context) =>
 {
