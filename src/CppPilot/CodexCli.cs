@@ -33,7 +33,7 @@ namespace CppPilot
         private static readonly Regex CommandFilePath = new Regex(
             @"(?:""(?<double>[^""]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))"""
                 + @"|'(?<single>[^']+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))'"
-                + @"|(?<plain>(?:[A-Za-z]:)?[A-Za-z0-9_./\\-]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets)))",
+                + @"|(?<plain>(?:[A-Za-z]:)?[A-Za-z0-9_./\\-]+\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|ini|json|xml|yml|yaml|toml|md|txt|cmake|vcxproj|sln|props|targets))(?![A-Za-z0-9_]))",
             RegexOptions.Compiled
                 | RegexOptions.CultureInvariant
                 | RegexOptions.IgnoreCase);

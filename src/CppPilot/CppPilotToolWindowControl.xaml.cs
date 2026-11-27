@@ -842,7 +842,7 @@ namespace CppPilot
                     UpdateOperationMetadata();
                 }
 
-                var paragraph = new Paragraph(new Run(line))
+                var activityBlock = AgentActivityView.Create(line) ?? new Paragraph(new Run(line))
                 {
                     Margin = new Thickness(0, 2, 0, 2)
                 };
@@ -851,10 +851,10 @@ namespace CppPilot
                     && IsChatTranscriptDisplayed
                         ? chatMessagesSection.Blocks
                         : ResultDocument.Document.Blocks;
-                blocks.Add(paragraph);
+                blocks.Add(activityBlock);
                 renderedActivities.Enqueue(new RenderedActivity(
                     blocks,
-                    paragraph,
+                    activityBlock,
                     line.Length));
                 activityCharacters += line.Length;
                 TrimActivity();
@@ -3203,7 +3203,7 @@ namespace CppPilot
             {
                 var activity = renderedActivities.Dequeue();
                 activityCharacters -= activity.Characters;
-                activity.Blocks.Remove(activity.Paragraph);
+                activity.Blocks.Remove(activity.Block);
             }
         }
 
@@ -3255,16 +3255,16 @@ namespace CppPilot
         {
             public RenderedActivity(
                 BlockCollection blocks,
-                Paragraph paragraph,
+                Block block,
                 int characters)
             {
                 Blocks = blocks;
-                Paragraph = paragraph;
+                Block = block;
                 Characters = characters;
             }
 
             public BlockCollection Blocks { get; }
-            public Paragraph Paragraph { get; }
+            public Block Block { get; }
             public int Characters { get; }
         }
     }

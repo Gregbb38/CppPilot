@@ -124,6 +124,15 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Review Git changes", "Examiner les modifications Git" },
+                { "Run validation", "Vérifier les changements" },
+                { "Search files", "Rechercher des fichiers" },
+                { "Read files", "Lire des fichiers" },
+                { "Inspect workspace", "Examiner l’espace de travail" },
+                { "Run command", "Exécuter une commande" },
+                { "Update files", "Modifier des fichiers" },
+                { "Use tool", "Utiliser un outil" },
+                { "Activity details", "Détails de l’activité" },
                 { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "forfait {0} jusqu’au {3}, {1} % du quota hebdomadaire et {2} % du quota mensuel utilisés" },
                 { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
                 { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "forfait {0}, {1} % du quota hebdomadaire et {2} % du quota mensuel utilisés" },
@@ -658,6 +667,15 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Review Git changes", "Git-Änderungen prüfen" },
+                { "Run validation", "Validierung ausführen" },
+                { "Search files", "Dateien suchen" },
+                { "Read files", "Dateien lesen" },
+                { "Inspect workspace", "Arbeitsbereich untersuchen" },
+                { "Run command", "Befehl ausführen" },
+                { "Update files", "Dateien bearbeiten" },
+                { "Use tool", "Werkzeug verwenden" },
+                { "Activity details", "Aktivitätsdetails" },
                 { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "Tarif {0} bis {3}, {1} % des wöchentlichen und {2} % des monatlichen Kontingents verbraucht" },
                 { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
                 { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "Tarif {0}, {1} % des wöchentlichen und {2} % des monatlichen Kontingents verbraucht" },
@@ -1179,6 +1197,15 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Review Git changes", "Esamina modifiche Git" },
+                { "Run validation", "Esegui verifica" },
+                { "Search files", "Cerca file" },
+                { "Read files", "Leggi file" },
+                { "Inspect workspace", "Esamina area di lavoro" },
+                { "Run command", "Esegui comando" },
+                { "Update files", "Modifica file" },
+                { "Use tool", "Usa strumento" },
+                { "Activity details", "Dettagli attività" },
                 { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "piano {0} fino al {3}, {1}% della quota settimanale e {2}% della quota mensile utilizzati" },
                 { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
                 { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "piano {0}, {1}% della quota settimanale e {2}% della quota mensile utilizzati" },
@@ -1699,6 +1726,15 @@ namespace CppPilot
         {
             return Extend(Dictionary(new[,]
             {
+                { "Review Git changes", "Revisar cambios de Git" },
+                { "Run validation", "Ejecutar validación" },
+                { "Search files", "Buscar archivos" },
+                { "Read files", "Leer archivos" },
+                { "Inspect workspace", "Examinar área de trabajo" },
+                { "Run command", "Ejecutar comando" },
+                { "Update files", "Modificar archivos" },
+                { "Use tool", "Usar herramienta" },
+                { "Activity details", "Detalles de actividad" },
                 { "{0} plan until {3}, {1}% of the weekly and {2}% of the monthly allowance used", "plan {0} hasta el {3}, {1} % de la cuota semanal y {2} % de la cuota mensual usados" },
                 { "CppPilot Cloud ({0}), {1}", "CppPilot Cloud ({0}), {1}" },
                 { "{0} plan, {1}% of the weekly and {2}% of the monthly allowance used", "plan {0}, {1} % de la cuota semanal y {2} % de la cuota mensual usados" },
