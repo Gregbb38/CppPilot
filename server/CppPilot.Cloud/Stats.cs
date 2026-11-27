@@ -29,10 +29,12 @@ public static class Stats
     public const string RelayAnswered = "answered";
     public const string RelayProviderError = "provider-error";
     public const string RelayUnreachable = "provider-unreachable";
+    public const string RelayKeyRefused = "provider-key-refused";
 
     private static readonly (string Name, string Label)[] RelayOutcomes =
     {
         (RelayAnswered, "Answered"),
+        (RelayKeyRefused, "Failed: the service's OpenAI key was refused"),
         (RelayProviderError, "Failed: error from the AI provider"),
         (RelayUnreachable, "Failed: AI provider not reached"),
         ("invalid_token", "Refused: invalid token"),

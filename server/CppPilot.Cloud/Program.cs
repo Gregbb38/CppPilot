@@ -776,6 +776,24 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
             succeeded = upstream.IsSuccessStatusCode;
             status = (int)upstream.StatusCode;
 
+            // The service's own OpenAI key was refused (expired, revoked, or without access to
+            // the model): passing 401 on would make Codex and CppPilot blame the user's sign-in.
+            if (IsServiceKeyFault(status))
+            {
+                await using var refusal = await upstream.Content.ReadAsStreamAsync(context.RequestAborted);
+                var excerpt = new byte[1000];
+                var length = 0;
+                int count;
+                while (length < excerpt.Length
+                    && (count = await refusal.ReadAsync(excerpt.AsMemory(length), context.RequestAborted)) > 0)
+                {
+                    length += count;
+                }
+                failure.Write(excerpt, 0, length);
+                return Error(StatusCodes.Status503ServiceUnavailable, "cpppilot_unavailable",
+                    "CppPilot Cloud is temporarily unavailable.");
+            }
+
             context.Response.StatusCode = (int)upstream.StatusCode;
             context.Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/json";
             await using var body = await upstream.Content.ReadAsStreamAsync(context.RequestAborted);
@@ -795,6 +813,13 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
                 await context.Response.Body.FlushAsync(context.RequestAborted);
             }
         }
+        catch (HttpRequestException exception) when (!context.RequestAborted.IsCancellationRequested && status == 0)
+        {
+            var message = System.Text.Encoding.UTF8.GetBytes(exception.Message);
+            failure.Write(message, 0, Math.Min(message.Length, 1000));
+            return Error(StatusCodes.Status503ServiceUnavailable, "cpppilot_unavailable",
+                "CppPilot Cloud is temporarily unavailable.");
+        }
         catch (Exception exception) when (
             context.RequestAborted.IsCancellationRequested
             && (exception is OperationCanceledException || exception is IOException))
@@ -812,8 +837,10 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
             }
             else
             {
-                CountEvent(Stats.Relay, status == 0 ? Stats.RelayUnreachable : Stats.RelayProviderError);
-                app.Logger.LogWarning(
+                CountEvent(Stats.Relay, status == 0 ? Stats.RelayUnreachable
+                    : IsServiceKeyFault(status) ? Stats.RelayKeyRefused : Stats.RelayProviderError);
+                app.Logger.Log(
+                    IsServiceKeyFault(status) ? LogLevel.Error : LogLevel.Warning,
                     "Account {Account}: the AI provider answered {Status} to a {Path} request: {Error}",
                     account.Id,
                     status == 0 ? "nothing" : status.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -828,6 +855,9 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
         gate.Release();
     }
 }
+
+static bool IsServiceKeyFault(int status) =>
+    status == StatusCodes.Status401Unauthorized || status == StatusCodes.Status403Forbidden;
 
 // A relay request refused before it reaches the provider: logged and counted, so that a
 // signed-in account without usage shows why.
