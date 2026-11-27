@@ -24,6 +24,27 @@ public static class Stats
     public const string Subscribed = "subscribed";
     public const string Unsubscribed = "unsubscribed";
 
+    // What became of the requests Codex sent through the relay; the name is the outcome.
+    public const string Relay = "relay";
+    public const string RelayAnswered = "answered";
+    public const string RelayProviderError = "provider-error";
+    public const string RelayUnreachable = "provider-unreachable";
+
+    private static readonly (string Name, string Label)[] RelayOutcomes =
+    {
+        (RelayAnswered, "Answered"),
+        (RelayProviderError, "Failed: error from the AI provider"),
+        (RelayUnreachable, "Failed: AI provider not reached"),
+        ("invalid_token", "Refused: invalid token"),
+        ("cpppilot_chat_not_included", "Refused: chat not in the plan"),
+        ("cpppilot_quota_exceeded", "Refused: monthly allowance used up"),
+        ("cpppilot_weekly_quota_exceeded", "Refused: weekly allowance used up"),
+        ("cpppilot_capacity", "Refused: daily spending cap"),
+        ("cpppilot_concurrency", "Refused: too many requests at once"),
+        ("cpppilot_unavailable", "Refused: no price for the model"),
+        ("invalid_request", "Refused: invalid request")
+    };
+
     // The source of the clicks on the website's links to the Marketplace; the name is the page.
     public const string Install = "install";
 
@@ -122,7 +143,7 @@ public static class Stats
             SHA256.HashData(Encoding.UTF8.GetBytes(password)));
     }
 
-    public static IResult Page(IReadOnlyList<EventCount> counts, DateTimeOffset now)
+    public static IResult Page(IReadOnlyList<EventCount> counts, DateTimeOffset now, IReadOnlyList<PlanUsage>? usage = null)
     {
         var today = AccountStore.CurrentDay(now);
         var periods = new[] { (Days: 1, Label: "Today"), (Days: 7, Label: "7 days"), (Days: 30, Label: "30 days"), (Days: 90, Label: "90 days") };
@@ -147,6 +168,29 @@ public static class Stats
             + "Confirmation page views may include mail scanners; only an explicit confirmation approves a sign-in. "
             + "Completed sign-ins are confirmations retrieved by Visual Studio. "
             + "Email, confirmation view, and browser confirmation counts are available only since these steps were added.</p>");
+
+        if (usage != null)
+        {
+            body.Append("<h2>Accounts and usage this month</h2><table><tr><th>Plan</th><th>Accounts</th><th>Active this month</th><th>Requests</th><th>Cost (USD)</th></tr>");
+            foreach (var plan in usage)
+            {
+                body.Append("<tr><td>").Append(Encode(plan.Plan)).Append("</td><td>")
+                    .Append(plan.Accounts.ToString(CultureInfo.InvariantCulture)).Append("</td><td>")
+                    .Append(plan.ActiveAccounts.ToString(CultureInfo.InvariantCulture)).Append("</td><td>")
+                    .Append(plan.Requests.ToString(CultureInfo.InvariantCulture)).Append("</td><td>")
+                    .Append(plan.CostUsd.ToString("0.0000", CultureInfo.InvariantCulture)).Append("</td></tr>");
+            }
+            body.Append("</table><p class=\"muted\">Active accounts sent at least one answered request this UTC month. "
+                + "Accounts are counted under their current plan.</p>");
+        }
+
+        body.Append("<h2>Requests from Codex</h2><table>").Append(header);
+        foreach (var (name, label) in RelayOutcomes)
+        {
+            body.Append("<tr><td>").Append(Encode(label)).Append("</td>")
+                .Append(Cells(count => count.Source == Relay && count.Name == name)).Append("</tr>");
+        }
+        body.Append("</table><p class=\"muted\">One Codex action sends several requests. Counted since this table was added.</p>");
 
         body.Append("<p class=\"muted\">Install clicks count user-activated browser navigations to the Marketplace, not installations or unique visitors. "
             + "Browsers without the activation signal are excluded. Earlier counts used a less strict filter and may include automated requests. "

@@ -42,6 +42,9 @@ public sealed class Device
 
 public sealed record EventCount(string Day, string Source, string Name, int Count);
 
+// A plan's accounts and what they used in a month, for the statistics page.
+public sealed record PlanUsage(string Plan, int Accounts, int ActiveAccounts, int Requests, decimal CostUsd);
+
 public enum SubscriptionUpdate
 {
     Applied,
@@ -348,6 +351,24 @@ public sealed class AccountStore
             INSERT INTO event_counts (day, source, name, count) VALUES ($day, $source, $name, 1)
             ON CONFLICT (day, source, name) DO UPDATE SET count = count + 1
             """, ("$day", CurrentDay(now)), ("$source", source), ("$name", name));
+    }
+
+    public List<PlanUsage> GetPlanUsage(string month)
+    {
+        using var connection = Open();
+        using var command = Command(connection, null, """
+            SELECT a.plan, COUNT(*), COUNT(u.account_id), COALESCE(SUM(u.requests), 0), COALESCE(SUM(u.cost_nano), 0)
+            FROM accounts a LEFT JOIN usage u ON u.account_id = a.id AND u.month = $month AND u.requests > 0
+            GROUP BY a.plan ORDER BY a.plan
+            """, ("$month", month));
+        using var reader = command.ExecuteReader();
+        var plans = new List<PlanUsage>();
+        while (reader.Read())
+        {
+            plans.Add(new PlanUsage(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
+                reader.GetInt64(4) / NanoDollars));
+        }
+        return plans;
     }
 
     public List<EventCount> GetEventCounts(DateTimeOffset since)

@@ -162,7 +162,7 @@ app.MapGet("/stats", (HttpContext context) =>
     }
     context.Response.Headers.CacheControl = "no-store";
     var now = DateTimeOffset.UtcNow;
-    return Stats.Page(store.GetEventCounts(now.AddDays(-89)), now);
+    return Stats.Page(store.GetEventCounts(now.AddDays(-89)), now, store.GetPlanUsage(AccountStore.CurrentMonth(now)));
 });
 
 // For the hosting platform's health check: the service runs and its database answers.
@@ -682,7 +682,7 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     var account = Authenticate(context);
     if (account == null)
     {
-        return Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
+        return Refuse(null, StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
     }
 
     var plan = options.Plans[account.Plan];
@@ -690,14 +690,14 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     // are refused when the plan does not include the chat.
     if (!plan.Chat && string.Equals(context.Request.Headers["X-CppPilot-Action"], "chat", StringComparison.Ordinal))
     {
-        return Error(StatusCodes.Status403Forbidden, "cpppilot_chat_not_included",
+        return Refuse(account, StatusCodes.Status403Forbidden, "cpppilot_chat_not_included",
             "The AI chat is not included in the " + account.Plan + " plan of CppPilot Cloud.");
     }
     if (store.GetDailySpend(DateTimeOffset.UtcNow) >= options.MaximumDailySpendUsd)
     {
         app.Logger.LogError("The daily spending limit of {Limit} USD is reached: requests are refused until midnight UTC.",
             options.MaximumDailySpendUsd);
-        return Error(StatusCodes.Status503ServiceUnavailable, "cpppilot_capacity",
+        return Refuse(account, StatusCodes.Status503ServiceUnavailable, "cpppilot_capacity",
             "CppPilot Cloud has reached its capacity for today. Try again tomorrow.");
     }
     var month = AccountStore.CurrentMonth(DateTimeOffset.UtcNow);
@@ -706,7 +706,7 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
         var week = store.GetRollingWeek(account.Id, DateTimeOffset.UtcNow);
         if (week.CostUsd >= weeklyLimit)
         {
-            return Error(StatusCodes.Status402PaymentRequired, "cpppilot_weekly_quota_exceeded",
+            return Refuse(account, StatusCodes.Status402PaymentRequired, "cpppilot_weekly_quota_exceeded",
                 "The weekly CppPilot Cloud allowance of the " + account.Plan + " plan is used up. It frees up progressively over seven days"
                 + (week.NextRelease is { } release ? ", starting " + release.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture) : string.Empty)
                 + ".");
@@ -714,21 +714,21 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     }
     if (store.GetUsage(account.Id, month).CostUsd >= plan.MonthlyLimitUsd)
     {
-        return Error(StatusCodes.Status402PaymentRequired, "cpppilot_quota_exceeded",
+        return Refuse(account, StatusCodes.Status402PaymentRequired, "cpppilot_quota_exceeded",
             "The monthly CppPilot Cloud allowance of the " + account.Plan
             + " plan is used up. Upgrade from CppPilot Home > CppPilot Cloud in Visual Studio, or wait for the next month.");
     }
     if (!options.Prices.TryGetValue(plan.Model, out var price))
     {
         app.Logger.LogError("No price is configured for model {Model}.", plan.Model);
-        return Error(StatusCodes.Status503ServiceUnavailable, "cpppilot_unavailable",
+        return Refuse(account, StatusCodes.Status503ServiceUnavailable, "cpppilot_unavailable",
             "CppPilot Cloud is temporarily unavailable.");
     }
 
     var gate = running.GetOrAdd(account.Id, _ => new SemaphoreSlim(options.MaximumConcurrentRequests));
     if (!await gate.WaitAsync(0))
     {
-        return Error(StatusCodes.Status429TooManyRequests, "cpppilot_concurrency",
+        return Refuse(account, StatusCodes.Status429TooManyRequests, "cpppilot_concurrency",
             "Too many CppPilot Cloud requests are running for this account.");
     }
     try
@@ -736,13 +736,16 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
         var request = await ReadRequestAsync(context, plan);
         if (request == null)
         {
-            return Error(StatusCodes.Status400BadRequest, "invalid_request", "The request is not a Responses API request.");
+            return Refuse(account, StatusCodes.Status400BadRequest, "invalid_request", "The request is not a Responses API request.");
         }
 
         var streamed = request["stream"] is JsonValue stream && stream.TryGetValue<bool>(out var value) && value;
         var requestJson = request.ToJsonString();
         var reader = new ResponseUsageReader(streamed);
         var succeeded = false;
+        var status = 0;
+        // The start of a failed answer, for the log: the provider's error, never the user's code.
+        using var failure = new MemoryStream();
         try
         {
             using var upstreamRequest = new HttpRequestMessage(HttpMethod.Post, path)
@@ -755,6 +758,7 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
                 HttpCompletionOption.ResponseHeadersRead,
                 context.RequestAborted);
             succeeded = upstream.IsSuccessStatusCode;
+            status = (int)upstream.StatusCode;
 
             context.Response.StatusCode = (int)upstream.StatusCode;
             context.Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/json";
@@ -766,6 +770,10 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
                 if (succeeded)
                 {
                     reader.Append(buffer.AsSpan(0, read));
+                }
+                else if (failure.Length < 1000)
+                {
+                    failure.Write(buffer, 0, Math.Min(read, 1000 - (int)failure.Length));
                 }
                 await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), context.RequestAborted);
                 await context.Response.Body.FlushAsync(context.RequestAborted);
@@ -782,6 +790,20 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
         {
             reader.Complete();
             RecordUsage(account, month, price, reader.Usage, succeeded, requestJson.Length);
+            if (succeeded)
+            {
+                CountEvent(Stats.Relay, Stats.RelayAnswered);
+            }
+            else
+            {
+                CountEvent(Stats.Relay, status == 0 ? Stats.RelayUnreachable : Stats.RelayProviderError);
+                app.Logger.LogWarning(
+                    "Account {Account}: the AI provider answered {Status} to a {Path} request: {Error}",
+                    account.Id,
+                    status == 0 ? "nothing" : status.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    path,
+                    System.Text.Encoding.UTF8.GetString(failure.GetBuffer(), 0, (int)failure.Length).ReplaceLineEndings(" "));
+            }
         }
         return Results.Empty;
     }
@@ -789,6 +811,16 @@ async Task<IResult> RelayAsync(HttpContext context, IHttpClientFactory clients, 
     {
         gate.Release();
     }
+}
+
+// A relay request refused before it reaches the provider: logged and counted, so that a
+// signed-in account without usage shows why.
+IResult Refuse(Account? account, int status, string code, string message)
+{
+    CountEvent(Stats.Relay, code);
+    app.Logger.LogWarning("Account {Account}: a request was refused with {Status} {Code}.",
+        account?.Id ?? "(unknown token)", status, code);
+    return Error(status, code, message);
 }
 
 // OpenAI bills a request even when its answer is interrupted. Without a reported usage, the
