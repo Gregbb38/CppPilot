@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: November 9, 2026
+Last updated: November 27, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user, or, when the user chooses it, the official
@@ -54,6 +54,9 @@ When CppPilot Cloud is first used and no complete Codex CLI is installed,
 CppPilot asks for permission, then downloads the official Codex CLI package from
 OpenAI's GitHub releases, verifies it against a checksum built into CppPilot, and
 extracts it under `%LocalAppData%\CppPilot\codex`. It runs no installer.
+CppPilot tells CppPilot Cloud whether the download was offered, declined,
+completed, or failed. The service adds these steps to anonymous daily totals and
+records neither the account nor any other detail.
 
 ## Data stored locally
 

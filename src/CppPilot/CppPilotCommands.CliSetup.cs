@@ -940,6 +940,8 @@ namespace CppPilot
                 return true;
             }
 
+            var cloud = preferencesStore.GetCloudSignIn();
+            CppPilotCloudClient.ReportEvent(cloud, CppPilotCloudClient.CodexDownloadOffered);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             if (VsShellUtilities.ShowMessageBox(
                     package,
@@ -952,6 +954,7 @@ namespace CppPilot
                     OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
                     OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) != (int)VSConstants.MessageBoxResult.IDYES)
             {
+                CppPilotCloudClient.ReportEvent(cloud, CppPilotCloudClient.CodexDownloadDeclined);
                 return false;
             }
             try
@@ -965,6 +968,7 @@ namespace CppPilot
                 || exception is IOException || exception is UnauthorizedAccessException
                 || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
             {
+                CppPilotCloudClient.ReportEvent(cloud, CppPilotCloudClient.CodexDownloadFailed);
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
                 ShowSetupMessage(
                     CppPilotLocalizer.Format("CppPilot could not download Codex.\n\n{0}",
@@ -975,6 +979,7 @@ namespace CppPilot
                 return false;
             }
             CodexCli.ClearInstallationCache();
+            CppPilotCloudClient.ReportEvent(cloud, CppPilotCloudClient.CodexDownloadSucceeded);
             toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
                 "Codex {0} downloaded and verified.", CodexDownload.Version));
             return true;

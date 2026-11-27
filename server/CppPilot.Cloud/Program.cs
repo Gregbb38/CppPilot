@@ -245,6 +245,22 @@ app.MapPost("/v1/cpppilot/auth/revoke", (HttpContext context) =>
         : Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
 });
 
+// Steps of the extension's setup, counted as anonymous daily totals: the token only keeps
+// strangers from adding counts, and neither the account nor any detail is recorded.
+app.MapPost("/v1/cpppilot/events", (HttpContext context, ClientEvent? request) =>
+{
+    if (Authenticate(context) == null)
+    {
+        return Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
+    }
+    if (request?.Name is not { } name || !Stats.IsClientEvent(name))
+    {
+        return Error(StatusCodes.Status400BadRequest, "invalid_request", "Unknown event.");
+    }
+    CountEvent(Stats.Client, name);
+    return Results.NoContent();
+});
+
 // Opening the link only shows a confirmation: mail scanners that open links must not sign in.
 app.MapGet("/signin/confirm", (string? t) =>
 {
@@ -895,5 +911,7 @@ static IResult Error(int status, string code, string message) =>
     Results.Json(new { error = new { message, type = code, code } }, statusCode: status);
 
 public sealed record AuthPoll(string? Session);
+
+public sealed record ClientEvent(string? Name);
 
 public sealed record AuthStart(string? Device);

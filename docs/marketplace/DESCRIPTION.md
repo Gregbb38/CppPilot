@@ -77,7 +77,7 @@ Every result—an error explanation, a review, a crash analysis, a project analy
 - In a folder opened without a solution, such as a CMake folder, CppPilot explains how to build with **Build > Build All** and then check the errors.
 - A button in AI Chat brings you back to the latest message in a long conversation.
 - Review findings whose location the AI writes as a Markdown link are shown with a clean title and a clickable location.
-- **CppPilot no longer includes telemetry**, not even optional: it sends nothing to its publisher.
+- **CppPilot no longer includes telemetry**, not even optional.
 
 ## Visual Studio integration for Codex and Claude
 
@@ -151,8 +151,8 @@ A separate CppPilot package is available for Visual Studio 2019.
 
 CppPilot runs your locally installed Codex or Claude CLI under your own authentication and configuration, or Codex through CppPilot Cloud when you choose it. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic.
 
-CppPilot itself has no telemetry and sends nothing to its publisher. Conversations, preferences, and logs stay on your computer.
+CppPilot itself has no telemetry. Conversations, preferences, and logs stay on your computer.
 
-With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy?from=marketplace).
+With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. It also counts, as anonymous daily totals, whether the Codex download was offered, declined, completed, or failed. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy?from=marketplace).
 
 CppPilot is an independent extension and is not an official Microsoft, OpenAI, or Anthropic product.

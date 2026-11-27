@@ -45,6 +45,19 @@ public static class Stats
         ("invalid_request", "Refused: invalid request")
     };
 
+    // Setup steps the extension reports for signed-in Cloud users; the name is the step.
+    public const string Client = "client";
+
+    private static readonly (string Name, string Label)[] ClientEvents =
+    {
+        ("codex-download-offered", "Codex download offered"),
+        ("codex-download-declined", "Codex download declined"),
+        ("codex-download-succeeded", "Codex downloaded"),
+        ("codex-download-failed", "Codex download failed")
+    };
+
+    public static bool IsClientEvent(string name) => ClientEvents.Any(item => item.Name == name);
+
     // The source of the clicks on the website's links to the Marketplace; the name is the page.
     public const string Install = "install";
 
@@ -183,6 +196,15 @@ public static class Stats
             body.Append("</table><p class=\"muted\">Active accounts sent at least one answered request this UTC month. "
                 + "Accounts are counted under their current plan.</p>");
         }
+
+        body.Append("<h2>Codex download in Visual Studio</h2><table>").Append(header);
+        foreach (var (name, label) in ClientEvents)
+        {
+            body.Append("<tr><td>").Append(Encode(label)).Append("</td>")
+                .Append(Cells(count => count.Source == Client && count.Name == name)).Append("</tr>");
+        }
+        body.Append("</table><p class=\"muted\">Reported by versions of CppPilot released after 1.13.4, only for signed-in Cloud users without a complete Codex. "
+            + "Offered minus declined, downloaded and failed are setups closed or cancelled during the download.</p>");
 
         body.Append("<h2>Requests from Codex</h2><table>").Append(header);
         foreach (var (name, label) in RelayOutcomes)

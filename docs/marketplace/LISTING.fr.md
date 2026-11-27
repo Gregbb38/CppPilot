@@ -70,7 +70,7 @@ Les autorisations mémorisées peuvent être consultées, révoquées individuel
 
 ## Confidentialité et contrôle
 
-CppPilot exécute le Codex CLI ou le Claude Code CLI installé localement avec votre authentification et votre configuration. Le code et le contexte nécessaires à une opération peuvent être transmis par le CLI sélectionné à OpenAI ou Anthropic. CppPilot lui-même n’a aucune télémétrie et n’envoie rien à son éditeur.
+CppPilot exécute le Codex CLI ou le Claude Code CLI installé localement avec votre authentification et votre configuration. Le code et le contexte nécessaires à une opération peuvent être transmis par le CLI sélectionné à OpenAI ou Anthropic. CppPilot lui-même n’a aucune télémétrie ; seul CppPilot Cloud, si vous vous y connectez, reçoit vos requêtes et compte les étapes d’installation en totaux quotidiens anonymes.
 
 Avec CppPilot Cloud, Codex envoie ses requêtes à CppPilot Cloud, qui les relaie à OpenAI sans en conserver le contenu et décompte leur coût de votre forfait. Voir https://cpppilot.com/privacy.
 

@@ -135,6 +135,9 @@ public sealed class StatsTests : IDisposable
         store.AddUsage(active.Id, "2026-10", new TokenUsage(1000, 0, 100), 0.5m, Now.AddDays(-30));
         store.CountEvent(Stats.Relay, Stats.RelayAnswered, Now);
         store.CountEvent(Stats.Relay, "cpppilot_quota_exceeded", Now);
+        store.CountEvent(Stats.Client, "codex-download-declined", Now);
+        Assert.True(Stats.IsClientEvent("codex-download-failed"));
+        Assert.False(Stats.IsClientEvent("anything-else"));
 
         var usage = store.GetPlanUsage("2026-11");
         Assert.Equal(new[] { new PlanUsage("free", 2, 1, 2, 0.003m), new PlanUsage("pro", 1, 0, 0, 0m) }, usage);
@@ -143,6 +146,7 @@ public sealed class StatsTests : IDisposable
         Assert.Contains("<tr><td>free</td><td>2</td><td>1</td><td>2</td><td>0.0030</td></tr>", html);
         Assert.Contains("<tr><td>Answered</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
         Assert.Contains("<tr><td>Refused: monthly allowance used up</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
+        Assert.Contains("<tr><td>Codex download declined</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
     }
 
     [Fact]

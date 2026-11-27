@@ -25,7 +25,7 @@ public sealed class SiteOptions
     public string MarketplaceUrl { get; set; } = "https://marketplace.visualstudio.com/items?itemName=CppPilot.CppPilot";
     public string ProPrice { get; set; } = "10 EUR per month, VAT included";
     public int RefundDays { get; set; } = 14;
-    public string UpdatedOn { get; set; } = "2026-10-31";
+    public string UpdatedOn { get; set; } = "2026-11-27";
 
     // The address search engines should index; the same pages served from another host point to it.
     public string Url { get; set; } = "https://cpppilot.com";
@@ -322,7 +322,7 @@ public static partial class SitePages
               : "<li><strong>Website visits:</strong> Cloudflare Web Analytics counts the visits of the public pages, such as the pages "
                 + "viewed, the referring site, and the country, without cookies and without identifying you. The account pages are not counted.</li>")}}
           <li><strong>Statistics:</strong> daily totals of the website pages opened from a link of CppPilot or of its Marketplace page, of the
-          clicks on the website's links to the Marketplace, and of the sign-ins, checkouts, and subscriptions. They contain no address, account, or other personal data.</li>
+          clicks on the website's links to the Marketplace, of the sign-ins, checkouts, and subscriptions, and of the steps of the Codex download that CppPilot reports for signed-in Cloud users (offered, declined, downloaded, failed). They contain no address, account, or other personal data.</li>
         </ul>
         <h2>Why</h2>
         <p>To provide the service you asked for (performance of the contract): signing you in, answering CppPilot's requests, applying your plan

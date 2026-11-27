@@ -70,7 +70,7 @@ Remembered permissions are manageable from **AI CLI Settings**. CppPilot stores 
 
 ## Privacy and control
 
-CppPilot runs the locally installed Codex or Claude CLI under your own authentication and configuration. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic. CppPilot itself has no telemetry and sends nothing to its publisher.
+CppPilot runs the locally installed Codex or Claude CLI under your own authentication and configuration. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic. CppPilot itself has no telemetry; only CppPilot Cloud, when you sign in to it, receives your requests and counts setup steps as anonymous daily totals.
 
 With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. See https://cpppilot.com/privacy.
 

@@ -300,6 +300,38 @@ namespace CppPilot
                 settings.Token, new JObject(), cancellationToken).ConfigureAwait(false);
         }
 
+        // Steps of the Codex download that CppPilot Cloud counts as anonymous daily totals: the
+        // service checks the token but records neither the account nor any detail.
+        internal const string CodexDownloadOffered = "codex-download-offered";
+        internal const string CodexDownloadDeclined = "codex-download-declined";
+        internal const string CodexDownloadSucceeded = "codex-download-succeeded";
+        internal const string CodexDownloadFailed = "codex-download-failed";
+
+        // Never waited for and never fails: a count must not slow down or break the setup.
+        internal static void ReportEvent(CppPilotCloudSettings? settings, string name)
+        {
+            if (settings == null)
+            {
+                return;
+            }
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                    {
+                        await SendAsync(HttpMethod.Post, settings.Endpoint, "/cpppilot/events",
+                            settings.Token, new JObject { ["name"] = name }, timeout.Token).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception exception) when (
+                    exception is HttpRequestException || exception is InvalidOperationException
+                    || exception is OperationCanceledException)
+                {
+                }
+            });
+        }
+
         private static async Task<string> SendAsync(
             HttpMethod method,
             string endpoint,
