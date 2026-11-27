@@ -374,7 +374,7 @@ public static partial class SitePages
             "Use your own Codex or Claude account to inspect a paused C++ program in Visual Studio and request debugger actions with your approval.",
             "CppPilot connects either Codex or Claude to the Visual Studio debugger using your own account. While your program is paused, "
             + "the AI can inspect its state and request breakpoints or stepping, with your approval. This workflow uses AI chat, which is "
-            + "not included in CppPilot Cloud Free or Pro.", null, "",
+            + "also included in CppPilot Cloud Free and Pro.", null, "",
             [
                 ("Read values while paused", """
                     <p>The AI evaluates a variable, a member, an array element, or a comparison in the current frame or a caller's, with its

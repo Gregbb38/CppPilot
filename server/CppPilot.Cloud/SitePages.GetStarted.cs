@@ -66,7 +66,7 @@ public static partial class SitePages
                   <p>Includes access to CppPilot's AI chat and interactive debugger tools.</p><a href="#claude-route">Claude setup &rarr;</a></div>
                   <div class="provider-option"><p class="provider-label">Neither account?</p><h3>CppPilot Cloud</h3>
                   <p>Sign in with an email address. We provide AI access through the service, without a separate Codex or Claude account.</p>
-                  <p>Free and Pro plans have usage allowances. AI chat and interactive debugging are not included.</p><a href="#cloud-route">Cloud setup &rarr;</a></div>
+                  <p>Free and Pro plans have usage allowances. AI chat and interactive debugging are included.</p><a href="#cloud-route">Cloud setup &rarr;</a></div>
                 </div>
 
                 <section class="provider-route" id="codex-route">
@@ -156,8 +156,6 @@ public static partial class SitePages
                   <details><summary>A fix reports a missing Codex sandbox helper</summary><p>Keep the complete Windows Codex bundle together,
                   including <code>codex-command-runner.exe</code> and <code>codex-windows-sandbox-setup.exe</code> beside <code>codex.exe</code>.
                   Select that installation in settings. Copying only codex.exe can be insufficient for fix and review actions.</p></details>
-                  <details><summary>AI Chat is unavailable with Cloud</summary><p>The Cloud Free and Pro plans cover build fixes, reviews, crash
-                  analysis, and project checks. For AI Chat and interactive debugging, turn Cloud off and connect your own Codex or Claude account.</p></details>
                   <details><summary>A usage limit was reached</summary><p>With your own account, your provider's limits apply. With Cloud, open
                   the Cloud page to check the weekly and monthly usage shown for your plan. The <a href="/pricing">plans page</a> explains
                   how these limits reset. You can switch to your own provider account by turning Cloud off.</p></details>

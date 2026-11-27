@@ -89,8 +89,8 @@ public static partial class SitePages
             + "needs are sent by the Codex or Claude CLI to OpenAI or Anthropic, without passing through CppPilot Cloud. With Cloud, "
             + "requests are relayed by our service to OpenAI without their content "
             + "being stored or logged. See the <a href=\"/privacy\">privacy policy</a>."),
-        ("Is the AI chat included in CppPilot Cloud?", "Not in the free and Pro plans: they cover build fixes, reviews, crash analysis, and "
-            + "project checks. The chat remains available with your own Codex or Claude account."),
+        ("Is the AI chat included in CppPilot Cloud?", "Yes, in the free and Pro plans. Each chat message uses part of the plan's AI "
+            + "allowance, like the other actions."),
     ];
 
     public static IResult Home(SiteOptions site) => Page("CppPilot: C++ and MSVC guides for Visual Studio",
@@ -122,8 +122,8 @@ public static partial class SitePages
             <div class="card"><h3>Neither? CppPilot Cloud</h3>
               <p>Sign in with your email address. We provide AI access through CppPilot Cloud, so you do not need a separate
               Codex or Claude account. CppPilot sets up the required Codex CLI.</p>
-              <p>Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, and project checks.
-              AI chat is not included. <a href="/pricing">Cloud plans and limits</a>.</p></div>
+              <p>Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, project checks, and AI chat.
+              <a href="/pricing">Cloud plans and limits</a>.</p></div>
           </div>
           <p><a href="/get-started">Setup instructions for each option</a></p>
         </section>
@@ -232,7 +232,7 @@ public static partial class SitePages
               <li>Cancel at any time from your account</li>
             </ul></div>
         </div>
-        <p>The AI chat is not included in these plans; it remains available with your own Codex or Claude account.</p>
+        <p>Both plans include the AI chat; each message uses part of the allowance, like the other actions.</p>
         <p>Each action uses part of the allowance, depending on how much code the AI reads and writes. CppPilot Home shows the share used.
         The monthly allowance resets on the first day of the month (UTC). Pro also has a rolling seven-day limit, which frees up
         progressively as earlier usage leaves that window. Actions pause when either applicable limit is reached.</p>

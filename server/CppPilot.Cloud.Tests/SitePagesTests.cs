@@ -334,6 +334,6 @@ public class SitePagesTests
         Assert.Contains("<figure class=\"error-example topic-example\">", html);
         Assert.Contains("/images/build-errors.png", html);
         Assert.Contains("how these limits reset", html);
-        Assert.Contains("<summary>AI Chat is unavailable with Cloud</summary>", html);
+        Assert.DoesNotContain("AI Chat is unavailable with Cloud", html);
     }
 }
