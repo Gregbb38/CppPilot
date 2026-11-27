@@ -189,7 +189,7 @@
                       PreviewMouseWheel="PageScrollViewer_PreviewMouseWheel"
                       ScrollChanged="PageScrollViewer_ScrollChanged"
                       Focusable="False">
-            <Grid Margin="0,0,8,0">
+            <Grid Margin="0,0,14,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />

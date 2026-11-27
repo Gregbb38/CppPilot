@@ -172,8 +172,10 @@ namespace CppPilot.Tests
 
             Assert(
                 (button.Attribute("Style")?.Value ?? string.Empty)
-                    .Contains("CppPilotPrimaryButtonStyle"),
-                "The Home Codex settings action no longer uses a visible primary style.");
+                    .Contains("CppPilotButtonStyle")
+                && button.Attribute("Visibility")?.Value != "Collapsed"
+                && button.Attribute("Visibility")?.Value != "Hidden",
+                "The Home CLI settings action must remain visible with the shared button style.");
             AssertEqual(
                 "AI CLI Settings",
                 button.Attribute("Content")?.Value ?? string.Empty,
@@ -292,8 +294,10 @@ namespace CppPilot.Tests
                     attribute.Name.LocalName == "Key"
                     && attribute.Value == "CppPilotSharedPrimaryButtonStyle"));
 
-            AssertEqual("0.28", disabledOpacity.Attribute("Value")?.Value ?? string.Empty,
-                "Disabled buttons no longer look clearly unavailable.");
+            var opacity = double.Parse(disabledOpacity.Attribute("Value")?.Value ?? "1",
+                System.Globalization.CultureInfo.InvariantCulture);
+            Assert(opacity >= 0.25 && opacity <= 0.6,
+                "Disabled buttons must remain legible while looking clearly unavailable.");
             Assert((disabledForeground.Attribute("Value")?.Value ?? string.Empty)
                     .Contains("GrayTextKey"),
                 "Disabled buttons no longer use the Visual Studio disabled-text color.");

@@ -2,6 +2,21 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.13.5 - 2026-11-27
+
+- Refresh Home with clearer action cards, vector icons, consistent spacing,
+  and settings that fit narrow Visual Studio tool windows.
+- Show Codex and Claude tool activity as compact, collapsible cards with
+  localized action summaries, provider names, and relevant file names.
+  Expand a card to inspect and copy its command or tool details.
+- Improve button hover and keyboard focus feedback in light and dark themes.
+- Preserve complete C++ file extensions in activity summaries and keep older
+  activity cards within the transcript memory budget.
+- Add regression coverage for provider actions, translations, accessibility,
+  expanding and collapsing cards, conversation order, and activity eviction.
+- Clarify the Marketplace description of personal provider accounts and
+  optional CppPilot Cloud plans.
+
 ## 1.13.4 - 2026-11-09
 
 - Links from Visual Studio and from the extension's details to cpppilot.com say

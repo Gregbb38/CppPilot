@@ -294,7 +294,7 @@ namespace CppPilot.Tests
             // otherwise it silently stays in English in every other language.
             var directory = Path.Combine(FindRepositoryRoot(), "src", "CppPilot");
             var french = CppPilotLocalizer.Translations["fr"];
-            var neverTranslated = new HashSet<string>(StringComparer.Ordinal) { "CppPilot" };
+            var neverTranslated = new HashSet<string>(StringComparer.Ordinal) { "CppPilot", "C++" };
             var missing = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var path in Directory.GetFiles(directory, "*.xaml"))
             {

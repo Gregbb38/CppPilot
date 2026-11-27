@@ -1,18 +1,22 @@
-# CppPilot 1.13.4
+# CppPilot 1.13.5
 
-Codex- or Claude-powered build fixes, Git reviews, crash and dump analysis, project configuration checks, and development chat for C++ in Visual Studio.
+Use Codex or Claude in Visual Studio for C++ build diagnostics, Git reviews, crash and dump analysis, project checks, and development chat.
 
-CppPilot brings AI-assisted C++ workflows directly into Visual Studio. Diagnose and fix MSVC build errors and warnings, review local Git changes before committing, investigate native crashes and crash dumps, check how your solution and projects are configured, and use a persistent development chat without leaving the IDE.
+CppPilot is a free extension that connects your chosen AI to your code, build output, project settings, and debugger. Choose one of these options:
 
-Choose the locally installed Codex CLI or Claude Code CLI and use your existing provider authentication. CppPilot detects both CLIs and automatically selects the only available provider.
+- **Your Codex account:** use the Codex CLI installed on your computer with your existing sign-in.
+- **Your Claude account:** use the Claude Code CLI installed on your computer with your existing sign-in.
+- **Neither account? CppPilot Cloud (preview):** sign in with your email address. We provide AI access through Cloud, without a separate Codex or Claude account. CppPilot downloads and verifies the official Codex CLI.
 
-No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
+With your own Codex or Claude account, **no CppPilot subscription is required**. Your provider's pricing and usage limits apply. You only need one provider; CppPilot detects the installed CLIs and selects the only available one automatically.
 
-New to CppPilot? [Get started in a few minutes](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
+CppPilot Cloud is optional. Its Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, and project checks. AI chat and interactive debugging require your own Codex or Claude account. See [usage options and Cloud plans](https://cpppilot.com/pricing?from=marketplace).
+
+See the [setup instructions](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
 
 ## New in 1.13: debug with the AI
 
-Codex and Claude now work with the Visual Studio debugger and the code model, through CppPilot's integrated MCP server:
+With your own Codex or Claude account, the selected AI can use the Visual Studio debugger and code model through CppPilot's integrated MCP server:
 
 - **Read values while paused.** The AI evaluates a variable, a member, an array element, or a comparison in the current frame or a caller's, with its members. Expressions that could change the program are refused.
 - **Breakpoints.** The AI lists the breakpoints, and sets or removes one, with an optional condition, after you approve it.
@@ -28,14 +32,14 @@ Codex and Claude now work with the Visual Studio debugger and the code model, th
 
 ## New in 1.12.0: CppPilot Cloud (preview)
 
-No Codex or Claude account? Sign in to CppPilot Cloud with your email address, and CppPilot uses the AI included in your plan. There is nothing else to set up: CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, checks it against the checksum built into CppPilot, and runs no installer.
+CppPilot Cloud is an optional way to use the extension if you have neither a Codex nor a Claude account. Sign in with your email address to use the AI allowance in your plan: CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, checks it against the checksum built into CppPilot, and runs no installer.
 
-- **Start free:** the free plan includes a small monthly allowance to try CppPilot. The Pro plan is for daily use. See [plans and prices](https://cpppilot.com/pricing?from=marketplace).
-- **Everything in the CppPilot window:** the CppPilot Cloud page shows your plan and the share of your allowance used, and opens your account to upgrade, manage your subscription and installations, or delete your data.
-- **There when you need it:** Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
-- **Your choice:** turn CppPilot Cloud off at any time to use your own CLI again.
+- **Plans and limits:** Free includes a small monthly AI allowance. Pro has a larger monthly allowance and a rolling seven-day limit. See [plans and prices](https://cpppilot.com/pricing?from=marketplace).
+- **Account and usage:** the CppPilot Cloud page shows your plan and the share of your allowance used, and opens your account to upgrade, manage your subscription and installations, or delete your data.
+- **Availability:** Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
+- **Switching accounts:** turn CppPilot Cloud off at any time to use your own CLI again.
 
-The AI chat is not included in the CppPilot Cloud plans; build fixes, reviews, crash analysis, and project analysis are.
+The Cloud Free and Pro plans cover build fixes, reviews, crash analysis, and project analysis. AI chat and interactive debugging are available with your own Codex or Claude account.
 
 AI CLI Settings now opens inside the CppPilot window.
 
@@ -58,7 +62,7 @@ CppPilot reads the `.sln` or `.slnx` file and the `.vcxproj` files, together wit
 - slow: no parallel compilation, no precompiled header in a large project, whole program optimization or no incremental linking in Debug;
 - outdated: old toolsets, the Windows 8.1 SDK, C++14, conformance mode off.
 
-Each finding points to the line to change. The AI confirms and explains it, and **Fix review findings** can correct the project files. The analysis itself never changes a file.
+Each finding points to the line to change. The AI reviews and explains it, and **Fix review findings** can correct the project files. The analysis itself never changes a file.
 
 ### Continue any result in chat
 
@@ -117,7 +121,7 @@ Analysis starts read-only. You decide whether to apply the proposed correction. 
 
 ## Development chat
 
-Use Codex or Claude for questions, exploration, and implementation work in the current workspace.
+Use your own Codex or Claude account for questions, exploration, and implementation work in the current workspace. AI chat is not included in the Cloud Free or Pro plans.
 
 - Right-click C++ code and choose **Explain with CppPilot** to open an explanation and potential bugs in a new conversation.
 - Continue any CppPilot result in a new conversation.
@@ -151,7 +155,7 @@ A separate CppPilot package is available for Visual Studio 2019.
 
 CppPilot runs your locally installed Codex or Claude CLI under your own authentication and configuration, or Codex through CppPilot Cloud when you choose it. Code and context used by an operation may be transmitted by the selected CLI to OpenAI or Anthropic.
 
-CppPilot itself has no telemetry. Conversations, preferences, and logs stay on your computer.
+The extension has no telemetry. With your own Codex or Claude account, requests go to your provider without passing through CppPilot Cloud. Conversations, preferences, and logs stay on your computer.
 
 With CppPilot Cloud, Codex sends its requests to CppPilot Cloud, which relays them to OpenAI without storing their content and counts their cost against your plan. It also counts, as anonymous daily totals, whether the Codex download was offered, declined, completed, or failed. See the [CppPilot Cloud privacy policy](https://cpppilot.com/privacy?from=marketplace).
 
