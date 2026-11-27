@@ -276,6 +276,35 @@ namespace CppPilot.Tests
                     "A chat turn ran on a CppPilot Cloud plan without the chat: " + error);
                 AssertEqual("0", readCalls().Count.ToString(), "A chat turn was sent although the plan excludes the chat.");
 
+                // Choosing CppPilot Cloud instead of signing in to ChatGPT happens during the turn,
+                // after the chat was checked without Cloud.
+                var cloudChosen = false;
+                cli.CloudSettingsProvider = () => cloudChosen
+                    ? new CppPilotCloudSettings("http://127.0.0.1:5080/v1", "cpk_test_token")
+                    : null;
+                cli.AuthenticationRequiredHandler = (_, __) =>
+                {
+                    cloudChosen = true;
+                    return Task.FromResult(true);
+                };
+                error = null;
+                using (new FakeCliMode(FakeAgentCli.SignedOutMode))
+                {
+                    try
+                    {
+                        cli.ChatAsync("CHAT-CLOUD", null, Array.Empty<string>(), work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (InvalidOperationException exception)
+                    {
+                        error = exception.Message;
+                    }
+                }
+                Assert(error != null && error.Contains("not included"),
+                    "A chat turn ran on a CppPilot Cloud plan chosen during the turn: " + error);
+                Assert(!readCalls().Any(call => call.Arguments.Contains("app-server")),
+                    "A chat turn was sent to CppPilot Cloud chosen during the turn although the plan excludes the chat.");
+
+                cli.CloudSettingsProvider = () => new CppPilotCloudSettings("http://127.0.0.1:5080/v1", "cpk_test_token");
                 chatIncluded = true;
                 cli.ChatAsync("CHAT-CLOUD", null, Array.Empty<string>(), work, null, none).GetAwaiter().GetResult();
                 Assert(readCalls().Single().Arguments.Contains("\\\"X-CppPilot-Action\\\" = \\\"chat\\\""),

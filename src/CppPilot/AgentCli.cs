@@ -339,14 +339,8 @@ namespace CppPilot
                 return turn;
             }
             // CppPilot Cloud plans may exclude the chat: nothing is sent then.
-            var cloud = UsesClaude(providerOverride) ? null : CloudSettingsProvider?.Invoke();
-            if (cloud != null && CloudChatAllowedProvider != null
-                && !await CloudChatAllowedProvider(cloud, cancellationToken))
-            {
-                throw new InvalidOperationException(CppPilotLocalizer.Text(
-                    "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. "
-                    + "To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account."));
-            }
+            await EnsureCloudChatAllowedAsync(
+                UsesClaude(providerOverride) ? null : CloudSettingsProvider?.Invoke(), cancellationToken);
             var response = await ExecuteAsync(
                 prompt,
                 "workspace-write",
@@ -518,6 +512,19 @@ namespace CppPilot
             }
         }
 
+        // The plan is checked again once Codex is ready: a missing Codex or a missing ChatGPT
+        // sign-in offers CppPilot Cloud during the turn, after the chat was checked without it.
+        private async Task EnsureCloudChatAllowedAsync(CppPilotCloudSettings? cloud, CancellationToken cancellationToken)
+        {
+            if (cloud != null && CloudChatAllowedProvider != null
+                && !await CloudChatAllowedProvider(cloud, cancellationToken))
+            {
+                throw new InvalidOperationException(CppPilotLocalizer.Text(
+                    "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. "
+                    + "To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account."));
+            }
+        }
+
         // The messages Codex and Claude Code show when a ChatGPT or Claude plan is used up.
         internal static bool IsUsageLimit(Exception exception)
         {
@@ -678,6 +685,11 @@ namespace CppPilot
                         "Codex CLI is installed, but authentication is still missing. "
                         + "Run codex login in a terminal and try again.");
                 }
+            }
+
+            if (persistAppServerSession)
+            {
+                await EnsureCloudChatAllowedAsync(cloud, cancellationToken);
             }
 
             var modelOverride = cloud != null
