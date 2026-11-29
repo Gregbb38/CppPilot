@@ -26,7 +26,11 @@
     [string]$Language = '',
     # Size of the Visual Studio window in the screenshots, in pixels.
     [int]$ScreenshotWidth = 1600,
-    [int]$ScreenshotHeight = 900
+    [int]$ScreenshotHeight = 900,
+    # Visual Studio color theme for the run; the previous theme is restored at the end. Blue
+    # exists in Visual Studio 2019 only.
+    [ValidateSet('', 'Light', 'Dark', 'Blue')]
+    [string]$Theme = ''
 )
 
 # Drives a Visual Studio experimental instance through the manual scenarios of
@@ -60,6 +64,8 @@ $range = if ($VisualStudio -eq '2019') { '[16.0,17.0)' } else { '[18.0,19.0)' }
 $devenv = & $vswhere -version $range -property productPath | Select-Object -First 1
 Assert (-not [string]::IsNullOrWhiteSpace($devenv)) "Visual Studio $VisualStudio is not installed."
 $installer = Join-Path (Split-Path -Parent $devenv) 'VSIXInstaller.exe'
+$instanceId = & $vswhere -version $range -property instanceId | Select-Object -First 1
+$experimentalFolder = Join-Path $env:LOCALAPPDATA ('Microsoft\VisualStudio\{0}_{1}Exp' -f $(if ($VisualStudio -eq '2019') { '16.0' } else { '18.0' }), $instanceId)
 $package = if ($VisualStudio -eq '2019') { 'CppPilot.VS2019' } else { 'CppPilot' }
 $output = Join-Path $repositoryRoot "src\$package\bin\Release\net472"
 $vsix = Join-Path $output "$package.vsix"
@@ -2412,13 +2418,99 @@ Add-Scenario 44 'Revue de branche' -Ai {
 }
 
 # ---------------------------------------------------------------- Marketplace screenshots
+# ---------------------------------------------------------------- color theme
+# Visual Studio 2026 reads its theme from the settings.json of the experimental instance at
+# startup; Visual Studio 2019 only changes it in Tools > Options.
+$themeSettingsPath = Join-Path $experimentalFolder 'settings.json'
+$script:themeSettingsBackup = $null
+function Set-ThemeSettingsFile([string]$theme) {
+    $script:themeSettingsBackup = if (Test-Path $themeSettingsPath) { [IO.File]::ReadAllBytes($themeSettingsPath) } else { $null }
+    $text = if (Test-Path $themeSettingsPath) { [IO.File]::ReadAllText($themeSettingsPath) } else { "{`r`n}" }
+    $text = $text -replace '(?m)^\s*"environment\.visualExperience\.colorTheme"\s*:\s*"[^"]*",?\r?\n', ''
+    $brace = $text.IndexOf('{')
+    $separator = if ($text.Substring($brace + 1).Trim().StartsWith('}')) { '' } else { ',' }
+    $text = $text.Substring(0, $brace + 1) + "`r`n  ""environment.visualExperience.colorTheme"": ""$($theme.ToLowerInvariant())""$separator" + $text.Substring($brace + 1)
+    [IO.File]::WriteAllText($themeSettingsPath, $text, (New-Object Text.UTF8Encoding $false))
+}
+function Restore-ThemeSettingsFile {
+    if ($null -ne $script:themeSettingsBackup) { [IO.File]::WriteAllBytes($themeSettingsPath, $script:themeSettingsBackup) }
+}
+function New-NameCondition([string[]]$names) {
+    $conditions = @($names | ForEach-Object { New-Object Windows.Automation.PropertyCondition($A::NameProperty, $_) })
+    if ($conditions.Count -eq 1) { return $conditions[0] }
+    return New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$conditions)
+}
+# Picks a theme in Tools > Options > Environment > General and returns the one it replaced.
+function Set-OptionsTheme($vs, [string]$theme) {
+    # Any other name, such as Blue or a theme restored at the end, is looked up as is.
+    $names = @{ Light = @('Light', 'Clair'); Dark = @('Dark', 'Sombre', 'Foncé'); Blue = @('Blue', 'Bleu') }[$theme]
+    if ($null -eq $names) { $names = @($theme) }
+    $menu = (Get-Window $vs).FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::MenuItem)),
+        (New-NameCondition @('Tools', 'Outils')))))
+    Assert ($null -ne $menu) 'The Tools menu was not found.'
+    $menu.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 800
+    $item = $menu.FindFirst('Descendants', (New-NameCondition @('Options...', 'Options')))
+    Assert ($null -ne $item) 'Tools > Options was not found.'
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::InvokeLater($item)
+    $script:optionsDialog = $null
+    Wait-Until { $script:optionsDialog = Get-DialogWindows $vs | Where-Object { $_.Current.Name -eq 'Options' } | Select-Object -First 1; $null -ne $script:optionsDialog } 30 'The Options dialog did not open.'
+    $script:themeCombo = $null
+    Wait-Until {
+        $script:themeCombo = @($script:optionsDialog.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::ComboBox))) |
+            Where-Object { $_.Current.Name -match 'th[eè]me' }) | Select-Object -First 1
+        $null -ne $script:themeCombo
+    } 20 'The Color Theme list was not found in Options.'
+    $combo = $script:themeCombo
+    $previous = ''
+    try { $previous = [string]$combo.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { }
+    if (-not $previous) { try { $previous = @($combo.GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())[0].Current.Name } catch { } }
+    $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    $items = @($combo.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::ListItem))))
+    $choice = $items | Where-Object { $names -contains $_.Current.Name } | Select-Object -First 1
+    Assert ($null -ne $choice) ("The theme $theme is not offered: " + (($items | ForEach-Object { $_.Current.Name }) -join ', '))
+    $choice.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    try { $combo.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse() } catch { }
+    # OK is a Win32 button in Visual Studio 2019, out of reach of UI Automation.
+    $ok = $script:optionsDialog.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
+        (New-NameCondition @('OK')))))
+    if ($null -ne $ok) { Invoke-Element $ok }
+    elseif (-not [CppPilot.ManualScenarios.VisualStudioAutomation]::ClickButtonByText($vs.Process.Id, [string[]]@('OK'))) {
+        Assert ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($vs.Process.Id, 1)) 'The OK button of Options was not found.'
+    }
+    Wait-Until { $null -eq (Get-DialogWindows $vs | Where-Object { $_.Current.Name -eq 'Options' } | Select-Object -First 1) } 30 'The Options dialog did not close.'
+    Start-Sleep -Seconds 2
+    return $previous
+}
+
+# Process.MainWindowHandle can be a floating CppPilot window: the main window carries the
+# Visual Studio title. Floating CppPilot windows are named "CppPilot ..." or, translated,
+# "Chat CppPilot".
+function Get-MainHandle($vs) {
+    $vs.Process.Refresh()
+    foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $vs.Process.Id)))) {
+        try { if ($window.Current.Name -like '*Visual Studio*') { return [IntPtr]$window.Current.NativeWindowHandle } } catch { }
+    }
+    return $vs.Process.MainWindowHandle
+}
+function Get-FloatingCppPilotWindow($vs) {
+    $main = Get-MainHandle $vs
+    $candidates = @($A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $vs.Process.Id)))) + @(Get-DialogWindows $vs)
+    return $candidates | Where-Object {
+        try { $_.Current.Name -match 'CppPilot' -and $_.Current.Name -notmatch '^CppPilot:' -and [IntPtr]$_.Current.NativeWindowHandle -ne $main } catch { $false }
+    } | Select-Object -First 1
+}
+
 # Run with -Screenshots <folder>: each scenario below leaves Visual Studio on a real CppPilot
 # result, then saves the window. The window has the same size in every image.
 # $hidden: an element whose rows, with $hiddenMargin pixels around them, are left out of the
 # image, such as a block with a local path.
 function Save-Screenshot($vs, [string]$name, $dialog = $null, $hidden = $null, [int]$hiddenMargin = 4) {
     $vs.Process.Refresh()
-    $handle = if ($null -ne $dialog) { [IntPtr]$dialog.Current.NativeWindowHandle } else { $vs.Process.MainWindowHandle }
+    $handle = if ($null -ne $dialog) { [IntPtr]$dialog.Current.NativeWindowHandle } else { Get-MainHandle $vs }
     if ($null -eq $dialog) {
         [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($handle, $ScreenshotWidth, $ScreenshotHeight)
         Set-CppPilotWindowPlacement $vs
@@ -2453,8 +2545,8 @@ function Set-CppPilotWindowPlacement($vs) {
         try { $vs.Dte.ExecuteCommand('Window.Float') } catch { }
         Start-Sleep -Milliseconds 500
         $vs.Process.Refresh()
-        $main = [Windows.Automation.AutomationElement]::FromHandle($vs.Process.MainWindowHandle).Current.BoundingRectangle
-        $floating = Get-DialogWindows $vs | Where-Object { $_.Current.Name -like 'CppPilot*' -and $_.Current.Name -notlike 'CppPilot:*' } | Select-Object -First 1
+        $main = [Windows.Automation.AutomationElement]::FromHandle((Get-MainHandle $vs)).Current.BoundingRectangle
+        $floating = Get-FloatingCppPilotWindow $vs
         if ($null -eq $floating) { return }
         $left = [int]($main.Left + $main.Width * 0.42)
         $top = [int]($main.Top + 70)
@@ -2483,8 +2575,59 @@ function Close-ExceptionHelper($vs) {
     [Windows.Forms.SendKeys]::SendWait('{ESC}')
 }
 function Show-ScreenshotWindow($vs) {
-    $vs.Process.Refresh()
-    [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow($vs.Process.MainWindowHandle, $ScreenshotWidth, $ScreenshotHeight)
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PrepareWindow((Get-MainHandle $vs), $ScreenshotWidth, $ScreenshotHeight)
+}
+
+# UI review images (108-109), named after the Visual Studio version and theme, such as
+# ui-home-2026-dark.png, plus the CppPilot window alone at a narrow width (-narrow).
+function Get-ReviewSuffix { $theme = if ($Theme) { $Theme.ToLowerInvariant() } else { 'default' }; return "$VisualStudio-$theme" }
+function Save-NarrowScreenshot($vs, [string]$name, [int]$width = 380) {
+    $floating = Get-FloatingCppPilotWindow $vs
+    if ($null -eq $floating) {
+        # Docked: float it from one of its own controls.
+        $inside = @('MoreActionsButton', 'HomeAgentCliSettingsButton', 'ChatInput' | ForEach-Object { Find-Id $vs $_ } | Where-Object { $_ })[0]
+        if ($null -ne $inside) { try { $inside.SetFocus(); Start-Sleep -Milliseconds 300; $vs.Dte.ExecuteCommand('Window.Float') } catch { } }
+        Start-Sleep -Seconds 1
+        $floating = Get-FloatingCppPilotWindow $vs
+    }
+    Assert ($null -ne $floating) 'The CppPilot window does not float: no narrow image.'
+    $main = [Windows.Automation.AutomationElement]::FromHandle((Get-MainHandle $vs)).Current.BoundingRectangle
+    $handle = [IntPtr]$floating.Current.NativeWindowHandle
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow($handle, [int]($main.Right - $width - 12), [int]($main.Top + 70), $width, [int]($main.Height - 104))
+    Start-Sleep -Seconds 2
+    $path = Join-Path $Screenshots $name
+    [CppPilot.ManualScenarios.VisualStudioAutomation]::CaptureWindow($handle, $path)
+    return $path
+}
+
+Add-Scenario 108 'Capture : accueil (revue de l''interface)' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    Invoke-CppPilotCommand $vs 0x010A
+    $signedIn = [regex]::Escape((T 'Signed in')) + '|' + [regex]::Escape((T 'Claude CLI ready'))
+    Wait-Until { $status = Find-Id $vs 'HomeAgentCliStatusText'; $null -ne $status -and $status.Current.Name -match $signedIn } 60 'Home does not show a ready AI CLI.'
+    $suffix = Get-ReviewSuffix
+    $wide = Save-Screenshot $vs "ui-home-$suffix.png"
+    $narrow = Save-NarrowScreenshot $vs "ui-home-$suffix-narrow.png"
+    "Home captured: $wide, $narrow"
+}
+
+Add-Scenario 109 'Capture : cartes d''activité du chat (revue de l''interface)' -Screenshot {
+    param($vs)
+    Show-ScreenshotWindow $vs
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ('Read the file projects\BrokenBuild\scale.cpp (with a shell command such as Get-Content, or your file reading tool), ' +
+        'then search the folder projects\BrokenBuild for the word count, and reply in two sentences about what ScaleCount does. Do not modify any file and do not build.')
+    $null = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+    $cards = Get-ActivityCards $vs
+    Assert ($cards.Count -gt 0) 'The chat shows no activity card.'
+    # One card open, the others closed: both looks in one image.
+    $cards[0].GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Seconds 1
+    $suffix = Get-ReviewSuffix
+    $wide = Save-Screenshot $vs "ui-chat-$suffix.png"
+    $narrow = Save-NarrowScreenshot $vs "ui-chat-$suffix-narrow.png"
+    "Chat with $($cards.Count) activity card(s) captured: $wide, $narrow"
 }
 
 Add-Scenario 101 'Capture : accueil CppPilot' -Screenshot {
@@ -3314,12 +3457,19 @@ $workspace = New-Workspace
 Initialize-GitWorkspace $workspace
 Write-Step "Workspace: $workspace"
 Write-Step 'Starting the experimental instance (do not type until the run ends)'
+if ($Theme -and $VisualStudio -ne '2019') { Set-ThemeSettingsFile $Theme }
 $vs = Start-Instance $workspace
+$script:previousTheme = $null
 $script:labelLanguage = $localizer.GetMethod('ResolveLanguage', $flags).Invoke($null, @([int]$vs.Dte.LocaleID))
 # CppPilot's own language setting wins over the Visual Studio language.
 if ($Language) { $script:labelLanguage = $Language }
 Write-Step ("Visual Studio language: " + $script:labelLanguage)
 try {
+    # Inside try: the preferences are restored even when the theme cannot be set.
+    if ($Theme -and $VisualStudio -eq '2019') {
+        $script:previousTheme = Set-OptionsTheme $vs $Theme
+        Write-Step "Color theme: $Theme (was $($script:previousTheme))"
+    }
     foreach ($item in $selected) {
         $status = 'Réussi'; $detail = ''
         if ($item.Manual) { $status = 'Non testé'; $detail = $item.Manual }
@@ -3359,6 +3509,19 @@ try {
         # after they are restored.
         if (-not $vs.Process.WaitForExit(60000)) { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue; $vs.Process.WaitForExit(10000) | Out-Null }
     }
+    if ($script:previousTheme -and -not $KeepOpen) {
+        # Visual Studio 2019 keeps the theme: put the previous one back in a new instance.
+        $restore = $script:previousTheme
+        if ($restore -ne $Theme) {
+            try {
+                $vs = Start-Instance $workspace
+                $null = Set-OptionsTheme $vs $restore
+                $vs.Dte.Quit()
+                if (-not $vs.Process.WaitForExit(60000)) { Stop-Process -Id $vs.Process.Id -Force -ErrorAction SilentlyContinue }
+            } catch { Write-Host ('    The previous color theme could not be restored: ' + $_.Exception.Message) }
+        }
+    }
+    if ($Theme -and $VisualStudio -ne '2019') { Restore-ThemeSettingsFile }
     [CppPilot.ManualScenarios.RetryMessageFilter]::Revoke()
     Restore-Preferences
 }
