@@ -1806,7 +1806,12 @@ Add-Scenario 74 'Corriger les points de l''analyse de projet' -Ai {
         Assert ($after -notmatch '_DEBUG;NDEBUG') 'The fix kept _DEBUG in the Release definitions of App.'
         # Visual Studio may ask to reload the changed project or solution; it does not always.
         $null = Confirm-ProjectReload $vs 15
-        Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 3 } 60 'The project did not reload.'
+        try { Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 3 } 60 'The project did not reload.' }
+        catch {
+            $loaded = @(Get-Projects $vs.Dte | ForEach-Object { $_.UniqueName }) -join ', '
+            $changed = @(Get-ChildItem $folder -Recurse -File -Include *.vcxproj, *.sln, *.props | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-15) } | ForEach-Object { $_.FullName.Substring($folder.Length + 1) }) -join ', '
+            throw "The project did not reload. Loaded: [$loaded]. Changed: [$changed]."
+        }
     } finally {
         try { Close-ProjectAnalysisSolution $vs } catch { Write-Host ('    Close failed: ' + $_) }
         Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
@@ -2781,7 +2786,12 @@ Add-Scenario 83 "Question de l'IA : Ignorer" -Ai {
     Wait-Until { $null -eq (Find-Id $vs 'SendAnswersButton') } 10 'The questions stayed shown after Skip.'
     $null = Wait-ChatEnd $vs $mark
     $reply = Get-LastReply $vs
+    # The chat operation completes even when the AI turn failed (a refused Cloud request, a
+    # usage limit): the reply must come from the AI.
+    $turnFailed = ((T 'CppPilot could not complete the AI turn: {0}') -split '\{0\}')[0].Trim()
+    Assert (-not $reply.Contains($turnFailed)) ('The AI turn failed after Skip: ' + $reply)
     Assert ($reply -notmatch 'C\+\+(17|20)\s*$') ('The AI acted as if the user had chosen a standard: ' + $reply)
+    Assert ($reply -match 'NO ANSWER') ('The AI did not reply NO ANSWER after Skip: ' + $reply)
     'Send stayed disabled during the question; after Skip the AI went on alone: ' + $reply
 }
 
