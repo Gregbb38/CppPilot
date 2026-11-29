@@ -95,6 +95,20 @@ namespace CppPilot.ManualScenarios
             SetForegroundWindow(window);
         }
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+        // The process that owns the window receiving keyboard input.
+        public static int GetForegroundProcessId()
+        {
+            uint processId;
+            GetWindowThreadProcessId(GetForegroundWindow(), out processId);
+            return (int)processId;
+        }
+
         // Saves the visible part of a window as PNG. The extended frame bounds leave out the
         // invisible resize borders that GetWindowRect includes on Windows 10 and later.
         public static void CaptureWindow(IntPtr window, string path)

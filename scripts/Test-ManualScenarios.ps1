@@ -90,10 +90,10 @@ if (-not $SkipInstall) {
 $localizer = [Reflection.Assembly]::LoadFrom($library).GetType('CppPilot.CppPilotLocalizer')
 $flags = [Reflection.BindingFlags]'Static,Public,NonPublic'
 $translations = $localizer.GetField('Translations', $flags).GetValue($null)
-$script:language = 'en'
+$script:labelLanguage = 'en'
 function T([string]$english) {
-    if ($script:language -ne 'en' -and $translations.ContainsKey($script:language) -and $translations[$script:language].ContainsKey($english)) {
-        return $translations[$script:language][$english]
+    if ($script:labelLanguage -ne 'en' -and $translations.ContainsKey($script:labelLanguage) -and $translations[$script:labelLanguage].ContainsKey($english)) {
+        return $translations[$script:labelLanguage][$english]
     }
     return $english
 }
@@ -1454,7 +1454,7 @@ Add-Scenario 55 'Langue des réponses et tableaux' -Ai {
     $null = Wait-Operation $vs $mark 'CheckLastBuildAsync' 600 'Deny'
     $explanation = Get-ResultText $vs
     $detected = Get-AnswerLanguage $explanation
-    Assert ($detected -eq $script:language) ("The build explanation is in $detected instead of $($script:language): " + $explanation.Substring(0, [Math]::Min(300, $explanation.Length)))
+    Assert ($detected -eq $script:labelLanguage) ("The build explanation is in $detected instead of $($script:labelLanguage): " + $explanation.Substring(0, [Math]::Min(300, $explanation.Length)))
 
     $mark = Get-LogMark
     Send-ChatMessage $vs -New ('Answer only with a Markdown table with the columns Project and Errors, and two rows: BrokenBuild with 2 ' +
@@ -1463,7 +1463,7 @@ Add-Scenario 55 'Langue des réponses et tableaux' -Ai {
     $chat = Get-ResultText $vs
     Assert ($chat -notmatch '\|\s*:?-{3,}') ('The chat shows a raw Markdown table: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
     Assert ($chat -match 'BrokenBuild\s{2,}2' -and $chat -match 'LinkerFailure\s{2}2') ('The table rows are not aligned: ' + $chat.Substring([Math]::Max(0, $chat.Length - 300)))
-    "The build explanation is in $($script:language), and the chat table is shown as aligned columns."
+    "The build explanation is in $($script:labelLanguage), and the chat table is shown as aligned columns."
 }
 
 # Builds tests/manual/CrashDump with this Visual Studio and runs it: it writes its own dump.
@@ -3228,6 +3228,71 @@ Add-Scenario 96 'Ampoule : correction et reconstruction ciblée' -Ai {
     'Fixed from the light bulb: scale.cpp returns count * 7, verified by a BrokenBuild rebuild; combine.cpp untouched and still listed.'
 }
 
+# ---------------------------------------------------------------- activity cards
+# The cards CppPilot shows for the CLI's tool calls: collapsed expanders named "<provider>: <title>".
+function Get-ActivityCards($vs) {
+    $condition = New-Object Windows.Automation.PropertyCondition($A::IsExpandCollapsePatternAvailableProperty, $true)
+    return @((Get-Window $vs).FindAll('Descendants', $condition) | Where-Object { $_.Current.Name -match '^(Codex|Claude): ' })
+}
+
+Add-Scenario 97 "Cartes d'activité de l'IA dans le chat" -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($unavailable) { return $unavailable }
+    $provider = (Read-Preferences).AgentProvider
+    if (-not $provider) { $provider = 'Codex' }
+    $mark = Get-LogMark
+    Send-ChatMessage $vs -New ('Read the file projects\BrokenBuild\scale.cpp (with a shell command such as Get-Content, or your file reading tool) ' +
+        'and reply with only the name of the function it defines. Do not modify any file and do not build.')
+    $null = Wait-ChatEnd $vs $mark 'Allow until this request ends'
+    $titles = 'Review Git changes', 'Run validation', 'Search files', 'Read files', 'Inspect workspace', 'Run command', 'Update files', 'Use tool' | ForEach-Object { T $_ }
+    $cards = Get-ActivityCards $vs
+    Assert ($cards.Count -gt 0) ('The chat shows no activity card: ' + (Get-LastReply $vs))
+    foreach ($card in $cards) {
+        $name = $card.Current.Name
+        Assert ($name.StartsWith($provider + ': ')) ("An activity card names another provider: $name")
+        Assert ($titles -contains $name.Substring($provider.Length + 2)) ("An activity card has an untranslated or unknown title: $name")
+        $state = $card.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState
+        Assert ($state -eq 'Collapsed') ("The activity card $name is not collapsed: $state")
+    }
+    $text = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
+    $card = $cards | Where-Object { @($_.FindAll('Descendants', $text) | Where-Object { $_.Current.Name -match 'scale\.cpp' }).Count -gt 0 } | Select-Object -First 1
+    Assert ($null -ne $card) ('No activity card names scale.cpp: ' + (($cards | ForEach-Object { $_.Current.Name }) -join '; '))
+    $name = $card.Current.Name
+    Assert (@($card.FindAll('Descendants', $text) | Where-Object { $_.Current.Name -eq $provider }).Count -gt 0) ("The card $name does not show the provider name.")
+    $details = New-Object Windows.Automation.PropertyCondition($A::NameProperty, (T 'Activity details'))
+    $pattern = $card.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $pattern.Expand()
+    Wait-Until { $null -ne $card.FindFirst('Descendants', $details) } 10 "Expanding $name did not show its details."
+    $box = $card.FindFirst('Descendants', $details)
+    $value = $box.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current
+    Assert ($value.IsReadOnly) 'The activity details can be edited.'
+    Assert ($value.Value -match 'scale\.cpp') ('The activity details do not show the command or tool input: ' + $value.Value)
+    # Copy: select the details and press Ctrl+C. The clipboard is shared with the user's session.
+    $previous = [Windows.Forms.Clipboard]::GetText()
+    try {
+        [Windows.Forms.Clipboard]::Clear()
+        $box.SetFocus()
+        Start-Sleep -Milliseconds 300
+        $focused = [Windows.Automation.AutomationElement]::FocusedElement
+        $range = $box.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange
+        $range.Select()
+        $selected = ($box.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).GetSelection() | ForEach-Object { $_.GetText(-1) }) -join ''
+        [Windows.Forms.SendKeys]::SendWait('^c')
+        $viaKeys = $true
+        try { Wait-Until { [Windows.Forms.Clipboard]::GetText() -eq $value.Value } 3 'x' } catch { $viaKeys = $false }
+        $viaCommand = $false
+        if (-not $viaKeys) {
+            try { $vs.Dte.ExecuteCommand('Edit.Copy') } catch { }
+            try { Wait-Until { [Windows.Forms.Clipboard]::GetText() -eq $value.Value } 3 'x'; $viaCommand = $true } catch { }
+        }
+        Assert $viaKeys ("Ctrl+C did not copy the activity details (focus: $($focused.Current.Name) / $($focused.Current.ControlType.ProgrammaticName); selected: $($selected.Length) chars; Edit.Copy: $viaCommand; foreground: $([CppPilot.ManualScenarios.VisualStudioAutomation]::GetForegroundProcessId()) vs $($vs.Process.Id)).")
+    } finally { if ($previous) { [Windows.Forms.Clipboard]::SetText($previous) } else { [Windows.Forms.Clipboard]::Clear() } }
+    $pattern.Collapse()
+    Wait-Until { $pattern.Current.ExpandCollapseState -eq 'Collapsed' -and ($null -eq ($found = $card.FindFirst('Descendants', $details)) -or $found.Current.IsOffscreen) } 10 "$name did not collapse."
+    "$($cards.Count) collapsed card(s) named after $provider with a translated title; ""$name"" names scale.cpp, expands to read-only details ($($value.Value)) that copy, and collapses."
+}
+
 # ---------------------------------------------------------------- run
 $Scenario =@($Scenario | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 # Screenshots are taken by their own scenarios, which call the AI CLI for real results.
@@ -3250,8 +3315,10 @@ Initialize-GitWorkspace $workspace
 Write-Step "Workspace: $workspace"
 Write-Step 'Starting the experimental instance (do not type until the run ends)'
 $vs = Start-Instance $workspace
-$script:language = $localizer.GetMethod('ResolveLanguage', $flags).Invoke($null, @([int]$vs.Dte.LocaleID))
-Write-Step ("Visual Studio language: " + $script:language)
+$script:labelLanguage = $localizer.GetMethod('ResolveLanguage', $flags).Invoke($null, @([int]$vs.Dte.LocaleID))
+# CppPilot's own language setting wins over the Visual Studio language.
+if ($Language) { $script:labelLanguage = $Language }
+Write-Step ("Visual Studio language: " + $script:labelLanguage)
 try {
     foreach ($item in $selected) {
         $status = 'Réussi'; $detail = ''
@@ -3275,7 +3342,7 @@ try {
     $report = New-Object Text.StringBuilder
     [void]$report.AppendLine('# Relevé automatique CppPilot').AppendLine()
     [void]$report.AppendLine('- Date : ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))
-    [void]$report.AppendLine('- Visual Studio : ' + $vs.Dte.Version + ' (' + $script:language + ')')
+    [void]$report.AppendLine('- Visual Studio : ' + $vs.Dte.Version + ' (' + $script:labelLanguage + ')')
     [void]$report.AppendLine('- CppPilot : ' + (Get-Item $library).VersionInfo.FileVersion)
     [void]$report.AppendLine('- Fournisseur et version du CLI : ' + $activeProvider + ' (' + $cliVersion + ')')
     [void]$report.AppendLine('- Copie de travail : ' + $workspace).AppendLine()

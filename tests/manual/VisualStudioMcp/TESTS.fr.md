@@ -173,6 +173,11 @@ Les scénarios 22 à 46 complètent ce guide :
   `DebugSnapshot.exe` avec son `.pdb` chargé, `ntdll.dll` et `kernel32.dll`, et
   rien sans session de débogage. Depuis le chat (IA, scénario 94), l'IA sort de
   `CalculateTotal` après approbation et confirme les symboles chargés.
+- scénario 97 (IA) : une lecture de `scale.cpp` depuis le chat s'affiche en
+  cartes d'activité repliées, nommées « Codex : » ou « Claude : » suivi d'un
+  titre traduit (Lire des fichiers…) ; la carte montre le fournisseur et
+  `scale.cpp`, se déplie sur le détail en lecture seule de la commande, que
+  Ctrl+C copie, puis se replie.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >
