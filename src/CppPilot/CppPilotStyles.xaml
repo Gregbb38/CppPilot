@@ -78,6 +78,15 @@
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Opacity" Value="0.72" />
             </Trigger>
+            <!-- Disabled, a primary button looks like any disabled button: gray text on the
+                 accent color is unreadable in Visual Studio 2019 Dark. -->
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background"
+                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarGradientKey}}" />
+                <Setter Property="BorderBrush"
+                        Value="{DynamicResource {x:Static vsshell:VsBrushes.CommandBarBorderKey}}" />
+                <Setter Property="FontWeight" Value="Normal" />
+            </Trigger>
         </Style.Triggers>
     </Style>
 

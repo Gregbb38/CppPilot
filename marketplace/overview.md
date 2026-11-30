@@ -1,4 +1,4 @@
-# CppPilot 1.13.5
+# CppPilot 1.13.6
 
 Use Codex or Claude in Visual Studio for C++ build diagnostics, Git reviews, crash and dump analysis, project checks, and development chat.
 
@@ -10,7 +10,7 @@ CppPilot is a free extension that connects your chosen AI to your code, build ou
 
 With your own Codex or Claude account, **no CppPilot subscription is required**. Your provider's pricing and usage limits apply. You only need one provider; CppPilot detects the installed CLIs and selects the only available one automatically.
 
-CppPilot Cloud is optional. Its Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, and project checks. AI chat and interactive debugging require your own Codex or Claude account. See [usage options and Cloud plans](https://cpppilot.com/pricing?from=marketplace).
+CppPilot Cloud is optional. Its Free and Pro plans include an AI allowance for build fixes, reviews, crash analysis, project checks, and AI chat. See [usage options and Cloud plans](https://cpppilot.com/pricing?from=marketplace).
 
 See the [setup instructions](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
 
@@ -39,7 +39,7 @@ CppPilot Cloud is an optional way to use the extension if you have neither a Cod
 - **Availability:** Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
 - **Switching accounts:** turn CppPilot Cloud off at any time to use your own CLI again.
 
-The Cloud Free and Pro plans cover build fixes, reviews, crash analysis, and project analysis. AI chat and interactive debugging are available with your own Codex or Claude account.
+The Cloud Free and Pro plans cover build fixes, reviews, crash analysis, project analysis, and AI chat. Each chat message uses part of the plan's AI allowance, like the other actions.
 
 AI CLI Settings now opens inside the CppPilot window.
 
@@ -121,7 +121,7 @@ Analysis starts read-only. You decide whether to apply the proposed correction. 
 
 ## Development chat
 
-Use your own Codex or Claude account for questions, exploration, and implementation work in the current workspace. AI chat is not included in the Cloud Free or Pro plans.
+Use Codex or Claude for questions, exploration, and implementation work in the current workspace, with your own account or a CppPilot Cloud plan.
 
 - Right-click C++ code and choose **Explain with CppPilot** to open an explanation and potential bugs in a new conversation.
 - Continue any CppPilot result in a new conversation.

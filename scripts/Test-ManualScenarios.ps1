@@ -1812,7 +1812,13 @@ Add-Scenario 74 'Corriger les points de l''analyse de projet' -Ai {
         Assert ($after -notmatch '_DEBUG;NDEBUG') 'The fix kept _DEBUG in the Release definitions of App.'
         # Visual Studio may ask to reload the changed project or solution; it does not always.
         $null = Confirm-ProjectReload $vs 15
-        try { Wait-Until { @(Get-Projects $vs.Dte | Where-Object { $_.UniqueName -like '*.vcxproj' }).Count -eq 3 } 60 'The project did not reload.' }
+        # The fix may also add Legacy, which App references, to the solution: a fourth project.
+        try {
+            Wait-Until {
+                $names = @(Get-Projects $vs.Dte | ForEach-Object { [IO.Path]::GetFileName($_.UniqueName) })
+                @('App.vcxproj', 'Core.vcxproj', 'Tools.vcxproj' | Where-Object { $names -contains $_ }).Count -eq 3
+            } 60 'The project did not reload.'
+        }
         catch {
             $loaded = @(Get-Projects $vs.Dte | ForEach-Object { $_.UniqueName }) -join ', '
             $changed = @(Get-ChildItem $folder -Recurse -File -Include *.vcxproj, *.sln, *.props | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-15) } | ForEach-Object { $_.FullName.Substring($folder.Length + 1) }) -join ', '
@@ -2526,7 +2532,19 @@ function Save-Screenshot($vs, [string]$name, $dialog = $null, $hidden = $null, [
     } else {
         [CppPilot.ManualScenarios.VisualStudioAutomation]::CaptureWindow($handle, $path)
     }
+    if ($null -eq $dialog) { Remove-FloatingWindowBand $vs $handle $path }
     return $path
+}
+# Visual Studio 2026 draws a light band over a floating window in a dark theme, except while
+# it debugs: the saved image shows the window without it.
+function Remove-FloatingWindowBand($vs, [IntPtr]$main, [string]$path) {
+    $floating = Get-FloatingCppPilotWindow $vs
+    if ($null -eq $floating) { return }
+    $origin = [Windows.Automation.AutomationElement]::FromHandle($main).Current.BoundingRectangle
+    $box = $floating.Current.BoundingRectangle
+    $rows = [CppPilot.ManualScenarios.VisualStudioAutomation]::RemoveLightTopBand($path,
+        [int]($box.Left - $origin.Left) - 8, [int]($box.Right - $origin.Left) + 8, [int]($box.Top - $origin.Top))
+    if ($rows -gt 0) { Write-Host "    Light band of $rows row(s) removed above the CppPilot window." }
 }
 # The CppPilot window floats over the right part of Visual Studio, beside the code it talks
 # about. Docked, Visual Studio would give it a thin strip at the bottom.
@@ -2552,6 +2570,11 @@ function Set-CppPilotWindowPlacement($vs) {
         $top = [int]($main.Top + 70)
         [CppPilot.ManualScenarios.VisualStudioAutomation]::PlaceWindow([IntPtr]$floating.Current.NativeWindowHandle,
             $left, $top, [int]($main.Right - $left - 12), [int]($main.Bottom - $top - 34))
+        # Inactive, the floating window shows a light band instead of its top border: a click
+        # on an empty part of its title bar activates it, then the pointer rests on the empty
+        # title bar of Visual Studio, where it shows no tooltip.
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::ClickAt($left + 400, $top + 19,
+            [int]($main.Left + $main.Width * 0.7), [int]($main.Top + 15))
         Start-Sleep -Milliseconds 500
         # Move the focus off the button, whose tooltip would show in the image.
         $document = Find-Id $vs 'ResultDocument'
@@ -2729,11 +2752,34 @@ Add-Scenario 107 'Capture : réglages du CLI IA' -Screenshot {
     Show-ScreenshotWindow $vs
     $dialog = Open-AgentSettings $vs
     try {
-        # The CLI block shows its local path, which names the Windows user: its frame is left out.
+        # Left out of the image, with the space above each: the CLI block, whose local path
+        # names the Windows user, and the CppPilot Cloud row, which shows the account e-mail.
         $status = Find-InDialog $dialog 'StatusText'
         $frame = [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($status)
         if ($null -eq $frame -or $frame.Current.BoundingRectangle.Height -gt 4 * $status.Current.BoundingRectangle.Height) { $frame = $status }
-        Save-Screenshot $vs '07-settings.png' $dialog $frame 14
+        # Its card, out of reach of UI Automation, adds 16 pixels of padding and a border.
+        $cardPadding = if ($frame -eq $status) { 17 } else { 0 }
+        $cloudTitle = $dialog.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition($A::NameProperty, (T 'CppPilot Cloud (preview)'))))
+        $cloudButton = Find-InDialog $dialog 'CloudButton'
+        Assert ($null -ne $cloudTitle -and $null -ne $cloudButton) 'The CppPilot Cloud row of the settings was not found.'
+        $handle = [IntPtr]$dialog.Current.NativeWindowHandle
+        $box = $dialog.Current.BoundingRectangle
+        $main = [Windows.Automation.AutomationElement]::FromHandle((Get-MainHandle $vs)).Current.BoundingRectangle
+        # Only a floating window: on Visual Studio itself, the click would open a menu.
+        if ($handle -ne (Get-MainHandle $vs)) {
+            [CppPilot.ManualScenarios.VisualStudioAutomation]::ClickAt([int]$box.Left + 400, [int]$box.Top + 19,
+                [int]($main.Left + $main.Width * 0.7), [int]($main.Top + 15))
+        } else { [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($handle) }
+        Start-Sleep -Seconds 2
+        $statusBox = $frame.Current.BoundingRectangle
+        $cloudTop = $cloudTitle.Current.BoundingRectangle.Top
+        $cloudBottom = [Math]::Max($cloudButton.Current.BoundingRectangle.Bottom, (Find-InDialog $dialog 'CloudAccountText').Current.BoundingRectangle.Bottom)
+        Write-Host ("    Window $($dialog.Current.BoundingRectangle); CLI block $statusBox; Cloud rows $cloudTop-$cloudBottom")
+        Assert (-not $frame.Current.IsOffscreen -and $statusBox.Top -gt $dialog.Current.BoundingRectangle.Top) 'The settings do not start at their top.'
+        $path = Join-Path $Screenshots '07-settings.png'
+        [CppPilot.ManualScenarios.VisualStudioAutomation]::CaptureWindowWithoutBands($handle, $path,
+            [int[]]@(([int]$statusBox.Top - $cardPadding - 16), ([int]$statusBox.Bottom + $cardPadding), ([int]$cloudTop - 16), ([int]$cloudBottom + 1)))
+        $path
     } finally { Close-AgentSettings $vs }
 }
 

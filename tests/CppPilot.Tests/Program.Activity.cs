@@ -143,6 +143,26 @@ namespace CppPilot.Tests
             });
         }
 
+        // The plain lines around the cards and the author of the user's messages follow the
+        // CppPilot language; other CLI lines are left as they are.
+        private static void AgentProgressLinesAreLocalized()
+        {
+            var previous = CppPilotLocalizer.Language;
+            try
+            {
+                CppPilotLocalizer.Configure(1033, "fr");
+                AssertEqual("Modèle Codex : gpt-6.1-sol.", AgentActivityView.LocalizeLine("Codex model: gpt-6.1-sol."), "The Codex model line is not translated.");
+                AssertEqual("Modèle Claude : claude-opus-5-5.", AgentActivityView.LocalizeLine("Claude model: claude-opus-5-5."), "The Claude model line is not translated.");
+                AssertEqual("Démarrage de Codex...", AgentActivityView.LocalizeLine("Starting Codex..."), "Starting Codex is not translated.");
+                AssertEqual("Démarrage de Claude...", AgentActivityView.LocalizeLine("Starting Claude..."), "Starting Claude is not translated.");
+                AssertEqual("Some other CLI output", AgentActivityView.LocalizeLine("Some other CLI output"), "An unknown line was changed.");
+                AssertEqual("Vous", CppPilotLocalizer.Text("You"), "The author of the user's messages is not translated.");
+                CppPilotLocalizer.Configure(1033, "en");
+                AssertEqual("Codex model: gpt-6.1-sol.", AgentActivityView.LocalizeLine("Codex model: gpt-6.1-sol."), "The English line changed.");
+            }
+            finally { CppPilotLocalizer.Configure(1033, previous); }
+        }
+
         private static void AgentActivityTemplateOpensAndClosesDetails()
         {
             RunOnStaThread(() =>

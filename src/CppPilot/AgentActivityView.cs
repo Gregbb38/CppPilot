@@ -11,6 +11,29 @@ namespace CppPilot
     // Presentation only: CLI progress and diagnostic logs keep their original text.
     internal static class AgentActivityView
     {
+        // Plain progress lines of the AI CLIs, shown in the CppPilot language.
+        internal static string LocalizeLine(string line)
+        {
+            const string codexModel = "Codex model: ";
+            const string claudeModel = "Claude model: ";
+            if (line.StartsWith(codexModel, StringComparison.Ordinal))
+            {
+                return CppPilotLocalizer.Format("Codex model: {0}", line.Substring(codexModel.Length));
+            }
+
+            if (line.StartsWith(claudeModel, StringComparison.Ordinal))
+            {
+                return CppPilotLocalizer.Format("Claude model: {0}", line.Substring(claudeModel.Length));
+            }
+
+            switch (line)
+            {
+                case "Starting Codex...": return CppPilotLocalizer.Text("Starting Codex...");
+                case "Starting Claude...": return CppPilotLocalizer.Text("Starting Claude...");
+                default: return line;
+            }
+        }
+
         internal static Block? Create(string line)
         {
             var codex = line.StartsWith("Codex is ", StringComparison.Ordinal);

@@ -257,6 +257,14 @@ namespace CppPilot.Tests
                 (selector.Attribute("Style")?.Value ?? string.Empty)
                     .Contains("ComboBoxStyleKey"),
                 "The Codex model selector no longer follows the Visual Studio theme.");
+            var permissions = document.Descendants().Single(element =>
+                element.Attributes().Any(attribute =>
+                    attribute.Name.LocalName == "Name"
+                    && attribute.Value == "PersistentPermissionsListBox"));
+            Assert(
+                (permissions.Attribute("Background")?.Value ?? string.Empty).Contains("VsBrushes.WindowKey")
+                    && (permissions.Attribute("Foreground")?.Value ?? string.Empty).Contains("VsBrushes.WindowTextKey"),
+                "The persistent permissions list is white in a dark Visual Studio theme.");
             Assert(document.Descendants().Any(element =>
                     (element.Attribute("Content")?.Value ?? string.Empty) == "Save settings"),
                 "Codex Settings no longer exposes its save action.");

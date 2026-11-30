@@ -96,6 +96,26 @@ namespace CppPilot.ManualScenarios
         }
 
         [DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extraInfo);
+
+        // Left click at a screen point, then leaves the pointer at another point. Windows can
+        // refuse SetForegroundWindow to a script; a click always activates the window.
+        public static void ClickAt(int x, int y, int restX, int restY)
+        {
+            const uint leftDown = 0x0002;
+            const uint leftUp = 0x0004;
+            SetCursorPos(x, y);
+            System.Threading.Thread.Sleep(100);
+            mouse_event(leftDown, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(leftUp, 0, 0, 0, UIntPtr.Zero);
+            System.Threading.Thread.Sleep(100);
+            SetCursorPos(restX, restY);
+        }
+
+        [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 
         [DllImport("user32.dll")]
@@ -120,6 +140,12 @@ namespace CppPilot.ManualScenarios
         // that shows a local path: the parts above and below it are joined.
         public static void CaptureWindowWithoutBand(IntPtr window, string path, int bandTop, int bandBottom)
         {
+            CaptureWindowWithoutBands(window, path, new[] { bandTop, bandBottom });
+        }
+
+        // Same with several bands, given as screen rows top1, bottom1, top2, bottom2...
+        public static void CaptureWindowWithoutBands(IntPtr window, string path, int[] bands)
+        {
             const int extendedFrameBounds = 9; // DWMWA_EXTENDED_FRAME_BOUNDS
             NativeRect rect;
             if (DwmGetWindowAttribute(window, extendedFrameBounds, out rect, Marshal.SizeOf(typeof(NativeRect))) != 0)
@@ -128,30 +154,132 @@ namespace CppPilot.ManualScenarios
             }
             var width = rect.Right - rect.Left;
             var height = rect.Bottom - rect.Top;
+            // Rows kept, as [start, end) pairs in window coordinates.
+            var removed = new bool[Math.Max(0, height)];
+            for (var index = 0; index + 1 < bands.Length; index += 2)
+            {
+                var top = Math.Max(0, Math.Min(height, bands[index] - rect.Top));
+                var bottom = Math.Max(top, Math.Min(height, bands[index + 1] - rect.Top));
+                for (var row = top; row < bottom; row++)
+                {
+                    removed[row] = true;
+                }
+            }
+            var keptHeight = 0;
+            foreach (var isRemoved in removed)
+            {
+                if (!isRemoved)
+                {
+                    keptHeight++;
+                }
+            }
             using (var bitmap = new System.Drawing.Bitmap(width, height))
             {
                 using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
                 {
                     graphics.CopyFromScreen(rect.Left, rect.Top, 0, 0, new System.Drawing.Size(width, height));
                 }
-                var top = Math.Max(0, Math.Min(height, bandTop - rect.Top));
-                var bottom = Math.Max(top, Math.Min(height, bandBottom - rect.Top));
-                if (bottom <= top)
+                if (keptHeight == height)
                 {
                     bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
                     return;
                 }
-                using (var joined = new System.Drawing.Bitmap(width, height - (bottom - top)))
+                using (var joined = new System.Drawing.Bitmap(width, Math.Max(1, keptHeight)))
                 {
                     using (var graphics = System.Drawing.Graphics.FromImage(joined))
                     {
-                        graphics.DrawImage(bitmap, new System.Drawing.Rectangle(0, 0, width, top),
-                            new System.Drawing.Rectangle(0, 0, width, top), System.Drawing.GraphicsUnit.Pixel);
-                        graphics.DrawImage(bitmap, new System.Drawing.Rectangle(0, top, width, height - bottom),
-                            new System.Drawing.Rectangle(0, bottom, width, height - bottom), System.Drawing.GraphicsUnit.Pixel);
+                        var target = 0;
+                        var row = 0;
+                        while (row < height)
+                        {
+                            if (removed[row])
+                            {
+                                row++;
+                                continue;
+                            }
+                            var start = row;
+                            while (row < height && !removed[row])
+                            {
+                                row++;
+                            }
+                            graphics.DrawImage(bitmap, new System.Drawing.Rectangle(0, target, width, row - start),
+                                new System.Drawing.Rectangle(0, start, width, row - start), System.Drawing.GraphicsUnit.Pixel);
+                            target += row - start;
+                        }
                     }
                     joined.Save(path, System.Drawing.Imaging.ImageFormat.Png);
                 }
+            }
+        }
+
+        // Visual Studio 2026 draws the top resize border of a floating window as a light band
+        // in a dark theme while it edits code (not while it debugs). In a saved image, the
+        // light rows at the top of [left, right) from row top are replaced by the row above
+        // them. Returns the number of rows replaced.
+        public static int RemoveLightTopBand(string path, int left, int right, int top)
+        {
+            System.Drawing.Bitmap bitmap;
+            using (var file = System.Drawing.Image.FromFile(path))
+            {
+                bitmap = new System.Drawing.Bitmap(file);
+            }
+            using (bitmap)
+            {
+                left = Math.Max(0, left);
+                right = Math.Min(bitmap.Width, right);
+                if (top < 1 || top >= bitmap.Height || right - left < 100)
+                {
+                    return 0;
+                }
+                Func<int, bool> isLightRow = row =>
+                {
+                    var light = 0;
+                    var samples = 0;
+                    for (var x = left + 20; x < right - 20; x += 25)
+                    {
+                        var color = bitmap.GetPixel(x, row);
+                        samples++;
+                        if (color.GetBrightness() > 0.85f)
+                        {
+                            light++;
+                        }
+                    }
+                    return samples > 0 && light * 10 >= samples * 9;
+                };
+                // The window position is known within a few pixels: find where the band starts.
+                var start = -1;
+                for (var row = Math.Max(1, top - 10); row <= Math.Min(bitmap.Height - 1, top + 10); row++)
+                {
+                    if (isLightRow(row) && !isLightRow(row - 1))
+                    {
+                        start = row;
+                        break;
+                    }
+                }
+                if (start < 0)
+                {
+                    return 0;
+                }
+                top = start;
+                var rows = 0;
+                while (rows < 12 && top + rows < bitmap.Height && isLightRow(top + rows))
+                {
+                    rows++;
+                }
+                if (rows == 12)
+                {
+                    // Not a thin band: a light part of the window, left as it is.
+                    return 0;
+                }
+                for (var row = top; row < top + rows; row++)
+                {
+                    for (var x = left; x < right; x++)
+                    {
+                        bitmap.SetPixel(x, row, bitmap.GetPixel(x, top - 1));
+                    }
+                }
+                bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+                return rows;
             }
         }
 

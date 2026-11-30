@@ -304,6 +304,15 @@ namespace CppPilot.Tests
             Assert((primaryStyle.Attribute("BasedOn")?.Value ?? string.Empty)
                     .Contains("CppPilotSharedButtonStyle"),
                 "Primary and secondary buttons no longer share interaction behavior.");
+            // Gray text on the faded accent color was unreadable in Visual Studio 2019 Dark.
+            var disabledPrimary = primaryStyle.Descendants().SingleOrDefault(element =>
+                element.Name.LocalName == "Trigger"
+                && (element.Attribute("Property")?.Value ?? string.Empty) == "IsEnabled"
+                && (element.Attribute("Value")?.Value ?? string.Empty) == "False");
+            Assert(disabledPrimary != null && disabledPrimary.Elements().Any(element =>
+                    (element.Attribute("Property")?.Value ?? string.Empty) == "Background"
+                    && (element.Attribute("Value")?.Value ?? string.Empty).Contains("CommandBarGradientKey")),
+                "A disabled primary button keeps the accent color behind its gray text.");
         }
 
         private static void PersistentHomeNavigationRemainsAvailable()

@@ -144,6 +144,9 @@
                      MinHeight="48"
                      MaxHeight="112"
                      DisplayMemberPath="DisplayName"
+                     Background="{DynamicResource {x:Static vsshell:VsBrushes.WindowKey}}"
+                     Foreground="{DynamicResource {x:Static vsshell:VsBrushes.WindowTextKey}}"
+                     BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.ControlOutlineKey}}"
                      ScrollViewer.VerticalScrollBarVisibility="Auto" />
             <StackPanel Margin="0,8,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
                 <Button x:Name="RevokePermissionButton"

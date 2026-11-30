@@ -77,6 +77,8 @@ namespace CppPilot
         private int omittedChatMessages;
         private DispatcherOperation? pendingChatScroll;
         private long chatScrollGeneration;
+        // The reader was at the end of the chat at their last scroll.
+        private bool chatFollowsEnd = true;
 
         public CppPilotToolWindowControl()
         {
@@ -154,6 +156,9 @@ namespace CppPilot
             homeHasSolution = hasSolution;
             homeHasGitWorkspace = hasGitWorkspace;
             homeHasSelectedProject = hasSelectedProject;
+            // Home opens at its top; a refresh of Home keeps the reader's position.
+            var homeWasShown = HomePanel.Visibility == Visibility.Visible;
+            chatMode = false;
             OperationStatusPanel.Visibility = Visibility.Collapsed;
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ResultDocument.Visibility = Visibility.Collapsed;
@@ -179,6 +184,12 @@ namespace CppPilot
             HomeProviderUsageRefreshButton.IsEnabled = false;
             ActivityIndicator.Visibility = Visibility.Visible;
             UpdateHomeActionAvailability(operationActive);
+            if (!homeWasShown)
+            {
+                PageScrollViewer.ScrollToTop();
+            }
+
+            UpdateScrollToBottomButton();
         }
 
         // Offers CppPilot Cloud prominently while no AI CLI is installed, and as a plain button
@@ -206,6 +217,9 @@ namespace CppPilot
         {
             SettingsHost.Content = view;
             SettingsPanel.Visibility = Visibility.Visible;
+            // The page keeps the position of the screen below, such as Home scrolled to the
+            // button that opened the settings: they start at their top.
+            PageScrollViewer.ScrollToTop();
         }
 
         internal void HideSettings()
@@ -842,7 +856,7 @@ namespace CppPilot
                     UpdateOperationMetadata();
                 }
 
-                var activityBlock = AgentActivityView.Create(line) ?? new Paragraph(new Run(line))
+                var activityBlock = AgentActivityView.Create(line) ?? new Paragraph(new Run(AgentActivityView.LocalizeLine(line)))
                 {
                     Margin = new Thickness(0, 2, 0, 2)
                 };
@@ -1165,6 +1179,20 @@ namespace CppPilot
 
         private void PageScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
+            if (e.ViewportHeightChange != 0 || e.ViewportWidthChange != 0)
+            {
+                // A resized window reflows the transcript: a reader at the end stays there.
+                if (chatMode && chatFollowsEnd && !IsPageNearBottom())
+                {
+                    QueueChatScroll(scrollToEnd: true);
+                }
+            }
+            else if (e.ExtentHeightChange == 0)
+            {
+                // Only a scroll says where the reader wants to be; growing content does not.
+                chatFollowsEnd = IsPageNearBottom();
+            }
+
             UpdateScrollToBottomButton();
         }
 
@@ -1343,7 +1371,7 @@ namespace CppPilot
             };
             paragraph.Inlines.Add(new Bold(new Run(
                 isUser
-                    ? "You"
+                    ? CppPilotLocalizer.Text("You")
                     : string.IsNullOrWhiteSpace(message.Author) ? currentAgentName : message.Author))
             {
                 Foreground = new SolidColorBrush(accent)

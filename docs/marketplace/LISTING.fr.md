@@ -18,7 +18,7 @@ Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez
 
 ## Nouveautés de la version 1.12.0
 
-- **CppPilot Cloud (aperçu)** pour les développeurs sans compte Codex ni Claude : connectez-vous avec votre adresse e-mail, commencez avec le forfait gratuit et passez à Pro pour un usage quotidien. Le chat IA n'est pas inclus dans ces forfaits.
+- **CppPilot Cloud (aperçu)** pour les développeurs sans compte Codex ni Claude : connectez-vous avec votre adresse e-mail, commencez avec le forfait gratuit et passez à Pro pour un usage quotidien. Les deux forfaits incluent le chat IA.
 - La page CppPilot Cloud de la fenêtre CppPilot affiche votre forfait et la part de votre quota utilisée, et ouvre votre compte pour passer à Pro ou gérer votre abonnement.
 - L'accueil propose CppPilot Cloud quand ni Codex ni Claude n'est installé, et CppPilot le propose quand votre propre forfait Codex ou Claude atteint sa limite d'utilisation.
 - Les paramètres du CLI IA s'ouvrent désormais dans la fenêtre CppPilot.

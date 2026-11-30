@@ -223,6 +223,7 @@ namespace CppPilot.Tests
                 AgentActivitySummariesDescribeProviderActions,
                 AgentActivityUnknownToolsAndMissingDetailsRemainInspectable,
                 AgentActivityHeadersAndAccessibilityAreLocalized,
+                AgentProgressLinesAreLocalized,
                 AgentActivityTemplateOpensAndClosesDetails,
                 AgentActivityCardsStayBetweenQuestionAndAnswer,
                 AgentActivityBudgetKeepsTheNewestCards,

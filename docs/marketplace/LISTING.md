@@ -18,7 +18,7 @@ No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your 
 
 ## New in 1.12.0
 
-- **CppPilot Cloud (preview)** for developers without a Codex or Claude account: sign in with your email address, start with the free plan, and upgrade to Pro for daily use. The AI chat is not included in these plans.
+- **CppPilot Cloud (preview)** for developers without a Codex or Claude account: sign in with your email address, start with the free plan, and upgrade to Pro for daily use. Both plans include the AI chat.
 - The CppPilot Cloud page in the CppPilot window shows your plan and the share of your allowance used, and opens your account to upgrade or manage your subscription.
 - Home offers CppPilot Cloud when neither Codex nor Claude is installed, and CppPilot offers it when your own Codex or Claude plan reaches its usage limit.
 - AI CLI Settings now opens inside the CppPilot window.

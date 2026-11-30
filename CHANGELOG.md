@@ -2,6 +2,26 @@
 
 All notable changes to CppPilot are documented here.
 
+## 1.13.6 - 2026-11-30
+
+- Check the CppPilot Cloud plan again when Cloud is chosen during a chat turn,
+  so a plan without the chat shows the usual message instead of a raw error.
+- Show "You" and the "Codex model", "Claude model" and "Starting Codex" or
+  "Starting Claude" lines of the chat in the CppPilot language.
+- Keep the chat on its latest message when the CppPilot window is resized,
+  unless the reader had scrolled up.
+- Show a disabled Send button like the other disabled buttons, so its text
+  stays readable in the Visual Studio 2019 Dark theme.
+- Open Home at its top after a chat, without the chat's scroll-to-latest
+  button, and open AI CLI Settings at their top instead of at the position
+  Home was scrolled to.
+- Show the persistent permissions list of AI CLI Settings in the Visual Studio
+  theme colors instead of white.
+- Say in the Marketplace description that the CppPilot Cloud Free and Pro
+  plans include the AI chat, and refresh the Marketplace screenshots.
+- Take the Marketplace screenshots without the CppPilot Cloud account e-mail
+  and without the light band Visual Studio 2026 draws over a floating window.
+
 ## 1.13.5 - 2026-11-27
 
 - Refresh Home with clearer action cards, vector icons, consistent spacing,
