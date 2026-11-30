@@ -207,6 +207,20 @@ public class SitePagesTests
         Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/features/debugging")));
     }
 
+    // The Marketplace description (marketplace/overview.md) shows these screenshots from the site.
+    [Fact]
+    public void SiteServesTheMarketplaceScreenshots()
+    {
+        var overview = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "marketplace", "overview.md"));
+        var names = System.Text.RegularExpressions.Regex.Matches(overview, @"https://cpppilot\.com/images/([a-z0-9-]+\.png)")
+            .Select(match => match.Groups[1].Value).ToArray();
+        Assert.Equal(7, names.Length);
+        foreach (var name in names)
+        {
+            Assert.IsType<FileStreamHttpResult>(SitePages.Image(name));
+        }
+    }
+
     [Fact]
     public void HomeShowsScreenshotsAndAnswersQuestionsForSearchEngines()
     {

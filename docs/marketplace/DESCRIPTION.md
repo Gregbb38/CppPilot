@@ -14,6 +14,8 @@ CppPilot Cloud is optional. Its Free and Pro plans include an AI allowance for b
 
 See the [setup instructions](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
 
+![CppPilot lists the build errors with Fix buttons and explains their causes beside the code in Visual Studio](https://cpppilot.com/images/marketplace-build-errors.png)
+
 ## New in 1.13: debug with the AI
 
 With your own Codex or Claude account, the selected AI can use the Visual Studio debugger and code model through CppPilot's integrated MCP server:
@@ -64,6 +66,8 @@ CppPilot reads the `.sln` or `.slnx` file and the `.vcxproj` files, together wit
 
 Each finding points to the line to change. The AI reviews and explains it, and **Fix review findings** can correct the project files. The analysis itself never changes a file.
 
+![Project analysis findings: runtime library mismatches and shared intermediate directories, each with the project file line to change](https://cpppilot.com/images/marketplace-project-analysis.png)
+
 ### Continue any result in chat
 
 Every result—an error explanation, a review, a crash analysis, a project analysis—now offers **Continue in chat**. It opens a new conversation that already knows the result, so you can ask follow-up questions without copying anything.
@@ -89,6 +93,8 @@ An integrated MCP server gives both providers access to the open solution, its p
 
 No additional extension or configuration is required. You can disable the integrated server in AI CLI Settings, and select one external MCP JSON configuration file shared between Codex and Claude.
 
+![AI CLI Settings: provider, model, interface language, crash notifications, and the integrated Visual Studio MCP server](https://cpppilot.com/images/marketplace-settings.png)
+
 AI-requested project builds use CppPilot's approval controls: allow a build once, until the current request ends, or always for that project. CppPilot refuses builds that cannot start, such as while another build is running or while you are debugging, and checks that the solution, configuration, and platform have not changed before starting an approved build.
 
 ## Build diagnostics and fixes
@@ -113,6 +119,8 @@ You can also review the current file, changes in the current file, or a branch a
 
 Findings appear as cards with a translated priority, a clear title, a clickable location, and an explanation. Use **Fix review findings** to send validated findings back to the selected provider for focused correction.
 
+![A review finding card: an out-of-bounds loop bound, with its priority, location, explanation, and fix](https://cpppilot.com/images/marketplace-review.png)
+
 ## Native crash analysis
 
 When Visual Studio breaks on a supported native exception, assertion, or debug break, CppPilot can offer a non-modal crash analysis. The same analysis runs on crash dumps.
@@ -120,6 +128,8 @@ When Visual Studio breaks on a supported native exception, assertion, or debug b
 It captures bounded debugger context—including the active location, call stack, arguments, and local variables—and asks the selected provider to identify the likely root cause.
 
 Analysis starts read-only. You decide whether to apply the proposed correction. Crash notifications can be disabled from the notification itself or from settings.
+
+![Crash analysis of a dump in the Visual Studio debugger: a null-pointer dereference, its evidence, and the minimal fix](https://cpppilot.com/images/marketplace-crash-analysis.png)
 
 ## Development chat
 
@@ -132,6 +142,8 @@ Use Codex or Claude for questions, exploration, and implementation work in the c
 - Keep a separate model preference for Codex and Claude.
 - Follow compact progress updates and cancel long-running work.
 
+![Explain with CppPilot in the AI chat: the files Codex read, shown as activity cards, and its answer with clickable locations](https://cpppilot.com/images/marketplace-chat.png)
+
 ## Permissions you control
 
 When a CLI requests permission to run commands, change files, or access additional resources, CppPilot displays a non-modal Visual Studio notification.
@@ -141,6 +153,8 @@ Review the affected paths, working directory, and reason, then allow once, allow
 Remembered permissions are manageable from AI CLI Settings. CppPilot stores permission fingerprints and scopes, never raw command text. The integrated Visual Studio tools do not trigger unnecessary provider approval prompts; external MCP servers retain each provider's approval controls.
 
 ## Languages and requirements
+
+![CppPilot Home with its quick actions: check the latest build, review the current changes, and open the AI chat](https://cpppilot.com/images/marketplace-home.png)
 
 CppPilot follows the Visual Studio interface language and supports English, French, German, Italian, and Spanish. English is the fallback, and you can override the language in settings.
 
