@@ -4,6 +4,9 @@ CppPilot 1.13.6 refreshes the extension interface, makes Codex and Claude
 activity easier to follow, and brings the AI chat to the CppPilot Cloud plans.
 It includes the changes prepared for 1.13.5.
 
+- **Fix from the editor.** On a C or C++ line with an error of the latest
+  build, the light bulb (Ctrl+.) offers **Fix with CppPilot**: CppPilot fixes
+  that error and rebuilds its project to verify it.
 - **AI chat with CppPilot Cloud.** The Free and Pro plans now include the AI
   chat; each message uses part of the plan's AI allowance, like the other
   actions.

@@ -95,6 +95,8 @@ AI-requested project builds use CppPilot's approval controls: allow a build once
 
 Open the same diagnostic workflow from the Error List, the latest Build output, or a CppPilot build command.
 
+On a C or C++ line with an error of the latest build, the editor's light bulb (Ctrl+.) offers **Fix with CppPilot** for that error.
+
 Fix one diagnostic at a time or use **Fix all errors** for progressive, multi-pass correction. CppPilot rebuilds the relevant C++ project when Visual Studio can identify its build scope and tracks each diagnostic through ready, correcting, verifying, resolved, or still-present states.
 
 **Check Last Build Warnings** displays one card per warning, with **Open location** and **Fix** actions, plus **Fix all warnings**. Each fix is verified by rebuilding the warning's project, and the AI is instructed to correct the underlying issue without disabling the warning.

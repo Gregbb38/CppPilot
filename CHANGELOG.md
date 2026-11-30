@@ -24,6 +24,10 @@ All notable changes to CppPilot are documented here.
 
 ## 1.13.5 - 2026-11-27
 
+- Offer **Fix with CppPilot** in the editor's light bulb (Ctrl+.) on a C or
+  C++ line with an error of the latest build: CppPilot fixes that error and
+  rebuilds its project to verify it, as from the Error List. IntelliSense
+  errors are not offered.
 - Refresh Home with clearer action cards, vector icons, consistent spacing,
   and settings that fit narrow Visual Studio tool windows.
 - Show Codex and Claude tool activity as compact, collapsible cards with
