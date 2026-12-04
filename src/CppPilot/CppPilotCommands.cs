@@ -68,6 +68,8 @@ namespace CppPilot
         private string? latestDiagnostics;
         private string? latestWorkingDirectory;
         private string? latestWarningWorkingDirectory;
+        // The period of the CppPilot Cloud allowance already announced as nearly used up.
+        private string? cloudAllowanceWarningKey;
         private IReadOnlyList<VisualStudioDiagnosticChoice> latestWarningChoices =
             Array.Empty<VisualStudioDiagnosticChoice>();
         private Func<DTE2, CancellationToken, Task>? warningRebuildAction;

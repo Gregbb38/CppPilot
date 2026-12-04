@@ -350,6 +350,20 @@ namespace CppPilot.Tests
             Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0.05,\"limit_usd\":0.1}")?.ExhaustedQuota() == null,
                 "An account with allowance left was reported as used up.");
 
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var nearlyFree = CppPilotCloudAccount.Parse(
+                "{\"plan\":\"free\",\"used_usd\":0.085,\"limit_usd\":0.1,\"resets_at\":\"2027-01-01T00:00:00Z\"}")?.NearlyUsedAllowance(culture);
+            Assert(nearlyFree != null && nearlyFree.Value.CanUpgrade && nearlyFree.Value.Message.StartsWith("85% of your free", StringComparison.Ordinal),
+                "A free allowance used at 85 % was not announced with the upgrade: " + nearlyFree?.Message);
+            var nearlyWeekly = CppPilotCloudAccount.Parse(
+                "{\"plan\":\"pro\",\"used_usd\":1,\"limit_usd\":4,\"weekly_used_usd\":1.2,\"weekly_limit_usd\":1.4}")?.NearlyUsedAllowance(culture);
+            Assert(nearlyWeekly != null && !nearlyWeekly.Value.CanUpgrade && nearlyWeekly.Value.Message.Contains("weekly")
+                && nearlyWeekly.Value.Key.StartsWith("weekly|", StringComparison.Ordinal),
+                "A weekly allowance used at 86 % was not announced.");
+            Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0.05,\"limit_usd\":0.1}")?.NearlyUsedAllowance(culture) == null
+                && CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0.1,\"limit_usd\":0.1}")?.NearlyUsedAllowance(culture) == null,
+                "An allowance at 50 % or used up was announced as nearly used up.");
+
             var previousLanguage = CppPilotLocalizer.Language;
             try
             {

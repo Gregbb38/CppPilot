@@ -914,12 +914,32 @@ namespace CppPilot
         }
 
         // An unreachable service does not block the request: Codex then reports what happens.
+        // An allowance nearly used up is announced once per period; the free plan offers the upgrade.
         private async Task<CppPilotCloudQuota?> ReadExhaustedCloudQuotaAsync(
             CppPilotCloudSettings settings, CancellationToken cancellationToken)
         {
             try
             {
-                return (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.ExhaustedQuota();
+                var account = await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken);
+                if (account?.NearlyUsedAllowance(CppPilotLocalizer.Culture) is { } nearlyUsed
+                    && !string.Equals(nearlyUsed.Key, cloudAllowanceWarningKey, StringComparison.Ordinal))
+                {
+                    cloudAllowanceWarningKey = nearlyUsed.Key;
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                    if (VsShellUtilities.ShowMessageBox(
+                            package,
+                            nearlyUsed.CanUpgrade
+                                ? nearlyUsed.Message + "\n\n" + CppPilotLocalizer.Text("Open your CppPilot Cloud account to upgrade to Pro?")
+                                : nearlyUsed.Message,
+                            CppPilotLocalizer.Text("CppPilot Cloud"),
+                            OLEMSGICON.OLEMSGICON_INFO,
+                            nearlyUsed.CanUpgrade ? OLEMSGBUTTON.OLEMSGBUTTON_YESNO : OLEMSGBUTTON.OLEMSGBUTTON_OK,
+                            OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_SECOND) == (int)VSConstants.MessageBoxResult.IDYES)
+                    {
+                        await OpenCloudAccountAsync(cancellationToken);
+                    }
+                }
+                return account?.ExhaustedQuota();
             }
             catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
             {

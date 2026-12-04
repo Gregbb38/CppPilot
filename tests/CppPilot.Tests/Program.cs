@@ -192,7 +192,7 @@ namespace CppPilot.Tests
                 SharedDiagnosticsFiltersSeverityAndDeduplicatesOccurrences,
                 SharedDiagnosticsRetainsNormalizationAndHandlesUnavailableErrorList,
                 SharedDiagnosticsReadsErrorsInBatchesThatYieldToVisualStudio,
-                EditorLightBulbOffersOnlySourceErrorsOfTheLatestBuild,
+                EditorLightBulbOffersSourceDiagnosticsOfTheLatestBuild,
                 EditorLightBulbActionTextIsShortAndTranslated,
                 BothPackagesDeclareTheEditorLightBulb,
                 SharedDebuggerDoesNotCaptureWhileRunningOrStopped,

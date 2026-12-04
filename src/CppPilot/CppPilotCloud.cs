@@ -201,6 +201,36 @@ namespace CppPilot
                 : null;
         }
 
+        // The share of an allowance from which CppPilot warns that it will soon be used up.
+        internal const decimal NearlyUsedShare = 0.8m;
+
+        // The message for an allowance used at 80 % or more but not used up, or null. The weekly
+        // allowance comes first, as in ExhaustedQuota. The key changes with the period, so the
+        // message is shown once per period.
+        internal (string Key, string Message, bool CanUpgrade)? NearlyUsedAllowance(IFormatProvider culture)
+        {
+            if (WeeklyLimitUsd is decimal weeklyLimit && weeklyLimit > 0
+                && (WeeklyUsedUsd ?? 0) >= weeklyLimit * NearlyUsedShare && (WeeklyUsedUsd ?? 0) < weeklyLimit)
+            {
+                return ("weekly|" + Plan + "|" + WeeklyReleasesAt?.ToString("o", CultureInfo.InvariantCulture),
+                    CppPilotLocalizer.Format(
+                        "{0}% of the weekly allowance of your CppPilot Cloud plan is used. It frees up progressively over seven days.",
+                        FormatWeeklyUsedPercent(culture)!), false);
+            }
+            if (LimitUsd > 0 && UsedUsd >= LimitUsd * NearlyUsedShare && UsedUsd < LimitUsd)
+            {
+                var key = "monthly|" + Plan + "|" + ResetsAt?.ToString("o", CultureInfo.InvariantCulture);
+                return string.Equals(Plan, "free", StringComparison.OrdinalIgnoreCase)
+                    ? (key, CppPilotLocalizer.Format(
+                        "{0}% of your free CppPilot Cloud allowance for this month is used.",
+                        FormatUsedPercent(culture)), true)
+                    : (key, CppPilotLocalizer.Format(
+                        "{0}% of the monthly allowance of your CppPilot Cloud plan is used.",
+                        FormatUsedPercent(culture)), false);
+            }
+            return null;
+        }
+
         internal string FormatUsedPercent(IFormatProvider culture) => FormatPercent(UsedUsd, LimitUsd, culture);
 
         // Null for plans without a weekly limit.

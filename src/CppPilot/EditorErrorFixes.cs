@@ -5,20 +5,22 @@ using System.Linq;
 
 namespace CppPilot
 {
-    // The build errors the editor's light bulb offers to fix: those of the latest build in the
-    // Build output, so IntelliSense errors, which a rebuild cannot verify, are left out.
+    // The build errors and warnings the editor's light bulb offers to fix: those of the latest
+    // build in the Build output, so IntelliSense errors, which a rebuild cannot verify, are left
+    // out. Errors come first.
     internal static class EditorErrorFixes
     {
         internal const int MaximumActionsPerLine = 5;
         private const int MaximumMessageLength = 70;
 
-        internal static IReadOnlyList<BuildDiagnostic> ReadBuildErrors(
+        internal static IReadOnlyList<BuildDiagnostic> ReadBuildDiagnostics(
             string buildOutput,
             string workingDirectory)
         {
             var errors = new List<BuildDiagnostic>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var error in BuildDiagnostics.ParseNavigable(buildOutput))
+            foreach (var error in BuildDiagnostics.ParseNavigable(buildOutput)
+                .Concat(BuildDiagnostics.ParseNavigableWarnings(buildOutput)))
             {
                 var filePath = TryGetFullPath(error.FilePath, workingDirectory);
                 if (filePath == null
@@ -37,6 +39,12 @@ namespace CppPilot
             }
 
             return errors;
+        }
+
+        // A warning's raw line is the Build output line it was read from.
+        internal static bool IsWarning(BuildDiagnostic diagnostic)
+        {
+            return BuildDiagnostics.ParseNavigableWarnings(diagnostic.RawLine).Count > 0;
         }
 
         internal static IReadOnlyList<BuildDiagnostic> ForFile(

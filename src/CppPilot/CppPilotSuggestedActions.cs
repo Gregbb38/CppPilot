@@ -14,8 +14,9 @@ using Task = System.Threading.Tasks.Task;
 
 namespace CppPilot
 {
-    // Adds "Fix with CppPilot" to the light bulb (Ctrl+.) of C and C++ lines that have an error of
-    // the latest build. The fix itself runs in the CppPilot tool window, like the Error List command.
+    // Adds "Fix with CppPilot" to the light bulb (Ctrl+.) of C and C++ lines that have an error or
+    // a warning of the latest build. The fix itself runs in the CppPilot tool window, like the
+    // Fix buttons of the error and warning cards.
     [Export(typeof(ISuggestedActionsSourceProvider))]
     [Name("CppPilot build error fixes")]
     [ContentType("C/C++")]

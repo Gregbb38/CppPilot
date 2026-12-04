@@ -4,6 +4,12 @@ All notable changes to CppPilot are documented here.
 
 ## Unreleased
 
+- Offer **Fix with CppPilot** in the light bulb (Ctrl+.) on the lines of the
+  warnings of the latest build, not only of its errors. CppPilot fixes the
+  warning and rebuilds its project to verify it, as the Fix button of a
+  warning card does.
+- Warn once per period when 80 % of the CppPilot Cloud allowance is used; on
+  the free plan, CppPilot offers to open the account page to upgrade to Pro.
 - Explain a used-up CppPilot Cloud allowance in the CppPilot language, with
   its renewal date, instead of Codex's raw "402 Payment Required" error. The
   allowance is checked before Codex starts, so the message appears at once

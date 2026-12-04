@@ -3346,19 +3346,24 @@ Add-Scenario 94 'Pas à pas et modules depuis le chat' -Ai {
 # The CppPilot entries of the open light bulb, which Visual Studio shows in a popup window.
 function Get-LightBulbItems($vs) {
     $prefix = (T 'Fix with CppPilot: {0}').Replace('{0}', '')
+    # An entry is exposed twice, as the item and as the text inside it, whose name Visual Studio
+    # may shorten: keep the items, and the texts only when no item is exposed.
     $items = New-Object Collections.Generic.List[object]
-    foreach ($window in (Get-DialogWindows $vs)) {
-        try {
-            foreach ($element in $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+    $texts = New-Object Collections.Generic.List[object]
+    # The first light bulb of a Visual Studio 2019 session can be hosted under the main window.
+    foreach ($window in @(Get-DialogWindows $vs) + @(Get-Window $vs)) {
+        foreach ($element in @(try { $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) } catch { })) {
+            try {
                 $name = $element.Current.Name
-                if ($null -ne $name -and $name.StartsWith($prefix) -and -not $element.Current.IsOffscreen) { $items.Add($element) }
-            }
-        } catch { }
+                if ($null -ne $name -and $name.StartsWith($prefix) -and -not $element.Current.IsOffscreen) {
+                    if ($element.Current.ControlType.ProgrammaticName -eq 'ControlType.Text') { $texts.Add($element) } else { $items.Add($element) }
+                }
+            } catch { }
+        }
     }
-    # An entry is exposed twice, as the item and as the text inside it: keep the item, which
-    # comes first in tree order.
+    $entries = if ($items.Count -gt 0) { $items } else { $texts }
     $seen = New-Object Collections.Generic.HashSet[string]
-    return @($items | Where-Object { $seen.Add($_.Current.Name) })
+    return @($entries | Where-Object { $seen.Add($_.Current.Name) })
 }
 function Close-LightBulb($vs) {
     $vs.Process.Refresh()
@@ -3376,8 +3381,18 @@ function Open-LightBulb($vs, [int]$line, [switch]$ExpectNone) {
     [CppPilot.ManualScenarios.VisualStudioAutomation]::BringToFront($vs.Process.MainWindowHandle)
     $vs.Dte.ExecuteCommand('View.QuickActions')
     if ($ExpectNone) { Start-Sleep -Seconds 5; return @(Get-LightBulbItems $vs) }
+    # Right after a build, CppPilot may not have seen its end yet: the light bulb is asked again.
     $script:lightBulb = @()
-    Wait-Until { $script:lightBulb = @(Get-LightBulbItems $vs); $script:lightBulb.Count -gt 0 } 30 "The light bulb of line $line does not offer Fix with CppPilot."
+    $script:lightBulbAsked = [Diagnostics.Stopwatch]::StartNew()
+    Wait-Until {
+        $script:lightBulb = @(Get-LightBulbItems $vs)
+        if ($script:lightBulb.Count -eq 0 -and $script:lightBulbAsked.Elapsed.TotalSeconds -ge 5) {
+            [Windows.Forms.SendKeys]::SendWait('{ESC}')
+            try { $vs.Dte.ExecuteCommand('View.QuickActions') } catch { }
+            $script:lightBulbAsked.Restart()
+        }
+        $script:lightBulb.Count -gt 0
+    } 45 "The light bulb of line $line does not offer Fix with CppPilot."
     return $script:lightBulb
 }
 function Open-BrokenScale($vs) {
@@ -3460,6 +3475,44 @@ Add-Scenario 96 'Ampoule : correction et reconstruction ciblée' -Ai {
         Restore-Fixture $vs 'BrokenBuild' @('scale.cpp', 'combine.cpp')
     }
     'Fixed from the light bulb: scale.cpp returns count * 7, verified by a BrokenBuild rebuild; combine.cpp untouched and still listed.'
+}
+
+Add-Scenario 109 'Ampoule : correction d''un avertissement (C4244)' -Ai {
+    param($vs)
+    Restore-Fixture $vs 'WarningBuild' @('warnings.cpp')
+    Invoke-ProjectBuild $vs 'WarningBuild'
+    $file = Join-Path $vs.Workspace 'projects\WarningBuild\warnings.cpp'
+    Close-Document $vs $file
+    $vs.Dte.ItemOperations.OpenFile($file) | Out-Null
+    Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 20 'warnings.cpp was not opened.'
+    $line = (Select-String -Path $file -Pattern 'int count = preciseCount' | Select-Object -First 1).LineNumber
+    try {
+        $items = @(Open-LightBulb $vs $line)
+        $names = ($items | ForEach-Object { $_.Current.Name }) -join ' / '
+        Assert ($items.Count -eq 1 -and $names -match 'C4244') ('Expected one C4244 entry, found: ' + $names)
+        $mark = Get-LogMark
+        $invoke = $null
+        if ($items[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke() }
+        else {
+            $items[0].GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        }
+        $null = Wait-Operation $vs $mark 'FixWarningFromEditorAsync' 600
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Operation completed: FixWarningFromEditorAsync') 'The warning fix started from the light bulb did not complete.'
+        Assert ($log -match 'Build started for projects\\WarningBuild\\WarningBuild\.vcxproj') 'The fix was not verified by rebuilding WarningBuild.'
+        $source = Get-Content $file -Raw
+        Assert ($source -match 'static_cast\s*<\s*int\s*>|\(int\)|int\s*\(|std::trunc') ('The conversion does not keep rounding toward zero: ' + $source)
+        Assert-WarningsNotSilenced $vs
+        $card = @(Get-Cards $vs | Where-Object { $_.Heading -match 'C4244' })[0]
+        Assert ($null -ne $card -and $card.Status -match [regex]::Escape((T 'Resolved'))) ('The C4244 card is not resolved: ' + $card.Status)
+        Assert (@(Get-Cards $vs | Where-Object { $_.Heading -match 'C4100' }).Count -eq 1) 'The other warning of the build is not listed with the fixed one.'
+    } finally {
+        Close-LightBulb $vs
+        Close-Document $vs $file
+        Restore-Fixture $vs 'WarningBuild' @('warnings.cpp')
+    }
+    "One C4244 entry on the conversion line; fixed from the light bulb with an explicit truncation, verified by a WarningBuild rebuild; C4100 still listed."
 }
 
 # ---------------------------------------------------------------- activity cards
