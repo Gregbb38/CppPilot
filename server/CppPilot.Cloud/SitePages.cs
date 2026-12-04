@@ -46,7 +46,16 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string TopicsUpdated = "2026-11-13";
 
-    private static string ContentDate(string path) => path is "/errors/lnk2001" or "/errors/c2440" or "/errors/c2664" ? "2026-11-26"
+    // A page whose video got its YouTube link changed on that day.
+    private static string ContentDate(string path)
+    {
+        var date = ContentDateWithoutYouTube(path);
+        return PageVideoOf(path) is { } video && YouTubeLinked(video.Name) is { } linked && string.CompareOrdinal(linked, date) > 0
+            ? linked
+            : date;
+    }
+
+    private static string ContentDateWithoutYouTube(string path) => path is "/errors/lnk2001" or "/errors/c2440" or "/errors/c2664" ? "2026-11-26"
         : path is "/errors/lnk2019" or "/errors/c1083" or "/errors/lnk2038"
         or "/errors/c2065" or "/errors/lnk1104" or "/errors/lnk2005"
         or "/errors/lnk2001" or "/errors/c1010" or "/errors/c3861"

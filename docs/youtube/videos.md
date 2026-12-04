@@ -45,7 +45,7 @@ CppPilot est une extension Visual Studio pour les développeurs C++ : https://cp
 - **Sous-titres** : Sous-titres > Ajouter une langue > Importer un fichier > *Avec synchronisation*, une fois par langue : `<nom>.en.vtt` (anglais), `.fr.vtt` (français), `.de.vtt` (allemand), `.it.vtt` (italien), `.es.vtt` (espagnol).
 - **Titre et description en français** : Langues > Ajouter une langue > Français, puis « Titre et description » : coller les textes français de la vidéo. Les spectateurs francophones les voient à la place des textes anglais.
 - **Playlist** : celle indiquée dans la section de la vidéo. Créer d'abord les cinq playlists ci-dessous, avec leur nom anglais et leur traduction française.
-- **Après la publication** : noter le lien YouTube dans la section de la vidéo et ajouter son identifiant à `YouTubeVideos` dans `server/CppPilot.Cloud/SitePages.ErrorExamples.cs`. La page du site affiche alors « Watch on YouTube » sous la vidéo.
+- **Après la publication** : noter le lien YouTube dans la section de la vidéo et ajouter son identifiant et la date du jour à `YouTubeVideos` dans `server/CppPilot.Cloud/SitePages.ErrorExamples.cs`. La page du site affiche alors « Watch on YouTube » sous la vidéo, et sa date passe à ce jour dans le sitemap, pour que Google la relise.
 - **Liens** : le paramètre `?from=youtube` compte les visites venues de YouTube dans les statistiques du site. L'adresse canonique de chaque page évite les doublons dans les moteurs de recherche.
 
 ## Playlists

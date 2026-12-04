@@ -138,7 +138,9 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            var date = page is "/errors/lnk2019" or "/errors/c1083" or "/guides/speed-up-cpp-builds" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
+            // The pages of the videos published on YouTube changed when they got the link.
+            var date = page is "/errors/lnk2019" or "/errors/c1083" or "/errors/c1010" or "/errors/c2065" or "/errors/lnk2001" ? "2026-12-04"
+                : page is "/guides/speed-up-cpp-builds" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
                 || page.StartsWith("/errors/", StringComparison.Ordinal) || page.StartsWith("/features/", StringComparison.Ordinal)
                 || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
@@ -176,7 +178,8 @@ public class SitePagesTests
             Assert.Contains("<summary>Transcription</summary>", french);
         }
         var sitemap = Html(SitePages.Sitemap(site));
-        Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
+        Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
+        Assert.Contains("<loc>https://cpppilot.com/fr/errors/lnk2038</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
         Assert.Equal(185, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
