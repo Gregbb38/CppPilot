@@ -44,35 +44,20 @@ public static partial class SitePages
     // The last day the content of the public pages changed, given to search engines in the sitemap.
     // Update it with the pages, never automatically: a date that changes without the content is ignored.
     private const string ContentUpdated = "2026-11-12";
-    private const string TopicsUpdated = "2026-11-13";
+    private const string ReferenceUpdated = "2026-12-04";
 
     // A page whose video got its YouTube link changed on that day.
     private static string ContentDate(string path)
     {
-        var date = ContentDateWithoutYouTube(path);
+        var date = path is "/docs" or "/errors" or "/features" or "/guides"
+            || path.StartsWith("/errors/", StringComparison.Ordinal)
+            || path.StartsWith("/features/", StringComparison.Ordinal)
+            || path.StartsWith("/guides/", StringComparison.Ordinal) ? ReferenceUpdated
+            : path is "/" or "/get-started" ? "2026-11-13" : ContentUpdated;
         return PageVideoOf(path) is { } video && YouTubeLinked(video.Name) is { } linked && string.CompareOrdinal(linked, date) > 0
             ? linked
             : date;
     }
-
-    private static string ContentDateWithoutYouTube(string path) => path is "/errors/lnk2001" or "/errors/c2440" or "/errors/c2664" ? "2026-11-26"
-        : path is "/errors/lnk2019" or "/errors/c1083" or "/errors/lnk2038"
-        or "/errors/c2065" or "/errors/lnk1104" or "/errors/lnk2005"
-        or "/errors/lnk2001" or "/errors/c1010" or "/errors/c3861"
-        or "/errors/c2039" or "/errors/c2280" or "/errors/c2512"
-        or "/errors/c2440" or "/errors/c2664" or "/errors/c2259"
-        or "/errors/c2143" or "/errors/c2011" or "/errors/c2027"
-        or "/errors/c2061" or "/errors/c2084" or "/errors/c4996"
-        or "/errors/c2001" or "/errors/c4430" or "/errors/c4244"
-        or "/errors/lnk1120" or "/errors/lnk1112" or "/errors/c4267"
-        or "/errors/msb3073" or "/errors/msb8020"
-        or "/features/fix-build-errors" or "/features/project-analysis"
-        or "/features/code-review" or "/features/crash-analysis"
-        or "/guides/analyze-crash-dump" or "/guides/speed-up-cpp-builds" or "/guides/upgrade-cpp-project"
-        or "/guides/precompiled-headers" ? "2026-11-17"
-        : path is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
-        || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/features/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
-            ? TopicsUpdated : ContentUpdated;
 
     // The image shown when a page is shared on social networks or in chats.
     private const string PreviewImage = "/images/build-errors.png";
@@ -532,7 +517,6 @@ public static partial class SitePages
             + ".new{display:inline-block;margin:0 0 6px;padding:1px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:600}"
             + "details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:10px 0}"
             + "summary{cursor:pointer;font-weight:600}details p{margin:10px 0 2px}"
-            + ".setup-note{margin:40px 0 16px;padding-top:16px;border-top:1px solid var(--line)}.setup-note h2{margin-top:0}"
             + "pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;font-size:14px;white-space:pre-wrap}"
             + "code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}.causes li,.steps li{margin:10px 0}"
             + (isReferencePage ? ErrorGuideStyles + TopicStyles : string.Empty)

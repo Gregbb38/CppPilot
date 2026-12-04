@@ -63,7 +63,7 @@ public static partial class SitePages
         };
 
     // Compiler and linker concepts can apply to either project system. Property-page instructions
-    // in these articles are explicitly identified as MSBuild instructions in the context panel.
+    // in these articles refer to MSBuild. The documentation portal explains the distinction.
     private static string ProjectScope(string path) => path.StartsWith("/errors/msb", StringComparison.Ordinal)
         || path is "/guides/speed-up-cpp-builds" or "/guides/precompiled-headers" or "/guides/vcpkg-visual-studio"
             or "/guides/upgrade-cpp-project" or "/features/project-analysis" ? "msbuild" : "both";
@@ -72,11 +72,9 @@ public static partial class SitePages
     {
         var context = ProjectScope(path) == "msbuild"
             ? "Visual Studio MSBuild C++ projects (.vcxproj)"
-            : "MSVC on Windows; code and debugger concepts apply to MSBuild and CMake";
+            : "MSVC on Windows with MSBuild or CMake";
         return "<div class=\"reference-context\"><div><span>Applies to</span><strong>" + Encode(context)
-            + "</strong></div><div><span>Examples</span><strong>Focused excerpts; required context is stated alongside each example</strong></div></div>"
-            + "<p class=\"reference-scope-note\">Visual Studio property-page paths describe MSBuild projects. For CMake, configure the corresponding target or preset. "
-            + "Menu names can vary by Visual Studio version; use the cited reference for your toolset.</p>";
+            + "</strong></div><a href=\"/docs#project-systems\">Project settings by build system</a></div>";
     }
 
     private static string SourceNotes(string path)
@@ -86,9 +84,8 @@ public static partial class SitePages
         {
             return string.Empty;
         }
-        return "<section class=\"reference-sources\"><p class=\"error-eyebrow\">Sources and scope</p><h2>Official references</h2><ul>"
+        return "<section class=\"reference-sources\"><h2>Official references</h2><ul>"
             + string.Concat(sources.Select(source => "<li><a href=\"" + Encode(source.Url) + "\">" + Encode(source.Title) + "</a></li>"))
-            + "</ul><p>These links document the compiler, build system, or debugger behavior discussed here. "
-            + "Use the version selector on Microsoft Learn for your toolset. Example blocks are focused excerpts; required headers and build settings are stated alongside them.</p></section>";
+            + "</ul></section>";
     }
 }

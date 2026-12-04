@@ -138,11 +138,9 @@ public class SitePagesTests
         foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
-            // The pages of the videos published on YouTube changed when they got the link.
-            var date = page is "/errors/lnk2019" or "/errors/c1083" or "/errors/c1010" or "/errors/c2065" or "/errors/lnk2001" ? "2026-12-04"
-                : page is "/guides/speed-up-cpp-builds" ? "2026-11-17" : page is "/" or "/docs" or "/errors" or "/features" or "/guides" or "/get-started"
-                || page.StartsWith("/errors/", StringComparison.Ordinal) || page.StartsWith("/features/", StringComparison.Ordinal)
-                || page.StartsWith("/guides/", StringComparison.Ordinal) ? "2026-11-13" : "2026-11-12";
+            var date = page is "/pricing" or "/terms" or "/refunds" or "/privacy" ? "2026-11-12"
+                : page is "/" or "/get-started" ? "2026-11-13"
+                : "2026-12-04";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
         Assert.Contains("Disallow: /install\n", robots);
@@ -173,13 +171,15 @@ public class SitePagesTests
             using var video = System.Text.Json.JsonDocument.Parse(data);
             Assert.EndsWith("dans Visual Studio, à la main et avec CppPilot", video.RootElement.GetProperty("name").GetString());
             Assert.Contains("CppPilot", video.RootElement.GetProperty("transcript").GetString());
+            Assert.Contains("<figcaption>" + video.RootElement.GetProperty("description").GetString() + "</figcaption>",
+                System.Net.WebUtility.HtmlDecode(french));
             // Search Console warns about a date without a time and a time zone.
             Assert.Equal("2026-11-17T11:00:00+01:00", video.RootElement.GetProperty("uploadDate").GetString());
             Assert.Contains("<summary>Transcription</summary>", french);
         }
         var sitemap = Html(SitePages.Sitemap(site));
         Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
-        Assert.Contains("<loc>https://cpppilot.com/fr/errors/lnk2038</loc><lastmod>2026-11-17</lastmod><video:video>", sitemap);
+        Assert.Contains("<loc>https://cpppilot.com/fr/errors/lnk2038</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
         Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
         Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
         Assert.Equal(185, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
@@ -204,12 +204,16 @@ public class SitePagesTests
         {
             var english = Html(SitePages.RenderPublicPage(site, path));
             Assert.Contains("<source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\"", english);
-            Assert.Contains("Filmed in Visual Studio with a demo project.", english);
             Assert.Contains("\"@type\":\"VideoObject\"", english);
             Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("videos/" + name + ".de.vtt"));
             var german = Html(SitePages.RenderPublicPage(site, "/de" + path));
             Assert.Contains("srclang=\"de\" label=\"Deutsch\" src=\"/videos/" + name + ".de.vtt\" default=\"default\"", german);
-            Assert.Contains("In Visual Studio mit einem Demoprojekt gefilmt.", german);
+            foreach (var html in new[] { english, german })
+            {
+                var video = Assert.Single(StructuredData(html), data => data.GetProperty("@type").GetString() == "VideoObject");
+                Assert.Contains("<figcaption>" + video.GetProperty("description").GetString() + "</figcaption>",
+                    System.Net.WebUtility.HtmlDecode(html));
+            }
             Assert.Contains("<summary>Transkript</summary>", german);
         }
         var sitemap = Html(SitePages.Sitemap(site));

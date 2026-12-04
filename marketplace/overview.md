@@ -109,7 +109,7 @@ Fix one diagnostic at a time or use **Fix all errors** for progressive, multi-pa
 
 Supported diagnostics include common MSVC compiler, linker, and MSBuild errors, including `Cxxxx`, `LNKxxxx`, and `MSBxxxx`. Supported source, project, props, and targets locations are clickable.
 
-What does an error mean? The [guides to common MSVC errors](https://cpppilot.com/errors?from=marketplace) explain the causes and fixes of LNK2019, LNK2005, C1083, C2065, C2280, MSB8020, and more.
+The [guides to common MSVC errors](https://cpppilot.com/errors?from=marketplace) include downloadable examples you can build before and after the correction. Reproduce [C1010 (precompiled header)](https://cpppilot.com/errors/c1010?from=marketplace#reproduce), [C1083 (missing include path)](https://cpppilot.com/errors/c1083?from=marketplace#reproduce), [C2065 (undeclared identifier)](https://cpppilot.com/errors/c2065?from=marketplace#reproduce), [LNK2001 (undefined static member)](https://cpppilot.com/errors/lnk2001?from=marketplace#reproduce), or [LNK2019 (source file omitted from the build)](https://cpppilot.com/errors/lnk2019?from=marketplace#reproduce).
 
 ## Git reviews
 

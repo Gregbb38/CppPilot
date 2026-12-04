@@ -35,11 +35,11 @@ dotnet test server/CppPilot.Cloud.Tests/CppPilot.Cloud.Tests.csproj --no-restore
 ```
 
 Include `DownloadExamplesTests` and `WebsiteTranslationTests` when changing the downloadable
-examples. Downloads are served at `/examples/lnk2001.zip`, `/examples/c2440.zip`, and
-`/examples/c2664.zip`; only these names are accepted. Generated sample build outputs are
-excluded from embedded resources and Git. To verify a sample, extract its ZIP and follow its
-README from an x64 Native Tools Command Prompt; check the broken build's diagnostic, then
-the corrected build's exit code and executable output.
+examples. The archives under `/examples/` are `lnk2001.zip`, `c2440.zip`, `c2664.zip`,
+`c2065.zip`, `c1083.zip`, `c1010.zip`, and `lnk2019.zip`. Generated build outputs are
+excluded from embedded resources and Git. To verify a sample, extract its ZIP and follow its README from an x64 Native Tools
+Command Prompt. Check the broken build's diagnostic, then the corrected build's exit code
+and executable output.
 
 Local HTTP checks verify the sitemap pages, GET/HEAD redirects with attribution parameters, unknown-guide 404s, and account-page noindex. Search regression tests are in DocumentationSearchTests. These checks validate the implementation, not Google's indexing state.
 

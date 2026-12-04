@@ -48,10 +48,10 @@ public static partial class SitePages
         .search-result h2 a{text-decoration:none}.search-result h2 a:hover{text-decoration:underline}.search-result>p{font-size:14px;line-height:1.8;color:var(--muted);margin:0;max-width:850px}
         .search-pagination{display:flex;justify-content:center;gap:26px;align-items:center;margin:30px 0;font-size:13px}.search-pagination span{color:var(--muted)}
         .search-empty{padding:26px;border:1px solid var(--line);border-radius:9px;background:var(--card)}.search-empty h2{font-size:23px;margin-top:0}.search-empty p{font-size:14px;line-height:1.8;color:var(--muted)}
-        .reference-context{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 0;border-top:1px solid var(--line);padding-top:15px;max-width:920px}
+        .reference-context{display:flex;flex-wrap:wrap;align-items:end;gap:8px 20px;margin:20px 0 0;border-top:1px solid var(--line);padding-top:15px;max-width:920px}
         .reference-context span{display:block;font:10px/1.5 Consolas,ui-monospace,monospace;color:var(--muted);margin-bottom:5px}
         .reference-context strong{font-size:12px;line-height:1.7;font-weight:500;display:block;color:var(--text)}
-        .reference-scope-note{font-size:11px;line-height:1.8;color:var(--muted);max-width:920px;margin:13px 0 0}
+        .reference-context a{font-size:12px}
         .reference-sources{margin:0 0 34px;padding-bottom:28px;border-bottom:1px solid var(--line)}.reference-sources .error-eyebrow{margin-bottom:8px}
         .reference-sources h2{font-size:22px;letter-spacing:-.4px;margin:0 0 14px}.reference-sources ul{padding-left:18px;font-size:13px;line-height:1.9}
         .reference-sources p:last-child{font-size:12px;line-height:1.8;color:var(--muted)}
@@ -60,6 +60,6 @@ public static partial class SitePages
           .documentation-page .error-hero{padding-top:32px}.search-input-row button{padding:12px 14px}.search-input-row button span{display:none}
           .search-input-row input{font-size:16px;padding:12px}.search-filters{gap:12px}.search-filters label{min-width:100%}
           .search-results-header{display:block}.search-results-header a{display:block;margin-top:8px}.search-page .error-hero h1{font-size:30px}
-          .reference-context{grid-template-columns:1fr}.home-page .hero{padding-top:30px}.home-link-separator{margin:0 7px}}
+          .home-page .hero{padding-top:30px}.home-link-separator{margin:0 7px}}
         """;
 }

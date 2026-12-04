@@ -4,8 +4,7 @@ using System.Text;
 namespace CppPilot.Cloud;
 
 // The how-to guides, written for developers who search for a Visual Studio C++ task, and the pages
-// that describe each CppPilot feature in more detail than the home page. Both end with how
-// CppPilot helps and link to related pages.
+// that describe each CppPilot feature in more detail than the home page.
 public static partial class SitePages
 {
     private sealed record Topic(
@@ -414,7 +413,6 @@ public static partial class SitePages
         <a href="/errors">guides to MSVC build errors</a>.</p>
         </section>
         {{TopicCards(HowTos)}}
-        {{GuideCallToAction(site)}}
         </div>
         """);
 
@@ -425,11 +423,8 @@ public static partial class SitePages
         <h1>CppPilot features</h1>
         <p class="lead">CppPilot connects Codex or Claude to your C++ workspace in Visual Studio. If you have neither account,
         CppPilot Cloud provides AI access for build fixes, reviews, crash analysis, and project checks.</p>
-        <p>AI chat and interactive debugging require your own Codex or Claude account.
-        See <a href="/get-started">how to connect each option</a>.</p>
         </section>
         {{TopicCards(Features)}}
-        {{GuideCallToAction(site)}}
         </div>
         """);
 
@@ -479,8 +474,8 @@ public static partial class SitePages
                   {{IllustrateWorkflow(TopicWorkflows[topic.Path])}}
                   {{sections}}
                   {{SourceNotes(topic.Path)}}
-                  {{GuideCallToAction(site)}}
-                  <div class="error-related"><p class="error-eyebrow">Related reading</p><p>{{related}}</p></div>
+                  <div class="error-related"><p class="error-eyebrow">Related reading</p><p>{{related}}</p>
+                    <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></div>
                 </div>
               </div>
             </article>

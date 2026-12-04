@@ -453,9 +453,7 @@ public static partial class SitePages
         {
             return string.Empty;
         }
-        return Film(video.Name, language, "error-example error-video",
-            "<span class=\"example-note\">Video</span><span>Filmed in Visual Studio: this case fixed by hand, then with CppPilot. "
-            + "English narration, with subtitles in English, French, German, Italian and Spanish.</span>");
+        return Film(video.Name, language, "error-example error-video", video.Description);
     }
 
     // The video of a feature page, under its introduction.
@@ -465,9 +463,7 @@ public static partial class SitePages
         {
             return string.Empty;
         }
-        return Film(video.Name, language, "error-example error-video feature-video",
-            "<span class=\"example-note\">Video</span><span>Filmed in Visual Studio with a demo project. English narration, with subtitles in "
-            + "English, French, German, Italian and Spanish.</span>");
+        return Film(video.Name, language, "error-example error-video feature-video", video.Description);
     }
 
     private static string Film(string name, string language, string classes, string caption)
@@ -482,7 +478,7 @@ public static partial class SitePages
             : string.Empty;
         return "<figure class=\"" + classes + "\"><video controls=\"controls\" preload=\"none\" playsinline=\"playsinline\" width=\"1600\" height=\"900\" poster=\"/videos/"
             + name + ".poster.jpg\"><source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\" />" + tracks + "</video>"
-            + "<figcaption>" + caption + "</figcaption></figure>" + youTube + transcript;
+            + "<figcaption>" + Encode(caption) + "</figcaption></figure>" + youTube + transcript;
     }
 
     private static string IllustrateError(string code, int index)

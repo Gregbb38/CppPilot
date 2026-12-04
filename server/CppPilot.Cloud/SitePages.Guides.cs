@@ -2,8 +2,7 @@ using System.Text;
 
 namespace CppPilot.Cloud;
 
-// Guides to common MSVC build errors, written for developers who search for an error code, and the
-// getting started page. Each guide ends with how CppPilot fixes the error in Visual Studio.
+// Guides to common MSVC compiler, linker, and MSBuild diagnostics.
 public static partial class SitePages
 {
     private sealed record Guide(
@@ -50,9 +49,9 @@ public static partial class SitePages
         new("LNK2001", "unresolved external symbol",
             "error LNK2001: unresolved external symbol \"public: static int Counter::count\" (?count@Counter@@2HA)",
             "What LNK2001 unresolved external symbol means, how it differs from LNK2019, and how to fix static members, virtual functions, and globals.",
-            "The linker could not find a matching definition for a referenced function or variable in the object files and libraries it "
-            + "searched. Unlike <a href=\"/errors/lnk2019\">LNK2019</a>, this message does not name a referencing function in the same "
-            + "diagnostic. It can involve functions, global variables, static members, or virtual functions.",
+            "Start with the exact symbol in the linker output. For <code>Counter::count</code>, check that the class's static data member "
+            + "has a definition. For a virtual destructor, look for its body in a compiled source file. "
+            + "If the diagnostic also names the function using the symbol, see <a href=\"/errors/lnk2019\">LNK2019</a>.",
             [
                 ("A static data member is declared but not defined.", "Define it once in a <code>.cpp</code> file "
                     + "(<code>int Counter::count = 0;</code>), or declare it <code>inline static</code> in C++17."),
@@ -101,7 +100,9 @@ public static partial class SitePages
         new("C2065", "undeclared identifier",
             "error C2065: 'cout': undeclared identifier",
             "What C2065 undeclared identifier means in MSVC and how to fix typos, missing headers, namespaces, and precompiled header mistakes.",
-            "The compiler met a name it has no declaration for at that point of the file.",
+            "MSVC reports C2065 when it cannot find a declaration for a name at the line that uses it. "
+            + "For <code>cout</code>, check both <code>#include &lt;iostream&gt;</code> and the <code>std::</code> qualifier. "
+            + "For a local variable, check where it is declared relative to the braces and the line in the diagnostic.",
             [
                 ("The name is misspelled.", "C++ is case-sensitive: <code>Count</code> and <code>count</code> are different names."),
                 ("The header that declares it is not included.", "Include it in the file that uses the name, instead of relying on another "
@@ -589,7 +590,6 @@ public static partial class SitePages
         {{GuideGroup("Linker errors and warnings", "LNK")}}
         {{GuideGroup("Compiler errors and warnings", "C")}}
         {{GuideGroup("MSBuild errors", "MSB")}}
-        {{GuideCallToAction(site)}}
         </div>
         """);
 
@@ -612,6 +612,7 @@ public static partial class SitePages
         }
         var related = string.Join(", ", guide.Related.Select(other =>
             "<a href=\"/errors/" + other.ToLowerInvariant() + "\">" + other + "</a>"));
+        var reproduction = ReproducibleErrorExample(guide.Code);
         var family = guide.Code.StartsWith("LNK", StringComparison.Ordinal) ? "Linker"
             : guide.Code.StartsWith("MSB", StringComparison.Ordinal) ? "MSBuild" : "Compiler";
         return Page(guide.SearchTitle, guide.Description, guide.Path, site, $$"""
@@ -629,23 +630,16 @@ public static partial class SitePages
                 <aside class="error-sidebar">
                   <nav class="error-sections" aria-label="On this page"><p class="error-eyebrow">On this page</p><ol>
                     {{string.Concat(guide.Causes.Select((cause, index) => "<li><a href=\"#cause-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "\"><span class=\"toc-number\" aria-hidden=\"true\">" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(2, '0') + "</span><span>" + cause.Cause + "</span></a></li>"))}}
-                  </ol><a class="error-back" href="/errors">All error guides <span aria-hidden="true">&rarr;</span></a></nav>
+                  </ol>
+                  {{(reproduction.Length == 0 ? string.Empty : "<a class=\"error-back\" href=\"#reproduce\">Try it locally</a>")}}
+                  <a class="error-back" href="/errors">All error guides <span aria-hidden="true">&rarr;</span></a></nav>
                 </aside>
                 <div class="error-main">
-                  <div class="examples-intro"><p class="error-eyebrow">Causes &amp; corrections</p>
-                  <p>Find the case that matches your build. Each example shows what changes and why.</p></div>
                   <ol class="causes">{{causes}}</ol>
-                  {{ReproducibleErrorExample(guide.Code)}}
+                  {{reproduction}}
                   {{SourceNotes(guide.Path)}}
-                  <section class="error-workflow">
-                    <p class="error-eyebrow">In your workspace</p><h2>Investigate {{guide.Code}} with CppPilot</h2>
-                    <p>CppPilot gives the selected AI the diagnostic, relevant code, and project settings for the active configuration.
-                    Choose <strong>Fix</strong> to request a correction, then check the result with a rebuild.</p>
-                    <p>Use your own Codex or Claude account, or optional CppPilot Cloud access.
-                    <a href="/get-started">Setup instructions <span aria-hidden="true">&rarr;</span></a></p>
-                    <a class="error-marketplace" href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a>
-                  </section>
-                  <div class="error-related"><p class="error-eyebrow">Related diagnostics</p><p>{{related}}</p></div>
+                  <div class="error-related"><p class="error-eyebrow">Related diagnostics</p><p>{{related}}</p>
+                    <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></div>
                 </div>
               </div>
             </article>
@@ -657,15 +651,5 @@ public static partial class SitePages
             .Where(guide => guide.Code.StartsWith(prefix, StringComparison.Ordinal) && char.IsDigit(guide.Code[prefix.Length]))
             .Select(guide => "<a class=\"card guide\" href=\"" + guide.Path + "\"><h3>" + guide.Code + "</h3><p>" + Encode(guide.Title)
                 + "</p></a>")) + "</div>";
-
-    private static string GuideCallToAction(SiteOptions site) => $$"""
-        <section class="setup-note">
-          <h2>Using CppPilot in Visual Studio</h2>
-          <p>CppPilot connects your own Codex or Claude account to Visual Studio. If you have neither, CppPilot Cloud provides AI access
-          for build fixes, reviews, crash analysis, and project checks. AI chat requires your own Codex or Claude account.</p>
-          <p><a href="/get-started">Setup instructions</a> &middot;
-          <a href="{{Encode(site.MarketplaceUrl)}}">Visual Studio Marketplace</a></p>
-        </section>
-        """;
 
 }

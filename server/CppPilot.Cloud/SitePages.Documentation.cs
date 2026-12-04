@@ -71,12 +71,12 @@ public static partial class SitePages
           <section class="documentation-intro"><p class="error-eyebrow">Browse by task</p><h2>Six ways into the documentation</h2>
           <p>MSBuild property pages and CMake presets describe different project systems. Each guide states its scope; external references are identified explicitly.</p></section>
           {{DocumentationAreaCards()}}
-          <section class="documentation-standards"><div><p class="error-eyebrow">Reading a guide</p><h2>Context before a correction</h2>
+          <section class="documentation-standards" id="project-systems"><div><h2>Project settings by build system</h2>
+            <p>Visual Studio property-page paths describe MSBuild projects. For CMake, configure the corresponding target or preset.
+            Menu names can vary by Visual Studio version; use the cited reference for your toolset.</p></div>
+            <div><h2>Context before a correction</h2>
             <p>Technical guides identify the build context, explain focused examples, and link to official documentation.
             Check the applicable configuration and language standard before applying a change.</p></div>
-            <div><p class="error-eyebrow">Using the extension</p><h2>CppPilot in Visual Studio</h2>
-            <p>Connect your own Codex or Claude account, or optional CppPilot Cloud access. The documentation remains available whichever setup you use.</p>
-            <a href="/get-started">Set up the extension &rarr;</a></div>
           </section>
         </div>
         """);

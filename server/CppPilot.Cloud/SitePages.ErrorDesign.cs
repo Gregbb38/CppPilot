@@ -37,9 +37,6 @@ public static partial class SitePages
         .toc-number{font:11px/1.9 Consolas,ui-monospace,monospace;color:#9297a2}
         .error-back{display:flex;justify-content:space-between;margin-top:22px;padding-top:17px;border-top:1px solid var(--line);text-decoration:none;font-size:12px}
         .error-main{min-width:0}
-        .examples-intro{margin:0 0 34px;padding-bottom:22px;border-bottom:1px solid var(--line)}
-        .examples-intro .error-eyebrow{margin-bottom:6px}
-        .examples-intro>p:last-child{font-size:14px;color:var(--muted);margin:0}
         .causes{list-style:none;padding:0;margin:0}
         .causes>li{margin:0 0 44px;padding-bottom:40px;border-bottom:1px solid var(--line);scroll-margin-top:28px}
         .cause-heading{display:flex;gap:14px;align-items:flex-start}
@@ -66,11 +63,9 @@ public static partial class SitePages
         .video-transcript{margin-top:10px;font-size:13px;line-height:1.75;color:var(--muted)}.video-transcript summary{cursor:pointer;color:var(--accent);font-size:12px}
         .video-transcript p{margin:8px 0 0}
         .example-note{flex-shrink:0;font:10px/1.5 Consolas,ui-monospace,monospace;color:var(--accent);text-transform:uppercase;letter-spacing:.5px}
-        .error-workflow{border:1px solid var(--line);border-radius:10px;padding:24px 28px;background:var(--card);margin:0 0 36px}
-        .error-workflow .error-eyebrow{margin-bottom:10px}.error-workflow h2{margin:0 0 12px;font-size:21px;letter-spacing:-.4px}
-        .error-workflow p:not(.error-eyebrow){font-size:14px;line-height:1.8;color:var(--muted)}
-        .error-marketplace{font-size:12px}.error-related .error-eyebrow{margin-bottom:6px}.error-related{padding-bottom:24px}
-        .error-related p:last-child{margin-top:0;font:13px/1.8 Consolas,ui-monospace,monospace}
+        .error-related .error-eyebrow{margin-bottom:6px}.error-related{padding-bottom:24px}
+        .error-related>p:nth-of-type(2){margin-top:0;font:13px/1.8 Consolas,ui-monospace,monospace}
+        .error-related>a{font-size:13px}
         .error-index .error-hero{padding:60px 0 40px}.error-index .error-hero h1{font-size:clamp(34px,4.5vw,54px)}
         .error-meta{font:12px/1.5 Consolas,ui-monospace,monospace;color:var(--muted);margin:25px 0 0}.error-meta span{padding:0 10px;color:#afb2bb}
         .error-index>h2{font-size:20px;font-weight:600;letter-spacing:-.3px;margin:36px 0 16px}
@@ -93,7 +88,7 @@ public static partial class SitePages
           .error-layout{display:block;padding-top:24px}.error-sidebar{position:static;max-height:none;margin-bottom:30px}
           .error-sections{padding:0 0 22px;border-bottom:1px solid var(--line)}.error-sections li a{padding:7px 0;font-size:13px}
           .error-back{margin-top:14px;padding-top:14px}.cause-heading{gap:12px}.cause-heading h2{font-size:21px}
-          .examples-intro{margin-bottom:26px}.causes>li{padding-bottom:30px;margin-bottom:30px}.error-workflow{padding:22px}
+          .causes>li{padding-bottom:30px;margin-bottom:30px}
           .error-index .error-hero{padding:38px 0 28px}.error-example figcaption{display:block}.example-note{display:block;margin-bottom:4px}
         }
         @media(prefers-reduced-motion:reduce){.error-index a.guide{transition:none}}

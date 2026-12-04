@@ -81,8 +81,8 @@ A source file of a project that uses precompiled headers does not include pch.h,
 
 What C1010 means: The project uses a precompiled header, and this file never includes it.
 
-Every cause of C1010, with the broken code and its correction:
-https://cpppilot.com/errors/c1010?from=youtube
+Download a C1010 example and build it with and without the pch.h include:
+https://cpppilot.com/errors/c1010?from=youtube#reproduce
 
 Subtitles: English, French, German, Italian, Spanish.
 
@@ -111,8 +111,8 @@ Un fichier source d’un projet qui utilise des en-têtes précompilés n’incl
 
 Ce que signifie C1010 : Le projet utilise un en-tête précompilé que ce fichier n’inclut jamais.
 
-Toutes les causes de C1010, avec le code fautif et sa correction :
-https://cpppilot.com/fr/errors/c1010?from=youtube
+Téléchargez un exemple C1010 et compilez-le avec et sans l’inclusion de pch.h :
+https://cpppilot.com/fr/errors/c1010?from=youtube#reproduce
 
 Narration en anglais, sous-titres en anglais, français, allemand, italien et espagnol.
 
@@ -141,8 +141,8 @@ json.hpp exists, but its folder is not an include directory, so the compiler rep
 
 What C1083 means: The compiler did not find the header named by an #include in any directory it searched.
 
-Every cause of C1083, with the broken code and its correction:
-https://cpppilot.com/errors/c1083?from=youtube
+Download a C1083 project and build it with and without the include directory:
+https://cpppilot.com/errors/c1083?from=youtube#reproduce
 
 Subtitles: English, French, German, Italian, Spanish.
 
@@ -171,8 +171,8 @@ json.hpp existe, mais son dossier n’est pas un répertoire d’inclusion : le 
 
 Ce que signifie C1083 : Le compilateur n’a trouvé l’en-tête nommé par un #include dans aucun des dossiers parcourus.
 
-Toutes les causes de C1083, avec le code fautif et sa correction :
-https://cpppilot.com/fr/errors/c1083?from=youtube
+Téléchargez un projet C1083 et compilez-le avec et sans le répertoire d’inclusion :
+https://cpppilot.com/fr/errors/c1083?from=youtube#reproduce
 
 Narration en anglais, sous-titres en anglais, français, allemand, italien et espagnol.
 
@@ -496,8 +496,8 @@ main.cpp uses std::cout but only includes the string header, so the compiler rep
 
 What C2065 means: The compiler met a name it has no declaration for at that point of the file.
 
-Every cause of C2065, with the broken code and its correction:
-https://cpppilot.com/errors/c2065?from=youtube
+Download a C2065 example and compile it before and after adding <iostream>:
+https://cpppilot.com/errors/c2065?from=youtube#reproduce
 
 Subtitles: English, French, German, Italian, Spanish.
 
@@ -526,8 +526,8 @@ main.cpp utilise std::cout mais n’inclut que l’en-tête string : le compilat
 
 Ce que signifie C2065 : Le compilateur rencontre un nom qui n’a pas de déclaration à cet endroit du fichier.
 
-Toutes les causes de C2065, avec le code fautif et sa correction :
-https://cpppilot.com/fr/errors/c2065?from=youtube
+Téléchargez un exemple C2065 et compilez-le avant et après l’ajout de <iostream> :
+https://cpppilot.com/fr/errors/c2065?from=youtube#reproduce
 
 Narration en anglais, sous-titres en anglais, français, allemand, italien et espagnol.
 
@@ -1449,8 +1449,8 @@ Counter declares a static member that is never defined, so the linker reports LN
 
 What LNK2001 means: The linker could not find a matching definition for a referenced function or variable in the object files and libraries it searched. Unlike LNK2019 , this message does not name a referencing function in the same diagnostic. It can involve functions, global variables, static members, or virtual functions.
 
-Every cause of LNK2001, with the broken code and its correction:
-https://cpppilot.com/errors/lnk2001?from=youtube
+Download an LNK2001 example and add the missing definition of a static member:
+https://cpppilot.com/errors/lnk2001?from=youtube#reproduce
 
 Subtitles: English, French, German, Italian, Spanish.
 
@@ -1479,8 +1479,8 @@ Counter déclare un membre static jamais défini : l’éditeur de liens signale
 
 Ce que signifie LNK2001 : L’éditeur de liens n’a trouvé aucune définition correspondante d’une fonction ou variable référencée dans les fichiers objet et bibliothèques parcourus. Contrairement à LNK2019 , ce diagnostic ne nomme pas la fonction appelante. Il peut concerner des fonctions, des variables globales, des membres statiques ou des fonctions virtuelles.
 
-Toutes les causes de LNK2001, avec le code fautif et sa correction :
-https://cpppilot.com/fr/errors/lnk2001?from=youtube
+Téléchargez un exemple LNK2001 et ajoutez la définition manquante d’un membre statique :
+https://cpppilot.com/fr/errors/lnk2001?from=youtube#reproduce
 
 Narration en anglais, sous-titres en anglais, français, allemand, italien et espagnol.
 
@@ -1568,8 +1568,8 @@ compute.cpp exists on disk but is not part of the project, so the linker reports
 
 What LNK2019 means: The compiler found a declaration of the function or variable, so the code compiled, but the linker found no definition of it in any object file or library it was given. The message names the missing symbol and the function that uses it.
 
-Every cause of LNK2019, with the broken code and its correction:
-https://cpppilot.com/errors/lnk2019?from=youtube
+Download an LNK2019 example and build it with and without the source file defining Compute:
+https://cpppilot.com/errors/lnk2019?from=youtube#reproduce
 
 Subtitles: English, French, German, Italian, Spanish.
 
@@ -1598,8 +1598,8 @@ compute.cpp existe sur le disque mais ne fait pas partie du projet : l’éditeu
 
 Ce que signifie LNK2019 : Le compilateur a trouvé une déclaration de la fonction ou de la variable, ce qui permet la compilation, mais l’éditeur de liens n’a trouvé aucune définition dans les fichiers objet ou bibliothèques fournis. Le message nomme le symbole manquant et la fonction qui l’utilise.
 
-Toutes les causes de LNK2019, avec le code fautif et sa correction :
-https://cpppilot.com/fr/errors/lnk2019?from=youtube
+Téléchargez un exemple LNK2019 et compilez-le avec et sans le fichier source qui définit Compute :
+https://cpppilot.com/fr/errors/lnk2019?from=youtube#reproduce
 
 Narration en anglais, sous-titres en anglais, français, allemand, italien et espagnol.
 
