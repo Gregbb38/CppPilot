@@ -259,6 +259,20 @@ public static partial class SitePages
     // With a time and a time zone, as search engines expect for uploadDate.
     private const string VideosUploaded = "2026-11-17T11:00:00+01:00";
 
+    // The videos published on the CppPilot YouTube channel (docs/youtube/videos.md), by name:
+    // their page links to them, and its video data names them as the same video.
+    private static readonly IReadOnlyDictionary<string, string> YouTubeVideos = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["c1010"] = "Xw_bNHSPPuc",
+        ["c1083"] = "g_LaL77UWXQ",
+        ["c2065"] = "H3vc9yZpSuQ",
+        ["lnk2001"] = "AzF50u77C-s",
+        ["lnk2019"] = "k6ilPFKuTNE",
+    };
+
+    private static string? YouTubeUrl(string name) =>
+        YouTubeVideos.TryGetValue(name, out var id) ? "https://www.youtube.com/watch?v=" + id : null;
+
     private static readonly IReadOnlyDictionary<string, ErrorVideo> ErrorVideos = new Dictionary<string, ErrorVideo>
     {
         ["LNK2019"] = new(1, "lnk2019", "PT1M54S", "compute.cpp exists on disk but is not part of the project, so the linker reports LNK2019. "
@@ -388,7 +402,7 @@ public static partial class SitePages
         {
             return string.Empty;
         }
-        return JsonLd(new Dictionary<string, object>
+        var data = new Dictionary<string, object>
         {
             ["@context"] = "https://schema.org",
             ["@type"] = "VideoObject",
@@ -400,7 +414,12 @@ public static partial class SitePages
             ["duration"] = video.Duration,
             ["transcript"] = string.Join(' ', VideoTranscript(video.Name, site.Language)),
             ["publisher"] = Publisher(site),
-        });
+        };
+        if (YouTubeUrl(video.Name) is { } youTube)
+        {
+            data["sameAs"] = youTube;
+        }
+        return JsonLd(data);
     }
 
     // Video entries of the sitemap, for a page in one language.
@@ -453,9 +472,12 @@ public static partial class SitePages
         var tracks = string.Concat(SubtitleLanguages.Select(track =>
             "<track kind=\"subtitles\" srclang=\"" + track.Code + "\" label=\"" + track.Label + "\" src=\"/videos/" + name + "." + track.Code + ".vtt\""
             + (track.Code == language ? " default=\"default\"" : string.Empty) + " />"));
+        var youTube = YouTubeUrl(name) is { } url
+            ? "<p class=\"video-youtube\"><a href=\"" + url + "\" rel=\"noopener\">Watch on YouTube</a></p>"
+            : string.Empty;
         return "<figure class=\"" + classes + "\"><video controls=\"controls\" preload=\"none\" playsinline=\"playsinline\" width=\"1600\" height=\"900\" poster=\"/videos/"
             + name + ".poster.jpg\"><source src=\"/videos/" + name + ".mp4\" type=\"video/mp4\" />" + tracks + "</video>"
-            + "<figcaption>" + caption + "</figcaption></figure>" + transcript;
+            + "<figcaption>" + caption + "</figcaption></figure>" + youTube + transcript;
     }
 
     private static string IllustrateError(string code, int index)

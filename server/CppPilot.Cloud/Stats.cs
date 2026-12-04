@@ -7,7 +7,8 @@ namespace CppPilot.Cloud;
 
 // Where visitors of the website come from and how far they go toward a subscription, as daily
 // totals without cookies, addresses, or accounts. Links of the extension carry ?from=vs, links
-// of its manifest ?from=listing, and links of the Marketplace description ?from=marketplace:
+// of its manifest ?from=listing, links of the Marketplace description ?from=marketplace, and
+// links of the YouTube video descriptions ?from=youtube:
 // Cloudflare Web Analytics ignores query strings, and a browser opened by Visual Studio sends no
 // referrer. The website's links to the Marketplace go through /install, counted by page.
 public static class Stats
@@ -98,7 +99,8 @@ public static class Stats
     {
         ("vs", "CppPilot in Visual Studio"),
         ("listing", "Extension links (Extensions dialog, Marketplace sidebar)"),
-        ("marketplace", "Marketplace description")
+        ("marketplace", "Marketplace description"),
+        ("youtube", "YouTube video descriptions")
     };
 
     private static readonly (string Name, string Label)[] Steps =

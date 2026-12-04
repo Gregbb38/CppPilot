@@ -24,6 +24,7 @@ public sealed class StatsTests : IDisposable
     {
         Assert.Equal("vs", Stats.VisitSource("vs", Browser));
         Assert.Equal("marketplace", Stats.VisitSource("marketplace", Browser));
+        Assert.Equal("youtube", Stats.VisitSource("youtube", Browser));
         Assert.Equal("listing", Stats.VisitSource("listing", Browser));
         Assert.Null(Stats.VisitSource(null, Browser));
         Assert.Null(Stats.VisitSource("newsletter", Browser));

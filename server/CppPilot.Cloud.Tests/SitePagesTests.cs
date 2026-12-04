@@ -184,6 +184,13 @@ public class SitePagesTests
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));
         Assert.IsNotType<NotFound>(SitePages.Video("lnk2019.mp4"));
+
+        // A video published on YouTube is linked from its page, in the page language, and named in its video data.
+        var published = Html(SitePages.RenderPublicPage(site, "/fr/errors/c2065"));
+        Assert.Contains("<a href=\"https://www.youtube.com/watch?v=H3vc9yZpSuQ\" rel=\"noopener\">Voir sur YouTube</a>", published);
+        Assert.Contains("\"sameAs\":\"https://www.youtube.com/watch?v=H3vc9yZpSuQ\"", published);
+        var notYetPublished = Html(SitePages.RenderPublicPage(site, "/errors/lnk2038"));
+        Assert.DoesNotContain("youtube.com", notYetPublished);
     }
 
     [Fact]
