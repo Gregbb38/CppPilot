@@ -21,12 +21,18 @@ public static partial class SitePages
     private static string JsonLd(object value) =>
         "<script type=\"application/ld+json\">" + JsonSerializer.Serialize(value) + "</script>";
 
+    // The public places of CppPilot, linked from the footer and given to search engines as the
+    // same organization.
+    private const string GitHubRepository = "https://github.com/Gregbb38/CppPilot";
+    private const string YouTubeChannel = "https://www.youtube.com/@CppPilot";
+
     private static Dictionary<string, object> Publisher(SiteOptions site) => new()
     {
         ["@type"] = "Organization",
         ["@id"] = site.Url + "/#organization",
         ["name"] = "CppPilot",
         ["url"] = site.Url + "/",
+        ["sameAs"] = new[] { GitHubRepository, YouTubeChannel },
     };
 
     private static string SiteIdentity(SiteOptions site) => JsonLd(new Dictionary<string, object>

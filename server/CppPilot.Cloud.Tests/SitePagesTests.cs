@@ -193,7 +193,7 @@ public class SitePagesTests
         Assert.Contains("<a href=\"https://www.youtube.com/watch?v=H3vc9yZpSuQ\" rel=\"noopener\">Voir sur YouTube</a>", published);
         Assert.Contains("\"sameAs\":\"https://www.youtube.com/watch?v=H3vc9yZpSuQ\"", published);
         var notYetPublished = Html(SitePages.RenderPublicPage(site, "/errors/lnk2038"));
-        Assert.DoesNotContain("youtube.com", notYetPublished);
+        Assert.DoesNotContain("youtube.com/watch", notYetPublished);
     }
 
     [Fact]

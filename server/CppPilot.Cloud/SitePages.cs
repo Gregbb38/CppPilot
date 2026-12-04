@@ -556,6 +556,7 @@ public static partial class SitePages
             + Link("/pricing", "Cloud plans") + Link("/account", "Account")
             + (string.IsNullOrWhiteSpace(site.ContactEmail) ? string.Empty
                 : "<a href=\"mailto:" + Encode(site.ContactEmail) + "\">Contact</a>")
+            + "<a href=\"" + GitHubRepository + "\" rel=\"noopener\">GitHub</a><a href=\"" + YouTubeChannel + "\" rel=\"noopener\">YouTube</a>"
             + "<p>The extension is free with your own Codex or Claude account. <a href=\"/pricing\">CppPilot Cloud</a> is optional.</p>"
             + "<p>CppPilot is not affiliated with Microsoft, OpenAI, or Anthropic. CppPilot Cloud payments are processed by Paddle.</p>"
             + "</footer>" + WebAnalytics(site)

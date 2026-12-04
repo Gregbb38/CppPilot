@@ -11,5 +11,6 @@
   "priceCategory": "free",
   "publisher": "CppPilot",
   "private": false,
-  "qna": true
+  "qna": true,
+  "repo": "https://github.com/Gregbb38/CppPilot"
 }

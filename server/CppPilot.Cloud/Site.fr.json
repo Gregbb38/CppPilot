@@ -1678,6 +1678,8 @@
   "An application built with /MD links a static library built with /MT, so the linker reports {0}. The video aligns the runtime libraries by hand, then lets CppPilot fix the same error.": "Une application compilée avec /MD est liée à une bibliothèque statique compilée avec /MT : l’éditeur de liens signale donc {0}. La vidéo aligne les bibliothèques runtime à la main, puis laisse CppPilot corriger la même erreur.",
   "Transcript": "Transcription",
   "{0}Watch on YouTube{1}": "{0}Voir sur YouTube{1}",
+  "GitHub": "GitHub",
+  "YouTube": "YouTube",
   "main.cpp uses std::cout but only includes the string header, so the compiler reports {0}. The video adds the missing include by hand, then lets CppPilot fix the same error.": "main.cpp utilise std::cout mais n’inclut que l’en-tête string : le compilateur signale donc {0}. La vidéo ajoute l’include manquant à la main, puis laisse CppPilot corriger la même erreur.",
   "mylib.lib exists, but its folder is not a library directory, so the linker reports {0}. The video adds the folder in the project properties by hand, then lets CppPilot fix the same error.": "mylib.lib existe, mais son dossier n’est pas un répertoire de bibliothèques : l’éditeur de liens signale donc {0}. La vidéo ajoute le dossier à la main dans les propriétés du projet, puis laisse CppPilot corriger la même erreur.",
   "A function defined in a header included by two source files makes the linker report {0}. The video marks the function inline by hand, then lets CppPilot fix the same error.": "Une fonction définie dans un en-tête inclus par deux fichiers sources fait signaler {0} par l’éditeur de liens. La vidéo déclare la fonction inline à la main, puis laisse CppPilot corriger la même erreur.",

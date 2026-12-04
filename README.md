@@ -1,10 +1,16 @@
 # CppPilot
 
+**[Website](https://cpppilot.com/?from=github)** ·
+**[Install from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=CppPilot.CppPilot)** ·
+[Get started](https://cpppilot.com/get-started?from=github) ·
+[MSVC error guides](https://cpppilot.com/errors?from=github) ·
+[Videos on YouTube](https://www.youtube.com/@CppPilot)
+
 CppPilot is a Visual Studio extension that assists C++ development with a locally
 installed AI CLI: OpenAI's Codex CLI or Anthropic's Claude Code CLI. It provides
 build diagnostics and fixes, Git reviews, commit-message drafts, crash analysis,
 project and solution configuration checks, and a persistent AI chat inside Visual
-Studio. Website: [cpppilot.com](https://cpppilot.com).
+Studio. Website: [cpppilot.com](https://cpppilot.com/?from=github).
 
 Choose the provider under **Extensions > CppPilot > AI CLI Settings...**. Every
 CppPilot feature works with either provider; this document says "AI CLI" when a
