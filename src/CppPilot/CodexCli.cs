@@ -471,7 +471,8 @@ namespace CppPilot
                 .ToArray();
             var match = SelectPreferredInstallation(
                 distinctCandidates,
-                requiresSandboxHelper);
+                requiresSandboxHelper,
+                ReadInstalledVersion);
 
             if (match != null)
             {
@@ -538,7 +539,7 @@ namespace CppPilot
                         HasWindowsSandboxHelper(path))));
             }
             // Last: an installation the user made stays preferred over the Codex CppPilot
-            // downloaded for CppPilot Cloud.
+            // downloaded, unless the download is newer.
             if (!string.IsNullOrWhiteSpace(localApplicationData))
             {
                 Add(CodexDownload.GetExecutable(localApplicationData), "CppPilot download");
@@ -547,13 +548,143 @@ namespace CppPilot
             return candidates;
         }
 
+        // A complete installation is preferred, and among them the newest Codex: a newer Codex
+        // supports the models a newer one wrote in config.toml, for example the VS Code
+        // extension's. CPPPILOT_CODEX_PATH stays first; equal or unknown versions keep the order.
         internal static CodexInstallationInfo? SelectPreferredInstallation(
             IEnumerable<CodexInstallationInfo> candidates,
-            bool requiresSandboxHelper)
+            bool requiresSandboxHelper,
+            Func<string, Version?>? versionOf = null)
         {
             var available = candidates.ToArray();
-            return available.FirstOrDefault(candidate => candidate.HasSandboxHelper)
-                ?? (requiresSandboxHelper ? null : available.FirstOrDefault());
+            var complete = available.Where(candidate => candidate.HasSandboxHelper).ToArray();
+            if (complete.Length == 0)
+            {
+                return requiresSandboxHelper ? null : available.FirstOrDefault();
+            }
+            if (versionOf == null
+                || string.Equals(complete[0].Source, ExecutableEnvironmentVariable, StringComparison.Ordinal))
+            {
+                return complete[0];
+            }
+
+            var best = complete[0];
+            var bestVersion = versionOf(best.Executable);
+            foreach (var candidate in complete.Skip(1))
+            {
+                var version = versionOf(candidate.Executable);
+                if (version != null && (bestVersion == null || version > bestVersion))
+                {
+                    best = candidate;
+                    bestVersion = version;
+                }
+            }
+            return best;
+        }
+
+        private static readonly Regex VersionNumber = new Regex(
+            @"(?<!\d)(\d+)\.(\d+)\.(\d+)", RegexOptions.CultureInvariant);
+
+        private static readonly object VersionCacheLock = new object();
+
+        private static readonly Dictionary<string, (DateTime Timestamp, Version? Version)> VersionCache =
+            new Dictionary<string, (DateTime, Version?)>(StringComparer.OrdinalIgnoreCase);
+
+        // "codex-cli 0.173.0-alpha.4.1" is 0.173.0.
+        internal static Version? ParseVersion(string? text)
+        {
+            var match = VersionNumber.Match(text ?? string.Empty);
+            return match.Success
+                && int.TryParse(match.Groups[1].Value, out var major)
+                && int.TryParse(match.Groups[2].Value, out var minor)
+                && int.TryParse(match.Groups[3].Value, out var build)
+                    ? new Version(major, minor, build)
+                    : null;
+        }
+
+        // The version codex --version prints, remembered until the executable changes; null when
+        // it cannot be read.
+        internal static Version? ReadInstalledVersion(string executable)
+        {
+            DateTime timestamp;
+            try
+            {
+                timestamp = File.GetLastWriteTimeUtc(executable);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
+                || exception is ArgumentException || exception is NotSupportedException)
+            {
+                return null;
+            }
+            lock (VersionCacheLock)
+            {
+                if (VersionCache.TryGetValue(executable, out var cached) && cached.Timestamp == timestamp)
+                {
+                    return cached.Version;
+                }
+            }
+
+            Version? version = null;
+            try
+            {
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = executable,
+                    Arguments = "--version",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    RedirectStandardInput = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+                var output = new StringBuilder();
+                using (var process = new Process { StartInfo = startInfo })
+                {
+                    process.OutputDataReceived += (_, line) =>
+                    {
+                        lock (output)
+                        {
+                            output.AppendLine(line.Data);
+                        }
+                    };
+                    process.ErrorDataReceived += (_, __) => { };
+                    process.Start();
+                    process.StandardInput.Close();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    if (process.WaitForExit(10_000) && process.ExitCode == 0)
+                    {
+                        // The last lines may still be on their way after the exit.
+                        for (var attempt = 0; version == null && attempt < 40; attempt++)
+                        {
+                            lock (output)
+                            {
+                                version = ParseVersion(output.ToString());
+                            }
+                            if (version == null)
+                            {
+                                Thread.Sleep(50);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        TryKill(process);
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception
+                || exception is InvalidOperationException || exception is IOException)
+            {
+                version = null;
+            }
+
+            lock (VersionCacheLock)
+            {
+                VersionCache[executable] = (timestamp, version);
+            }
+            return version;
         }
 
         private static string GetEditorSource(string path)

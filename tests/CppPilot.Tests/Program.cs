@@ -230,6 +230,7 @@ namespace CppPilot.Tests
                 PersistenceWorkRunsOffTheCallingThread,
                 PersistenceWorkIsSerialized,
                 CompleteCodexBundleIsPreferred,
+                NewestCodexIsPreferred,
                 CodexStartupStepsDoNotWaitForever,
                 KnownCodexWindowsInstallationsAreDetected,
                 CompatibleCodexHelpIsAccepted,

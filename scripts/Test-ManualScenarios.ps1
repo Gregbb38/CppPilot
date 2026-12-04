@@ -266,7 +266,12 @@ function Update-Preferences([hashtable]$values) {
     foreach ($entry in $values.GetEnumerator()) {
         $preferences | Add-Member -NotePropertyName $entry.Key -NotePropertyValue $entry.Value -Force
     }
-    [IO.File]::WriteAllText($preferencesPath, ($preferences | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
+    $json = $preferences | ConvertTo-Json -Depth 10
+    # CppPilot may be writing the file at that moment, for example while Visual Studio starts.
+    for ($attempt = 1; ; $attempt++) {
+        try { [IO.File]::WriteAllText($preferencesPath, $json, (New-Object Text.UTF8Encoding $false)); return }
+        catch [IO.IOException] { if ($attempt -ge 20) { throw }; Start-Sleep -Milliseconds 250 }
+    }
 }
 function Restore-Preferences {
     foreach ($file in $sharedFiles) {
@@ -3513,6 +3518,83 @@ Add-Scenario 109 'Ampoule : correction d''un avertissement (C4244)' -Ai {
         Restore-Fixture $vs 'WarningBuild' @('warnings.cpp')
     }
     "One C4244 entry on the conversion line; fixed from the light bulb with an explicit truncation, verified by a WarningBuild rebuild; C4100 still listed."
+}
+
+# A model the CLI refuses: CppPilot explains it in its language and offers a way out, answered No.
+function Test-RefusedModel($vs, [string]$provider, [string]$model, [string]$message, [string[]]$offers, [string[]]$rawErrors) {
+    $preferences = Read-Preferences
+    if ($preferences.CloudEnabled) {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'CppPilot Cloud choisit le modèle : désactiver Cloud.' }
+    }
+    $active = if ($preferences.AgentProvider) { [string]$preferences.AgentProvider } else { 'Codex' }
+    if ($active -ne $provider) {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = "Nécessite -Provider $provider." }
+    }
+    $modelKey = if ($provider -eq 'Claude') { 'ClaudeModel' } else { 'CodexModel' }
+    $previousModel = [string]$preferences.$modelKey
+    Update-Preferences @{ $modelKey = $model }
+    try {
+        Invoke-ProjectBuild $vs 'BrokenBuild'
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x010B
+        Wait-Log $mark 'Operation completed: OpenErrorFixPickerAsync' 60
+        $card = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065' })[0]
+        Assert ($null -ne $card) 'No C2065 card to fix.'
+        $mark = Get-LogMark
+        $started = Get-Date
+        Invoke-Element $card.FixButton
+        $expected = (T $message) -replace '\{0\}.*$', ''
+        $script:refusalDialog = $null
+        $noNames = 'No', '&No', 'Non', '&Non', 'Nein', '&Nein'
+        Wait-Until {
+            foreach ($window in (Get-DialogWindows $vs)) {
+                $text = ''
+                try { $text = ((@($window.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)))) | ForEach-Object { $_.Current.Name }) -join "`n") } catch { }
+                if (-not $text.Contains($expected)) { continue }
+                $no = $null
+                $names = [Windows.Automation.Condition[]]@($noNames | ForEach-Object { New-Object Windows.Automation.PropertyCondition($A::NameProperty, $_) })
+                $both = [Windows.Automation.Condition[]]@(
+                    (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
+                    (New-Object Windows.Automation.OrCondition(, $names)))
+                try { $no = $window.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(, $both))) } catch { }
+                if ($null -ne $no) { $script:refusalDialog = $text; Invoke-Element $no; return $true }
+            }
+            # Visual Studio 2019 shows a Win32 message box that UI Automation can take minutes to see.
+            if (((Get-Date) - $started).TotalSeconds -gt 90 -and [CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($vs.Process.Id, 7)) {
+                $script:refusalDialog = '(Win32 message box, text not read)'; return $true
+            }
+            $false
+        } 180 ('CppPilot did not explain the refused model: ' + $expected)
+        $offer = @($offers | Where-Object { $script:refusalDialog.Contains(((T $_) -replace '\{0\}.*$', '')) })[0]
+        Assert ($script:refusalDialog -like '(Win32*' -or $null -ne $offer) ('The message offers neither of: ' + ($offers -join ' | ') + "`n" + $script:refusalDialog)
+        $null = Wait-Operation $vs $mark 'FixSelectedDiagnosticAsync' 120 'Deny'
+        $log = Read-LogFrom $mark
+        Assert ($log -match 'Operation failed: FixSelectedDiagnosticAsync') 'The fix did not fail although the model is refused.'
+        Wait-Until { (Get-WindowText $vs).Contains($expected) } 30 ('The tool window does not explain the refused model: ' + $expected)
+        $text = Get-WindowText $vs
+        foreach ($raw in $rawErrors) { Assert (-not $text.Contains($raw)) ('The tool window still shows the raw error: ' + $raw) }
+        $seconds = [Math]::Round(((Get-Date) - $started).TotalSeconds)
+        "Model $model refused by $provider explained after $seconds s; offer: $offer (declined); no raw error."
+    } finally {
+        Update-Preferences @{ $modelKey = $previousModel }
+    }
+}
+
+Add-Scenario 110 'Modèle refusé par Codex : message et offre de mise à jour' -Ai {
+    param($vs)
+    Test-RefusedModel $vs 'Codex' 'gpt-cpppilot-missing' `
+        'Codex refused the model {0}: your account cannot use it with this version of Codex CLI. Choose another model in AI CLI Settings, or update Codex CLI.' `
+        @("Download Codex {0} from OpenAI's GitHub releases (about {1} MB)? CppPilot verifies every file against its expected checksum and runs no installer.",
+          'Open AI CLI Settings to choose another model?') `
+        @('model_not_found', 'is not supported when using Codex')
+}
+
+Add-Scenario 111 'Modèle refusé par Claude Code : message et paramètres' -Ai {
+    param($vs)
+    Test-RefusedModel $vs 'Claude' 'claude-cpppilot-missing' `
+        'Claude Code refused the model {0}: it does not exist or your account cannot use it. Choose another model in AI CLI Settings, or update Claude Code with claude update.' `
+        @('Open AI CLI Settings to choose another model?') `
+        @("There's an issue with the selected model")
 }
 
 # ---------------------------------------------------------------- activity cards

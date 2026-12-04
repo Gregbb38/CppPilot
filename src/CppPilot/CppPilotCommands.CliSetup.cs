@@ -752,6 +752,24 @@ namespace CppPilot
             CppPilotLinks.Open(CppPilotLinks.ClaudeCodeInstallation);
         }
 
+        // True when the Codex CppPilot uses is older than the one it can download, and was not
+        // chosen in AI CLI Settings: CppPilot then picks the download, as the newest.
+        private static async Task<bool> IsCodexUpdateAvailableAsync(CancellationToken cancellationToken)
+        {
+            var installation = await CodexCli.FindInstallationAsync(
+                requiresSandboxHelper: false,
+                forceRefresh: true,
+                cancellationToken);
+            if (installation == null)
+            {
+                return false;
+            }
+            var version = await Task.Run(
+                () => CodexCli.ReadInstalledVersion(installation.Executable),
+                cancellationToken);
+            return CodexDownload.IsNewerThan(installation, version);
+        }
+
         private static async Task<string> ReadCodexVersionAsync(
             string executable,
             CancellationToken cancellationToken)
@@ -948,6 +966,61 @@ namespace CppPilot
             }
         }
 
+        // AI CLI Settings choose the model CppPilot gives Codex. They open once the failed
+        // operation has ended, since only one operation runs at a time.
+        private async Task OfferModelChangeAsync(string message, CancellationToken cancellationToken)
+        {
+            // A newer Codex may support the model, for example one the VS Code extension's
+            // Codex wrote in config.toml: CppPilot offers the version it pins first.
+            if (preferencesStore.GetAgentProvider() == AgentCliProvider.Codex
+                && await IsCodexUpdateAvailableAsync(cancellationToken))
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                if (VsShellUtilities.ShowMessageBox(
+                        package,
+                        message + "\n\n" + CppPilotLocalizer.Format(
+                            "Download Codex {0} from OpenAI's GitHub releases (about {1} MB)? CppPilot verifies every file against its expected checksum and runs no installer.",
+                            CodexDownload.Version,
+                            CodexDownload.DownloadBytes / 1_000_000),
+                        "CppPilot",
+                        OLEMSGICON.OLEMSGICON_WARNING,
+                        OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                        OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) == (int)VSConstants.MessageBoxResult.IDYES
+                    && await DownloadCodexAsync(null, cancellationToken))
+                {
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                    ShowSetupMessage(
+                        CppPilotLocalizer.Format(
+                            "Codex {0} downloaded and verified. CppPilot uses it from now on: run the action again.",
+                            CodexDownload.Version),
+                        OLEMSGICON.OLEMSGICON_INFO);
+                }
+                return;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (VsShellUtilities.ShowMessageBox(
+                    package,
+                    message + "\n\n" + CppPilotLocalizer.Text("Open AI CLI Settings to choose another model?"),
+                    "CppPilot",
+                    OLEMSGICON.OLEMSGICON_WARNING,
+                    OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) != (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                return;
+            }
+            _ = package.JoinableTaskFactory.RunAsync(async () =>
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(package.DisposalToken);
+                for (var attempt = 0; attempt < 150 && activeOperationCancellation != null; attempt++)
+                {
+                    await Task.Delay(200, package.DisposalToken);
+                }
+                await RunOperationAsync(ConfigureAgentCliAsync);
+                await UpdateChatAvailabilityAsync();
+            });
+        }
+
         // The free plan's monthly allowance is lifted by upgrading; the account page offers it.
         private async Task OfferCloudUpgradeAsync(CppPilotCloudQuota quota, CancellationToken cancellationToken)
         {
@@ -1012,6 +1085,13 @@ namespace CppPilot
                 CppPilotCloudClient.ReportEvent(cloud, CppPilotCloudClient.CodexDownloadDeclined);
                 return false;
             }
+            return await DownloadCodexAsync(cloud, cancellationToken);
+        }
+
+        // Downloads the Codex version CppPilot pins and verifies; cloud, when set, counts the
+        // outcome for CppPilot Cloud's setup.
+        private async Task<bool> DownloadCodexAsync(CppPilotCloudSettings? cloud, CancellationToken cancellationToken)
+        {
             try
             {
                 await CodexDownload.DownloadAsync(

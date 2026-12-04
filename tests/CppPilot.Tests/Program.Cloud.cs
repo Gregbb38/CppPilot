@@ -350,6 +350,19 @@ namespace CppPilot.Tests
             Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0.05,\"limit_usd\":0.1}")?.ExhaustedQuota() == null,
                 "An account with allowance left was reported as used up.");
 
+            var refused = AgentCli.DescribeUnavailableModel(new InvalidOperationException(
+                "{\"type\":\"error\",\"status\":400,\"error\":{\"type\":\"invalid_request_error\",\"message\":\"The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account.\",\"code\":\"model_not_found\"}}"));
+            Assert(refused != null && refused.StartsWith("Codex refused the model gpt-6.2-sol", StringComparison.Ordinal)
+                && refused.Contains("AI CLI Settings"),
+                "A model refused by Codex was not explained: " + refused);
+            var refusedByClaude = AgentCli.DescribeUnavailableModel(new InvalidOperationException(
+                "There's an issue with the selected model (claude-nonexistent-9). It may not exist or you may not have access to it."));
+            Assert(refusedByClaude != null && refusedByClaude.StartsWith("Claude Code refused the model claude-nonexistent-9", StringComparison.Ordinal)
+                && refusedByClaude.Contains("claude update"),
+                "A model refused by Claude Code was not explained: " + refusedByClaude);
+            Assert(AgentCli.DescribeUnavailableModel(new InvalidOperationException("The model is overloaded.")) == null,
+                "A failure that is not a refused model was taken for one.");
+
             var culture = System.Globalization.CultureInfo.InvariantCulture;
             var nearlyFree = CppPilotCloudAccount.Parse(
                 "{\"plan\":\"free\",\"used_usd\":0.085,\"limit_usd\":0.1,\"resets_at\":\"2027-01-01T00:00:00Z\"}")?.NearlyUsedAllowance(culture);

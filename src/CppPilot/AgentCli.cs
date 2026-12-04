@@ -49,6 +49,10 @@ namespace CppPilot
         // because Codex retries a refused request for about forty seconds before failing.
         public Func<CppPilotCloudSettings, CancellationToken, Task<CppPilotCloudQuota?>>? CloudQuotaProvider { get; set; }
 
+        // Called once when Codex refuses its model, with the message CppPilot reports; it may offer
+        // to choose another model.
+        public Func<string, CancellationToken, Task>? ModelUnavailableHandler { get; set; }
+
         // Called when Codex starts an action with CppPilot Cloud, with the action's name; the
         // service counts the actions of its users.
         public Action<CppPilotCloudSettings, string>? CloudActionStarted { get; set; }
@@ -537,6 +541,17 @@ namespace CppPilot
                 }
                 throw exception as CppPilotCloudQuotaException ?? new CppPilotCloudQuotaException(quota, exception);
             }
+            catch (Exception exception) when (
+                !cancellationToken.IsCancellationRequested
+                && DescribeUnavailableModel(exception) != null)
+            {
+                var message = DescribeUnavailableModel(exception)!;
+                if (ModelUnavailableHandler != null)
+                {
+                    await ModelUnavailableHandler(message, cancellationToken);
+                }
+                throw new InvalidOperationException(message, exception);
+            }
         }
 
         private async Task<string> ExecuteWithUsageLimitOfferAsync(
@@ -594,6 +609,43 @@ namespace CppPilot
                     "The AI chat is not included in your CppPilot Cloud plan. The other CppPilot actions remain available. "
                     + "To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account."));
             }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex RefusedModelPattern =
+            new System.Text.RegularExpressions.Regex(
+                @"The '(?<model>[^']+)' model is not supported",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        private static readonly System.Text.RegularExpressions.Regex RefusedClaudeModelPattern =
+            new System.Text.RegularExpressions.Regex(
+                @"There's an issue with the selected model \((?<model>[^)]+)\)",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        // Codex reports a model the account cannot use, for example one set in config.toml by a
+        // newer Codex, as a raw JSON error, and Claude Code a model that does not exist or that
+        // the account cannot use in English: CppPilot explains both in the interface language.
+        internal static string? DescribeUnavailableModel(Exception exception)
+        {
+            var text = exception.Message ?? string.Empty;
+            var claude = RefusedClaudeModelPattern.Match(text);
+            if (claude.Success)
+            {
+                return CppPilotLocalizer.Format(
+                    "Claude Code refused the model {0}: it does not exist or your account cannot use it. Choose another model in AI CLI Settings, or update Claude Code with claude update.",
+                    claude.Groups["model"].Value);
+            }
+            if (text.IndexOf("model_not_found", StringComparison.Ordinal) < 0
+                && text.IndexOf("model is not supported when using Codex", StringComparison.Ordinal) < 0)
+            {
+                return null;
+            }
+            var refused = RefusedModelPattern.Match(text);
+            return refused.Success
+                ? CppPilotLocalizer.Format(
+                    "Codex refused the model {0}: your account cannot use it with this version of Codex CLI. Choose another model in AI CLI Settings, or update Codex CLI.",
+                    refused.Groups["model"].Value)
+                : CppPilotLocalizer.Text(
+                    "Codex refused the configured model: your account cannot use it with this version of Codex CLI. Choose another model in AI CLI Settings, or update Codex CLI.");
         }
 
         internal static CppPilotCloudQuota? CloudQuotaOf(Exception exception) =>

@@ -93,6 +93,52 @@ namespace CppPilot.Tests
                 "An incomplete saved bundle was preferred over a complete bundle.");
         }
 
+        private static void NewestCodexIsPreferred()
+        {
+            AssertEqual("0.173.0", CodexCli.ParseVersion("codex-cli 0.173.0-alpha.4.1")?.ToString() ?? "null",
+                "A prerelease Codex version was not read.");
+            AssertEqual("null", CodexCli.ParseVersion("codex-cli")?.ToString() ?? "null",
+                "A Codex without a version number was given one.");
+
+            var installed = new CodexInstallationInfo(@"C:\installer\codex.exe", "Codex Windows installer", hasSandboxHelper: true);
+            var editor = new CodexInstallationInfo(@"C:\vscode\codex.exe", "VS Code extension", hasSandboxHelper: true);
+            var incomplete = new CodexInstallationInfo(@"C:\npm\codex.exe", "npm", hasSandboxHelper: false);
+            var unknown = new CodexInstallationInfo(@"C:\unknown\codex.exe", "Cursor extension", hasSandboxHelper: true);
+            var versions = new Dictionary<string, Version?>(StringComparer.OrdinalIgnoreCase)
+            {
+                [installed.Executable] = new Version(0, 163, 0),
+                [editor.Executable] = new Version(0, 173, 0),
+                [incomplete.Executable] = new Version(0, 180, 0),
+                [unknown.Executable] = null
+            };
+            Version? VersionOf(string path) => versions[path];
+
+            AssertEqual(editor.Executable,
+                CodexCli.SelectPreferredInstallation(new[] { installed, incomplete, editor, unknown }, true, VersionOf)?.Executable ?? "null",
+                "The newest complete Codex was not preferred.");
+            AssertEqual(installed.Executable,
+                CodexCli.SelectPreferredInstallation(new[] { unknown, installed }, true, VersionOf)?.Executable ?? "null",
+                "A Codex of unknown version was preferred over one of known version.");
+            versions[editor.Executable] = new Version(0, 163, 0);
+            AssertEqual(installed.Executable,
+                CodexCli.SelectPreferredInstallation(new[] { installed, editor }, true, VersionOf)?.Executable ?? "null",
+                "Two Codex of the same version did not keep their order.");
+
+            var configured = new CodexInstallationInfo(@"C:\chosen\codex.exe", CodexCli.ExecutableEnvironmentVariable, hasSandboxHelper: true);
+            versions[configured.Executable] = new Version(0, 100, 0);
+            versions[editor.Executable] = new Version(0, 173, 0);
+            AssertEqual(configured.Executable,
+                CodexCli.SelectPreferredInstallation(new[] { configured, editor }, true, VersionOf)?.Executable ?? "null",
+                "A newer Codex replaced the one chosen in AI CLI Settings.");
+
+            Assert(CodexDownload.IsNewerThan(installed, new Version(0, 163, 0)),
+                "No Codex update was offered for an older Codex.");
+            Assert(!CodexDownload.IsNewerThan(installed, CodexCli.ParseVersion(CodexDownload.Version))
+                    && !CodexDownload.IsNewerThan(installed, null)
+                    && !CodexDownload.IsNewerThan(configured, new Version(0, 100, 0)),
+                "A Codex update was offered for a current, unknown or chosen Codex.");
+        }
+
         private static void KnownCodexWindowsInstallationsAreDetected()
         {
             var directory = CreateTestDirectory();

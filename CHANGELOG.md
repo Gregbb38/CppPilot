@@ -17,6 +17,15 @@ All notable changes to CppPilot are documented here.
   offers to open the account page to upgrade to Pro.
 - Tell CppPilot Cloud the name of each action it runs (for example
   `fix-build` or `chat`), never its content, to see which features are used.
+- Use the newest complete Codex CLI installed, for example the one of the VS
+  Code extension, instead of the first one found. A Codex chosen in AI CLI
+  Settings stays in use.
+- Explain a model Codex refuses, for example one a newer Codex set in
+  `config.toml`, instead of showing its raw error. CppPilot offers to download
+  the latest Codex it supports, or else to choose another model. A model
+  Claude Code refuses is explained the same way, with the offer to choose
+  another model.
+- The Codex CLI that CppPilot downloads is now version 0.174.0.
 
 ## 1.13.6 - 2026-11-30
 

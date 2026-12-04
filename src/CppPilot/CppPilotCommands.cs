@@ -152,6 +152,7 @@ namespace CppPilot
                 UsageLimitReachedHandler = OfferCloudForUsageLimitAsync,
                 CloudQuotaProvider = ReadExhaustedCloudQuotaAsync,
                 CloudQuotaExceededHandler = OfferCloudUpgradeAsync,
+                ModelUnavailableHandler = OfferModelChangeAsync,
                 CloudActionStarted = (cloud, action) => CppPilotCloudClient.ReportEvent(cloud, "action-" + action),
                 CloudChatAllowedProvider = async (settings, cancellationToken) =>
                 {

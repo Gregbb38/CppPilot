@@ -33,7 +33,7 @@ namespace CppPilot
     // tested with CppPilot: an archive that does not match is rejected, and no installer runs.
     internal static class CodexDownload
     {
-        internal const string Version = "0.164.0";
+        internal const string Version = "0.174.0";
         private const string ReleaseUrl =
             "https://github.com/openai/codex/releases/download/rust-v" + Version + "/";
         private const long MaximumEntryBytes = 1L << 30;
@@ -42,13 +42,13 @@ namespace CppPilot
         // shell commands through, and ripgrep.
         private static readonly CodexDownloadFile X64Package = new CodexDownloadFile(
             "codex-package-x86_64-pc-windows-msvc.tar.gz",
-            "700116be3143576d006467af8576f7f4c9dada1feddfdb7f69743bfde0997018",
-            167_100_000);
+            "046e192bf216ee99937a2fbfec376446a1aa3fc4983099e5f7b2f037c76b7bee",
+            197_700_000);
 
         private static readonly CodexDownloadFile Arm64Package = new CodexDownloadFile(
             "codex-package-aarch64-pc-windows-msvc.tar.gz",
-            "735deb6af84fd927084429f7a371ee38670a013baace6df24985780f7ef67355",
-            154_400_000);
+            "14be25935b91298592df93b5396a534f4881abf9afea99fde44280fcd4ae909a",
+            182_600_000);
 
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
 
@@ -65,6 +65,13 @@ namespace CppPilot
 
         internal static string Executable =>
             GetExecutable(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+        // Whether downloading would give CppPilot a newer Codex than the one it uses: not when
+        // the user chose that Codex in AI CLI Settings, nor when its version is unknown.
+        internal static bool IsNewerThan(CodexInstallationInfo installation, System.Version? installedVersion) =>
+            installedVersion != null
+            && !string.Equals(installation.Source, CodexCli.ExecutableEnvironmentVariable, StringComparison.Ordinal)
+            && installedVersion < CodexCli.ParseVersion(Version);
 
         // Downloads into a temporary folder that becomes the version folder only once every file
         // is verified, so that an interrupted download never leaves a partial Codex behind.
