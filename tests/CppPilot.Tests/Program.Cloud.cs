@@ -312,6 +312,125 @@ namespace CppPilot.Tests
             });
         }
 
+        // A used-up allowance is reported in the interface language instead of Codex's raw 402,
+        // and is found before Codex starts when the account says so.
+        [SuppressMessage(
+            "Usage",
+            "VSTHRD002:Avoid problematic synchronous waits",
+            Justification = "The console regression runner has no synchronization context.")]
+        private static void AgentCliReportsAUsedUpCloudAllowance()
+        {
+            var now = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+            var monthly = CppPilotCloudQuota.Parse(
+                "unexpected status 402 Payment Required: The monthly CppPilot Cloud allowance of the free plan is used up. "
+                + "Upgrade from CppPilot Home > CppPilot Cloud in Visual Studio, or wait for the next month., url: https://api.cpppilot.com/v1/responses",
+                now);
+            Assert(monthly != null && !monthly.Weekly && monthly.CanUpgrade && monthly.Plan == "free",
+                "The monthly refusal of the free plan was not recognized.");
+            AssertEqual(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero).ToString("o"), monthly!.RenewsAt!.Value.ToString("o"),
+                "The monthly allowance does not renew at the start of the next month.");
+            var weekly = CppPilotCloudQuota.Parse(
+                "unexpected status 402 Payment Required: The weekly CppPilot Cloud allowance of the pro plan is used up. "
+                + "It frees up progressively over seven days, starting 2026-12-05 14:30 UTC.",
+                now);
+            Assert(weekly != null && weekly.Weekly && !weekly.CanUpgrade && weekly.Plan == "pro",
+                "The weekly refusal of the Pro plan was not recognized.");
+            AssertEqual(new DateTimeOffset(2026, 12, 5, 14, 30, 0, TimeSpan.Zero).ToString("o"), weekly!.RenewsAt!.Value.ToString("o"),
+                "The weekly release time was not read.");
+            Assert(CppPilotCloudQuota.Parse("You've hit your usage limit. Try again later.", now) == null
+                && CppPilotCloudQuota.Parse("The model is overloaded.", now) == null,
+                "A failure that is not a used-up Cloud allowance was taken for one.");
+
+            var account = CppPilotCloudAccount.Parse(
+                "{\"plan\":\"pro\",\"used_usd\":1.2,\"limit_usd\":4,\"weekly_used_usd\":1.4,\"weekly_limit_usd\":1.4,"
+                + "\"weekly_releases_at\":\"2026-12-05T14:30:00Z\",\"resets_at\":\"2027-01-01T00:00:00Z\"}");
+            var accountQuota = account?.ExhaustedQuota();
+            Assert(accountQuota != null && accountQuota.Weekly && accountQuota.RenewsAt.HasValue,
+                "The account did not report its used-up weekly allowance.");
+            Assert(CppPilotCloudAccount.Parse("{\"plan\":\"free\",\"used_usd\":0.05,\"limit_usd\":0.1}")?.ExhaustedQuota() == null,
+                "An account with allowance left was reported as used up.");
+
+            var previousLanguage = CppPilotLocalizer.Language;
+            try
+            {
+                CppPilotLocalizer.Configure(0x040C, "fr");
+                Assert(monthly.Message.StartsWith("Votre quota CppPilot Cloud gratuit est épuisé", StringComparison.Ordinal)
+                    && monthly.Message.Contains("2027"),
+                    "The used-up free allowance is not explained in French with its renewal date: " + monthly.Message);
+            }
+            finally
+            {
+                CppPilotLocalizer.Configure(0x0409, previousLanguage);
+            }
+
+            UsingFakeAgentClis((cli, work, imagePath, readCalls) =>
+            {
+                var none = CancellationToken.None;
+                var offered = new List<CppPilotCloudQuota>();
+                CppPilotCloudQuota? accountState = null;
+                cli.ProviderProvider = () => AgentCliProvider.Codex;
+                cli.CloudSettingsProvider = () => new CppPilotCloudSettings("http://127.0.0.1:5080/v1", "cpk_test_token");
+                cli.CloudQuotaProvider = (_, __) => Task.FromResult(accountState);
+                cli.CloudQuotaExceededHandler = (quota, _) =>
+                {
+                    offered.Add(quota);
+                    return Task.CompletedTask;
+                };
+
+                // Refused by the service during the request.
+                string? error = null;
+                using (new FakeCliMode(FakeAgentCli.CloudQuotaMode))
+                {
+                    try
+                    {
+                        cli.ExplainAsync("DIAG-QUOTA", work, null, none).GetAwaiter().GetResult();
+                    }
+                    catch (CppPilotCloudQuotaException exception)
+                    {
+                        error = exception.Message;
+                    }
+                }
+                Assert(error != null && error.StartsWith("Your free CppPilot Cloud allowance is used up", StringComparison.Ordinal)
+                    && !error.Contains("402"),
+                    "A used-up allowance refused during the request was reported raw: " + error);
+                AssertEqual("1", offered.Count.ToString(), "The upgrade was not offered exactly once.");
+                AssertEqual("1", readCalls().Count.ToString(), "The refused request was sent more than once.");
+
+                // Known before Codex starts: nothing is sent.
+                offered.Clear();
+                accountState = new CppPilotCloudQuota("free", weekly: false, now);
+                error = null;
+                try
+                {
+                    cli.ExplainAsync("DIAG-QUOTA", work, null, none).GetAwaiter().GetResult();
+                }
+                catch (CppPilotCloudQuotaException exception)
+                {
+                    error = exception.Message;
+                }
+                Assert(error != null && error.Contains("Upgrade to Pro"),
+                    "A used-up allowance known before the request was not reported: " + error);
+                AssertEqual("1", offered.Count.ToString(), "The upgrade was not offered for an allowance known to be used up.");
+                Assert(!readCalls().Any(call => call.Arguments.Contains("app-server")),
+                    "Codex was started although the allowance was known to be used up.");
+
+                // Each action started with CppPilot Cloud is reported once, by name.
+                var started = new List<string>();
+                cli.CloudActionStarted = (_, action) => started.Add(action);
+                accountState = null;
+                cli.ExplainAsync("DIAG-ACTION", work, null, none).GetAwaiter().GetResult();
+                cli.FixAsync("DIAG-ACTION", work, null, none).GetAwaiter().GetResult();
+                readCalls();
+                AssertEqual("explain-errors,fix-build", string.Join(",", started),
+                    "The actions started with CppPilot Cloud were not reported once each by name.");
+                started.Clear();
+                cli.CloudSettingsProvider = () => null;
+                cli.ExplainAsync("DIAG-ACTION", work, null, none).GetAwaiter().GetResult();
+                readCalls();
+                AssertEqual("0", started.Count.ToString(), "An action without CppPilot Cloud was reported.");
+            });
+        }
+
         private static void CloudTokenIsEncryptedInPreferences()
         {
             var directory = CreateTestDirectory();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -43,6 +44,38 @@ namespace CppPilot
 
         // Whether the CppPilot Cloud plan of these settings includes the AI chat.
         public Func<CppPilotCloudSettings, CancellationToken, Task<bool>>? CloudChatAllowedProvider { get; set; }
+
+        // The used-up allowance of the CppPilot Cloud plan, or null: checked before Codex starts,
+        // because Codex retries a refused request for about forty seconds before failing.
+        public Func<CppPilotCloudSettings, CancellationToken, Task<CppPilotCloudQuota?>>? CloudQuotaProvider { get; set; }
+
+        // Called when Codex starts an action with CppPilot Cloud, with the action's name; the
+        // service counts the actions of its users.
+        public Action<CppPilotCloudSettings, string>? CloudActionStarted { get; set; }
+
+        // The actions CppPilot Cloud counts, by the AgentCli method that runs them.
+        private static readonly Dictionary<string, string> CloudActionNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [nameof(ExplainAsync)] = "explain-errors",
+            [nameof(FixAsync)] = "fix-build",
+            [nameof(FixVisualStudioDiagnosticAsync)] = "fix-diagnostic",
+            [nameof(ExplainWarningsAsync)] = "explain-warnings",
+            [nameof(FixWarningsAsync)] = "fix-warnings",
+            [nameof(AnalyzeCrashAsync)] = "analyze-crash",
+            [nameof(FixCrashAsync)] = "fix-crash",
+            [nameof(ReviewAsync)] = "review-changes",
+            [nameof(ReviewEntireFileAsync)] = "review-file",
+            [nameof(ReviewFileChangesAsync)] = "review-file-changes",
+            [nameof(ReviewAgentChangesAsync)] = "review-ai-changes",
+            [nameof(FixReviewAsync)] = "fix-review",
+            [nameof(AnalyzeProjectConfigurationAsync)] = "analyze-project",
+            [nameof(GenerateCommitMessageAsync)] = "commit-message",
+            [nameof(ChatAsync)] = "chat"
+        };
+
+        // Called once when CppPilot Cloud refuses a request because an allowance is used up,
+        // before the refusal is reported; it may offer the upgrade.
+        public Func<CppPilotCloudQuota, CancellationToken, Task>? CloudQuotaExceededHandler { get; set; }
 
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>?
             PermissionRequestedHandler { get; set; }
@@ -482,14 +515,52 @@ namespace CppPilot
             IReadOnlyList<string>? appServerImagePaths = null,
             bool persistAppServerSession = false,
             string? explicitModelOverride = null,
-            string? explicitProviderOverride = null)
+            string? explicitProviderOverride = null,
+            [CallerMemberName] string caller = "")
+        {
+            var action = CloudActionNames.TryGetValue(caller, out var name) ? name : null;
+            try
+            {
+                return await ExecuteWithUsageLimitOfferAsync(prompt, sandbox, emptyOutputMessage, workingDirectory,
+                    progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
+                    appServerSessionId, appServerImagePaths, persistAppServerSession,
+                    explicitModelOverride, explicitProviderOverride, action);
+            }
+            catch (Exception exception) when (
+                !cancellationToken.IsCancellationRequested
+                && CloudQuotaOf(exception) != null)
+            {
+                var quota = CloudQuotaOf(exception)!;
+                if (CloudQuotaExceededHandler != null)
+                {
+                    await CloudQuotaExceededHandler(quota, cancellationToken);
+                }
+                throw exception as CppPilotCloudQuotaException ?? new CppPilotCloudQuotaException(quota, exception);
+            }
+        }
+
+        private async Task<string> ExecuteWithUsageLimitOfferAsync(
+            string prompt,
+            string sandbox,
+            string emptyOutputMessage,
+            string workingDirectory,
+            IProgress<string>? progress,
+            CancellationToken cancellationToken,
+            bool requireCommandSandboxHelper,
+            Action<string>? threadStarted,
+            string? appServerSessionId,
+            IReadOnlyList<string>? appServerImagePaths,
+            bool persistAppServerSession,
+            string? explicitModelOverride,
+            string? explicitProviderOverride,
+            string? action)
         {
             try
             {
                 return await ExecuteOnceAsync(prompt, sandbox, emptyOutputMessage, workingDirectory,
                     progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
                     appServerSessionId, appServerImagePaths, persistAppServerSession,
-                    explicitModelOverride, explicitProviderOverride);
+                    explicitModelOverride, explicitProviderOverride, action);
             }
             // Chat turns are not offered CppPilot Cloud: its plans do not include the chat.
             catch (Exception exception) when (
@@ -508,7 +579,7 @@ namespace CppPilot
                 return await ExecuteOnceAsync(prompt, sandbox, emptyOutputMessage, workingDirectory,
                     progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
                     appServerSessionId, appServerImagePaths, persistAppServerSession,
-                    explicitModelOverride: null, explicitProviderOverride: AgentCliProvider.Codex);
+                    explicitModelOverride: null, explicitProviderOverride: AgentCliProvider.Codex, action: action);
             }
         }
 
@@ -524,6 +595,10 @@ namespace CppPilot
                     + "To chat, turn off CppPilot Cloud in AI CLI Settings and use your own Codex or Claude account."));
             }
         }
+
+        internal static CppPilotCloudQuota? CloudQuotaOf(Exception exception) =>
+            (exception as CppPilotCloudQuotaException)?.Quota
+            ?? CppPilotCloudQuota.Parse(exception.Message, DateTimeOffset.UtcNow);
 
         // The messages Codex and Claude Code show when a ChatGPT or Claude plan is used up.
         internal static bool IsUsageLimit(Exception exception)
@@ -548,7 +623,8 @@ namespace CppPilot
             IReadOnlyList<string>? appServerImagePaths,
             bool persistAppServerSession,
             string? explicitModelOverride,
-            string? explicitProviderOverride)
+            string? explicitProviderOverride,
+            string? action)
         {
             // Empty-output messages are templates that name the provider actually used.
             emptyOutputMessage = string.Format(
@@ -690,6 +766,15 @@ namespace CppPilot
             if (persistAppServerSession)
             {
                 await EnsureCloudChatAllowedAsync(cloud, cancellationToken);
+            }
+            if (cloud != null && CloudQuotaProvider != null
+                && await CloudQuotaProvider(cloud, cancellationToken) is CppPilotCloudQuota quota)
+            {
+                throw new CppPilotCloudQuotaException(quota);
+            }
+            if (cloud != null && action != null)
+            {
+                CloudActionStarted?.Invoke(cloud, action);
             }
 
             var modelOverride = cloud != null

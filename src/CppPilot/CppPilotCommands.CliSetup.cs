@@ -913,6 +913,41 @@ namespace CppPilot
                 cancellationToken);
         }
 
+        // An unreachable service does not block the request: Codex then reports what happens.
+        private async Task<CppPilotCloudQuota?> ReadExhaustedCloudQuotaAsync(
+            CppPilotCloudSettings settings, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.ExhaustedQuota();
+            }
+            catch (Exception exception) when (IsCloudFailure(exception, cancellationToken))
+            {
+                CppPilotLog.Info("CppPilot could not read the CppPilot Cloud allowance before the request.");
+                return null;
+            }
+        }
+
+        // The free plan's monthly allowance is lifted by upgrading; the account page offers it.
+        private async Task OfferCloudUpgradeAsync(CppPilotCloudQuota quota, CancellationToken cancellationToken)
+        {
+            if (!quota.CanUpgrade)
+            {
+                return;
+            }
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+            if (VsShellUtilities.ShowMessageBox(
+                    package,
+                    quota.Message + "\n\n" + CppPilotLocalizer.Text("Open your CppPilot Cloud account to upgrade to Pro?"),
+                    CppPilotLocalizer.Text("CppPilot Cloud"),
+                    OLEMSGICON.OLEMSGICON_INFO,
+                    OLEMSGBUTTON.OLEMSGBUTTON_YESNO,
+                    OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST) == (int)VSConstants.MessageBoxResult.IDYES)
+            {
+                await OpenCloudAccountAsync(cancellationToken);
+            }
+        }
+
         // Prepares CppPilot Cloud for the current request: sign-in when needed, then the official
         // Codex CLI when no complete one is installed. An offer, when given, is asked first.
         private async Task<bool> EnsureCloudReadyAsync(string? offer, CancellationToken cancellationToken)

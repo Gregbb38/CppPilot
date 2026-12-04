@@ -2,6 +2,16 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Explain a used-up CppPilot Cloud allowance in the CppPilot language, with
+  its renewal date, instead of Codex's raw "402 Payment Required" error. The
+  allowance is checked before Codex starts, so the message appears at once
+  instead of after about forty seconds of retries; on the free plan, CppPilot
+  offers to open the account page to upgrade to Pro.
+- Tell CppPilot Cloud the name of each action it runs (for example
+  `fix-build` or `chat`), never its content, to see which features are used.
+
 ## 1.13.6 - 2026-11-30
 
 - Check the CppPilot Cloud plan again when Cloud is chosen during a chat turn,

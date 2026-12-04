@@ -148,6 +148,9 @@ namespace CppPilot
                 ProviderProvider = preferencesStore.GetAgentProvider,
                 CloudSettingsProvider = preferencesStore.GetCloudSettings,
                 UsageLimitReachedHandler = OfferCloudForUsageLimitAsync,
+                CloudQuotaProvider = ReadExhaustedCloudQuotaAsync,
+                CloudQuotaExceededHandler = OfferCloudUpgradeAsync,
+                CloudActionStarted = (cloud, action) => CppPilotCloudClient.ReportEvent(cloud, "action-" + action),
                 CloudChatAllowedProvider = async (settings, cancellationToken) =>
                 {
                     var included = (await CppPilotCloudClient.ReadAccountAsync(settings, cancellationToken))?.Chat ?? true;

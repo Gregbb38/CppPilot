@@ -714,7 +714,9 @@ diff of that file.
 
 CppPilot has no telemetry: it sends nothing to its publisher. A user signed in
 to CppPilot Cloud talks to the service, which also counts, as anonymous daily
-totals, whether the Codex download was offered, declined, completed, or failed.
+totals, whether the Codex download was offered, declined, completed, or failed,
+and records the name of each action run with CppPilot Cloud (for example
+`fix-build` or `chat`) with the account, never its content.
 
 CppPilot starts the locally installed AI CLI under the user's own authentication
 and configuration. Prompts, build diagnostics, Git changes, source context,

@@ -1,6 +1,6 @@
 # CppPilot Privacy Notice
 
-Last updated: November 27, 2026
+Last updated: December 4, 2026
 
 CppPilot is a Visual Studio extension that runs a locally installed Codex CLI or
 Claude Code CLI selected by the user, or, when the user chooses it, the official
@@ -41,7 +41,10 @@ CppPilot Cloud stores the account's email address, plan, and subscription
 status; for each signed-in installation, the computer name, the sign-in date,
 the date of last use, and an irreversible fingerprint of its access token; per
 month, the number of requests, the tokens they used, and their cost; and per day,
-the cost, to apply weekly allowances. Payments are processed by Paddle as Merchant of Record; CppPilot Cloud never
+the cost, to apply weekly allowances. When an action runs with CppPilot Cloud,
+CppPilot also sends its name (for example `fix-build` or `chat`); the service
+writes it with the account in its logs and adds it to daily totals, to see which
+features are used. It never receives the code, prompt, or answer this way. Payments are processed by Paddle as Merchant of Record; CppPilot Cloud never
 sees card details. The service is hosted by Render in the European Union
 (Frankfurt), and sign-in emails are sent through Brevo.
 

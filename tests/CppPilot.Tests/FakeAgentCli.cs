@@ -26,6 +26,8 @@ namespace CppPilot.Tests
         internal const string FailedTurnMode = "failed-turn";
         // Fails like a used-up ChatGPT plan, unless CppPilot Cloud provides the model.
         internal const string UsageLimitMode = "usage-limit";
+        // Fails like CppPilot Cloud refusing a free plan whose monthly allowance is used up.
+        internal const string CloudQuotaMode = "cloud-quota";
         internal const string InterruptedTurnMode = "interrupted-turn";
         internal const string UnresponsiveMode = "unresponsive";
         internal const string EmptyResponseMode = "empty-response";
@@ -239,18 +241,23 @@ namespace CppPilot.Tests
                         }
                         var limited = mode == UsageLimitMode
                             && !mcpOverrides.Any(item => item.StartsWith("provider=", StringComparison.Ordinal));
+                        var quota = mode == CloudQuotaMode;
                         var turn = new JObject
                         {
                             ["id"] = "turn-1",
-                            ["status"] = mode == FailedTurnMode || limited
+                            ["status"] = mode == FailedTurnMode || limited || quota
                                 ? "failed"
                                 : mode == InterruptedTurnMode ? "interrupted" : "completed"
                         };
-                        if (mode == FailedTurnMode || limited)
+                        if (mode == FailedTurnMode || limited || quota)
                         {
                             turn["error"] = new JObject
                             {
-                                ["message"] = limited
+                                ["message"] = quota
+                                    ? "unexpected status 402 Payment Required: The monthly CppPilot Cloud allowance of the free plan is used up. "
+                                        + "Upgrade from CppPilot Home > CppPilot Cloud in Visual Studio, or wait for the next month., "
+                                        + "url: http://127.0.0.1:5080/v1/responses"
+                                    : limited
                                     ? "You've hit your usage limit. Try again later."
                                     : "The model is overloaded."
                             };

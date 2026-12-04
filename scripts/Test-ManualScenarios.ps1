@@ -2783,6 +2783,51 @@ Add-Scenario 107 'Capture : réglages du CLI IA' -Screenshot {
     } finally { Close-AgentSettings $vs }
 }
 
+# Needs a local CppPilot Cloud (server/README.md) whose free plan is used up: the account of
+# the preferences must point to http://127.0.0.1:5080/v1. Answers No to the upgrade offer.
+Add-Scenario 108 'CppPilot Cloud : quota gratuit épuisé' -Ai {
+    param($vs)
+    $preferences = Read-Preferences
+    if (-not $preferences.CloudEnabled -or [string]$preferences.CloudEndpoint -notmatch '^http://127\.0\.0\.1:') {
+        return [pscustomobject]@{ Status = 'Non testé'; Detail = 'Nécessite CppPilot Cloud local (127.0.0.1) avec un quota gratuit épuisé.' }
+    }
+    Invoke-ProjectBuild $vs 'BrokenBuild'
+    $mark = Get-LogMark
+    Invoke-CppPilotCommand $vs 0x010B
+    Wait-Log $mark 'Operation completed: OpenErrorFixPickerAsync' 60
+    $card = @(Get-Cards $vs | Where-Object { $_.Heading -match '^C2065' })[0]
+    Assert ($null -ne $card) 'No C2065 card to fix.'
+    $mark = Get-LogMark
+    $started = Get-Date
+    Invoke-Element $card.FixButton
+    # The upgrade offer: No (IDNO is control 7), so that no browser opens.
+    $script:offerSeconds = $null
+    Wait-Until {
+        if ([CppPilot.ManualScenarios.VisualStudioAutomation]::ClickDialogButton($vs.Process.Id, 7)) { $script:offerSeconds = ((Get-Date) - $started).TotalSeconds; return $true }
+        foreach ($window in (Get-DialogWindows $vs)) {
+            $no = $null
+            $names = @(New-Object Windows.Automation.PropertyCondition($A::AutomationIdProperty, '7'))
+            foreach ($name in 'No', '&No', 'Non', '&Non') { $names += New-Object Windows.Automation.PropertyCondition($A::NameProperty, $name) }
+            $names = [Windows.Automation.Condition[]]$names
+            $both = [Windows.Automation.Condition[]]@(
+                (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
+                (New-Object Windows.Automation.OrCondition(, $names)))
+            try { $no = $window.FindFirst('Descendants', (New-Object Windows.Automation.AndCondition(, $both))) } catch { }
+            if ($null -ne $no) { Invoke-Element $no; $script:offerSeconds = ((Get-Date) - $started).TotalSeconds; return $true }
+        }
+        $false
+    } 180 'The upgrade to Pro was not offered.'
+    $null = Wait-Operation $vs $mark 'FixSelectedDiagnosticAsync' 120 'Deny'
+    $log = Read-LogFrom $mark
+    Assert ($log -match 'Operation failed: FixSelectedDiagnosticAsync') 'The fix did not fail although the allowance is used up.'
+    $expected = (T 'Your free CppPilot Cloud allowance is used up for this month. Upgrade to Pro to continue, or wait until {0}.') -replace '\{0\}.*$', ''
+    Wait-Until { (Get-WindowText $vs).Contains($expected) } 30 ('The tool window does not explain the used-up allowance: ' + $expected)
+    $text = Get-WindowText $vs
+    Assert ($text -notmatch '402|Payment Required') 'The tool window still shows the raw 402 error.'
+    $seconds = [Math]::Round(((Get-Date) - $started).TotalSeconds)
+    "Used-up free allowance explained after $seconds s (offer after $([Math]::Round($script:offerSeconds)) s), upgrade offered and declined, no raw 402."
+}
+
 # ---------------------------------------------------------------- CppPilot Cloud
 # These scenarios never click Sign out, which would sign the installation out of the service.
 function Test-Shown($element) {

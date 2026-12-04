@@ -138,6 +138,10 @@ public sealed class StatsTests : IDisposable
         store.CountEvent(Stats.Client, "codex-download-declined", Now);
         Assert.True(Stats.IsClientEvent("codex-download-failed"));
         Assert.False(Stats.IsClientEvent("anything-else"));
+        store.CountEvent(Stats.Action, "fix-build", Now);
+        Assert.Equal("fix-build", Stats.ActionOf("action-fix-build"));
+        Assert.Null(Stats.ActionOf("action-anything-else"));
+        Assert.Null(Stats.ActionOf("fix-build"));
 
         var usage = store.GetPlanUsage("2026-11");
         Assert.Equal(new[] { new PlanUsage("free", 2, 1, 2, 0.003m), new PlanUsage("pro", 1, 0, 0, 0m) }, usage);
@@ -147,6 +151,7 @@ public sealed class StatsTests : IDisposable
         Assert.Contains("<tr><td>Answered</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
         Assert.Contains("<tr><td>Refused: monthly allowance used up</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
         Assert.Contains("<tr><td>Codex download declined</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
+        Assert.Contains("<tr><td>Fix all build errors</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>", html);
     }
 
     [Fact]

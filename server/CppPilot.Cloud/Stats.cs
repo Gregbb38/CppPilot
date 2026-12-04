@@ -60,6 +60,37 @@ public static class Stats
 
     public static bool IsClientEvent(string name) => ClientEvents.Any(item => item.Name == name);
 
+    // The CppPilot actions Cloud users start in Visual Studio; the extension reports each one
+    // once, as "action-" and the name, when Codex starts. Nothing of the code or the prompt.
+    public const string Action = "action";
+    public const string ActionEventPrefix = "action-";
+
+    private static readonly (string Name, string Label)[] Actions =
+    {
+        ("explain-errors", "Explain build errors"),
+        ("fix-build", "Fix all build errors"),
+        ("fix-diagnostic", "Fix one error"),
+        ("explain-warnings", "Explain warnings"),
+        ("fix-warnings", "Fix warnings"),
+        ("analyze-crash", "Analyze a crash"),
+        ("fix-crash", "Fix a crash"),
+        ("review-changes", "Review changes or a branch"),
+        ("review-file", "Review a file"),
+        ("review-file-changes", "Review the changes of a file"),
+        ("review-ai-changes", "Review the AI's changes"),
+        ("fix-review", "Fix review findings"),
+        ("analyze-project", "Analyze the project configuration"),
+        ("commit-message", "Write a commit message"),
+        ("chat", "Chat turn")
+    };
+
+    // The action name of a client event, or null when the event is not a known action.
+    public static string? ActionOf(string eventName) =>
+        eventName.StartsWith(ActionEventPrefix, StringComparison.Ordinal)
+        && Actions.Any(item => item.Name == eventName.Substring(ActionEventPrefix.Length))
+            ? eventName.Substring(ActionEventPrefix.Length)
+            : null;
+
     // The source of the clicks on the website's links to the Marketplace; the name is the page.
     public const string Install = "install";
 
@@ -207,6 +238,15 @@ public static class Stats
         }
         body.Append("</table><p class=\"muted\">Reported by versions of CppPilot released after 1.13.4, only for signed-in Cloud users without a complete Codex. "
             + "Offered minus declined, downloaded and failed are setups closed or cancelled during the download.</p>");
+
+        body.Append("<h2>Cloud actions in Visual Studio</h2><table>").Append(header);
+        foreach (var (name, label) in Actions)
+        {
+            body.Append("<tr><td>").Append(Encode(label)).Append("</td>")
+                .Append(Cells(count => count.Source == Action && count.Name == name)).Append("</tr>");
+        }
+        body.Append("</table><p class=\"muted\">Reported by versions of CppPilot released after 1.13.6, once per action when Codex starts with CppPilot Cloud. "
+            + "Users of their own Codex or Claude account send nothing.</p>");
 
         body.Append("<h2>Requests from Codex</h2><table>").Append(header);
         foreach (var (name, label) in RelayOutcomes)

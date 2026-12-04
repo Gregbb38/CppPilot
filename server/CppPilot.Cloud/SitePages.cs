@@ -25,7 +25,7 @@ public sealed class SiteOptions
     public string MarketplaceUrl { get; set; } = "https://marketplace.visualstudio.com/items?itemName=CppPilot.CppPilot";
     public string ProPrice { get; set; } = "10 EUR per month, VAT included";
     public int RefundDays { get; set; } = 14;
-    public string UpdatedOn { get; set; } = "2026-11-27";
+    public string UpdatedOn { get; set; } = "2026-12-04";
 
     // The address search engines should index; the same pages served from another host point to it.
     public string Url { get; set; } = "https://cpppilot.com";
@@ -315,6 +315,9 @@ public static partial class SitePages
           are stored only as irreversible fingerprints.</li>
           <li><strong>Usage:</strong> for each month, the number of AI requests, the tokens they used, and their cost; for each day, the cost, to
           apply your monthly and weekly allowances.</li>
+          <li><strong>Actions:</strong> the name of each CppPilot action that runs with CppPilot Cloud, such as "fix build errors" or
+          "chat turn", with your account and plan, in the service logs and in anonymous daily totals, to see which
+          features are used. The name only: never the code, the prompt, or the answer.</li>
           <li><strong>AI requests:</strong> the code, build diagnostics, and context an action needs are relayed to OpenAI to produce the answer.
           CppPilot Cloud does not store or log their content.</li>
           <li><strong>Account page:</strong> a session cookie, valid one hour, to keep you signed in to the page. No advertising or tracking cookies.</li>

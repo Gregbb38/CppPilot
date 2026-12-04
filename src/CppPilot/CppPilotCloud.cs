@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -148,6 +150,9 @@ namespace CppPilot
         // The last seven days, for plans with a weekly limit; null otherwise.
         public decimal? WeeklyUsedUsd { get; set; }
         public decimal? WeeklyLimitUsd { get; set; }
+
+        // When the oldest spending of the last seven days stops counting, for weekly plans.
+        public DateTimeOffset? WeeklyReleasesAt { get; set; }
         public DateTimeOffset? ResetsAt { get; set; }
 
         // When a cancelled subscription ends, or null.
@@ -169,6 +174,7 @@ namespace CppPilot
                     LimitUsd = (decimal?)value["limit_usd"] ?? 0,
                     WeeklyUsedUsd = (decimal?)value["weekly_used_usd"],
                     WeeklyLimitUsd = (decimal?)value["weekly_limit_usd"],
+                    WeeklyReleasesAt = (DateTimeOffset?)value["weekly_releases_at"],
                     ResetsAt = (DateTimeOffset?)value["resets_at"],
                     EndsAt = (DateTimeOffset?)value["ends_at"],
                     AccountUrl = (string?)value["account_url"] ?? string.Empty
@@ -180,6 +186,19 @@ namespace CppPilot
             {
                 return null;
             }
+        }
+
+        // The allowance that refuses the next request, or null while the plan has some left.
+        // The service checks the weekly allowance first, like this.
+        internal CppPilotCloudQuota? ExhaustedQuota()
+        {
+            if (WeeklyLimitUsd is decimal weeklyLimit && (WeeklyUsedUsd ?? 0) >= weeklyLimit)
+            {
+                return new CppPilotCloudQuota(Plan, weekly: true, WeeklyReleasesAt);
+            }
+            return LimitUsd > 0 && UsedUsd >= LimitUsd
+                ? new CppPilotCloudQuota(Plan, weekly: false, ResetsAt)
+                : null;
         }
 
         internal string FormatUsedPercent(IFormatProvider culture) => FormatPercent(UsedUsd, LimitUsd, culture);
@@ -200,6 +219,101 @@ namespace CppPilot
                 ? Math.Round(percent, 1).ToString("0.#", culture)
                 : Math.Round(percent).ToString("0", culture);
         }
+    }
+
+    // A used-up allowance of the user's CppPilot Cloud plan. Codex reports the service's
+    // refusal as "unexpected status 402 Payment Required: <message>"; the message names the
+    // plan and, for the weekly allowance, when it starts to free up.
+    internal sealed class CppPilotCloudQuota
+    {
+        private static readonly Regex PlanPattern = new Regex(
+            @"CppPilot Cloud allowance of the (?<plan>[A-Za-z0-9_-]+) plan is used up", RegexOptions.CultureInvariant);
+        private static readonly Regex ReleasePattern = new Regex(
+            @"starting (?<date>\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC", RegexOptions.CultureInvariant);
+
+        internal CppPilotCloudQuota(string plan, bool weekly, DateTimeOffset? renewsAt)
+        {
+            Plan = plan ?? string.Empty;
+            Weekly = weekly;
+            RenewsAt = renewsAt;
+        }
+
+        public string Plan { get; }
+        public bool Weekly { get; }
+
+        // When the monthly allowance renews, or when the weekly one starts to free up.
+        public DateTimeOffset? RenewsAt { get; }
+
+        // Only the monthly allowance of the free plan is lifted by upgrading.
+        public bool CanUpgrade => !Weekly && string.Equals(Plan, "free", StringComparison.OrdinalIgnoreCase);
+
+        internal static CppPilotCloudQuota? Parse(string? text, DateTimeOffset now)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+            var weekly = text!.IndexOf("cpppilot_weekly_quota_exceeded", StringComparison.Ordinal) >= 0
+                || text.IndexOf("weekly CppPilot Cloud allowance", StringComparison.Ordinal) >= 0;
+            var monthly = text.IndexOf("cpppilot_quota_exceeded", StringComparison.Ordinal) >= 0
+                || text.IndexOf("monthly CppPilot Cloud allowance", StringComparison.Ordinal) >= 0;
+            if (!weekly && !monthly)
+            {
+                return null;
+            }
+            var plan = PlanPattern.Match(text);
+            if (weekly)
+            {
+                var release = ReleasePattern.Match(text);
+                DateTimeOffset? releasesAt = release.Success && DateTimeOffset.TryParseExact(
+                    release.Groups["date"].Value + " +00:00", "yyyy-MM-dd HH:mm zzz",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+                    ? parsed
+                    : (DateTimeOffset?)null;
+                return new CppPilotCloudQuota(plan.Success ? plan.Groups["plan"].Value : string.Empty, true, releasesAt);
+            }
+            var utc = now.UtcDateTime;
+            var nextMonth = new DateTimeOffset(utc.Year, utc.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+            return new CppPilotCloudQuota(plan.Success ? plan.Groups["plan"].Value : string.Empty, false, nextMonth);
+        }
+
+        internal string Message
+        {
+            get
+            {
+                var culture = CppPilotLocalizer.Culture;
+                if (Weekly)
+                {
+                    return RenewsAt is DateTimeOffset release
+                        ? CppPilotLocalizer.Format(
+                            "The weekly allowance of your CppPilot Cloud plan is used up. It frees up progressively over seven days, starting {0}.",
+                            release.ToLocalTime().ToString("g", culture))
+                        : CppPilotLocalizer.Text(
+                            "The weekly allowance of your CppPilot Cloud plan is used up. It frees up progressively over seven days.");
+                }
+                var renewal = RenewsAt?.ToLocalTime().ToString("D", culture);
+                if (CanUpgrade)
+                {
+                    return renewal == null
+                        ? CppPilotLocalizer.Text("Your free CppPilot Cloud allowance is used up for this month. Upgrade to Pro to continue, or wait for next month.")
+                        : CppPilotLocalizer.Format("Your free CppPilot Cloud allowance is used up for this month. Upgrade to Pro to continue, or wait until {0}.", renewal);
+                }
+                return renewal == null
+                    ? CppPilotLocalizer.Text("The monthly allowance of your CppPilot Cloud plan is used up. It renews next month.")
+                    : CppPilotLocalizer.Format("The monthly allowance of your CppPilot Cloud plan is used up. It renews on {0}.", renewal);
+            }
+        }
+    }
+
+    internal sealed class CppPilotCloudQuotaException : InvalidOperationException
+    {
+        internal CppPilotCloudQuotaException(CppPilotCloudQuota quota, Exception? inner = null)
+            : base(quota.Message, inner)
+        {
+            Quota = quota;
+        }
+
+        public CppPilotCloudQuota Quota { get; }
     }
 
     internal sealed class CppPilotCloudSignIn

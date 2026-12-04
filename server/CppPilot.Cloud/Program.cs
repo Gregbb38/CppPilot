@@ -249,9 +249,16 @@ app.MapPost("/v1/cpppilot/auth/revoke", (HttpContext context) =>
 // strangers from adding counts, and neither the account nor any detail is recorded.
 app.MapPost("/v1/cpppilot/events", (HttpContext context, ClientEvent? request) =>
 {
-    if (Authenticate(context) == null)
+    var account = Authenticate(context);
+    if (account == null)
     {
         return Error(StatusCodes.Status401Unauthorized, "invalid_token", "The CppPilot Cloud token is not valid.");
+    }
+    if (request?.Name is { } eventName && Stats.ActionOf(eventName) is { } action)
+    {
+        app.Logger.LogInformation("Account {Account} ({Plan}) started {Action}.", account.Id, account.Plan, action);
+        CountEvent(Stats.Action, action);
+        return Results.NoContent();
     }
     if (request?.Name is not { } name || !Stats.IsClientEvent(name))
     {
