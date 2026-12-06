@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.14.0 - 2026-12-06
 
 - Offer **Fix with CppPilot** in the light bulb (Ctrl+.) on the lines of the
   warnings of the latest build, not only of its errors. CppPilot fixes the

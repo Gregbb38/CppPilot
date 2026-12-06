@@ -91,7 +91,7 @@ namespace CppPilot.Tests
                 "The stable VSIX identity changed and would break Marketplace updates.");
             AssertEqual(projectVersion, identity.Attribute("Version")?.Value ?? string.Empty,
                 "The project and VSIX manifest versions are not synchronized.");
-            AssertEqual("1.13.6", projectVersion,
+            AssertEqual("1.14.0", projectVersion,
                 "The update-contract test does not match the stable release.");
         }
 

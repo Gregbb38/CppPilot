@@ -16,6 +16,13 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 
 Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez-vous avec votre adresse e-mail et commencez avec le forfait gratuit. CppPilot télécharge le Codex CLI officiel depuis les publications GitHub d’OpenAI, le vérifie et n’exécute jamais d’installateur.
 
+## Nouveautés de la version 1.14.0
+
+- **Corriger avec CppPilot** dans l'ampoule (Ctrl+.) corrige désormais aussi les avertissements du dernier build, puis relance le build du projet pour vérifier la correction.
+- CppPilot utilise le Codex CLI complet le plus récent installé, par exemple celui de l'extension VS Code ; un Codex choisi dans les paramètres du CLI IA reste utilisé.
+- Un modèle refusé par Codex ou Claude Code est expliqué dans la langue de CppPilot, avec la proposition d'un Codex plus récent ou d'un autre modèle.
+- CppPilot Cloud prévient quand 80 % du quota est utilisé, et explique tout de suite un quota épuisé, avec sa date de renouvellement.
+
 ## Nouveautés de la version 1.12.0
 
 - **CppPilot Cloud (aperçu)** pour les développeurs sans compte Codex ni Claude : connectez-vous avec votre adresse e-mail, commencez avec le forfait gratuit et passez à Pro pour un usage quotidien. Les deux forfaits incluent le chat IA.

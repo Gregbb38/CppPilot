@@ -1,4 +1,4 @@
-# CppPilot 1.13.6
+# CppPilot 1.14.0
 
 Use Codex or Claude in Visual Studio for C++ build diagnostics, Git reviews, crash and dump analysis, project checks, and development chat.
 
@@ -15,6 +15,13 @@ CppPilot Cloud is optional. Its Free and Pro plans include an AI allowance for b
 See the [setup instructions](https://cpppilot.com/get-started?from=marketplace), or visit [cpppilot.com](https://cpppilot.com?from=marketplace).
 
 ![CppPilot lists the build errors with Fix buttons and explains their causes beside the code in Visual Studio](https://cpppilot.com/images/marketplace-build-errors.png)
+
+## New in 1.14
+
+- **Fix warnings from the editor.** On a line with a warning of the latest build, the light bulb (Ctrl+.) offers **Fix with CppPilot**: CppPilot fixes the warning and rebuilds its project to verify it.
+- **The newest Codex on your computer.** When several Codex CLIs are installed, for example yours and the one of the VS Code extension, CppPilot uses the newest complete one.
+- **Refused models explained.** When Codex or Claude Code refuses the configured model, CppPilot explains it in its interface language and offers a newer Codex or another model.
+- **CppPilot Cloud allowance.** A warning when 80 % of the allowance is used, and a clear message with the renewal date when it is used up.
 
 ## New in 1.13: debug with the AI
 
