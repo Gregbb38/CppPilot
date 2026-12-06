@@ -22,6 +22,7 @@ No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your 
 - CppPilot uses the newest complete Codex CLI installed, for example the one of the VS Code extension; a Codex chosen in AI CLI Settings stays in use.
 - A model refused by Codex or Claude Code is explained in the CppPilot language, with the offer of a newer Codex or another model.
 - CppPilot Cloud warns when 80 % of the allowance is used, and explains a used-up allowance at once, with its renewal date.
+- When no Codex or Claude CLI is found, Home offers to select an installed codex.exe or claude.exe; a missing Claude CLI also offers CppPilot Cloud.
 
 ## New in 1.12.0
 

@@ -26,6 +26,15 @@ All notable changes to CppPilot are documented here.
   Claude Code refuses is explained the same way, with the offer to choose
   another model.
 - The Codex CLI that CppPilot downloads is now version 0.174.0.
+- Add **Select an installed CLI...** to the Home card shown when no Codex or
+  Claude CLI is found: it accepts codex.exe or claude.exe from any folder,
+  checks it, and makes CppPilot use it.
+- When Claude is the chosen provider but Claude CLI is missing, offer the same
+  choices as for a missing Codex, CppPilot Cloud first, instead of a Yes/No
+  message. Choosing CppPilot Cloud runs the action again through it; the chat
+  keeps the installation guide and the choice of a claude.exe.
+- Offer CppPilot Cloud only for a used-up ChatGPT or Claude plan, no longer for
+  a rate limit, which only asks to slow down for a few seconds.
 
 ## 1.13.6 - 2026-11-30
 

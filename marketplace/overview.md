@@ -22,6 +22,7 @@ See the [setup instructions](https://cpppilot.com/get-started?from=marketplace),
 - **The newest Codex on your computer.** When several Codex CLIs are installed, for example yours and the one of the VS Code extension, CppPilot uses the newest complete one.
 - **Refused models explained.** When Codex or Claude Code refuses the configured model, CppPilot explains it in its interface language and offers a newer Codex or another model.
 - **CppPilot Cloud allowance.** A warning when 80 % of the allowance is used, and a clear message with the renewal date when it is used up.
+- **An installed CLI in one click.** When CppPilot finds neither Codex nor Claude, Home offers to select an installed codex.exe or claude.exe, next to CppPilot Cloud. A missing Claude CLI now offers CppPilot Cloud too.
 
 ## New in 1.13: debug with the AI
 

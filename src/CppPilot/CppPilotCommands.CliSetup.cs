@@ -120,39 +120,56 @@ namespace CppPilot
             }
         }
 
+        // Offers the same choices as for a missing Codex: CppPilot Cloud first, when it can
+        // replace Claude for this action, then the installation guide or an existing claude.exe.
         private async Task<string?> EnsureClaudeCliAsync(
             string missingReason,
+            bool offerCloud,
             CancellationToken cancellationToken)
         {
-            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            var confirmation = VsShellUtilities.ShowMessageBox(
-                package,
-                CppPilotLocalizer.Format(
-                    "{0}\n\nYes: open the official Claude Code installation guide."
-                        + "\nNo: select an existing claude.exe or claude.cmd."
-                        + "\nCancel: stop this operation.",
-                    CppPilotLocalizer.Text(missingReason)),
-                CppPilotLocalizer.Text("CppPilot: Claude CLI"),
-                OLEMSGICON.OLEMSGICON_INFO,
-                OLEMSGBUTTON.OLEMSGBUTTON_YESNOCANCEL,
-                OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
-            if (confirmation == (int)VSConstants.MessageBoxResult.IDYES)
+            string? executable = null;
+            while (executable == null)
             {
-                OpenClaudeInstallationGuide();
-                activeOperationCancellation?.Cancel();
-                return null;
-            }
-            if (confirmation != (int)VSConstants.MessageBoxResult.IDNO)
-            {
-                activeOperationCancellation?.Cancel();
-                return null;
-            }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+                var setupDialog = new CodexSetupDialog(
+                    CppPilotLocalizer.Text(missingReason),
+                    AgentCliProvider.Claude,
+                    offerCloud);
+                if (setupDialog.ShowDialog() != true)
+                {
+                    activeOperationCancellation?.Cancel();
+                    return null;
+                }
 
-            var executable = SelectClaudeExecutable();
-            if (executable == null)
-            {
-                activeOperationCancellation?.Cancel();
-                return null;
+                if (setupDialog.Choice == CodexSetupChoice.Cloud)
+                {
+                    if (await EnsureCloudReadyAsync(null, cancellationToken))
+                    {
+                        preferencesStore.SetAgentProvider(AgentCliProvider.Codex);
+                        toolWindowControl?.AppendActivity(CppPilotLocalizer.Text(
+                            "CppPilot Cloud replaces Claude CLI from now on."));
+                        return AgentCli.UseCloudInstead;
+                    }
+                    continue;
+                }
+
+                if (setupDialog.Choice == CodexSetupChoice.Install)
+                {
+                    try
+                    {
+                        OpenClaudeInstallationGuide();
+                    }
+                    catch (Exception exception)
+                    {
+                        ShowSetupMessage(
+                            CppPilotLocalizer.Format("CppPilot could not open the installation guide.\n\n{0}",
+                                CppPilotLocalizer.Text(exception.Message)),
+                            OLEMSGICON.OLEMSGICON_CRITICAL);
+                    }
+                    continue;
+                }
+
+                executable = SelectClaudeExecutable();
             }
             var validationError = ClaudeCli.GetExecutableValidationError(executable);
             if (validationError != null)
@@ -359,67 +376,9 @@ namespace CppPilot
                         continue;
                     }
 
-                    var validationError = provider == AgentCliProvider.Claude
-                        ? ClaudeCli.GetExecutableValidationError(executable)
-                        : CodexCli.GetExecutableValidationError(
-                            executable,
-                            requiresSandboxHelper: true);
-                    if (validationError != null)
+                    if (await UseSelectedAgentExecutableAsync(provider, executable, CurrentOperationToken))
                     {
-                        ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
-                        continue;
-                    }
-
-                    try
-                    {
-                        if (provider == AgentCliProvider.Claude)
-                        {
-                            await ClaudeCli.ReadVersionAsync(executable, CurrentOperationToken);
-                            var compatibility = await ClaudeCli.CheckCompatibilityAsync(
-                                executable,
-                                CurrentOperationToken);
-                            if (!compatibility.IsSupported)
-                            {
-                                throw new InvalidOperationException(compatibility.GetErrorMessage());
-                            }
-                            Environment.SetEnvironmentVariable(
-                                ClaudeCli.ExecutableEnvironmentVariable,
-                                executable,
-                                EnvironmentVariableTarget.Process);
-                            Environment.SetEnvironmentVariable(
-                                ClaudeCli.ExecutableEnvironmentVariable,
-                                executable,
-                                EnvironmentVariableTarget.User);
-                            ClaudeCli.ClearCache();
-                        }
-                        else
-                        {
-                            await ReadCodexVersionAsync(executable, CurrentOperationToken);
-                            var compatibility = await CodexCli.CheckCompatibilityAsync(
-                                executable,
-                                CurrentOperationToken);
-                            if (!compatibility.IsSupported)
-                            {
-                                throw new InvalidOperationException(compatibility.GetErrorMessage());
-                            }
-                            Environment.SetEnvironmentVariable(
-                                "CPPPILOT_CODEX_PATH",
-                                executable,
-                                EnvironmentVariableTarget.Process);
-                            Environment.SetEnvironmentVariable(
-                                "CPPPILOT_CODEX_PATH",
-                                executable,
-                                EnvironmentVariableTarget.User);
-                        }
-                        CodexCli.ClearInstallationCache();
                         forceRefresh = true;
-                    }
-                    catch (Exception exception) when (!(exception is OperationCanceledException))
-                    {
-                        ShowSetupMessage(
-                            CppPilotLocalizer.Format("CppPilot could not run the selected CLI.\n\n{0}",
-                                CppPilotLocalizer.Text(exception.Message)),
-                            OLEMSGICON.OLEMSGICON_WARNING);
                     }
                 }
             }
@@ -427,6 +386,116 @@ namespace CppPilot
             {
                 view.HideSettings();
             }
+        }
+
+        // Checks a codex.exe or claude.exe chosen by the user and makes CppPilot use it, for this
+        // session and the next ones. False after telling the user why it cannot be used.
+        private async Task<bool> UseSelectedAgentExecutableAsync(
+            string provider,
+            string executable,
+            CancellationToken cancellationToken)
+        {
+            var validationError = provider == AgentCliProvider.Claude
+                ? ClaudeCli.GetExecutableValidationError(executable)
+                : CodexCli.GetExecutableValidationError(
+                    executable,
+                    requiresSandboxHelper: true);
+            if (validationError != null)
+            {
+                ShowSetupMessage(validationError, OLEMSGICON.OLEMSGICON_WARNING);
+                return false;
+            }
+
+            try
+            {
+                if (provider == AgentCliProvider.Claude)
+                {
+                    await ClaudeCli.ReadVersionAsync(executable, cancellationToken);
+                    var compatibility = await ClaudeCli.CheckCompatibilityAsync(
+                        executable,
+                        cancellationToken);
+                    if (!compatibility.IsSupported)
+                    {
+                        throw new InvalidOperationException(compatibility.GetErrorMessage());
+                    }
+                    Environment.SetEnvironmentVariable(
+                        ClaudeCli.ExecutableEnvironmentVariable,
+                        executable,
+                        EnvironmentVariableTarget.Process);
+                    Environment.SetEnvironmentVariable(
+                        ClaudeCli.ExecutableEnvironmentVariable,
+                        executable,
+                        EnvironmentVariableTarget.User);
+                    ClaudeCli.ClearCache();
+                }
+                else
+                {
+                    await ReadCodexVersionAsync(executable, cancellationToken);
+                    var compatibility = await CodexCli.CheckCompatibilityAsync(
+                        executable,
+                        cancellationToken);
+                    if (!compatibility.IsSupported)
+                    {
+                        throw new InvalidOperationException(compatibility.GetErrorMessage());
+                    }
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.Process);
+                    Environment.SetEnvironmentVariable(
+                        "CPPPILOT_CODEX_PATH",
+                        executable,
+                        EnvironmentVariableTarget.User);
+                }
+                CodexCli.ClearInstallationCache();
+                return true;
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException))
+            {
+                ShowSetupMessage(
+                    CppPilotLocalizer.Format("CppPilot could not run the selected CLI.\n\n{0}",
+                        CppPilotLocalizer.Text(exception.Message)),
+                    OLEMSGICON.OLEMSGICON_WARNING);
+                return false;
+            }
+        }
+
+        // From the Home card shown while no AI CLI is found: one file picker for codex.exe and
+        // claude.exe, whose name says which provider CppPilot uses from now on.
+        private async Task SelectInstalledAgentCliAsync()
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(CurrentOperationToken);
+            var executable = SelectAgentExecutable();
+            if (executable == null)
+            {
+                return;
+            }
+            var provider = AgentProviderOfExecutable(executable);
+            if (await UseSelectedAgentExecutableAsync(provider, executable, CurrentOperationToken))
+            {
+                preferencesStore.SetAgentProvider(provider);
+                toolWindowControl?.AppendActivity(CppPilotLocalizer.Format(
+                    "CppPilot uses {0} CLI from now on: {1}", provider, executable));
+            }
+        }
+
+        internal static string AgentProviderOfExecutable(string executable) =>
+            Path.GetFileNameWithoutExtension(executable)
+                .StartsWith("claude", StringComparison.OrdinalIgnoreCase)
+                ? AgentCliProvider.Claude
+                : AgentCliProvider.Codex;
+
+        private static string? SelectAgentExecutable()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = CppPilotLocalizer.Text("Select an installed AI CLI"),
+                Filter = "Codex CLI, Claude CLI|codex.exe;claude.exe;claude.cmd|"
+                    + CppPilotLocalizer.Text("Executable files") + "|*.exe;*.cmd",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
         private async Task ConfigureCloudAsync()

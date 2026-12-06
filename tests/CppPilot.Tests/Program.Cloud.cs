@@ -189,6 +189,35 @@ namespace CppPilot.Tests
             }
         }
 
+        // A used-up ChatGPT or Claude plan offers CppPilot Cloud; a rate limit, which only asks
+        // to slow down for a few seconds, does not.
+        private static void OnlyAUsedUpPlanCountsAsAUsageLimit()
+        {
+            foreach (var message in new[]
+            {
+                "You've hit your usage limit. Upgrade to Pro or try again at 3:05 PM.",
+                "{\"error\":{\"type\":\"usage_limit_reached\",\"resets_in_seconds\":3600}}",
+                "Claude AI usage limit reached|1765000000",
+                "5-hour limit reached ∙ resets 3pm",
+                "You exceeded your current quota, please check your plan and billing details. insufficient_quota"
+            })
+            {
+                Assert(AgentCli.IsUsageLimit(new InvalidOperationException(message)),
+                    "A used-up plan was not recognized: " + message);
+            }
+            foreach (var message in new[]
+            {
+                "Rate limit reached for gpt-5 in organization org-x on tokens per min (TPM): Limit 30000, Used 29000.",
+                "stream error: rate_limit_exceeded, retrying",
+                "429 Too Many Requests: rate limit exceeded",
+                "The model is overloaded."
+            })
+            {
+                Assert(!AgentCli.IsUsageLimit(new InvalidOperationException(message)),
+                    "A rate limit or another failure was taken for a used-up plan: " + message);
+            }
+        }
+
         [SuppressMessage(
             "Usage",
             "VSTHRD002:Avoid problematic synchronous waits",

@@ -401,6 +401,7 @@ namespace CppPilot.Tests
                 CodexDownloadExtractsOnlyInsideItsFolder,
                 DownloadedCodexIsFoundLast,
                 AgentCliOffersCloudWhenThePlanIsUsedUp,
+                OnlyAUsedUpPlanCountsAsAUsageLimit,
                 AgentCliKeepsChatToPlansThatIncludeIt,
                 AgentCliReportsAUsedUpCloudAllowance,
                 CloudTokenIsEncryptedInPreferences,

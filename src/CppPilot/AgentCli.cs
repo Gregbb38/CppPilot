@@ -20,7 +20,13 @@ namespace CppPilot
             set;
         }
 
-        public Func<string, CancellationToken, Task<string?>>? MissingClaudeExecutableHandler
+        // Returned by MissingClaudeExecutableHandler when the user chose CppPilot Cloud instead
+        // of installing Claude Code: the action then runs through CppPilot Cloud.
+        internal const string UseCloudInstead = "cpppilot:cloud";
+
+        // Receives the reason Claude CLI is missing and whether CppPilot Cloud can replace it, and
+        // returns the claude.exe to use, UseCloudInstead, or null to stop.
+        public Func<string, bool, CancellationToken, Task<string?>>? MissingClaudeExecutableHandler
         {
             get;
             set;
@@ -338,12 +344,14 @@ namespace CppPilot
                 }
                 catch (FileNotFoundException exception)
                 {
+                    // CppPilot Cloud runs Codex, which cannot continue a Claude chat.
                     var selected = MissingClaudeExecutableHandler == null
                         ? null
                         : await MissingClaudeExecutableHandler(
                             exception.Message,
+                            false,
                             cancellationToken);
-                    if (string.IsNullOrWhiteSpace(selected))
+                    if (string.IsNullOrWhiteSpace(selected) || selected == UseCloudInstead)
                     {
                         throw;
                     }
@@ -652,15 +660,25 @@ namespace CppPilot
             (exception as CppPilotCloudQuotaException)?.Quota
             ?? CppPilotCloudQuota.Parse(exception.Message, DateTimeOffset.UtcNow);
 
-        // The messages Codex and Claude Code show when a ChatGPT or Claude plan is used up.
+        // The messages Codex and Claude Code show when a ChatGPT or Claude plan is used up. A
+        // rate limit, such as "Rate limit reached for gpt-5 ... on tokens per min", only asks to
+        // slow down for a few seconds: it is not a used-up plan and never offers CppPilot Cloud.
         internal static bool IsUsageLimit(Exception exception)
         {
             var message = exception.Message ?? string.Empty;
-            return message.IndexOf("usage limit", StringComparison.OrdinalIgnoreCase) >= 0
-                || message.IndexOf("limit reached", StringComparison.OrdinalIgnoreCase) >= 0
-                || message.IndexOf("rate limit", StringComparison.OrdinalIgnoreCase) >= 0
-                || message.IndexOf("insufficient_quota", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Contains(message, "insufficient_quota")
+                || Contains(message, "usage limit")
+                || Contains(message, "usage_limit"))
+            {
+                return true;
+            }
+            return Contains(message, "limit reached")
+                && !Contains(message, "rate limit")
+                && !Contains(message, "rate_limit");
         }
+
+        private static bool Contains(string text, string value) =>
+            text.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
 
         private async Task<string> ExecuteOnceAsync(
             string prompt,
@@ -679,6 +697,7 @@ namespace CppPilot
             string? action)
         {
             // Empty-output messages are templates that name the provider actually used.
+            var emptyOutputTemplate = emptyOutputMessage;
             emptyOutputMessage = string.Format(
                 CultureInfo.CurrentCulture,
                 emptyOutputMessage,
@@ -707,10 +726,18 @@ namespace CppPilot
                         ? null
                         : await MissingClaudeExecutableHandler(
                             exception.Message,
+                            true,
                             cancellationToken);
                     if (string.IsNullOrWhiteSpace(selected))
                     {
                         throw;
+                    }
+                    if (selected == UseCloudInstead)
+                    {
+                        return await ExecuteOnceAsync(prompt, sandbox, emptyOutputTemplate, workingDirectory,
+                            progress, cancellationToken, requireCommandSandboxHelper, threadStarted,
+                            appServerSessionId, appServerImagePaths, persistAppServerSession,
+                            explicitModelOverride: null, explicitProviderOverride: AgentCliProvider.Codex, action: action);
                     }
                     Environment.SetEnvironmentVariable(
                         ClaudeCli.ExecutableEnvironmentVariable,

@@ -21,6 +21,13 @@ words instead of raw errors.
   allowance is used. When it is used up, CppPilot says so at once, with the
   date it renews, instead of a "402 Payment Required" error after about forty
   seconds; on the Free plan, it offers to open your account to upgrade to Pro.
+- **An installed CLI in one click.** When CppPilot finds neither Codex nor
+  Claude, Home now offers **Select an installed CLI...** next to CppPilot
+  Cloud: choose a codex.exe or claude.exe installed in any folder, and
+  CppPilot checks it and uses it. When Claude is your provider but Claude CLI
+  is missing, CppPilot offers the same choices as for Codex, CppPilot Cloud
+  first. A rate limit, which only asks to slow down for a few seconds, no
+  longer offers CppPilot Cloud: only a used-up plan does.
 - **Codex 0.174.0.** The official Codex CLI that CppPilot downloads for
   CppPilot Cloud is now version 0.174.0, checked against its checksum built
   into CppPilot.

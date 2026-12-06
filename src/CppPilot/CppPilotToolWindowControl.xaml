@@ -305,13 +305,20 @@
                                        TextWrapping="Wrap"
                                        Text="Start with CppPilot Cloud: sign in with your email, free plan included, nothing to install. You can also install Codex or Claude from AI CLI Settings." />
                         </StackPanel>
-                        <Button x:Name="HomeCloudOfferButton"
-                                Style="{StaticResource CppPilotPrimaryButtonStyle}"
-                                MinWidth="124"
-                                HorizontalAlignment="Left"
-                                Margin="0,12,0,0"
-                                Content="Try CppPilot Cloud"
-                                Click="HomeCloudButton_Click" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="HomeCloudOfferButton"
+                                    Style="{StaticResource CppPilotPrimaryButtonStyle}"
+                                    MinWidth="124"
+                                    Margin="0,0,8,0"
+                                    Content="Try CppPilot Cloud"
+                                    Click="HomeCloudButton_Click" />
+                            <Button x:Name="HomeSelectCliButton"
+                                    Style="{StaticResource CppPilotButtonStyle}"
+                                    MinWidth="124"
+                                    Content="Select an installed CLI..."
+                                    ToolTip="Choose codex.exe or claude.exe if Codex or Claude is installed in a folder CppPilot does not search"
+                                    Click="HomeSelectCliButton_Click" />
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
 

@@ -142,6 +142,7 @@ namespace CppPilot
         public Func<Task>? HomeReviewBranchRequested { get; set; }
         public Func<Task>? HomeAgentCliSettingsRequested { get; set; }
         public Func<Task>? HomeCloudRequested { get; set; }
+        public Func<Task>? HomeSelectCliRequested { get; set; }
         public Func<Task>? HomeProviderUsageRefreshRequested { get; set; }
         public Func<Task>? HomeRequested { get; set; }
         public Func<Exception, Task>? UiExceptionRaised { get; set; }
@@ -2559,6 +2560,11 @@ namespace CppPilot
         private void HomeCloudButton_Click(object sender, RoutedEventArgs e)
         {
             RunHomeAction("Open CppPilot Cloud", HomeCloudRequested);
+        }
+
+        private void HomeSelectCliButton_Click(object sender, RoutedEventArgs e)
+        {
+            RunHomeAction("Select an installed AI CLI", HomeSelectCliRequested);
         }
 
         private void HomeProviderUsageRefreshButton_Click(object sender, RoutedEventArgs e)
