@@ -139,7 +139,7 @@ public class SitePagesTests
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
             var date = page is "/pricing" or "/terms" or "/refunds" or "/privacy" ? "2026-11-12"
-                : page is "/" or "/get-started" ? "2026-11-13"
+                : page is "/" ? "2026-11-13" : page is "/get-started" ? "2026-12-06"
                 : "2026-12-04";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }

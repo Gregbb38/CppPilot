@@ -53,7 +53,7 @@ public static partial class SitePages
             || path.StartsWith("/errors/", StringComparison.Ordinal)
             || path.StartsWith("/features/", StringComparison.Ordinal)
             || path.StartsWith("/guides/", StringComparison.Ordinal) ? ReferenceUpdated
-            : path is "/" or "/get-started" ? "2026-11-13" : ContentUpdated;
+            : path is "/" ? "2026-11-13" : path is "/get-started" ? "2026-12-06" : ContentUpdated;
         return PageVideoOf(path) is { } video && YouTubeLinked(video.Name) is { } linked && string.CompareOrdinal(linked, date) > 0
             ? linked
             : date;

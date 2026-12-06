@@ -81,6 +81,8 @@ public static partial class SitePages
                   </ol>
                   <p class="route-check"><strong>Check:</strong> settings should show the detected CLI path and version.
                   If a fix reports a missing sandbox helper, use a complete Windows Codex bundle rather than a standalone executable.</p>
+                  <p>If CppPilot finds neither Codex nor Claude, its Home page offers <strong>Select an installed CLI...</strong>:
+                  choose your <code>codex.exe</code> or <code>claude.exe</code>, and CppPilot checks it and uses it.</p>
                 </section>
 
                 <section class="provider-route" id="claude-route">
@@ -93,6 +95,8 @@ public static partial class SitePages
                   </ol>
                   <p class="route-check"><strong>Check:</strong> settings should show the CLI path, version, and compatibility information.
                   Claude checks authentication when a request starts; the presence of an executable alone does not prove it is signed in.</p>
+                  <p>If Claude is selected but Claude CLI is missing, CppPilot offers the same choices as for Codex:
+                  <a href="#cloud-route">CppPilot Cloud</a>, the installation guide, or your existing <code>claude.exe</code>.</p>
                 </section>
 
                 <section class="provider-route" id="cloud-route">
