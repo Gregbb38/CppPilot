@@ -2,6 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Fix a Visual Studio 18 crash when the mouse moved over a CppPilot result,
+  for example a review: WPF could end Visual Studio while looking for the
+  text under the mouse. Results and the chat no longer look for it: their
+  text can no longer be selected with the mouse or the keyboard, and the
+  **Copy** button copies the whole result or conversation. Links still open
+  their file or page.
+
 ## 1.14.0 - 2026-12-06
 
 - Offer **Fix with CppPilot** in the light bulb (Ctrl+.) on the lines of the
