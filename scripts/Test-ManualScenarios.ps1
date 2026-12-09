@@ -3064,14 +3064,58 @@ Add-Scenario 78 'Paramètres du CLI IA : CppPilot Cloud' {
     "AI CLI Settings shows the account ($account), opens the CppPilot Cloud page, and comes back to the settings."
 }
 
-Add-Scenario 79 "Plus d'actions : Envoyer un retour, sans Signaler un problème" {
+function Close-ProblemReport($vs) {
+    Invoke-Element (Find-Id $vs 'ReportCloseButton')
+    Wait-Until { -not (Test-Shown (Find-Id $vs 'GitHubButton')) } 15 'Close did not leave the Report a problem page.'
+}
+
+Add-Scenario 79 "Plus d'actions : Envoyer un retour et Signaler un problème" {
     param($vs)
     Invoke-CppPilotCommand $vs 0x010A
     Wait-Until { $null -ne (Find-Id $vs 'HomeSolutionText') } 20 'CppPilot Home did not open.'
     Assert ($null -ne (Find-MoreAction $vs 'SendFeedbackMenuItem')) 'More actions does not offer Send feedback.'
-    Assert ($null -eq (Find-InProcessWindows $vs 'ReportIssueMenuItem')) 'More actions still offers Report issue, which opens the issues of a private repository.'
-    Invoke-Element (Find-Id $vs 'MoreActionsButton')
-    'More actions offers Send feedback and no Report issue.'
+    Assert ($null -eq (Find-InProcessWindows $vs 'ReportIssueMenuItem')) 'More actions still offers the old Report issue entry.'
+    $report = Find-MoreAction $vs 'ReportProblemMenuItem'
+    Assert ($null -ne $report) 'More actions does not offer Report a problem.'
+    Invoke-Element $report
+    Wait-Until { Test-Shown (Find-Id $vs 'GitHubButton') } 60 'Report a problem did not open its page.'
+    Assert (Test-Shown (Find-Id $vs 'EmailButton')) 'The Report a problem page does not offer the email.'
+    Close-ProblemReport $vs
+    Wait-Until { Test-Shown (Find-Id $vs 'HomeReportProblemButton') } 15 'Home did not come back after the Report a problem page.'
+    'More actions offers Send feedback and Report a problem, whose page opens and closes back to Home.'
+}
+
+# The buttons would open the browser or the email app: the scenario checks the versions and
+# closes the page. ProblemReportPageCopiesDiagnosticsAndOpensTheLink tests the buttons.
+Add-Scenario 114 "Accueil : Signaler un problème, avec les versions" {
+    param($vs)
+    Invoke-CppPilotCommand $vs 0x010A
+    Wait-Until { $null -ne (Find-Id $vs 'HomeSolutionText') } 20 'CppPilot Home did not open.'
+    # Home fills itself in after it opens and can rebuild its buttons meanwhile; the page
+    # opens only once, however many times the button is clicked.
+    Wait-Until {
+        $button = Find-Id $vs 'HomeReportProblemButton'
+        if (Test-Shown $button) { try { Invoke-Element $button } catch { } }
+        Start-Sleep -Milliseconds 500
+        Test-Shown (Find-Id $vs 'GitHubButton')
+    } 60 'Report a problem did not open its page from Home.'
+    Start-Sleep -Seconds 2
+    Assert (@(Find-AllId $vs 'GitHubButton').Count -eq 1) 'Clicking Report a problem again while it loads opened a second page.'
+    $versions = [ordered]@{}
+    foreach ($id in 'CppPilotVersionText', 'VisualStudioVersionText', 'WindowsVersionText', 'AiCliVersionText') {
+        $versions[$id] = (Find-Id $vs $id).Current.Name
+    }
+    try {
+        $expected = $vs.Dte.Version.Split('.')[0]
+        $year = @{ '16' = '2019'; '17' = '2022'; '18' = '2026' }[$expected]
+        Assert ($versions.CppPilotVersionText -match '^\d+\.\d+\.\d+$') ('The CppPilot version is not shown: ' + $versions.CppPilotVersionText)
+        Assert ($versions.VisualStudioVersionText -like "Visual Studio $year*") ('The Visual Studio version is wrong: ' + $versions.VisualStudioVersionText)
+        Assert ($versions.WindowsVersionText -match '^Windows .*\(build \d+') ('The Windows version is not shown: ' + $versions.WindowsVersionText)
+        Assert ($versions.AiCliVersionText -match '^(Codex|Claude) CLI|^CppPilot Cloud') ('The AI CLI is not shown: ' + $versions.AiCliVersionText)
+        Assert (-not (Test-Shown (Find-Id $vs 'ReportStatusText'))) 'The page shows a status before a button is used.'
+    } finally { Close-ProblemReport $vs }
+    Wait-Until { Test-Shown (Find-Id $vs 'HomeReportProblemButton') } 15 'Home did not come back after the Report a problem page.'
+    'Home opened Report a problem: ' + ($versions.Values -join ' | ') + '; Close came back to Home.'
 }
 
 Add-Scenario 80 "Liens Markdown d'une réponse de l'IA" -Ai {

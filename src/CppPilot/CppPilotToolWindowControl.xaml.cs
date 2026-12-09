@@ -142,6 +142,8 @@ namespace CppPilot
         public Func<Task>? HomeReviewBranchRequested { get; set; }
         public Func<Task>? HomeAgentCliSettingsRequested { get; set; }
         public Func<Task>? HomeCloudRequested { get; set; }
+
+        public Func<Task>? ReportProblemRequested { get; set; }
         public Func<Task>? HomeSelectCliRequested { get; set; }
         public Func<Task>? HomeProviderUsageRefreshRequested { get; set; }
         public Func<Task>? HomeRequested { get; set; }
@@ -270,6 +272,7 @@ namespace CppPilot
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             ClearLocalDataMenuItem.IsEnabled = !active;
+            ReportProblemMenuItem.IsEnabled = !active;
             OperationHomeButton.IsEnabled = !active;
             ChatHomeButton.IsEnabled = !active;
             ErrorSelectionPanel.IsEnabled = !active;
@@ -3213,6 +3216,14 @@ namespace CppPilot
                 SendFeedbackMenuItem.Content = CppPilotLocalizer.Text("Feedback unavailable");
                 SendFeedbackMenuItem.ToolTip = CppPilotLinks.FeedbackForm;
             }
+        }
+
+        // From the More actions menu and from Home. The page waits for the current operation, so
+        // the menu entry is disabled meanwhile; Copy diagnostics stays available.
+        private void ReportProblemButton_Click(object sender, RoutedEventArgs e)
+        {
+            MoreActionsPopup.IsOpen = false;
+            RunHomeAction("Report a problem", ReportProblemRequested);
         }
 
         private void ClearDiagnostics()

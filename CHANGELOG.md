@@ -12,6 +12,11 @@ All notable changes to CppPilot are documented here.
   their file or page. Screen readers no longer trigger that search either:
   reading under the mouse gives the paragraph or link under it, and they move
   through results by paragraph instead of by line.
+- Add **Report a problem...** to More actions and to Home. Its page shows the
+  CppPilot, Visual Studio, Windows and AI CLI versions, and opens either a new
+  issue in the GitHub repository or an email to contact@cpppilot.com with
+  them filled in. CppPilot copies its diagnostics to the clipboard so they can
+  be reviewed before they are pasted into the report.
 
 ## 1.14.0 - 2026-12-06
 

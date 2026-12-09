@@ -499,6 +499,7 @@ namespace CppPilot
                 package.DisposalToken))
             {
                 activeOperationCancellation = cancellation;
+                CloseProblemReport();
                 toolWindowControl?.HideHome();
                 var provider = providerOverride ?? await Task.Run(
                         preferencesStore.GetAgentProvider,
@@ -792,6 +793,7 @@ namespace CppPilot
                 await UpdateChatAvailabilityAsync();
                 await OpenHomeAsync();
             };
+            window.Control.ReportProblemRequested = ReportProblemAsync;
             window.Control.HomeSelectCliRequested = async () =>
             {
                 await RunOperationAsync(SelectInstalledAgentCliAsync);

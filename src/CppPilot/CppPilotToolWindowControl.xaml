@@ -513,6 +513,13 @@
                                         ToolTip="Sign in, choose a plan, or manage your CppPilot Cloud account"
                                         Visibility="Collapsed"
                                         Click="HomeCloudButton_Click" />
+                                <Button x:Name="HomeReportProblemButton"
+                                        Style="{StaticResource CppPilotButtonStyle}"
+                                        Margin="0,0,8,6"
+                                        MinWidth="124"
+                                        Content="Report a problem..."
+                                        ToolTip="Report a problem on GitHub or by email, with the versions and diagnostics CppPilot gathers"
+                                        Click="ReportProblemButton_Click" />
                             </WrapPanel>
                         </StackPanel>
                     </StackPanel>
@@ -899,6 +906,11 @@
                                 Content="Send feedback"
                                 ToolTip="Open the CppPilot feedback form in your browser"
                                 Click="SendFeedbackButton_Click" />
+                        <Button x:Name="ReportProblemMenuItem"
+                                Style="{StaticResource CppPilotMenuItemStyle}"
+                                Content="Report a problem..."
+                                ToolTip="Report a problem on GitHub or by email, with the versions and diagnostics CppPilot gathers"
+                                Click="ReportProblemButton_Click" />
                     </StackPanel>
                 </Border>
             </Popup>
