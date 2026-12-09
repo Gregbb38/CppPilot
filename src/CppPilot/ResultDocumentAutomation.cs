@@ -43,7 +43,7 @@ namespace CppPilot
             return textProvider;
         }
 
-        internal ResultRichTextBox Owner => owner;
+        internal ResultRichTextBox Box => owner;
 
         internal IRawElementProviderSimple? ProviderFor(DependencyObject element)
         {
@@ -105,7 +105,7 @@ namespace CppPilot
 
         private ITextRangeProvider? FindRangeAt(Point screenLocation, ITextRangeProvider document)
         {
-            var box = peer.Owner;
+            var box = peer.Box;
             if (PresentationSource.FromVisual(box) == null)
             {
                 return null;
