@@ -1,8 +1,9 @@
-using System.Linq;
+﻿using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace CppPilot.Tests
@@ -54,6 +55,13 @@ namespace CppPilot.Tests
                     Assert(!result.IsKeyboardFocusWithin && result.Selection.IsEmpty, "A click placed a caret or a selection in the result.");
                     Assert(!result.Focusable && !result.IsTabStop, "The keyboard can still move a caret in the result.");
 
+                    // Keys typed while a link of the result has the focus.
+                    Assert(RaisePreviewKey(link!, result, Key.Down), "The arrow keys still reach the result text from a focused link.");
+                    Assert(ResultRichTextBox.MovesOrSelectsText(Key.End, ModifierKeys.Shift)
+                        && ResultRichTextBox.MovesOrSelectsText(Key.A, ModifierKeys.Control),
+                        "Shift+End or Ctrl+A still selects text in the result.");
+                    Assert(!RaisePreviewKey(link!, result, Key.Enter), "Enter no longer reaches the focused link.");
+
                     var menu = (ContextMenuEventArgs)typeof(ContextMenuEventArgs)
                         .GetConstructor(
                             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
@@ -70,6 +78,17 @@ namespace CppPilot.Tests
                     window.Close();
                 }
             });
+        }
+
+        // Whether the result stopped the key on its way to the element.
+        private static bool RaisePreviewKey(IInputElement element, Visual source, Key key)
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(source), 0, key)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent
+            };
+            element.RaiseEvent(args);
+            return args.Handled;
         }
 
         private static Cursor? RaiseQueryCursor(IInputElement element)

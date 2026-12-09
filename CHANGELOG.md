@@ -9,7 +9,9 @@ All notable changes to CppPilot are documented here.
   text under the mouse. Results and the chat no longer look for it: their
   text can no longer be selected with the mouse or the keyboard, and the
   **Copy** button copies the whole result or conversation. Links still open
-  their file or page.
+  their file or page. Screen readers no longer trigger that search either:
+  reading under the mouse gives the paragraph or link under it, and they move
+  through results by paragraph instead of by line.
 
 ## 1.14.0 - 2026-12-06
 

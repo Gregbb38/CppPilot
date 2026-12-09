@@ -256,6 +256,7 @@ namespace CppPilot.Tests
                 UnsupportedVisualStudioLanguageFallsBackToEnglish,
                 LocalizedToolWindowUsesConfiguredLanguage,
                 ResultTextIsReadableByScreenReaders,
+                ScreenReadersNeverAskForTheTextAtAPoint,
                 ResultMouseDoesNotHitTestTheText,
                 EveryLocalizedTextHasAllTranslations,
                 UiLanguageOverrideIsPersisted,
