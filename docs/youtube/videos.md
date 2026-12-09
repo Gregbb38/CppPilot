@@ -1974,7 +1974,8 @@ CppPilot est une extension Visual Studio qui explique et corrige les erreurs de 
 ### 33. fixall (1:06)
 
 Fichiers : `fixall.mp4`, `fixall.poster.jpg`, `fixall.{en,fr,de,it,es}.vtt`  
-Page : https://cpppilot.com/features/fix-build-errors
+Page : https://cpppilot.com/features/fix-build-errors  
+YouTube : https://youtu.be/-m8yEOojRtI (en ligne)
 
 **Titre (anglais)**
 

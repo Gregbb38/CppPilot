@@ -268,6 +268,7 @@ public static partial class SitePages
             ["c1010"] = ("Xw_bNHSPPuc", "2026-12-04"),
             ["c1083"] = ("g_LaL77UWXQ", "2026-12-04"),
             ["c2065"] = ("H3vc9yZpSuQ", "2026-12-04"),
+            ["fixall"] = ("-m8yEOojRtI", "2026-12-09"),
             ["lnk2001"] = ("AzF50u77C-s", "2026-12-04"),
             ["lnk2019"] = ("k6ilPFKuTNE", "2026-12-04"),
         };
