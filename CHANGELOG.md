@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.14.1 - 2026-12-09
 
 - Fix a Visual Studio 18 crash when the mouse moved over a CppPilot result,
   for example a review: WPF could end Visual Studio while looking for the

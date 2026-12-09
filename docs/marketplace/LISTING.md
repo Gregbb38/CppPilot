@@ -16,6 +16,11 @@ Choose the Codex CLI or Claude Code CLI installed on your computer and use your 
 
 No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your email address and start with the free plan. CppPilot downloads the official Codex CLI from OpenAI's GitHub releases, verifies it, and never runs an installer.
 
+## New in 1.14.1
+
+- Fixes a Visual Studio 2026 crash when the mouse moved over a CppPilot result. Result and chat text can no longer be selected; **Copy** copies the whole result.
+- **Report a problem...** in More actions and on Home opens a GitHub issue or an email with the versions filled in, and copies the diagnostics to the clipboard.
+
 ## New in 1.14.0
 
 - **Fix with CppPilot** in the light bulb (Ctrl+.) now also fixes the warnings of the latest build, and rebuilds the project to verify the fix.

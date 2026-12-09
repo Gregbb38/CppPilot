@@ -1,4 +1,4 @@
-# CppPilot 1.14.0
+# CppPilot 1.14.1
 
 Use Codex or Claude in Visual Studio for C++ build diagnostics, Git reviews, crash and dump analysis, project checks, and development chat.
 
@@ -18,6 +18,8 @@ See the [setup instructions](https://cpppilot.com/get-started?from=marketplace),
 
 ## New in 1.14
 
+- **Visual Studio 2026 crash fixed.** Moving the mouse over a CppPilot result, such as a review, could close Visual Studio 2026. The text of results and of the chat can no longer be selected; **Copy** copies the whole result, and links still open their file or page.
+- **Report a problem.** **Report a problem...**, in More actions and on Home, opens a GitHub issue or an email with the CppPilot, Visual Studio, Windows and AI CLI versions filled in, and copies the diagnostics to the clipboard for you to review and paste.
 - **Fix warnings from the editor.** On a line with a warning of the latest build, the light bulb (Ctrl+.) offers **Fix with CppPilot**: CppPilot fixes the warning and rebuilds its project to verify it.
 - **The newest Codex on your computer.** When several Codex CLIs are installed, for example yours and the one of the VS Code extension, CppPilot uses the newest complete one.
 - **Refused models explained.** When Codex or Claude Code refuses the configured model, CppPilot explains it in its interface language and offers a newer Codex or another model.
