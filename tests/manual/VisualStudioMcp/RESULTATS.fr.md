@@ -106,6 +106,8 @@
 | Ampoule : Corriger avec CppPilot sur la ligne d'une erreur | | |
 | Ampoule : correction et reconstruction ciblée | | |
 | Cartes d'activité de l'IA dans le chat | | |
+| Revue : survol, clics et sélection sur le résultat | | |
+| Chat : survol, clics et sélection sur une réponse | | |
 
 Pièces à conserver en cas d'échec : sortie Build, messages CppPilot, étapes
 exactes, configuration et diff des sources corrigées.

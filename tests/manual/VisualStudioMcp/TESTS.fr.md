@@ -37,7 +37,7 @@ est écrit dans `RESULTATS-auto.md` de la copie. **Ne tape rien pendant
 l'exécution** : Visual Studio prend le focus.
 
 - `-IncludeAi` ajoute les corrections, revues et analyses réelles par le CLI IA
-  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86, 89, 91 et 94). Elles
+  (5, 6, 7, cartes d'avertissements, 17, 18, 25 à 31, 35 à 44, 80 à 86, 89, 91, 94, 112 et 113). Elles
   consomment du quota et peuvent varier.
 - `-Provider Codex` ou `-Provider Claude` choisit le CLI IA pour la durée de
   l'exécution ; le choix précédent est rétabli à la fin.
@@ -178,6 +178,17 @@ Les scénarios 22 à 46 complètent ce guide :
   titre traduit (Lire des fichiers…) ; la carte montre le fournisseur et
   `scale.cpp`, se déplie sur le détail en lecture seule de la commande, que
   Ctrl+C copie, puis se replie.
+- scénarios 112 et 113 (IA) : sur une revue de branche qui signale
+  `clean.cpp`, puis sur une réponse du chat au texte piégeux (espaces fines,
+  emoji, long chemin sans espace, tableau, bloc de code), la vraie souris
+  parcourt tout le résultat en haut, au milieu et en bas de la page, puis
+  clique, double-clique, fait glisser et clique droit sur le texte, et les
+  flèches du clavier suivent. Visual Studio reste ouvert : son WPF pouvait
+  l'arrêter (FailFast) en cherchant le texte sous la souris. Le pointeur reste
+  une flèche sur le texte et une main sur les liens ; aucun texte n'est
+  sélectionné, aucun menu ne s'ouvre, le résultat ne prend pas le focus, et un
+  clic sur le lien `clean.cpp` ouvre le fichier. Ces scénarios prennent la
+  souris : ne touche à rien pendant leur exécution.
 
 Pour tester à la main : compile `tests/manual/CrashDump/CrashDump.vcxproj`
 (Debug|x64), lance `bin\CrashDump.exe crash.dmp`, puis **Extensions > CppPilot >

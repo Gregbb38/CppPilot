@@ -2428,6 +2428,178 @@ Add-Scenario 44 'Revue de branche' -Ai {
     'feature/review was reviewed against main; clean.cpp was reported.'
 }
 
+# The part of an element shown in the page, in screen pixels.
+function Get-VisibleBox($element, $page) {
+    $box = $element.Current.BoundingRectangle
+    if ($null -ne $page) {
+        $view = $page.Current.BoundingRectangle
+        $box = New-Object Windows.Rect(
+            [Math]::Max($box.Left, $view.Left), [Math]::Max($box.Top, $view.Top),
+            [Math]::Max(0, [Math]::Min($box.Right, $view.Right) - [Math]::Max($box.Left, $view.Left)),
+            [Math]::Max(0, [Math]::Min($box.Bottom, $view.Bottom) - [Math]::Max($box.Top, $view.Top)))
+    }
+    return $box
+}
+function Get-ResultLinks($document) {
+    @($document.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Hyperlink))))
+}
+function Test-InsideAny([double]$x, [double]$y, $boxes) {
+    foreach ($box in $boxes) { if ($x -ge $box.Left - 6 -and $x -le $box.Right + 6 -and $y -ge $box.Top - 6 -and $y -le $box.Bottom + 6) { return $true } }
+    return $false
+}
+
+# Moves, clicks, double-clicks, drags and right-clicks the real mouse all over the displayed
+# result, then presses the arrow keys. To find the text under the mouse, the WPF of Visual
+# Studio 18 can end the process with FailFast (TextParaClient.GetTextPositionFromDistance:
+# "Line length is out of sync"), so CppPilot never asks for it: Visual Studio must stay up,
+# the text gets no caret, selection or context menu, the pointer is an arrow over the text and
+# a hand over the links, and clicking the link whose name matches $linkPattern opens $file.
+function Test-ResultMouse($vs, [string]$linkPattern, [string]$file) {
+    $automation = [CppPilot.ManualScenarios.VisualStudioAutomation]
+    $document = Find-Id $vs 'ResultDocument'
+    Assert ($null -ne $document -and -not $document.Current.IsOffscreen) 'No result is shown.'
+    $links = Get-ResultLinks $document
+    $link = $links | Where-Object { $_.Current.Name -match $linkPattern } | Select-Object -First 1
+    Assert ($null -ne $link) ("The result has no link matching ${linkPattern}: " + (($links | ForEach-Object { $_.Current.Name }) -join ', '))
+    $page = Find-Id $vs 'PageScrollViewer'
+    $scroll = $null
+    if ($null -ne $page) { [void]$page.TryGetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern, [ref]$scroll) }
+    Close-Document $vs $file
+    $automation::BringToFront((Get-MainHandle $vs))
+    Start-Sleep -Milliseconds 500
+
+    # Every visible point of the result, at the top, middle and bottom of the page.
+    $kinds = @{}
+    $moves = 0
+    foreach ($percent in 0, 50, 100) {
+        if ($null -ne $scroll -and $scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, $percent); Start-Sleep -Milliseconds 400 }
+        $box = Get-VisibleBox $document $page
+        $linkBoxes = @(Get-ResultLinks $document | ForEach-Object { $_.Current.BoundingRectangle })
+        for ($y = [int]$box.Top + 2; $y -lt $box.Bottom - 2; $y += 7) {
+            for ($x = [int]$box.Left + 2; $x -lt $box.Right - 2; $x += 11) {
+                $automation::MoveTo($x, $y)
+                Start-Sleep -Milliseconds 2
+                $moves++
+                if ($moves % 40 -eq 0 -and -not (Test-InsideAny $x $y $linkBoxes)) {
+                    Start-Sleep -Milliseconds 30
+                    $kind = $automation::GetCursorKind()
+                    $kinds[$kind] = 1 + [int]$kinds[$kind]
+                }
+            }
+            Assert (-not $vs.Process.HasExited) "Visual Studio ended while the mouse moved over the result ($moves moves)."
+        }
+    }
+    Assert (-not $kinds.ContainsKey('ibeam')) ('The pointer is a text cursor over the result: ' + (($kinds.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', '))
+
+    # Clicks, double-clicks, drags and right-clicks on the text, away from the links.
+    if ($null -ne $scroll -and $scroll.Current.VerticallyScrollable) { $scroll.SetScrollPercent(-1, 0); Start-Sleep -Milliseconds 400 }
+    $box = Get-VisibleBox $document $page
+    $linkBoxes = @(Get-ResultLinks $document | ForEach-Object { $_.Current.BoundingRectangle })
+    $points = @(for ($i = 1; $i -le 8; $i++) {
+        $x = [int]($box.Left + $box.Width * $i / 9); $y = [int]($box.Top + $box.Height * ((($i * 5) % 9) + 0.5) / 9.5)
+        if (-not (Test-InsideAny $x $y $linkBoxes)) { [pscustomobject]@{ X = $x; Y = $y } }
+    })
+    Assert ($points.Count -ge 4) 'The result leaves no room to click beside its links.'
+    $menuType = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Menu)
+    for ($i = 0; $i -lt $points.Count; $i++) {
+        $point = $points[$i]; $next = $points[($i + 1) % $points.Count]
+        $automation::ClickAt($point.X, $point.Y, $point.X, $point.Y)
+        $automation::DoubleClickAt($point.X, $point.Y)
+        $automation::MouseButton($false, $true)
+        foreach ($step in 1..6) { $automation::MoveTo([int]($point.X + ($next.X - $point.X) * $step / 6), [int]($point.Y + ($next.Y - $point.Y) * $step / 6)); Start-Sleep -Milliseconds 15 }
+        $automation::MouseButton($false, $false)
+        $automation::MoveTo($point.X, $point.Y)
+        $automation::MouseButton($true, $true); $automation::MouseButton($true, $false)
+        Start-Sleep -Milliseconds 400
+        Assert (-not $vs.Process.HasExited) "Visual Studio ended after a click on the result at $($point.X),$($point.Y)."
+        $menu = $A::RootElement.FindFirst('Children', (New-Object Windows.Automation.AndCondition(
+            (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $vs.Process.Id)), $menuType)))
+        if ($null -ne $menu) { [Windows.Forms.SendKeys]::SendWait('{ESC}') }
+        Assert ($null -eq $menu) 'A right-click on the result opened a context menu.'
+    }
+    [Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}{UP}+{DOWN}+{END}')
+    Start-Sleep -Milliseconds 500
+    Assert (-not $vs.Process.HasExited) 'Visual Studio ended after the arrow keys.'
+    $selection = @($document.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).GetSelection() | ForEach-Object { $_.GetText(-1) }) -join ''
+    Assert ($selection.Length -eq 0) ('Clicks selected text in the result: ' + $selection)
+    $focused = $A::FocusedElement
+    Assert ($null -eq $focused -or $focused.Current.AutomationId -ne 'ResultDocument') 'The result took the keyboard focus.'
+
+    # The link keeps the hand pointer and opens its file.
+    $document.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).RangeFromChild($link).ScrollIntoView($true)
+    Start-Sleep -Milliseconds 400
+    $target = $link.Current.BoundingRectangle
+    $x = [int]($target.Left + $target.Width / 2); $y = [int]($target.Top + $target.Height / 2)
+    $automation::MoveTo($x - 1, $y); $automation::MoveTo($x, $y)
+    Start-Sleep -Milliseconds 200
+    $overLink = $automation::GetCursorKind()
+    Assert ($overLink -eq 'hand') "The pointer over the link $($link.Current.Name) is '$overLink', not a hand."
+    $automation::ClickAt($x, $y, $x, $y)
+    try {
+        Wait-Until { $null -ne $vs.Dte.ActiveDocument -and $vs.Dte.ActiveDocument.FullName -eq $file } 15 'not opened'
+    } catch {
+        # A file the AI named in a way CppPilot cannot find is reported in the status bar.
+        $status = try { $vs.Dte.StatusBar.Text } catch { '' }
+        $active = try { $vs.Dte.ActiveDocument.FullName } catch { '' }
+        throw "Clicking the link $($link.Current.Name) (help: $($link.Current.HelpText)) did not open $file; active document: '$active'; status bar: '$status'."
+    }
+    $vs.Dte.Documents.CloseAll(2)
+    return "$moves pointer moves (" + (($kinds.GetEnumerator() | Sort-Object Key | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ', ') +
+        "), $($points.Count) clicks, double-clicks, drags and right-clicks, arrow keys: Visual Studio stayed up, no selection, no menu; the link opened $(Split-Path -Leaf $file)."
+}
+
+Add-Scenario 112 'Revue : survol, clics et sélection sur le résultat' -Ai {
+    param($vs)
+    $file = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    $original = [IO.File]::ReadAllBytes($file)
+    $previous = (Invoke-Git $vs.Workspace 'rev-parse', '--abbrev-ref', 'HEAD' | Select-Object -Last 1).ToString().Trim()
+    Close-Document $vs $file
+    Invoke-Git $vs.Workspace 'checkout', '-q', '-B', 'feature/result-mouse' | Out-Null
+    try {
+        # An off-by-one read past the end of the array: the review reports clean.cpp.
+        Add-Content -Path $file -Encoding UTF8 -Value @'
+
+int SumFirstValues(const int* values, int count)
+{
+    int sum = 0;
+    for (int index = 0; index <= count; ++index)
+        sum += values[index];
+    return sum;
+}
+'@
+        Invoke-Git $vs.Workspace 'add', '--', $file | Out-Null
+        Invoke-Git $vs.Workspace 'commit', '-q', '-m', 'Sum the first values' | Out-Null
+        $mark = Get-LogMark
+        Invoke-CppPilotCommand $vs 0x0105
+        $null = Wait-Operation $vs $mark 'ReviewBranchChangesAsync' 900 'Deny'
+        Assert ((Read-LogFrom $mark) -match 'Operation completed: ReviewBranchChangesAsync') 'The branch review failed.'
+        Test-ResultMouse $vs 'clean\.cpp' $file
+    } finally {
+        Close-Document $vs $file
+        Invoke-Git $vs.Workspace 'checkout', '-q', '-f', $previous | Out-Null
+        [IO.File]::WriteAllBytes($file, $original)
+    }
+}
+
+Add-Scenario 113 'Chat : survol, clics et sélection sur une réponse' -Ai {
+    param($vs)
+    $unavailable = Test-ChatUnavailable
+    if ($null -ne $unavailable) { return $unavailable }
+    $file = Join-Path $vs.Workspace 'projects\CleanLibrary\clean.cpp'
+    $target = '/' + ($file -replace '\\', '/') + ':3'
+    $narrow = [char]0x202F
+    $mark = Get-LogMark
+    # Text that WPF lays out in many ways: French spaces, emoji, a long path without spaces,
+    # inline code, a table and a code block.
+    Send-ChatMessage $vs -New ("Reply with exactly the following Markdown and nothing else, keeping its links, table and code block. Do not use any tool.`n`n" +
+        "Fuite mémoire${narrow}: le tampon de [clean.cpp]($target) n’est jamais libéré${narrow}; voir [le site](https://cpppilot.com) 🚀👍🏽.`n`n" +
+        "Chemin : D:\Sources\" + ('TresLongDossierSansEspace' * 6) + "\clean.cpp, ``std::vector<int>::size_type`` et ``delete[]``.`n`n" +
+        "| Fichier | Ligne | Problème |`n|---|---|---|`n| clean.cpp | 3 | lecture après la fin du tableau |`n`n" +
+        "``````cpp`nfor (int index = 0; index <= count; ++index)`n    sum += values[index];`n``````")
+    $null = Wait-ChatEnd $vs $mark
+    Test-ResultMouse $vs '^clean\.cpp' $file
+}
+
 # ---------------------------------------------------------------- Marketplace screenshots
 # ---------------------------------------------------------------- color theme
 # Visual Studio 2026 reads its theme from the settings.json of the experimental instance at

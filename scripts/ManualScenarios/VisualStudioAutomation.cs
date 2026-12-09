@@ -115,6 +115,62 @@ namespace CppPilot.ManualScenarios
             SetCursorPos(restX, restY);
         }
 
+        // Moves the real pointer: the window under it gets WM_MOUSEMOVE and asks for its cursor.
+        public static void MoveTo(int x, int y)
+        {
+            SetCursorPos(x, y);
+        }
+
+        // Presses or releases the left or right button where the pointer is.
+        public static void MouseButton(bool right, bool down)
+        {
+            uint flag = right ? (down ? 0x0008u : 0x0010u) : (down ? 0x0002u : 0x0004u);
+            mouse_event(flag, 0, 0, 0, UIntPtr.Zero);
+        }
+
+        public static void DoubleClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
+            System.Threading.Thread.Sleep(50);
+            for (var click = 0; click < 2; click++)
+            {
+                mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+                mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CursorInfo
+        {
+            public int Size;
+            public int Flags;
+            public IntPtr Cursor;
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorInfo(ref CursorInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
+
+        // The shape of the system pointer: arrow, hand, ibeam or other. WPF shows its standard
+        // cursors with the shared system cursors, so their handles compare equal.
+        public static string GetCursorKind()
+        {
+            var info = new CursorInfo { Size = Marshal.SizeOf(typeof(CursorInfo)) };
+            if (!GetCursorInfo(ref info))
+            {
+                return "unknown";
+            }
+
+            if (info.Cursor == LoadCursor(IntPtr.Zero, (IntPtr)32512)) return "arrow";
+            if (info.Cursor == LoadCursor(IntPtr.Zero, (IntPtr)32649)) return "hand";
+            if (info.Cursor == LoadCursor(IntPtr.Zero, (IntPtr)32513)) return "ibeam";
+            return "other";
+        }
+
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 
