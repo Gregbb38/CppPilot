@@ -9,33 +9,32 @@ namespace CppPilot.Cloud.Tests;
 public class WebsiteTranslationTests
 {
     [Fact]
-    public void SitemapLanguageAlternatesAreCompleteAndReciprocal()
+    public void SearchEnginesIndexOnlyTheEnglishPagesAndTheErrorGuidesOnYouTube()
     {
         var site = new SiteOptions();
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
         XNamespace xhtml = "http://www.w3.org/1999/xhtml";
         var sitemap = XDocument.Parse(Assert.IsType<ContentHttpResult>(SitePages.Sitemap(site)).ResponseContent!);
-        var pages = sitemap.Root!.Elements(ns + "url").ToDictionary(page => page.Element(ns + "loc")!.Value);
-        Assert.NotEmpty(pages);
-        foreach (var (url, page) in pages)
+        var listed = sitemap.Root!.Elements(ns + "url").Select(page => new Uri(page.Element(ns + "loc")!.Value).AbsolutePath).ToHashSet();
+        Assert.Empty(sitemap.Descendants(xhtml + "link"));
+        foreach (var path in SitePages.PublicPaths)
         {
-            var englishPath = SitePages.EnglishPath(new Uri(url).AbsolutePath);
-            var links = page.Elements(xhtml + "link").ToArray();
-            Assert.Equal(SitePages.Languages.Count + 1, links.Length);
             foreach (var language in SitePages.Languages)
             {
-                var alternateUrl = site.Url + SitePages.LanguagePath(englishPath, language.Code);
-                var link = Assert.Single(links, link => (string?)link.Attribute("hreflang") == language.Code);
-                Assert.Equal("alternate", (string?)link.Attribute("rel"));
-                Assert.Equal(alternateUrl, (string?)link.Attribute("href"));
-                Assert.Contains(pages[alternateUrl].Elements(xhtml + "link"), reciprocal =>
-                    (string?)reciprocal.Attribute("hreflang") == SitePages.PathLanguage(new Uri(url).AbsolutePath)
-                    && (string?)reciprocal.Attribute("href") == url);
+                var localPath = SitePages.LanguagePath(path, language.Code);
+                var indexed = SitePages.IsIndexed(path, language.Code);
+                Assert.Equal(indexed, listed.Contains(localPath));
+                var html = Render(site, localPath);
+                Assert.Equal(!indexed, html.Contains("<meta name=\"robots\" content=\"noindex,follow\">", StringComparison.Ordinal));
+                Assert.DoesNotContain("<link rel=\"alternate\" hreflang=", html);
             }
-            var fallback = Assert.Single(links, link => (string?)link.Attribute("hreflang") == "x-default");
-            Assert.Equal("alternate", (string?)fallback.Attribute("rel"));
-            Assert.Equal(site.Url + englishPath, (string?)fallback.Attribute("href"));
         }
+        Assert.True(SitePages.IsIndexed("/errors/c4996", "en"));
+        Assert.False(SitePages.IsIndexed("/errors/lnk2038", "en")); // Filmed, but not on YouTube yet.
+        Assert.False(SitePages.IsIndexed("/errors/msb6006", "en"));
+        Assert.True(SitePages.IsIndexed("/guides/precompiled-headers", "en"));
+        Assert.False(SitePages.IsIndexed("/fr/errors/c4996", "fr"));
+        Assert.False(SitePages.IsIndexed("/fr/", "fr"));
     }
 
     [Theory]
@@ -75,9 +74,7 @@ public class WebsiteTranslationTests
     public void EveryPublicPageHasACompleteLocalizedBodyAndPreservesCode(string seller, string language)
     {
         var site = new SiteOptions { SellerName = seller, SellerAddress = "1 Example Street", ContactEmail = "contact@example.invalid", WebAnalyticsToken = "preview" };
-        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
-        var paths = XDocument.Parse(Assert.IsType<ContentHttpResult>(SitePages.Sitemap(site)).ResponseContent!)
-            .Descendants(ns + "loc").Select(loc => new Uri(loc.Value).AbsolutePath).Where(path => SitePages.PathLanguage(path) == "en").ToArray();
+        var paths = SitePages.PublicPaths.ToArray();
         Assert.Equal(56, paths.Length);
         foreach (var path in paths)
         {
@@ -96,8 +93,7 @@ public class WebsiteTranslationTests
             Assert.True(!untranslated.Any(), path + " still contains English: " + string.Join("\n", untranslated));
             Assert.Contains("<html lang=\"" + language + "\">", french);
             Assert.Contains("<link rel=\"canonical\" href=\"" + site.Url + SitePages.LanguagePath(path, language) + "\">", french);
-            Assert.Contains("hreflang=\"en\" href=\"" + site.Url + path + "\">", french);
-            Assert.Contains("hreflang=\"" + language + "\" href=\"" + site.Url + SitePages.LanguagePath(path, language) + "\">", english);
+            Assert.Contains("<meta name=\"robots\" content=\"noindex,follow\">", french);
             Assert.Equal(Code(english), Code(french));
             Assert.DoesNotContain("i18n-protected", french);
             Assert.Contains("content=\"" + SitePages.Languages.Single(item => item.Code == language).OpenGraphLocale + "\"", french);

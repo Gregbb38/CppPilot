@@ -135,7 +135,7 @@ public class SitePagesTests
         Assert.Contains("Disallow: /\n", Html(SitePages.Robots(site, "api.cpppilot.com")));
 
         var sitemap = Html(SitePages.Sitemap(site));
-        foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083", "/errors/msb6006",
+        foreach (var page in new[] { "/", "/docs", "/features", "/get-started", "/errors", "/errors/lnk2019", "/errors/c1083",
             "/guides", "/guides/speed-up-cpp-builds", "/features/debugging", "/pricing", "/terms", "/refunds", "/privacy" })
         {
             var date = page is "/pricing" or "/terms" or "/refunds" or "/privacy" ? "2026-11-12"
@@ -143,6 +143,8 @@ public class SitePagesTests
                 : "2026-12-04";
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
+        Assert.DoesNotContain("<loc>https://cpppilot.com/errors/msb6006<", sitemap);
+        Assert.DoesNotContain("<loc>https://cpppilot.com/fr/", sitemap);
         Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
     }
@@ -178,11 +180,12 @@ public class SitePagesTests
             Assert.Contains("<summary>Transcription</summary>", french);
         }
         var sitemap = Html(SitePages.Sitemap(site));
-        Assert.Contains("<loc>https://cpppilot.com/fr/errors/c1083</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
-        Assert.Contains("<loc>https://cpppilot.com/fr/errors/lnk2038</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
-        Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2038.mp4</video:content_loc><video:duration>126</video:duration>", sitemap);
-        Assert.Contains("<video:title>Corriger LNK2019 dans Visual Studio, à la main et avec CppPilot</video:title>", sitemap);
-        Assert.Equal(185, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
+        // Only the English pages are indexed, and of the error guides only those on YouTube.
+        Assert.Contains("<loc>https://cpppilot.com/errors/c1083</loc><lastmod>2026-12-04</lastmod><video:video>", sitemap);
+        Assert.Contains("<video:content_loc>https://cpppilot.com/videos/lnk2019.mp4</video:content_loc><video:duration>114</video:duration>", sitemap);
+        Assert.Contains("<video:title>Fix LNK2019 in Visual Studio, by hand and with CppPilot</video:title>", sitemap);
+        Assert.DoesNotContain("lnk2038.mp4", sitemap);
+        Assert.Equal(14, System.Text.RegularExpressions.Regex.Matches(sitemap, "<video:video>").Count);
         Assert.DoesNotContain("<video", Html(SitePages.RenderPublicPage(site, "/errors/lnk1168")));
         Assert.IsType<NotFound>(SitePages.Video("lnk2019.exe"));
         Assert.IsType<NotFound>(SitePages.Video("missing.mp4"));

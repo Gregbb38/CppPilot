@@ -46,6 +46,21 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string ReferenceUpdated = "2026-12-04";
 
+    // While the domain is new, search engines index only the English pages, and of the error guides
+    // only those whose video is on YouTube, so they judge fewer pages, the strongest ones. The other
+    // pages stay open to visitors with noindex, outside the sitemap and the language alternates.
+    public static bool IsIndexed(string path, string language)
+    {
+        path = EnglishPath(path);
+        return language == "en"
+            && (!path.StartsWith("/errors/", StringComparison.Ordinal)
+                || PageVideoOf(path) is { } video && YouTubeUrl(video.Name) != null);
+    }
+
+    // The languages of a page that search engines index, for its language alternates.
+    private static WebsiteLanguage[] IndexedLanguages(string path) =>
+        Languages.Where(language => IsIndexed(path, language.Code)).ToArray();
+
     // A page whose video got its YouTube link changed on that day.
     private static string ContentDate(string path)
     {
@@ -357,24 +372,29 @@ public static partial class SitePages
     {
         var xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" "
             + "xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n");
-        foreach (var (path, language) in PublicPaths.SelectMany(path => Languages.Select(language => (LanguagePath(path, language.Code), language.Code))))
+        foreach (var (path, language) in PublicPaths.SelectMany(path => Languages.Select(language => (LanguagePath(path, language.Code), language.Code)))
+            .Where(page => IsIndexed(page.Item1, page.Item2)))
         {
             var englishPath = EnglishPath(path);
             xml.Append("  <url><loc>").Append(Encode(site.Url + path)).Append("</loc><lastmod>").Append(ContentDate(englishPath)).Append("</lastmod>")
                 .Append(VideoSitemap(site, path, language));
-            foreach (var alternate in Languages)
+            var alternates = IndexedLanguages(englishPath);
+            if (alternates.Length > 1)
             {
-                xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"").Append(alternate.Code)
-                    .Append("\" href=\"").Append(Encode(site.Url + LanguagePath(englishPath, alternate.Code))).Append("\" />");
+                foreach (var alternate in alternates)
+                {
+                    xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"").Append(alternate.Code)
+                        .Append("\" href=\"").Append(Encode(site.Url + LanguagePath(englishPath, alternate.Code))).Append("\" />");
+                }
+                xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(Encode(site.Url + englishPath)).Append("\" />");
             }
-            xml.Append("<xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"").Append(Encode(site.Url + englishPath)).Append("\" />")
-                .Append("</url>\n");
+            xml.Append("</url>\n");
         }
         return Results.Text(xml.Append("</urlset>\n").ToString(), "application/xml; charset=utf-8");
     }
 
-    // Every page of the public website, as listed in the sitemap.
-    private static IEnumerable<string> PublicPaths =>
+    // Every page of the public website, in English; the sitemap lists those search engines index.
+    public static IEnumerable<string> PublicPaths =>
         Paths.Concat(Guides.Select(guide => guide.Path)).Concat(HowTos.Select(topic => topic.Path)).Concat(Features.Select(topic => topic.Path));
 
     // Whether the path is a page of the public website, as /install names the page a click came from.
@@ -464,6 +484,8 @@ public static partial class SitePages
     {
         var searchTitle = title.Contains("CppPilot", StringComparison.OrdinalIgnoreCase) ? title : title + " | CppPilot";
         var localPath = LanguagePath(path, site.Language);
+        indexable = indexable && IsIndexed(path, site.Language);
+        var alternates = IndexedLanguages(path);
         var isArticle = Guides.Any(guide => guide.Path == path) || HowTos.Any(topic => topic.Path == path);
         var isReferencePage = path is "/docs" or "/search" or "/errors" or "/guides" or "/features" or "/get-started"
             || path.StartsWith("/errors/", StringComparison.Ordinal) || path.StartsWith("/guides/", StringComparison.Ordinal)
@@ -480,7 +502,7 @@ public static partial class SitePages
             + "<meta name=\"description\" content=\"" + Encode(description) + "\">"
             + (indexable ? string.Empty : "<meta name=\"robots\" content=\"noindex,follow\">")
             + "<link rel=\"canonical\" href=\"" + Encode(site.Url + path) + "\">"
-            + (indexable ? string.Concat(Languages.Select(language => "<link rel=\"alternate\" hreflang=\"" + language.Code
+            + (indexable && alternates.Length > 1 ? string.Concat(alternates.Select(language => "<link rel=\"alternate\" hreflang=\"" + language.Code
                 + "\" href=\"" + Encode(site.Url + LanguagePath(path, language.Code)) + "\">"))
                 + "<link rel=\"alternate\" hreflang=\"x-default\" href=\"" + Encode(site.Url + path) + "\">" : string.Empty)
             + "<link rel=\"icon\" type=\"image/png\" sizes=\"96x96\" href=\"/favicon.png\">"
