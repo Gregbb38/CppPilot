@@ -35,6 +35,64 @@ sign-in operations display a **Cancel** button. Cancellation terminates the acti
 AI CLI or Git process, stops waiting work, and also requests **Build.Cancel** when
 Visual Studio is building.
 
+## Guides to common MSVC errors
+
+The website explains common Visual Studio C++ errors: what each one means, all its
+usual causes, broken code next to its correction, a downloadable example to build
+before and after the fix, and for most of them a short video filmed in Visual Studio.
+All guides: [cpppilot.com/errors](https://cpppilot.com/errors?from=github).
+
+Compiler errors:
+[C1004 unexpected end-of-file found](https://cpppilot.com/errors/c1004?from=github) ·
+[C1010 unexpected end of file while looking for precompiled header](https://cpppilot.com/errors/c1010?from=github) ·
+[C1083 cannot open include file](https://cpppilot.com/errors/c1083?from=github) ·
+[C2001 newline in constant](https://cpppilot.com/errors/c2001?from=github) ·
+[C2011 type redefinition](https://cpppilot.com/errors/c2011?from=github) ·
+[C2027 use of undefined type](https://cpppilot.com/errors/c2027?from=github) ·
+[C2039 is not a member of](https://cpppilot.com/errors/c2039?from=github) ·
+[C2061 syntax error: identifier](https://cpppilot.com/errors/c2061?from=github) ·
+[C2065 undeclared identifier](https://cpppilot.com/errors/c2065?from=github) ·
+[C2084 function already has a body](https://cpppilot.com/errors/c2084?from=github) ·
+[C2143 syntax error: missing ';'](https://cpppilot.com/errors/c2143?from=github) ·
+[C2259 cannot instantiate abstract class](https://cpppilot.com/errors/c2259?from=github) ·
+[C2280 attempting to reference a deleted function](https://cpppilot.com/errors/c2280?from=github) ·
+[C2440 cannot convert](https://cpppilot.com/errors/c2440?from=github) ·
+[C2512 no appropriate default constructor available](https://cpppilot.com/errors/c2512?from=github) ·
+[C2664 cannot convert argument](https://cpppilot.com/errors/c2664?from=github) ·
+[C3861 identifier not found](https://cpppilot.com/errors/c3861?from=github)
+
+Compiler warnings:
+[C4244 conversion, possible loss of data](https://cpppilot.com/errors/c4244?from=github) ·
+[C4267 conversion from size_t, possible loss of data](https://cpppilot.com/errors/c4267?from=github) ·
+[C4430 missing type specifier](https://cpppilot.com/errors/c4430?from=github) ·
+[C4996 function may be unsafe or deprecated](https://cpppilot.com/errors/c4996?from=github)
+
+Linker errors:
+[LNK1104 cannot open file](https://cpppilot.com/errors/lnk1104?from=github) ·
+[LNK1112 module machine type conflicts with target machine type](https://cpppilot.com/errors/lnk1112?from=github) ·
+[LNK1120 unresolved externals](https://cpppilot.com/errors/lnk1120?from=github) ·
+[LNK1168 cannot open for writing](https://cpppilot.com/errors/lnk1168?from=github) ·
+[LNK1181 cannot open input file](https://cpppilot.com/errors/lnk1181?from=github) ·
+[LNK2001 unresolved external symbol](https://cpppilot.com/errors/lnk2001?from=github) ·
+[LNK2005 already defined](https://cpppilot.com/errors/lnk2005?from=github) ·
+[LNK2019 unresolved external symbol referenced in function](https://cpppilot.com/errors/lnk2019?from=github) ·
+[LNK2026 module unsafe for SAFESEH image](https://cpppilot.com/errors/lnk2026?from=github) ·
+[LNK2038 mismatch detected for RuntimeLibrary](https://cpppilot.com/errors/lnk2038?from=github) ·
+[LNK4098 defaultlib conflicts with use of other libs](https://cpppilot.com/errors/lnk4098?from=github)
+
+MSBuild errors:
+[MSB3073 command exited with code](https://cpppilot.com/errors/msb3073?from=github) ·
+[MSB6006 exited with code](https://cpppilot.com/errors/msb6006?from=github) ·
+[MSB8020 build tools cannot be found](https://cpppilot.com/errors/msb8020?from=github) ·
+[MSB8036 Windows SDK version was not found](https://cpppilot.com/errors/msb8036?from=github)
+
+Guides:
+[speed up C++ builds](https://cpppilot.com/guides/speed-up-cpp-builds?from=github) ·
+[precompiled headers](https://cpppilot.com/guides/precompiled-headers?from=github) ·
+[vcpkg in Visual Studio](https://cpppilot.com/guides/vcpkg-visual-studio?from=github) ·
+[upgrade a C++ project](https://cpppilot.com/guides/upgrade-cpp-project?from=github) ·
+[analyze a crash dump](https://cpppilot.com/guides/analyze-crash-dump?from=github)
+
 ## CppPilot Cloud (preview)
 
 CppPilot Cloud runs Codex without an OpenAI account: the user signs in with an email
