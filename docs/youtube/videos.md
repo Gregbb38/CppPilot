@@ -1193,7 +1193,8 @@ CppPilot est une extension Visual Studio qui explique et corrige les erreurs de 
 ### 20. c4996 (1:31)
 
 Fichiers : `c4996.mp4`, `c4996.poster.jpg`, `c4996.{en,fr,de,it,es}.vtt`  
-Page : https://cpppilot.com/errors/c4996
+Page : https://cpppilot.com/errors/c4996  
+YouTube : https://youtu.be/V4F-L8Nz44Y (en ligne)
 
 **Titre (anglais)**
 
