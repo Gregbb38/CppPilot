@@ -46,14 +46,15 @@ public static partial class SitePages
     private const string ContentUpdated = "2026-11-12";
     private const string ReferenceUpdated = "2026-12-04";
 
-    // While the domain is new, search engines index only the English pages, and of the error guides
-    // only those whose video is on YouTube, so they judge fewer pages, the strongest ones. The other
-    // pages stay open to visitors with noindex, outside the sitemap and the language alternates.
+    // While the domain is new, search engines index the home page in every language, the other English
+    // pages, and of the error guides only those whose video is on YouTube, so they judge fewer pages,
+    // the strongest ones. The other pages stay open to visitors with noindex, outside the sitemap and
+    // the language alternates.
     public static bool IsIndexed(string path, string language)
     {
         path = EnglishPath(path);
-        return language == "en"
-            && (!path.StartsWith("/errors/", StringComparison.Ordinal)
+        return path == "/"
+            || language == "en" && (!path.StartsWith("/errors/", StringComparison.Ordinal)
                 || PageVideoOf(path) is { } video && YouTubeUrl(video.Name) != null);
     }
 

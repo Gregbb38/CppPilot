@@ -144,7 +144,8 @@ public class SitePagesTests
             Assert.Contains("<loc>https://cpppilot.com" + page + "</loc><lastmod>" + date + "</lastmod>", sitemap);
         }
         Assert.DoesNotContain("<loc>https://cpppilot.com/errors/msb6006<", sitemap);
-        Assert.DoesNotContain("<loc>https://cpppilot.com/fr/", sitemap);
+        Assert.Contains("<loc>https://cpppilot.com/fr/</loc>", sitemap);
+        Assert.DoesNotContain("<loc>https://cpppilot.com/fr/errors/", sitemap);
         Assert.Contains("Disallow: /install\n", robots);
         Assert.NotNull(typeof(SitePages).Assembly.GetManifestResourceStream("favicon.png"));
     }
