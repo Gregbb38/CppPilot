@@ -15,6 +15,7 @@ public class DownloadExamplesTests
     [InlineData("c1083")]
     [InlineData("c1010")]
     [InlineData("lnk2019")]
+    [InlineData("c4996")]
     public void DownloadsContainCompleteSourcesMatchingTheArticle(string code)
     {
         var result = Assert.IsType<FileContentHttpResult>(SitePages.DownloadErrorExample(code + ".zip"));

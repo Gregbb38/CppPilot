@@ -4,7 +4,8 @@ namespace CppPilot.Cloud;
 
 public static partial class SitePages
 {
-    private sealed record ErrorDownload(string Description, string ExpectedOutput, string VerifiedOn, string[]? NamedSources = null);
+    private sealed record ErrorDownload(string Description, string ExpectedOutput, string VerifiedOn, string[]? NamedSources = null,
+        string Compiler = "MSVC 19.51.36260");
 
     private static readonly Dictionary<string, ErrorDownload> DownloadableErrors = new(StringComparer.Ordinal)
     {
@@ -18,6 +19,8 @@ public static partial class SitePages
             ["pch.h", "pch.cpp", "broken/main.cpp", "fixed/main.cpp"]),
         ["LNK2019"] = new("main.cpp compiles because compute.h declares Compute. The first build leaves compute.cpp out, so the linker reports LNK2019 for Compute and then LNK1120. The fixed build compiles compute.cpp and links its object file with main.obj.", "Compute(21) = 42", "2026-12-04",
             ["main.cpp", "compute.h", "compute.cpp"]),
+        ["C4996"] = new("Both builds turn on SDL checks (/sdl), as new Visual Studio projects do, so C4996 is reported as an error. The first build copies a string with strcpy, which does not know the size of the array. The fixed source calls strcpy_s, which takes it from the array.", "C4996 fixed", "2026-12-16",
+            Compiler: "MSVC 19.52.37029"),
     };
 
     private static readonly string[] BeforeAndAfterSources = ["broken/main.cpp", "fixed/main.cpp"];
@@ -88,7 +91,7 @@ public static partial class SitePages
               <pre><code>{{Encode(example.ExpectedOutput)}}</code></pre>
               {{(example.NamedSources == null ? "<p>Use the same compiler and build options for both versions. The build script selects C++17, strict conformance, and disabled optimization. Exact diagnostic wording can vary by compiler version.</p>" : string.Empty)}}
               <p>Verification environment</p>
-              <pre><code>{{Encode("MSVC 19.51.36260 / x64 / Windows" + Environment.NewLine + example.VerifiedOn)}}</code></pre>
+              <pre><code>{{Encode(example.Compiler + " / x64 / Windows" + Environment.NewLine + example.VerifiedOn)}}</code></pre>
             </section>
             """;
     }

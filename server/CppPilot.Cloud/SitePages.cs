@@ -62,6 +62,12 @@ public static partial class SitePages
     private static WebsiteLanguage[] IndexedLanguages(string path) =>
         Languages.Where(language => IsIndexed(path, language.Code)).ToArray();
 
+    // Pages rewritten after ReferenceUpdated, with the day of their last change.
+    private static readonly Dictionary<string, string> PageUpdated = new(StringComparer.Ordinal)
+    {
+        ["/errors/c4996"] = "2026-12-16",
+    };
+
     // A page whose video got its YouTube link changed on that day.
     private static string ContentDate(string path)
     {
@@ -70,6 +76,10 @@ public static partial class SitePages
             || path.StartsWith("/features/", StringComparison.Ordinal)
             || path.StartsWith("/guides/", StringComparison.Ordinal) ? ReferenceUpdated
             : path is "/" ? "2026-11-13" : path is "/get-started" ? "2026-12-06" : ContentUpdated;
+        if (PageUpdated.TryGetValue(path, out var updated) && string.CompareOrdinal(updated, date) > 0)
+        {
+            date = updated;
+        }
         return PageVideoOf(path) is { } video && YouTubeLinked(video.Name) is { } linked && string.CompareOrdinal(linked, date) > 0
             ? linked
             : date;

@@ -134,20 +134,47 @@ public static partial class SitePages
             ],
             ["C2065", "LNK1104", "MSB8036"]),
         new("C4996", "function may be unsafe or deprecated",
-            "warning C4996: 'strcpy': This function or variable may be unsafe. Consider using strcpy_s instead.",
-            "Fix C4996 in MSVC: replace unsafe CRT functions such as strcpy and sprintf, or POSIX names, instead of hiding the warning.",
+            "warning C4996: 'strcpy': This function or variable may be unsafe. Consider using strcpy_s instead. To disable deprecation, use "
+            + "_CRT_SECURE_NO_WARNINGS. See online help for details.",
+            "Fix C4996 in Visual Studio: strcpy, scanf, fopen and other unsafe functions, _CRT_SECURE_NO_WARNINGS before the includes, "
+            + "POSIX names, Winsock and C++17 deprecations.",
             "MSVC marks some C runtime functions as unsafe or deprecated. C4996 is a warning, but it stops the build when "
-            + "<strong>SDL checks</strong> (<code>/sdl</code>) or <strong>Treat Warnings As Errors</strong> are on, as in new projects.",
+            + "<strong>SDL checks</strong> (<code>/sdl</code>) or <strong>Treat Warnings As Errors</strong> are on, as in new projects. "
+            + "The usual fix is to call the function the message suggests, such as <code>strcpy_s</code> or <code>scanf_s</code>, or a C++ "
+            + "alternative such as <code>std::string</code>. For code that must stay portable, define <code>_CRT_SECURE_NO_WARNINGS</code> "
+            + "before the first <code>#include</code>.",
             [
                 ("A string function can overflow its buffer.", "Prefer <code>std::string</code>, or the bounded functions such as "
                     + "<code>strcpy_s</code> and <code>snprintf</code>."),
+                ("<code>scanf</code> reads input without a size.", "<code>scanf(\"%s\", name)</code> writes past the end of "
+                    + "<code>name</code> when the input is longer. Use <code>scanf_s</code>, which takes the size of each string or character "
+                    + "buffer right after it, or read with <code>std::cin</code> into a <code>std::string</code>. For numbers only, "
+                    + "<code>scanf_s</code> takes the same arguments as <code>scanf</code>."),
+                ("<code>fopen</code> opens a file.", "Use <code>std::ifstream</code> or <code>std::ofstream</code> in C++, or "
+                    + "<code>fopen_s</code>, which returns an error code and opens the file without sharing it for writing. The same "
+                    + "applies to <code>freopen</code>."),
+                ("Portable code must keep the standard functions.", "Define <code>_CRT_SECURE_NO_WARNINGS</code> before the first "
+                    + "<code>#include</code>, or better in the project's <strong>C/C++ &gt; Preprocessor &gt; Preprocessor "
+                    + "Definitions</strong>, for that project only. Defined after a header, it has no effect. Avoid disabling C4996 itself "
+                    + "with <code>#pragma warning(disable: 4996)</code> or <code>/wd4996</code>: that also hides your own "
+                    + "<code>[[deprecated]]</code> functions."),
+                ("A function returns shared state: <code>localtime</code>, <code>getenv</code>, or <code>strtok</code>.", "These "
+                    + "functions return or keep a pointer to memory that the next call, or another thread, can change. Use "
+                    + "<code>localtime_s</code>, <code>_dupenv_s</code>, and <code>strtok_s</code>. The MSVC <code>localtime_s</code> takes "
+                    + "the result first, unlike the C11 one."),
                 ("A POSIX name is used.", "Functions such as <code>open</code> or <code>strdup</code> have ISO C++ names with an underscore: "
                     + "<code>_open</code>, <code>_strdup</code>."),
-                ("Portable code must keep the standard functions.", "Define <code>_CRT_SECURE_NO_WARNINGS</code> in the project's preprocessor "
-                    + "definitions, for that project only, rather than disabling C4996 for everything: it also reports your own "
-                    + "<code>[[deprecated]]</code> functions."),
+                ("A Winsock function is deprecated.", "<code>inet_addr</code>, <code>inet_ntoa</code>, and <code>gethostbyname</code> "
+                    + "handle IPv4 only. Use <code>inet_pton</code>, <code>inet_ntop</code>, and <code>getaddrinfo</code> from "
+                    + "<code>&lt;ws2tcpip.h&gt;</code>. Defining <code>_WINSOCK_DEPRECATED_NO_WARNINGS</code> only hides the warning."),
+                ("A function is marked <code>[[deprecated]]</code>.", "Your own code, a library, or the Windows SDK can mark a function as "
+                    + "deprecated: the message then gives the reason its author wrote, or says <code>was declared deprecated</code>, as for "
+                    + "<code>GetVersionEx</code>. Call the replacement that the reason or the library's documentation names."),
+                ("A C++17 library feature is deprecated.", "With <code>/std:c++17</code> or later, the message contains an STL code, such as "
+                    + "STL4015 for deriving from <code>std::iterator</code> or STL4017 for <code>&lt;codecvt&gt;</code>. Follow its advice; "
+                    + "the <code>_SILENCE_..._DEPRECATION_WARNING</code> macro it names hides only that deprecation."),
             ],
-            ["C2065"]),
+            ["C4244", "C4267", "C2065"]),
         new("MSB8020", "build tools cannot be found",
             "error MSB8020: The build tools for v142 (Platform Toolset = 'v142') cannot be found.",
             "Fix MSB8020 in Visual Studio: install the missing platform toolset or retarget the project to the installed one.",
