@@ -16,6 +16,10 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 
 Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez-vous avec votre adresse e-mail et commencez avec le forfait gratuit. CppPilot télécharge le Codex CLI officiel depuis les publications GitHub d’OpenAI, le vérifie et n’exécute jamais d’installateur.
 
+## Nouveautés de la version 1.14.2
+
+- Pendant que Codex ou Claude répond dans le chat, un bandeau comme « Codex travaille… 1:23 » reste visible au-dessus de la barre d’actions, quel que soit le défilement de la conversation.
+
 ## Nouveautés de la version 1.14.1
 
 - Corrige un plantage de Visual Studio 2026 quand la souris passait sur un résultat de CppPilot. Le texte des résultats et du chat ne se sélectionne plus ; **Copier** copie tout le résultat.

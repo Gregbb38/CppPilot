@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.14.2 - 2026-12-23
 
 - Show that the AI is working in the chat: while Codex or Claude answers, a
   banner above the action bar reads, for example, "Codex is working… 1:23"
