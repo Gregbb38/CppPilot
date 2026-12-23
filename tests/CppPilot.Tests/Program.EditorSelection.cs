@@ -296,5 +296,38 @@ namespace CppPilot.Tests
                 AssertEqual(string.Empty, control.ChatInput.Text, "The composer was not cleared after sending.");
             });
         }
+
+        private static void ChatShowsWhenTheAiIsWorking()
+        {
+            RunOnStaThread(() =>
+            {
+                var control = CreateChatControl("Earlier question");
+                AssertEqual(System.Windows.Visibility.Collapsed.ToString(), control.ChatWorkingPanel.Visibility.ToString(),
+                    "The working banner shows before anything was sent.");
+                var duringTurn = new List<string>();
+                control.ChatPromptRequested = (prompt, images, files) =>
+                {
+                    // Synchronous: the test blocks the dispatcher, so the turn cannot await it.
+                    duringTurn.Add("working " + control.ChatWorkingPanel.Visibility);
+                    var question = new AgentQuestion(
+                        "q1", "Choice", "Which one?", Array.Empty<AgentQuestionOption>(),
+                        multiSelect: false, allowOther: true);
+                    var answers = control.AskQuestionsAsync(
+                        new AgentQuestionRequest("Codex", new[] { question }),
+                        System.Threading.CancellationToken.None);
+                    duringTurn.Add("asking " + control.ChatWorkingPanel.Visibility);
+                    control.SkipQuestionsButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    Assert(answers.IsCompleted, "Skipping did not complete the questions.");
+                    duringTurn.Add("answered " + control.ChatWorkingPanel.Visibility);
+                    return Task.FromResult("Answer");
+                };
+                control.SendChatTextAsync("Fix it", "Fix it").GetAwaiter().GetResult();
+                AssertEqual("working Visible|asking Collapsed|answered Visible", string.Join("|", duringTurn),
+                    "The working banner does not follow the turn and its questions.");
+                Assert(control.ChatWorkingText.Text.Length > 0, "The working banner has no text.");
+                AssertEqual(System.Windows.Visibility.Collapsed.ToString(), control.ChatWorkingPanel.Visibility.ToString(),
+                    "The working banner stays after the answer arrived.");
+            });
+        }
     }
 }

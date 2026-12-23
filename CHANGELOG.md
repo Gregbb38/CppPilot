@@ -2,6 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Show that the AI is working in the chat: while Codex or Claude answers, a
+  banner above the action bar reads, for example, "Codex is working… 1:23"
+  over a moving bar, with the time elapsed since the message was sent. It
+  stays in view wherever the conversation is scrolled, and steps aside while
+  a question waits for your answer. Before, the only sign was a thin bar at
+  the top of the conversation, which scrolled out of view.
+
 ## 1.14.1 - 2026-12-09
 
 - Fix a Visual Studio 18 crash when the mouse moved over a CppPilot result,

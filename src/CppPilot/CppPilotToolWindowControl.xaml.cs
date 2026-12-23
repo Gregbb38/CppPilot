@@ -59,6 +59,8 @@ namespace CppPilot
         private bool fixListShowsWarnings;
         private readonly DispatcherTimer operationTimer;
         private DateTime? operationStartedUtc;
+        private readonly DispatcherTimer chatWorkingTimer;
+        private DateTime chatWorkingStartedUtc;
         private TimeSpan operationElapsed;
         private string operationState = "Ready";
         private string operationContext = string.Empty;
@@ -99,6 +101,11 @@ namespace CppPilot
                 Interval = TimeSpan.FromSeconds(1)
             };
             operationTimer.Tick += (_, __) => UpdateOperationMetadata();
+            chatWorkingTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            chatWorkingTimer.Tick += (_, __) => UpdateChatWorkingText();
             ShowHome(
                 CppPilotLocalizer.Text("No solution open"),
                 CppPilotLocalizer.Text("Not a Git workspace"),
@@ -529,6 +536,8 @@ namespace CppPilot
             chatMode = true;
             OperationHomeButton.Visibility = Visibility.Collapsed;
             chatBusy = false;
+            chatWorkingTimer.Stop();
+            UpdateChatWorkingPanel();
             activeChatConversationId = activeConversation.Id;
             chatMessages.Clear();
             chatMessages.AddRange(activeConversation.Messages.Select(CloneChatMessage));
@@ -915,6 +924,8 @@ namespace CppPilot
             chatMode = false;
             UpdateScrollToBottomButton();
             chatBusy = false;
+            chatWorkingTimer.Stop();
+            UpdateChatWorkingPanel();
             ChatHistoryPanel.Visibility = Visibility.Collapsed;
             ChatComposerPanel.Visibility = Visibility.Collapsed;
             DisableErrorSelection();
@@ -2606,6 +2617,7 @@ namespace CppPilot
                 TaskCreationOptions.RunContinuationsAsynchronously);
             pendingQuestions = completion;
             UpdateSendChatButton();
+            UpdateChatWorkingPanel();
             ChatQuestionTitle.Text = CppPilotLocalizer.Format("{0} needs your answer", request.Provider);
             ChatQuestionItems.Children.Clear();
             foreach (var question in request.Questions)
@@ -2774,12 +2786,24 @@ namespace CppPilot
             ChatQuestionItems.Children.Clear();
             ChatQuestionPanel.Visibility = Visibility.Collapsed;
             UpdateSendChatButton();
+            UpdateChatWorkingPanel();
             completion?.TrySetResult(answers);
         }
 
         private void SetChatBusy(bool busy)
         {
             chatBusy = busy;
+            if (busy)
+            {
+                chatWorkingStartedUtc = DateTime.UtcNow;
+                UpdateChatWorkingText();
+                chatWorkingTimer.Start();
+            }
+            else
+            {
+                chatWorkingTimer.Stop();
+            }
+            UpdateChatWorkingPanel();
             // The input stays open: a message written while the AI works joins its turn.
             ChatInput.IsEnabled = true;
             NewChatButton.IsEnabled = !busy;
@@ -2788,6 +2812,23 @@ namespace CppPilot
             AttachFilesButton.IsEnabled = !busy;
             ClearAttachmentsButton.IsEnabled = !busy;
             UpdateSendChatButton();
+        }
+
+        // While a question waits for the user, it is the user, not the AI, who is expected to act.
+        private void UpdateChatWorkingPanel()
+        {
+            ChatWorkingPanel.Visibility = chatBusy && pendingQuestions == null
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void UpdateChatWorkingText()
+        {
+            var elapsed = DateTime.UtcNow - chatWorkingStartedUtc;
+            ChatWorkingText.Text = CppPilotLocalizer.Format(
+                "{0} is working… {1}",
+                currentAgentName,
+                ((int)elapsed.TotalMinutes) + ":" + elapsed.Seconds.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private void UpdateSendChatButton()

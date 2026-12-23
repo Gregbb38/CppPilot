@@ -417,6 +417,7 @@ namespace CppPilot.Tests
                 EditorSelectionCommandsArePlacedInCodeEditor,
                 ExtensionsMenuTextsAreTranslated,
                 ChatSendsComposedMessages,
+                ChatShowsWhenTheAiIsWorking,
                 ExplanationHistoryKeepsFiveUnfollowedExplanations,
                 ExplanationOriginSurvivesHistoryRoundTrip,
                 ChatConversationCopiesKeepEveryProperty

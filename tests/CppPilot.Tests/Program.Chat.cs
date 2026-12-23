@@ -882,7 +882,12 @@ namespace CppPilot.Tests
                 "Chat navigation is no longer above the scroll viewport.");
             AssertEqual("1", viewport.Attribute("Grid.Row")?.Value ?? string.Empty,
                 "The chat viewport is no longer between the fixed bars.");
-            AssertEqual("2", actionBar.Attribute("Grid.Row")?.Value ?? string.Empty,
+            var workingPanel = Find("ChatWorkingPanel");
+            Assert(ReferenceEquals(workingPanel.Parent, viewport.Parent),
+                "The working banner scrolls away with the transcript.");
+            AssertEqual("2", workingPanel.Attribute("Grid.Row")?.Value ?? string.Empty,
+                "The working banner is no longer right below the scroll viewport.");
+            AssertEqual("3", actionBar.Attribute("Grid.Row")?.Value ?? string.Empty,
                 "The action bar is no longer below the scroll viewport.");
             foreach (var name in new[]
             {

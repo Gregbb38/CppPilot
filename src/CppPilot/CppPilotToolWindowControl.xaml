@@ -125,6 +125,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid x:Name="ChatHistoryPanel"
@@ -840,8 +841,29 @@
                 Click="ScrollToBottomButton_Click"
                 Visibility="Collapsed" />
 
+        <!-- Out of the scrolled page, so a running turn is seen wherever the chat is scrolled. -->
+        <Border x:Name="ChatWorkingPanel"
+                Grid.Row="2"
+                Margin="0,8,14,0"
+                Padding="12,8"
+                CornerRadius="4"
+                BorderThickness="1"
+                Background="{DynamicResource {x:Static vsshell:VsBrushes.ButtonFaceKey}}"
+                BorderBrush="{DynamicResource {x:Static vsshell:VsBrushes.HighlightKey}}"
+                AutomationProperties.AutomationId="ChatWorkingPanel"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="ChatWorkingText"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <ProgressBar Height="3"
+                             Margin="0,6,0,0"
+                             IsIndeterminate="True" />
+            </StackPanel>
+        </Border>
+
         <WrapPanel x:Name="ActionBar"
-                   Grid.Row="2"
+                   Grid.Row="3"
                    Margin="0,8,8,8"
                    Orientation="Horizontal"
                    VerticalAlignment="Center"
