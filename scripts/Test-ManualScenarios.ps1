@@ -113,6 +113,12 @@ function New-Workspace {
 
 # A new experimental instance first asks to sign in and to pick settings (English UI only).
 function Skip-FirstLaunch($process) {
+    # When its account token expires, Visual Studio asks to sign in again, sometimes after the
+    # solution started to open; the dialog blocks the solution load. The license does not need it.
+    if ([CppPilot.ManualScenarios.VisualStudioAutomation]::CloseWindow($process.Id, 'Microsoft Visual Studio Account Settings')) {
+        Write-Step 'Closed the Visual Studio sign-in dialog'
+        return
+    }
     foreach ($window in $A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ProcessIdProperty, $process.Id)))) {
         try {
             foreach ($name in 'Not now, maybe later.', 'Start Visual Studio') {
@@ -134,21 +140,29 @@ function Start-Instance([string]$workspace) {
         $arguments += @('/LCID', [string]$lcid)
     }
     $process = Start-Process -FilePath $devenv -ArgumentList $arguments -PassThru
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    $dte = $null
-    while ($null -eq $dte -and $timer.Elapsed.TotalSeconds -lt 180) {
-        Start-Sleep -Milliseconds 500
-        Skip-FirstLaunch $process
-        $dte = [CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($process.Id)
+    try {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        $dte = $null
+        while ($null -eq $dte -and $timer.Elapsed.TotalSeconds -lt 180) {
+            Start-Sleep -Milliseconds 500
+            Skip-FirstLaunch $process
+            $dte = [CppPilot.ManualScenarios.VisualStudioAutomation]::FindDte($process.Id)
+        }
+        Assert ($null -ne $dte) 'Visual Studio did not register its automation object.'
+        while ($timer.Elapsed.TotalSeconds -lt 240) {
+            $ready = $false
+            try { $null = $dte.Commands.Item($CommandSet, 0x010A); $ready = (Get-Projects $dte).Count -eq 6 } catch { }
+            if ($ready) { break }
+            [void][CppPilot.ManualScenarios.VisualStudioAutomation]::CloseWindow($process.Id, 'Microsoft Visual Studio Account Settings')
+            Start-Sleep -Seconds 1
+        }
+        Assert ((Get-Projects $dte).Count -eq 6) 'The test solution or CppPilot did not load.'
+    } catch {
+        # An instance left open would make the next run refuse to install CppPilot.
+        $process.CloseMainWindow() | Out-Null
+        if (-not $process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+        throw
     }
-    Assert ($null -ne $dte) 'Visual Studio did not register its automation object.'
-    while ($timer.Elapsed.TotalSeconds -lt 240) {
-        $ready = $false
-        try { $null = $dte.Commands.Item($CommandSet, 0x010A); $ready = (Get-Projects $dte).Count -eq 6 } catch { }
-        if ($ready) { break }
-        Start-Sleep -Seconds 1
-    }
-    Assert ((Get-Projects $dte).Count -eq 6) 'The test solution or CppPilot did not load.'
     return [pscustomobject]@{ Process = $process; Dte = $dte; Workspace = $workspace; Mcp = $null }
 }
 
@@ -3900,7 +3914,14 @@ Initialize-GitWorkspace $workspace
 Write-Step "Workspace: $workspace"
 Write-Step 'Starting the experimental instance (do not type until the run ends)'
 if ($Theme -and $VisualStudio -ne '2019') { Set-ThemeSettingsFile $Theme }
-$vs = Start-Instance $workspace
+try { $vs = Start-Instance $workspace }
+catch {
+    # The run has not started: put back what it changed before it fails.
+    if ($Theme -and $VisualStudio -ne '2019') { Restore-ThemeSettingsFile }
+    [CppPilot.ManualScenarios.RetryMessageFilter]::Revoke()
+    Restore-Preferences
+    throw
+}
 $script:previousTheme = $null
 $script:labelLanguage = $localizer.GetMethod('ResolveLanguage', $flags).Invoke($null, @([int]$vs.Dte.LocaleID))
 # CppPilot's own language setting wins over the Visual Studio language.

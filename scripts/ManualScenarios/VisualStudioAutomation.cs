@@ -401,6 +401,29 @@ namespace CppPilot.ManualScenarios
             return clicked;
         }
 
+        // Closes a visible top-level window of the process that has this exact title, as its
+        // close box would.
+        public static bool CloseWindow(int processId, string title)
+        {
+            var closed = false;
+            EnumWindows((window, _) =>
+            {
+                int owner;
+                GetWindowThreadProcessId(window, out owner);
+                var text = new System.Text.StringBuilder(256);
+                if (owner != processId || !IsWindowVisible(window)
+                    || GetWindowText(window, text, text.Capacity) == 0
+                    || !string.Equals(text.ToString(), title, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                const uint close = 0x0010; // WM_CLOSE
+                closed = PostMessage(window, close, IntPtr.Zero, IntPtr.Zero);
+                return !closed;
+            }, IntPtr.Zero);
+            return closed;
+        }
+
         // Clicks a button of a visible message box of the process. Owned dialogs are top-level
         // windows for Win32, while UI Automation may nest them deep under Visual Studio's main
         // window, where searching takes minutes in Visual Studio 2019.
