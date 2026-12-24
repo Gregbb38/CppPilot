@@ -230,12 +230,25 @@ function Invoke-ProjectBuild($instance, [string]$project, [bool]$wait = $true) {
 
 function Test-BuildRunning($instance) { return $instance.Dte.Solution.SolutionBuild.BuildState -eq 2 }
 
-function Wait-Until([scriptblock]$condition, [int]$seconds, [string]$message) {
+# A picture of the screen in the workspace, when what the scenario looks for is not shown.
+function Save-FailureScreen($vs, [string]$name) {
+    try {
+        Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+        $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bitmap = New-Object Drawing.Bitmap $bounds.Width, $bounds.Height
+        [Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+        $path = Join-Path $vs.Workspace ($name + '.png')
+        $bitmap.Save($path)
+        Write-Step ('Screen saved: ' + $path)
+    } catch { }
+}
+function Wait-Until([scriptblock]$condition, [int]$seconds, [string]$message, [scriptblock]$OnTimeout) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt $seconds) {
         if (& $condition) { return }
         Start-Sleep -Milliseconds 300
     }
+    if ($null -ne $OnTimeout) { & $OnTimeout }
     throw $message
 }
 
@@ -1675,7 +1688,31 @@ function Open-ProjectAnalysisSolution($vs) {
         $names = @(Get-DialogWindows $vs | ForEach-Object { $_.Current.Name }) -join ' | '
         throw ('The ProjectAnalysis solution did not open: ' + $vs.Dte.Solution.FullName + ', ' + (Get-Projects $vs.Dte).Count + ' projects (' + ((Get-Projects $vs.Dte | ForEach-Object { $_.UniqueName }) -join ', ') + '). Dialogs: ' + $names)
     }
+    Close-SetupAssistant $vs
     return $folder
+}
+# Visual Studio 2026 opens its Setup assistant over the documents a few seconds after a solution
+# with v142 projects loads, in front of the CppPilot window: it is closed when it comes.
+function Close-SetupAssistant($vs, [int]$seconds = 10) {
+    if ($VisualStudio -ne '2026') { return }
+    $tabs = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::TabItem)
+    $buttons = New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt $seconds) {
+        try {
+            foreach ($tab in @((Get-Window $vs).FindAll('Descendants', $tabs))) {
+                if ($tab.Current.Name -match '^(Setup assistant|Assistant de configuration|Assistant d.installation)') {
+                    $close = @($tab.FindAll('Descendants', $buttons)) | Select-Object -Last 1
+                    if ($null -ne $close) {
+                        Invoke-Element $close
+                        Write-Step 'Closed the Visual Studio Setup assistant'
+                        return
+                    }
+                }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
 }
 function Close-ProjectAnalysisSolution($vs) {
     Reset-State $vs
@@ -1688,7 +1725,16 @@ function Get-ProjectAnalysisCandidates($vs, [int]$command, [string]$operation) {
     Invoke-CppPilotCommand $vs $command
     Wait-Log $mark 'Project analysis: \d+ candidate' 120
     $line = ((Read-LogFrom $mark) -split "`n" | Where-Object { $_ -match 'Project analysis: \d+ candidate' } | Select-Object -First 1)
-    Wait-Until { $cancel = Find-Id $vs 'CancelOperationButton'; $null -ne $cancel -and $cancel.Current.IsEnabled } 30 'The analysis cannot be cancelled.'
+    try {
+        Wait-Until { $cancel = Find-Id $vs 'CancelOperationButton'; $null -ne $cancel -and $cancel.Current.IsEnabled } 30 'The analysis cannot be cancelled.'
+    } catch {
+        $cancel = Find-Id $vs 'CancelOperationButton'
+        $elsewhere = Find-InProcessWindows $vs 'CancelOperationButton'
+        Save-FailureScreen $vs 'cancel-missing'
+        $review = Find-Id $vs 'ResultDocument'
+        $state = if ($null -eq $cancel) { "not found in the main window; other window: $($null -ne $elsewhere); result shown: $($null -ne $review)" } else { "enabled=$($cancel.Current.IsEnabled) offscreen=$($cancel.Current.IsOffscreen)" }
+        throw "The analysis cannot be cancelled (button $state; log: " + ((Read-LogFrom $mark) -split "`n" | Where-Object { $_ -match 'Operation ' } | Select-Object -Last 2) + ')'
+    }
     Invoke-Element (Find-Id $vs 'CancelOperationButton')
     Wait-Log $mark "Operation (cancelled|completed): $operation" 60
     return $line
@@ -1831,17 +1877,22 @@ Add-Scenario 74 'Corriger les points de l''analyse de projet' -Ai {
         Assert ($after -notmatch '_DEBUG;NDEBUG') 'The fix kept _DEBUG in the Release definitions of App.'
         # Visual Studio may ask to reload the changed project or solution; it does not always.
         $null = Confirm-ProjectReload $vs 15
+        $script:reloadError = ''
         # The fix may also add Legacy, which App references, to the solution: a fourth project.
         try {
+            # While Visual Studio reloads, reading its projects can fail: the wait goes on. The
+            # unique name of Miscellaneous Files, <MiscFiles>, is not a valid path.
             Wait-Until {
-                $names = @(Get-Projects $vs.Dte | ForEach-Object { [IO.Path]::GetFileName($_.UniqueName) })
-                @('App.vcxproj', 'Core.vcxproj', 'Tools.vcxproj' | Where-Object { $names -contains $_ }).Count -eq 3
+                try {
+                    $names = @(Get-Projects $vs.Dte | ForEach-Object { ($_.UniqueName -split '[\\/]')[-1] })
+                    @('App.vcxproj', 'Core.vcxproj', 'Tools.vcxproj' | Where-Object { $names -contains $_ }).Count -eq 3
+                } catch { $script:reloadError = $_.Exception.Message; $false }
             } 60 'The project did not reload.'
         }
         catch {
             $loaded = @(Get-Projects $vs.Dte | ForEach-Object { $_.UniqueName }) -join ', '
             $changed = @(Get-ChildItem $folder -Recurse -File -Include *.vcxproj, *.sln, *.props | Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-15) } | ForEach-Object { $_.FullName.Substring($folder.Length + 1) }) -join ', '
-            throw "The project did not reload. Loaded: [$loaded]. Changed: [$changed]."
+            throw "The project did not reload. Loaded: [$loaded]. Changed: [$changed]. Last error: $($script:reloadError)"
         }
     } finally {
         try { Close-ProjectAnalysisSolution $vs } catch { Write-Host ('    Close failed: ' + $_) }
@@ -3627,7 +3678,7 @@ function Open-LightBulb($vs, [int]$line, [switch]$ExpectNone) {
             $script:lightBulbAsked.Restart()
         }
         $script:lightBulb.Count -gt 0
-    } 45 "The light bulb of line $line does not offer Fix with CppPilot."
+    } 45 "The light bulb of line $line does not offer Fix with CppPilot." -OnTimeout { Save-FailureScreen $vs 'light-bulb-missing' }
     return $script:lightBulb
 }
 function Open-BrokenScale($vs) {
