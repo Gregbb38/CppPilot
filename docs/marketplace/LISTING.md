@@ -19,6 +19,7 @@ No Codex or Claude account? Try **CppPilot Cloud** (preview): sign in with your 
 ## New in 1.14.3
 
 - The questions Codex asks in the chat appear again with Codex CLI 0.180, which comes with the current Codex extension for VS Code. Before, they never appeared and the chat looked busy until the request was cancelled.
+- When the CppPilot window is behind another tab, for example after a debugging session, CppPilot brings it to the front to show an error.
 
 ## New in 1.14.2
 

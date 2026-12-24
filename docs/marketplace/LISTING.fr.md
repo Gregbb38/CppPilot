@@ -19,6 +19,7 @@ Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez
 ## Nouveautés de la version 1.14.3
 
 - Les questions que Codex pose dans le chat s’affichent de nouveau avec le Codex CLI 0.180, fourni avec l’extension Codex actuelle pour VS Code. Avant, elles n’apparaissaient pas et le chat semblait travailler jusqu’à l’annulation de la demande.
+- Quand la fenêtre de CppPilot est derrière un autre onglet, par exemple après une session de débogage, CppPilot la ramène au premier plan pour afficher une erreur.
 
 ## Nouveautés de la version 1.14.2
 

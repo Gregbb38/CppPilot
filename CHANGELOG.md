@@ -10,6 +10,10 @@ All notable changes to CppPilot are documented here.
   never appeared and the chat looked busy until the request was cancelled.
   The questions now appear above the chat input again, and your answers, or
   Skip, go back to Codex in the same turn. Older Codex versions still work.
+- Show errors even when the CppPilot window is behind another tab: after a
+  debugging session, for example, a refused crash dump or a missing symbol
+  folder was reported in a window you could not see. CppPilot now brings its
+  window to the front before it shows the error.
 
 ## 1.14.2 - 2026-12-23
 

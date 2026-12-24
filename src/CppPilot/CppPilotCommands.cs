@@ -824,6 +824,23 @@ namespace CppPilot
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (toolWindowControl != null)
             {
+                // The window may be closed or behind another tab, for example after a debugging
+                // session: an error shown there must be seen. A window on screen stays where it is.
+                try
+                {
+                    var frame = package.FindToolWindow(typeof(CppPilotToolWindow), 0, false)?.Frame as IVsWindowFrame;
+                    var onScreen = 0;
+                    if (frame == null
+                        || frame.IsOnScreen(out onScreen) != Microsoft.VisualStudio.VSConstants.S_OK
+                        || onScreen == 0)
+                    {
+                        await ShowToolWindowAsync();
+                    }
+                }
+                catch (Exception showException) when (!(showException is OperationCanceledException))
+                {
+                    CppPilotLog.Error("CppPilot could not show its window for an error.", showException);
+                }
                 toolWindowControl.ShowError(exception.Message, latestDiagnostics != null);
                 return;
             }
