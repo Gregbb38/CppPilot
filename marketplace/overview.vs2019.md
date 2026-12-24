@@ -1,4 +1,4 @@
-# CppPilot 1.14.2 for Visual Studio 2019
+# CppPilot 1.14.3 for Visual Studio 2019
 
 Use Codex or Claude in Visual Studio 2019 for C++ build diagnostics, Git reviews, crash and dump analysis, project checks, and development chat.
 
@@ -20,6 +20,7 @@ See the [setup instructions](https://cpppilot.com/get-started?from=marketplace),
 
 ## New in 1.14
 
+- **Codex questions are back.** With Codex CLI 0.180, which comes with the current Codex extension for VS Code, the questions Codex asks in the chat appear above the input again, and your answers go back to Codex. Before, they never appeared and the chat looked busy until the request was cancelled.
 - **See when the AI is working.** While Codex or Claude answers in the chat, a banner such as "Codex is working… 1:23" stays in view above the action bar, wherever the conversation is scrolled.
 - **Report a problem.** **Report a problem...**, in More actions and on Home, opens a GitHub issue or an email with the CppPilot, Visual Studio, Windows and AI CLI versions filled in, and copies the diagnostics to the clipboard for you to review and paste.
 - **Results and chat.** The text of results and of the chat can no longer be selected, a change made to fix a Visual Studio 2026 crash: **Copy** copies the whole result, and links still open their file or page.

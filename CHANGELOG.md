@@ -2,7 +2,7 @@
 
 All notable changes to CppPilot are documented here.
 
-## Unreleased
+## 1.14.3 - 2026-12-24
 
 - Fix Codex questions in the chat: since Codex CLI 0.180, which comes with the
   current Codex extension for VS Code, Codex asks its questions without

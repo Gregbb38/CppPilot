@@ -16,6 +16,10 @@ Choisissez le Codex CLI ou le Claude Code CLI installé sur votre ordinateur et 
 
 Pas de compte Codex ni Claude ? Essayez **CppPilot Cloud** (aperçu) : connectez-vous avec votre adresse e-mail et commencez avec le forfait gratuit. CppPilot télécharge le Codex CLI officiel depuis les publications GitHub d’OpenAI, le vérifie et n’exécute jamais d’installateur.
 
+## Nouveautés de la version 1.14.3
+
+- Les questions que Codex pose dans le chat s’affichent de nouveau avec le Codex CLI 0.180, fourni avec l’extension Codex actuelle pour VS Code. Avant, elles n’apparaissaient pas et le chat semblait travailler jusqu’à l’annulation de la demande.
+
 ## Nouveautés de la version 1.14.2
 
 - Pendant que Codex ou Claude répond dans le chat, un bandeau comme « Codex travaille… 1:23 » reste visible au-dessus de la barre d’actions, quel que soit le défilement de la conversation.
