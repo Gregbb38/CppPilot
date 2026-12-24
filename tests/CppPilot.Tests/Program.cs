@@ -304,6 +304,7 @@ namespace CppPilot.Tests
                 CodexAppServerPermissionDecisionsMatchProtocol,
                 CodexAppServerApprovalRequestsAreHandledEndToEnd,
                 CodexQuestionsAreAnsweredInsteadOfFailingTheTurn,
+                CodexAsyncQuestionsAreAnsweredInTheTurn,
                 ClaudeQuestionsAreAnsweredThroughTheirInput,
                 ChatMessagesJoinTheRunningTurn,
                 CodexAppServerAgentDeltasAreCollected,

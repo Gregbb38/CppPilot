@@ -2,6 +2,15 @@
 
 All notable changes to CppPilot are documented here.
 
+## Unreleased
+
+- Fix Codex questions in the chat: since Codex CLI 0.180, which comes with the
+  current Codex extension for VS Code, Codex asks its questions without
+  waiting for the answer. CppPilot did not recognise them, so the questions
+  never appeared and the chat looked busy until the request was cancelled.
+  The questions now appear above the chat input again, and your answers, or
+  Skip, go back to Codex in the same turn. Older Codex versions still work.
+
 ## 1.14.2 - 2026-12-23
 
 - Show that the AI is working in the chat: while Codex or Claude answers, a

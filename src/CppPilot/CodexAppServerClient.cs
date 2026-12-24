@@ -275,7 +275,10 @@ namespace CppPilot
                     var steerRequests = new ConcurrentDictionary<long, TaskCompletionSource<bool>>();
                     var nextSteerId = 1_000_000L;
                     Func<string, CancellationToken, Task<bool>>? sendDuringTurn = null;
-                    if (steering != null && !string.IsNullOrWhiteSpace(turnId))
+                    // Questions Codex asks without waiting are answered by a message in the turn.
+                    var questionsCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    var pendingQuestions = new List<Task>();
+                    if (!string.IsNullOrWhiteSpace(turnId))
                     {
                         sendDuringTurn = async (text, token) =>
                         {
@@ -288,7 +291,7 @@ namespace CppPilot
                                 return await accepted.Task;
                             }
                         };
-                        steering.Attach(sendDuringTurn);
+                        steering?.Attach(sendDuringTurn);
                     }
 
                     try
@@ -323,6 +326,17 @@ namespace CppPilot
                             }
 
                             ProcessNotification(message, response, progress, itemDetails);
+                            var asyncQuestions = questionRequested != null && sendDuringTurn != null
+                                ? AgentQuestions.FromCodexAsync(message)
+                                : null;
+                            if (asyncQuestions != null)
+                            {
+                                pendingQuestions.Add(AnswerAsyncQuestionsAsync(
+                                    asyncQuestions,
+                                    questionRequested!,
+                                    sendDuringTurn!,
+                                    questionsCancellation.Token));
+                            }
                             if (string.Equals(
                                     message.Value<string>("method"),
                                     "turn/completed",
@@ -350,12 +364,15 @@ namespace CppPilot
                     {
                         if (sendDuringTurn != null)
                         {
-                            steering!.Detach(sendDuringTurn);
+                            steering?.Detach(sendDuringTurn);
                         }
+                        questionsCancellation.Cancel();
                         foreach (var steer in steerRequests.Values)
                         {
                             steer.TrySetResult(false);
                         }
+                        await Task.WhenAll(pendingQuestions);
+                        questionsCancellation.Dispose();
                     }
 
                     return new CodexAppServerTurnResult(response.Text.Trim(), threadId);
@@ -381,6 +398,32 @@ namespace CppPilot
                 // app-server communicates over WebSocket. Its redirected console streams are
                 // drained only to prevent the child process from blocking; retaining them would
                 // allow a verbose long-running session to grow CppPilot's memory without bound.
+            }
+        }
+
+        // Shows the questions in the chat and sends the answers, or the skip, back into the turn.
+        // When the turn ends first, the questions are withdrawn.
+        internal static async Task AnswerAsyncQuestionsAsync(
+            AgentQuestionRequest request,
+            Func<AgentQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, IReadOnlyList<string>>?>> questionRequested,
+            Func<string, CancellationToken, Task<bool>> sendDuringTurn,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var answers = await questionRequested(request, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!await sendDuringTurn(AgentQuestions.CreateCodexAsyncAnswer(request, answers), cancellationToken))
+                {
+                    CppPilotLog.Info("Codex did not take the answers to its questions.");
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                CppPilotLog.Error("CppPilot could not answer the questions of Codex.", exception);
             }
         }
 

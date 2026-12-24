@@ -58,7 +58,8 @@ namespace CppPilot
     }
 
     // Questions the AI asks while it works: Claude's AskUserQuestion tool and Codex's
-    // request_user_input. Answers are keyed by question id; null means the user skipped them.
+    // request_user_input (or, since Codex 0.180, request_user_input_async). Answers are keyed by
+    // question id; null means the user skipped them.
     internal static class AgentQuestions
     {
         internal const string ClaudeToolName = "AskUserQuestion";
@@ -122,6 +123,55 @@ namespace CppPilot
                 .Where(question => question.Id.Length > 0)
                 .ToArray();
             return new AgentQuestionRequest("Codex", questions);
+        }
+
+        // Since Codex 0.180 the questions come in an agent message that does not wait: Codex
+        // expects the answers as a new user message in the same turn.
+        internal static AgentQuestionRequest? FromCodexAsync(JObject notification)
+        {
+            if (!string.Equals(notification.Value<string>("method"), "item/completed", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            var item = notification["params"]?["item"];
+            if (!string.Equals(item?.Value<string>("type"), "agentMessage", StringComparison.Ordinal)
+                || !string.Equals(item?.Value<string>("delivery"), "async", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            var questions = (item?["questions"] as JArray ?? new JArray())
+                .OfType<JObject>()
+                .Where(question => (question.Value<string>("title") ?? string.Empty).Trim().Length > 0)
+                .Select((question, index) => new AgentQuestion(
+                    (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    string.Empty,
+                    question.Value<string>("title")!.Trim(),
+                    (question["options"] as JArray ?? new JArray())
+                        .Where(option => option.Type == JTokenType.String)
+                        .Select(option => option.Value<string>()!.Trim())
+                        .Where(label => label.Length > 0)
+                        .Select(label => new AgentQuestionOption(label, string.Empty))
+                        .ToArray(),
+                    multiSelect: false,
+                    // Codex always takes a free answer besides its options.
+                    allowOther: true))
+                .ToArray();
+            return questions.Length == 0 ? null : new AgentQuestionRequest("Codex", questions);
+        }
+
+        internal static string CreateCodexAsyncAnswer(
+            AgentQuestionRequest request,
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? answers)
+        {
+            if (answers == null)
+            {
+                return SkippedMessage;
+            }
+            var lines = request.Questions.Select(question =>
+                "- " + question.Text + " " + (answers.TryGetValue(question.Id, out var answer) && answer.Count > 0
+                    ? string.Join(", ", answer)
+                    : "(no answer)"));
+            return "My answers to your questions:\n" + string.Join("\n", lines);
         }
 
         internal static JObject CreateCodexResult(IReadOnlyDictionary<string, IReadOnlyList<string>>? answers)

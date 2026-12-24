@@ -99,5 +99,76 @@ namespace CppPilot.Tests
             Assert(outsideChat["result"]!["answers"] is JObject unanswered && !unanswered.HasValues,
                 "Outside the chat, Codex questions did not get an empty answer.");
         }
+
+        // Since Codex 0.180 the questions come in an agent message that does not wait for them,
+        // so the panel never showed and the turn ran until it was cancelled.
+        [SuppressMessage("Usage", "VSTHRD002", Justification = "The synchronous console regression runner has no UI synchronization context.")]
+        private static void CodexAsyncQuestionsAreAnsweredInTheTurn()
+        {
+            var notification = JObject.Parse(
+                "{\"method\":\"item/completed\",\"params\":{\"threadId\":\"t\",\"turnId\":\"u\",\"item\":{"
+                    + "\"type\":\"agentMessage\",\"id\":\"call_1\",\"text\":\"Which C++ standard do you prefer?\","
+                    + "\"phase\":\"final_answer\",\"delivery\":\"async\",\"questions\":["
+                    + "{\"title\":\"Which C++ standard do you prefer?\",\"options\":[\"C++17\",\"C++20\"]},"
+                    + "{\"title\":\"Which name?\",\"options\":null},{\"title\":\" \"}]}}}");
+            var request = AgentQuestions.FromCodexAsync(notification);
+            Assert(request != null
+                    && request.Provider == "Codex"
+                    && request.Questions.Count == 2
+                    && request.Questions[0].Id == "1"
+                    && request.Questions[0].Text == "Which C++ standard do you prefer?"
+                    && request.Questions[0].Options.Select(option => option.Label).SequenceEqual(new[] { "C++17", "C++20" })
+                    && request.Questions[0].AllowOther
+                    && request.Questions[1].Options.Count == 0,
+                "The questions of a Codex async message were not read.");
+
+            var ordinary = (JObject)notification.DeepClone();
+            ordinary["params"]!["item"]!["delivery"] = null;
+            Assert(AgentQuestions.FromCodexAsync(ordinary) == null,
+                "An ordinary Codex message was read as questions.");
+
+            AssertEqual(
+                "My answers to your questions:\n- Which C++ standard do you prefer? C++20\n- Which name? (no answer)",
+                AgentQuestions.CreateCodexAsyncAnswer(request!, new Dictionary<string, IReadOnlyList<string>>
+                {
+                    ["1"] = new[] { "C++20" }
+                }),
+                "The answers were not written for Codex.");
+            AssertEqual(AgentQuestions.SkippedMessage, AgentQuestions.CreateCodexAsyncAnswer(request!, null),
+                "Skipped questions did not tell Codex to continue on its own.");
+
+            var sent = new List<string>();
+            Task<bool> SendAsync(string text, CancellationToken token)
+            {
+                sent.Add(text);
+                return Task.FromResult(true);
+            }
+            CodexAppServerClient.AnswerAsyncQuestionsAsync(
+                    request!,
+                    (questions, token) => Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<string>>?>(
+                        new Dictionary<string, IReadOnlyList<string>> { ["1"] = new[] { "C++17" } }),
+                    SendAsync,
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+            Assert(sent.Count == 1 && sent[0].Contains("C++17"), "The answers did not go back into the Codex turn.");
+
+            // When the turn ends while the questions are shown, they are withdrawn and nothing is sent.
+            using (var turnEnded = new CancellationTokenSource())
+            {
+                var shown = new TaskCompletionSource<IReadOnlyDictionary<string, IReadOnlyList<string>>?>();
+                var answering = CodexAppServerClient.AnswerAsyncQuestionsAsync(
+                    request!,
+                    (questions, token) =>
+                    {
+                        token.Register(() => shown.TrySetCanceled());
+                        return shown.Task;
+                    },
+                    SendAsync,
+                    turnEnded.Token);
+                turnEnded.Cancel();
+                answering.GetAwaiter().GetResult();
+            }
+            AssertEqual(1, sent.Count, "Answers were sent after the Codex turn ended.");
+        }
     }
 }
